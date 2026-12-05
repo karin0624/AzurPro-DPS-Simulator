@@ -38,9 +38,7 @@ export type Actor = {
   flatAttack?: number;
   chargePerSecond?: { active: number; reserve: number };
   elementBonuses?: Partial<Record<Element, number>>;
-  actionBonuses?: Partial<
-    Record<NonNullable<Action["category"]> | "通常攻撃", number>
-  >;
+  actionBonuses?: Partial<Record<NonNullable<Action["category"]>, number>>;
   bonuses?: Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
@@ -69,6 +67,7 @@ export type Action = {
   id: string;
   name: string;
   category?:
+    | "通常攻撃"
     | "チャージ攻撃"
     | "星響スキル"
     | "星極スキル"
@@ -94,11 +93,15 @@ export type Buff = {
   maxStacks?: number;
 };
 
-export type Rotation = (combat: Combat, member: Member) => readonly Action[];
+export type PlannedAction = Action | ((combat: Combat) => Action);
+export type Rotation = (
+  combat: Combat,
+  member: Member,
+) => readonly PlannedAction[];
 export type Character = {
   actor: Actor;
   elements: readonly Element[];
-  normalAttack: Action;
+  normalAttack: PlannedAction;
   onEntry?: Action;
   onExit?: Action;
   rotation: Rotation;

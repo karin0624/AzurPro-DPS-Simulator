@@ -8,6 +8,7 @@ import {
   elements,
   type Hit,
   type Member,
+  type PlannedAction,
   partyTarget,
   type Result,
   type Scenario,
@@ -92,8 +93,8 @@ export class Combat {
     return activeStacks;
   }
 
-  hasBuff(id: string, target = partyTarget): boolean {
-    return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > this.time;
+  hasBuff(id: string, target = partyTarget, at = this.time): boolean {
+    return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > at;
   }
 
   buffOnField(effect: Omit<Buff, "target">, linger: number): void {
@@ -198,8 +199,11 @@ export class Combat {
     this.advanceTo(this.time + Math.max(exitDuration, entryDuration) * second);
   }
 
-  perform(member: Member, actor: Actor, action: Action): void {
-    if (this.time >= this.duration || !this.ready(actor, action)) return;
+  perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
+    if (this.time >= this.duration) return;
+    const action =
+      typeof plannedAction === "function" ? plannedAction(this) : plannedAction;
+    if (!this.ready(actor, action)) return;
     const duration = this.cast(
       member,
       actor,

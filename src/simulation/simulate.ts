@@ -1,11 +1,17 @@
 import { Combat } from "./combat.ts";
-import type { Action, Member, Result, Scenario } from "./types.ts";
+import type {
+  Action,
+  Member,
+  PlannedAction,
+  Result,
+  Scenario,
+} from "./types.ts";
 
 type Visit = {
   member: Member;
   priority: number;
   special?: Action;
-  rotation: readonly Action[];
+  rotation: readonly PlannedAction[];
 };
 
 function supportVisit(combat: Combat, member: Member): Visit | undefined {

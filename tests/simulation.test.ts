@@ -56,11 +56,20 @@ test("固定編成の行動を60秒間再現する", () => {
   const mainActions = timeline.filter(
     (entry) => entry.actor.name === "塗山小玉",
   );
-  assert.ok(mainActions.some((entry) => entry.action === "強化チャージ攻撃"));
+  assert.deepEqual(
+    mainActions
+      .filter((entry) => entry.action === "チャージ攻撃")
+      .slice(0, 3)
+      .map((entry) => entry.marks.wind ?? 0),
+    [0, 0, 2],
+  );
+  assert.ok(
+    mainActions.some((entry) => entry.action === "通常攻撃（縁結び・3段）"),
+  );
   for (const [index, entry] of mainActions.entries()) {
     if (entry.action === "強化特殊チャージ攻撃") {
       assert.ok(
-        ["星響スキル", "星極スキル"].includes(
+        ["通常攻撃", "星響スキル", "星極スキル"].includes(
           mainActions[index - 1]?.category ?? "",
         ),
       );
@@ -78,14 +87,16 @@ test("固定編成の行動を60秒間再現する", () => {
   );
 });
 
-test("小玉の強化チャージは正式版の5つの判定時刻で加算する", () => {
-  const attack = simulate(preset).timeline.find(
+test("強化チャージは5つの判定時刻で命中し、風刻印は増えない", () => {
+  const scenario = { ...preset, members: [preset.members[0]] };
+  const attack = simulate(scenario).timeline.find(
     (entry) => entry.action === "強化チャージ攻撃",
   );
   assert.ok(attack);
+  assert.equal(attack.marks.wind ?? 0, 0);
   const damageAt = (frame: number) => {
     const duration = attack.at + Math.round((frame * 1_000) / 60);
-    return simulate({ ...preset, duration }).timeline.find(
+    return simulate({ ...scenario, duration }).timeline.find(
       (entry) => entry.at === attack.at && entry.action === attack.action,
     )?.damage;
   };
@@ -98,6 +109,66 @@ test("小玉の強化チャージは正式版の5つの判定時刻で加算す�
     previousDamage = damage;
   }
   assert.equal(previousDamage, attack.damage);
+});
+
+test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞を得る", () => {
+  const [main] = preset.members;
+  const { actor, normalAttack } = main.character;
+  const combat = new Combat({ ...preset, members: [main] });
+  combat.switchTo(main);
+  combat.perform(main, actor, normalAttack);
+  assert.equal(combat.countMarks("wind"), 0);
+  combat.perform(main, actor, {
+    id: "wait-for-impact",
+    name: "着弾待ち",
+    duration: 0.02,
+  });
+  assert.equal(combat.countMarks("wind"), 1);
+  assert.ok(combat.hasBuff("花舞", actor.id));
+
+  combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+  combat.perform(main, actor, normalAttack);
+  assert.equal(combat.countMarks("wind"), 1);
+  assert.ok(
+    combat.timeline.some(
+      (entry) => entry.action === "通常攻撃（縁結び・3段）" && entry.damage > 0,
+    ),
+  );
+});
+
+test("縁結び中の通常攻撃は連携途中の命中も集計する", () => {
+  const [main] = preset.members;
+  const { actor, normalAttack } = main.character;
+  const damageAt = (duration: number) => {
+    const combat = new Combat({ ...preset, members: [main], duration });
+    combat.switchTo(main);
+    combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+    combat.perform(main, actor, normalAttack);
+    return combat.timeline.find(
+      (entry) => entry.action === "通常攻撃（縁結び・3段）",
+    )?.damage;
+  };
+  assert.equal(damageAt(1_216), 0);
+  assert.ok((damageAt(1_217) ?? 0) > 0);
+});
+
+test("星響中に縁結びが切れると通常の特殊チャージへ派生する", () => {
+  const [main] = preset.members;
+  const { actor } = main.character;
+  const combat = new Combat({ ...preset, members: [main] });
+  combat.switchTo(main);
+  combat.buff({ id: "縁結び", target: actor.id, duration: 0.5 });
+  combat.gainMarks("wind", 1);
+  for (const action of main.character.rotation(combat, main)) {
+    combat.perform(main, actor, action);
+  }
+
+  const followUp = combat.timeline
+    .filter((entry) => entry.actor === actor)
+    .at(-1);
+  assert.equal(followUp?.action, "特殊チャージ攻撃");
+  assert.equal(followUp.marks.wind, -1);
+  assert.equal(combat.resource("縁結び値"), 40);
 });
 
 const actor: Actor = {
@@ -114,7 +185,8 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
   combat.switchTo(maple);
   combat.gainCharge(carry, 100);
   const [ultimate] = maple.character.rotation(combat, maple);
-  assert.equal(ultimate?.name, "肉球インパクト");
+  assert.ok(ultimate && typeof ultimate !== "function");
+  assert.equal(ultimate.name, "肉球インパクト");
   combat.perform(maple, carry, ultimate);
 
   const switchedAt = combat.time;
