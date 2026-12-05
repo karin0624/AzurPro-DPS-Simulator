@@ -1,0 +1,233 @@
+import { evenHits } from "./hits.ts";
+import { type Actor, type Kibo, partyTarget } from "./types.ts";
+
+export const supportExpert = "応援上手・卓越";
+export const clearMind = "頭脳明晰";
+export const burstingSweetness = "弾ける甘さ";
+
+const morphore: Actor = {
+  id: "morphore",
+  name: "モルフォーレ",
+  level: 100,
+  baseAttack: 522.335 + 16,
+  flatAttack: 450,
+  bonuses: {
+    criticalRate: 0.1806,
+    exStrength: 240.196 + 336,
+    exCriticalRate: 0.36,
+    defensePenetration: 0.17 + 0.21,
+  },
+};
+
+export const morphoreKibo: Kibo = {
+  actor: morphore,
+  skillCooldown: 2,
+  onEntry: (combat, actor) =>
+    combat.buff({
+      id: "利発でかわいい",
+      target: actor.id,
+      duration: 16,
+      bonuses: { attackRate: 0.14 },
+    }),
+  special: {
+    id: "special",
+    name: "幻惑の風",
+    category: "特殊スキル",
+    duration: 0,
+    cooldown: 24,
+    hits: evenHits("wind", 0.4, 3.2, 8, 4.654),
+    onStart: (combat, actor) => {
+      combat.gainMarks("wind", 1);
+      const partner = combat.members.find(
+        (member) => member.kibo.actor.id === actor.id,
+      )?.character;
+      if (partner?.elements.includes("wind")) {
+        combat.buff({
+          id: "幻惑の風",
+          target: partner.actor.id,
+          duration: 16,
+          bonuses: {
+            exStrengthRate: Math.min(0.27, 0.027 + (0.016 * 240.196) / 100),
+          },
+        });
+      }
+      for (const target of [actor.id, combat.active?.character.actor.id]) {
+        if (target) {
+          combat.buff({
+            id: "活性燐粉",
+            target,
+            duration: 30,
+            maxStacks: 6,
+            bonuses: { attackRate: 0.017 },
+          });
+        }
+      }
+    },
+  },
+  skills: [
+    {
+      id: "wind-skill",
+      name: "旋風陣列",
+      category: "スキル",
+      duration: 0,
+      cooldown: 26,
+      hits: [
+        ...evenHits("wind", 0.25, 1, 4, 0.245),
+        ...evenHits("wind", 1.4, 4.2, 8, 0.184),
+      ],
+    },
+    {
+      id: "light-skill",
+      name: "光体連射",
+      category: "スキル",
+      duration: 0,
+      cooldown: 10,
+      hits: evenHits("light", 0.1, 0.6, 3, 0.35),
+    },
+  ],
+};
+
+const froglemi: Actor = {
+  id: "froglemi",
+  name: "フログレーミ",
+  level: 100,
+  baseAttack: 482.515 + 16,
+  flatAttack: 450,
+  bonuses: { criticalRate: 0.1668 + 0.3375, exStrength: 215.2288 },
+  onDamage: (combat) =>
+    combat.buff({
+      id: clearMind,
+      target: partyTarget,
+      duration: 10,
+      bonuses: { damageTaken: 0.15 },
+    }),
+};
+
+export const froglemiKibo: Kibo = {
+  actor: froglemi,
+  skillCooldown: 2,
+  special: {
+    id: "special",
+    name: "暴風の音域",
+    category: "特殊スキル",
+    duration: 0,
+    cooldown: 24,
+    onStart: (combat) => {
+      combat.gainMarks("wind", 1);
+      combat.buff({
+        id: supportExpert,
+        target: partyTarget,
+        duration: 10,
+        bonuses: { exStrengthRate: 0.05, exCriticalRate: 0.06 },
+      });
+      combat.buff({
+        id: "演奏家",
+        target: partyTarget,
+        duration: 24,
+        maxStacks: 2,
+        bonuses: { attackRate: 0.02 },
+      });
+      combat.repeat(0.233, 5, 1, () => {
+        for (const { character } of combat.members) {
+          if (character.elements.includes("wind"))
+            combat.gainCharge(character.actor, 1.6);
+        }
+      });
+    },
+  },
+  skills: [
+    {
+      id: "wind-skill",
+      name: "旋風連射",
+      category: "スキル",
+      duration: 0,
+      cooldown: 17,
+      hits: evenHits("wind", 0.3, 4.8, 16, 0.107),
+    },
+    {
+      id: "lightning-skill",
+      name: "召雷",
+      category: "スキル",
+      duration: 0,
+      cooldown: 4,
+      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219),
+    },
+  ],
+};
+
+const mofline: Actor = {
+  id: "mofline",
+  name: "モフリーネ",
+  level: 100,
+  baseAttack: 407.33 + 16,
+  flatAttack: 450,
+  bonuses: {
+    criticalRate: 0.2479,
+    exStrength: 260.4664 + 336,
+    exCriticalRate: 0.36,
+    damageBonus: 0.25,
+  },
+};
+
+const chargedLight = "チャージ耀星";
+const impatience = 1.21;
+export const moflineKibo: Kibo = {
+  actor: mofline,
+  special: {
+    id: "special",
+    name: "もふもふ爆弾",
+    category: "特殊スキル",
+    duration: 0,
+    cooldown: 24,
+    hits: [
+      ...evenHits("light", 0.45, 0.85, 4, 0.667),
+      ...evenHits("light", 1, 1.6, 4, 1),
+    ].map((hit) => ({
+      ...hit,
+      onHit: (combat, actor) =>
+        combat.buff({
+          id: burstingSweetness,
+          target: actor.id,
+          duration: 16,
+          maxStacks: 20,
+          bonuses: { attackRate: 0.008 },
+        }),
+    })),
+    onStart: (combat) => combat.gainMarks("light", 2),
+  },
+  skills: [
+    {
+      id: "charged-light",
+      name: chargedLight,
+      category: "スキル",
+      duration: 0,
+      cooldown: 1 / impatience,
+      hits: (combat) => {
+        const enhanced = combat.resource(chargedLight) === 6;
+        return evenHits(
+          "light",
+          0.15,
+          enhanced ? 1.35 : 0.75,
+          enhanced ? 10 : 4,
+          0.262,
+        );
+      },
+      onStart: (combat) =>
+        combat.setResource(
+          chargedLight,
+          (combat.resource(chargedLight) + 1) % 7,
+        ),
+    },
+    {
+      id: "light-wind",
+      name: "光耀旋風",
+      category: "スキル",
+      duration: 0,
+      cooldown: 5 / impatience,
+      hits: [
+        ...evenHits("light", 0.1, 0.4, 4, 0.128),
+        ...evenHits("light", 0.5, 3, 6, 0.119),
+      ],
+    },
+  ],
+};

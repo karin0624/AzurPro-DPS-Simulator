@@ -1,0 +1,38 @@
+{
+  "name": "azurpro-dps-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "simple-git-hooks",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "npm run check:comments && biome check && astro check",
+    "check:comments": "node scripts/check-comments.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npm run --silent check:comments -- --staged"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/compiler": "^4.0.0",
+    "@babel/parser": "^7.29.15",
+    "@biomejs/biome": "^2.6.9",
+    "@csstools/css-tokenizer": "^4.0.3",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "^6.0.3",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-jp": "^5.3.1",
+    "@lucide/astro": "^1.85.0",
+    "astro": "^7.4.13"
+  }
+}
