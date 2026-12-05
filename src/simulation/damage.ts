@@ -1,5 +1,25 @@
 import type { Actor, Bonuses, Element, Enemy } from "./types.ts";
 
+function attackPower(actor: Actor, bonuses: Bonuses): number {
+  return (
+    actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) + (actor.flatAttack ?? 0)
+  );
+}
+
+function exStrength(bonuses: Bonuses): number {
+  return (bonuses.exStrength ?? 0) * (1 + (bonuses.exStrengthRate ?? 0));
+}
+
+export function trueDamage(
+  actor: Actor,
+  bonuses: Bonuses,
+  multiplier: number,
+): number {
+  return (
+    attackPower(actor, bonuses) * multiplier * (1 + exStrength(bonuses) / 4_000)
+  );
+}
+
 export function expectedDamage(
   actor: Actor,
   enemy: Enemy,
@@ -8,9 +28,6 @@ export function expectedDamage(
   multiplier: number,
   overlimit = false,
 ): number {
-  const attack =
-    actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) +
-    (actor.flatAttack ?? 0);
   const defense =
     enemy.defense *
     Math.max(0, 1 - (bonuses.defenseReduction ?? 0)) *
@@ -24,22 +41,22 @@ export function expectedDamage(
   const criticalDamage = overlimit ? 2 : (bonuses.criticalDamage ?? 1.5);
   const criticalMultiplier =
     1 + Math.min(1, Math.max(0, criticalRate ?? 0)) * (criticalDamage - 1);
-  const exStrength =
-    (bonuses.exStrength ?? 0) * (1 + (bonuses.exStrengthRate ?? 0));
-  const exMultiplier = overlimit
-    ? (1 + exStrength / 100) * (1 + (bonuses.exDamageBonus ?? 0))
-    : 1;
+  const strength = exStrength(bonuses);
+  const strengthMultiplier = overlimit
+    ? Math.max(1, 1 + strength / 100)
+    : 1 + strength / 4_000;
+  const damageBonus =
+    (bonuses.damageBonus ?? 0) + (overlimit ? (bonuses.exDamageBonus ?? 0) : 0);
 
   return (
-    attack *
+    attackPower(actor, bonuses) *
     multiplier *
     defenseMultiplier *
     levelMultiplier *
     (enemy.affinity?.[element] ?? 1) *
     (1 + (bonuses.elementDamageBonus ?? 0) + (bonuses.damageTaken ?? 0)) *
-    (1 + (bonuses.damageBonus ?? 0)) *
-    (1 + exStrength / 4_000) *
-    exMultiplier *
+    (1 + damageBonus) *
+    strengthMultiplier *
     criticalMultiplier
   );
 }
