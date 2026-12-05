@@ -1,4 +1,4 @@
-import { expectedDamage } from "./damage.ts";
+import { expectedDamage, trueDamage } from "./damage.ts";
 import {
   type Action,
   type Actor,
@@ -16,6 +16,11 @@ import {
 
 type ScheduledEvent = { at: number; run: () => void };
 type ActiveBuff = Buff & { expiresAt: number; stacks: number };
+type FieldBuff = {
+  effect: Omit<Buff, "target">;
+  expiresAt: number;
+  linger: number;
+};
 
 export const second = 1_000;
 export const markLimit = 5;
@@ -33,6 +38,7 @@ export class Combat {
   private readonly scenario: Scenario;
   private readonly events: ScheduledEvent[] = [];
   private readonly buffs = new Map<string, ActiveBuff>();
+  private readonly fieldBuffs = new Map<string, FieldBuff>();
   private readonly cooldowns = new Map<string, number>();
   private readonly marks: Record<Element, number> = {
     fire: 0,
@@ -90,15 +96,26 @@ export class Combat {
     return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > this.time;
   }
 
+  buffOnField(effect: Omit<Buff, "target">, linger: number): void {
+    const expiresAt = this.time + effect.duration * second;
+    this.fieldBuffs.set(effect.id, { effect, expiresAt, linger });
+    if (this.active) {
+      this.buff({
+        ...effect,
+        target: this.active.character.actor.id,
+        duration: effect.duration + linger,
+      });
+    }
+  }
+
   countMarks(element: Element): number {
     return this.marks[element];
   }
 
-  gainMarks(element: Element, amount: number): void {
-    this.changeMarks(
-      element,
-      Math.min(amount, markLimit - this.marks[element]),
-    );
+  gainMarks(element: Element, amount: number): number {
+    const granted = Math.min(amount, markLimit - this.marks[element]);
+    this.changeMarks(element, granted);
+    return granted;
   }
 
   resource(id: string): number {
@@ -151,6 +168,20 @@ export class Combat {
     if (previous === member) return;
 
     this.active = member;
+    for (const { effect, expiresAt, linger } of this.fieldBuffs.values()) {
+      if (expiresAt <= this.time) continue;
+      if (previous)
+        this.buff({
+          ...effect,
+          target: previous.character.actor.id,
+          duration: linger,
+        });
+      this.buff({
+        ...effect,
+        target: member.character.actor.id,
+        duration: (expiresAt - this.time) / second + linger,
+      });
+    }
     this.log(member.character.actor, member, previous ? "交代" : "出場");
     member.kibo.onEntry?.(this, member.kibo.actor);
 
@@ -213,11 +244,15 @@ export class Combat {
     return `${actor.id}:${action.id}`;
   }
 
-  private schedule(offset: number, run: () => void): void {
+  schedule(offset: number, run: () => void): void {
     const at = this.time + Math.round(offset * second);
     if (at > this.duration) return;
     const next = this.events.findIndex((event) => event.at > at);
-    this.events.splice(next === -1 ? this.events.length : next, 0, { at, run });
+    const entry = this.entry;
+    this.events.splice(next === -1 ? this.events.length : next, 0, {
+      at,
+      run: entry ? () => this.attribute(entry, run) : run,
+    });
   }
 
   private advanceTo(time: number): void {
@@ -337,7 +372,10 @@ export class Combat {
             count * this.scenario.windCharge.consumed,
           );
         }
-        if (element === "light") this.fixedDamage(actor, 0.3 * count);
+        if (element === "light") {
+          this.fixedDamage(actor, 0.3 * count);
+          this.gainCharge(actor, 0.3799);
+        }
         if (element === "wood") {
           this.buff({
             id: "木のEX",
@@ -347,6 +385,7 @@ export class Combat {
           });
         }
         actor.onConsumeMarks?.(this, actor);
+        hit.onConsumeMarks?.(this, actor);
       }
     }
     if (hit.charge) this.gainCharge(actor, hit.charge);
@@ -373,10 +412,7 @@ export class Combat {
 
   fixedDamage(actor: Actor, multiplier: number): void {
     if (!this.entry) return;
-    const attack =
-      actor.baseAttack * (1 + (this.bonuses(actor).attackRate ?? 0)) +
-      (actor.flatAttack ?? 0);
-    this.entry.damage += attack * multiplier;
+    this.entry.damage += trueDamage(actor, this.bonuses(actor), multiplier);
   }
 
   private changeMarks(element: Element, amount: number): void {

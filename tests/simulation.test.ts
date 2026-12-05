@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { expectedDamage } from "../src/simulation/damage.ts";
+import { Combat, second } from "../src/simulation/combat.ts";
+import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
 import { preset } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
@@ -55,20 +56,16 @@ test("固定編成の行動を60秒間再現する", () => {
   const mainActions = timeline.filter(
     (entry) => entry.actor.name === "塗山小玉",
   );
-  const comboStart = mainActions.findIndex(
-    (entry) => entry.action === "強化チャージ攻撃 1段目",
-  );
-  assert.ok(comboStart > 0);
-  assert.deepEqual(
-    mainActions.slice(comboStart, comboStart + 5).map((entry) => entry.action),
-    [
-      "強化チャージ攻撃 1段目",
-      "強化チャージ攻撃 2段目",
-      "強化チャージ攻撃 3段目",
-      "強化チャージ攻撃 4段目",
-      "強化特殊チャージ攻撃",
-    ],
-  );
+  assert.ok(mainActions.some((entry) => entry.action === "強化チャージ攻撃"));
+  for (const [index, entry] of mainActions.entries()) {
+    if (entry.action === "強化特殊チャージ攻撃") {
+      assert.ok(
+        ["星響スキル", "星極スキル"].includes(
+          mainActions[index - 1]?.category ?? "",
+        ),
+      );
+    }
+  }
   assert.ok(
     mainActions.some(
       (entry) => entry.action === "仙風御さん" && entry.damage > 0,
@@ -81,12 +78,57 @@ test("固定編成の行動を60秒間再現する", () => {
   );
 });
 
+test("小玉の強化チャージは正式版の5つの判定時刻で加算する", () => {
+  const attack = simulate(preset).timeline.find(
+    (entry) => entry.action === "強化チャージ攻撃",
+  );
+  assert.ok(attack);
+  const damageAt = (frame: number) => {
+    const duration = attack.at + Math.round((frame * 1_000) / 60);
+    return simulate({ ...preset, duration }).timeline.find(
+      (entry) => entry.at === attack.at && entry.action === attack.action,
+    )?.damage;
+  };
+
+  let previousDamage = 0;
+  for (const frame of [20, 31, 36, 41, 46]) {
+    assert.equal(damageAt(frame - 1), previousDamage);
+    const damage = damageAt(frame);
+    assert.ok(damage !== undefined && damage > previousDamage);
+    previousDamage = damage;
+  }
+  assert.equal(previousDamage, attack.damage);
+});
+
 const actor: Actor = {
   id: "main",
   name: "主力",
   level: 100,
   baseAttack: 1_000,
 };
+
+test("メイプルの法陣は出場と同時に適用され、退場後10秒で切れる", () => {
+  const combat = new Combat(preset);
+  const [, metsa, maple] = preset.members;
+  const carry = maple.character.actor;
+  combat.switchTo(maple);
+  combat.gainCharge(carry, 100);
+  const [ultimate] = maple.character.rotation(combat, maple);
+  assert.equal(ultimate?.name, "肉球インパクト");
+  combat.perform(maple, carry, ultimate);
+
+  const switchedAt = combat.time;
+  combat.switchTo(metsa);
+  assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
+  assert.ok(combat.hasBuff(ultimate.name, carry.id));
+  combat.perform(metsa, metsa.character.actor, {
+    id: "hold-field",
+    name: "待機",
+    duration: (switchedAt + 10 * second - combat.time) / second,
+  });
+  assert.equal(combat.hasBuff(ultimate.name, carry.id), false);
+  assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
+});
 
 test("60秒をまたぐ技は終了時刻までの命中を加算する", () => {
   const lateAttack: Action = {
@@ -116,10 +158,17 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
   assert.equal(timeline.filter((entry) => entry.action === "攻撃").length, 1);
 });
 
-test("正式版の防御とEX強度を通常ダメージとEXの期待値に適用する", () => {
-  const bonuses = { exStrength: 100, criticalRate: 0.5, exCriticalRate: 0.25 };
+test("正式版の参照式で通常・EX・真ダメージの強度補正を計算する", () => {
+  const bonuses = {
+    exStrength: 100,
+    criticalRate: 0.5,
+    exCriticalRate: 0.25,
+    damageBonus: 0.25,
+    exDamageBonus: 0.25,
+  };
   const normal = expectedDamage(actor, preset.enemy, bonuses, "wind", 1);
   const ex = expectedDamage(actor, preset.enemy, bonuses, "wind", 0.4, true);
-  assert.equal(normal, 500 * 1.025 * 1.25);
-  assert.equal(ex, 200 * 1.025 * 2 * 1.25);
+  assert.equal(normal, 500 * 1.25 * 1.025 * 1.25);
+  assert.equal(ex, 200 * 1.5 * 2 * 1.25);
+  assert.equal(trueDamage(actor, { exStrength: 200 }, 1.8), 1890);
 });

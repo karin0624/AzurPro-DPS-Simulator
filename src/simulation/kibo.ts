@@ -9,8 +9,8 @@ const morphore: Actor = {
   id: "morphore",
   name: "モルフォーレ",
   level: 100,
-  baseAttack: 522.335 + 16,
-  flatAttack: 450,
+  baseAttack: 522.335,
+  flatAttack: 450 + 16,
   bonuses: {
     criticalRate: 0.1806,
     exStrength: 240.196 + 336,
@@ -51,7 +51,7 @@ export const morphoreKibo: Kibo = {
           },
         });
       }
-      for (const target of [actor.id, combat.active?.character.actor.id]) {
+      for (const target of [actor.id, partner?.actor.id]) {
         if (target) {
           combat.buff({
             id: "活性燐粉",
@@ -91,8 +91,8 @@ const froglemi: Actor = {
   id: "froglemi",
   name: "フログレーミ",
   level: 100,
-  baseAttack: 482.515 + 16,
-  flatAttack: 450,
+  baseAttack: 482.515,
+  flatAttack: 450 + 16,
   bonuses: { criticalRate: 0.1668 + 0.3375, exStrength: 215.2288 },
   onDamage: (combat) =>
     combat.buff({
@@ -113,21 +113,28 @@ export const froglemiKibo: Kibo = {
     duration: 0,
     cooldown: 24,
     onStart: (combat) => {
-      combat.gainMarks("wind", 1);
+      combat.schedule(14 / 60, () => combat.gainMarks("wind", 1));
       combat.buff({
         id: supportExpert,
         target: partyTarget,
         duration: 10,
         bonuses: { exStrengthRate: 0.05, exCriticalRate: 0.06 },
       });
-      combat.buff({
-        id: "演奏家",
-        target: partyTarget,
-        duration: 24,
-        maxStacks: 2,
-        bonuses: { attackRate: 0.02 },
-      });
-      combat.repeat(0.233, 5, 1, () => {
+      if (combat.active) {
+        for (const target of [
+          combat.active.character.actor.id,
+          combat.active.kibo.actor.id,
+        ]) {
+          combat.buff({
+            id: "演奏家",
+            target,
+            duration: 24,
+            maxStacks: 2,
+            bonuses: { attackRate: 0.02 },
+          });
+        }
+      }
+      combat.repeat(14 / 60, 5, 1, () => {
         for (const { character } of combat.members) {
           if (character.elements.includes("wind"))
             combat.gainCharge(character.actor, 1.6);
@@ -159,8 +166,8 @@ const mofline: Actor = {
   id: "mofline",
   name: "モフリーネ",
   level: 100,
-  baseAttack: 407.33 + 16,
-  flatAttack: 450,
+  baseAttack: 407.33,
+  flatAttack: 450 + 16,
   bonuses: {
     criticalRate: 0.2479,
     exStrength: 260.4664 + 336,
@@ -193,7 +200,8 @@ export const moflineKibo: Kibo = {
           bonuses: { attackRate: 0.008 },
         }),
     })),
-    onStart: (combat) => combat.gainMarks("light", 2),
+    onStart: (combat) =>
+      combat.schedule(21 / 60, () => combat.gainMarks("light", 2)),
   },
   skills: [
     {

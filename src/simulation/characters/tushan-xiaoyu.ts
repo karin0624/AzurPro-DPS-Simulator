@@ -5,6 +5,7 @@ import type { Action, Actor, Character, Hit } from "../types.ts";
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
+const chargeDuration = 1.5;
 
 function grantBond(combat: Combat, actor: Actor): void {
   combat.setResource(bondValue, 0);
@@ -35,27 +36,18 @@ const chargedAttack: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  duration: 1.5,
+  duration: chargeDuration,
   hits: chargeHits,
 };
 
-const enhancedChargedAttack: Action[] = [0.7, 0.5, 0.7, 1].map(
-  (duration, index) => ({
-    id: `enhanced-charged-${index + 1}`,
-    name: `強化チャージ攻撃 ${index + 1}段目`,
-    category: "チャージ攻撃",
-    duration,
-    hits: evenHits(
-      wind,
-      duration * 0.5,
-      duration,
-      index === 3 ? 2 : 1,
-      0.567,
-      0.43,
-    ),
-    onEnd: index === 3 ? (combat) => combat.gainMarks(wind, 2) : undefined,
-  }),
-);
+const enhancedChargedAttack: Action = {
+  id: "enhanced-charged",
+  name: "強化チャージ攻撃",
+  category: "チャージ攻撃",
+  duration: chargeDuration,
+  hits: frameHits(wind, [20, 31, 36, 41, 46], 0.567, 0.43),
+  onEnd: (combat) => combat.gainMarks(wind, 2),
+};
 
 const specialChargedAttack: Action = {
   id: "enhanced-special-charged",
@@ -131,12 +123,10 @@ const actor: Actor = {
     exCriticalRate: 0.19,
   },
   onCast: (combat, actor, action) => {
-    const increasesAttack =
+    const isChargedAttack =
       action === chargedAttack ||
-      action === enhancedChargedAttack[0] ||
-      action === specialChargedAttack ||
-      action === ultimate ||
-      action === entry;
+      action === enhancedChargedAttack ||
+      action === specialChargedAttack;
     if (action === resonance || action === ultimate) {
       for (let stack = 0; stack < 3; stack += 1) {
         combat.buff({
@@ -148,11 +138,7 @@ const actor: Actor = {
         });
       }
     }
-    if (
-      action === chargedAttack ||
-      action === enhancedChargedAttack[0] ||
-      action === specialChargedAttack
-    ) {
+    if (isChargedAttack) {
       const stacks = combat.buff({
         id: "超限·重锋",
         target: actor.id,
@@ -169,7 +155,7 @@ const actor: Actor = {
         });
       }
     }
-    if (increasesAttack) {
+    if (isChargedAttack || action === ultimate || action === entry) {
       combat.buff({
         id: "玉光尽きず",
         target: actor.id,
@@ -211,7 +197,7 @@ export const tushanXiaoyu: Character = {
     id: "normal",
     name: "通常攻撃",
     duration: 0.5,
-    hits: frameHits(wind, [20], 0.42, 0.67),
+    hits: frameHits(wind, [12], 0.42, 0.67),
   },
   onEntry: entry,
   rotation: (combat) => {
@@ -219,12 +205,12 @@ export const tushanXiaoyu: Character = {
     if (!combat.hasBuff(bond, actor.id)) return [chargedAttack];
     if (combat.ready(actor, resonance))
       return [resonance, specialChargedAttack];
-    return [...enhancedChargedAttack, specialChargedAttack];
+    return [enhancedChargedAttack];
   },
   wantedMarks: (combat) => {
     if (combat.ready(actor, ultimate)) return { wind: 3, light: 3 };
     if (!combat.hasBuff(bond, actor.id)) return {};
     if (combat.ready(actor, resonance)) return { light: 1 };
-    return { wind: 1 };
+    return {};
   },
 };

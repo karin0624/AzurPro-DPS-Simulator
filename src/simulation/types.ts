@@ -61,6 +61,7 @@ export type Hit = {
   multiplier: number;
   charge?: number;
   consumes?: Marks | ((combat: Combat) => Marks);
+  onConsumeMarks?: Effect;
   onHit?: Effect;
 };
 

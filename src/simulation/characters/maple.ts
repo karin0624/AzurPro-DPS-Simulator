@@ -28,7 +28,7 @@ const charge: Action = {
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   duration: 1.5,
-  hits: frameHits("light", [65, 70, 75, 80, 85], 0.126, 0.43),
+  hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43),
   onStart: grantRush,
 };
 
@@ -79,8 +79,7 @@ const ultimate: Action = {
     ...frameHits("light", [138], 2.1),
     ...evenHits("light", 3.3, 12.3, 10, 0.2),
   ],
-  onStart: (combat, actor) => {
-    grantRush(combat, actor);
+  onStart: (combat) => {
     combat.buff({
       id: "破陣の勇志",
       target: partyTarget,
@@ -88,15 +87,14 @@ const ultimate: Action = {
       bonuses: { exDamageBonus: 0.2 },
     });
   },
-  onEnd: (combat) => {
+  onEnd: (combat, actor) => {
+    grantRush(combat, actor);
     combat.gainMarks("light", 2);
     combat.gainMarks("wood", 1);
-    combat.buff({
-      id: "肉球インパクト",
-      target: partyTarget,
-      duration: 10,
-      bonuses: { exStrengthRate: 0.06 },
-    });
+    combat.buffOnField(
+      { id: "肉球インパクト", duration: 10, bonuses: { exStrengthRate: 0.06 } },
+      10,
+    );
   },
 };
 
@@ -129,7 +127,7 @@ const actor: Actor = {
   onCast: (combat, actor, action) => {
     if (
       ![resonance, secondResonance, ultimate].includes(action) ||
-      (!combat.hasBuff(rush, actor.id) && action !== ultimate)
+      !combat.hasBuff(rush, actor.id)
     )
       return;
     combat.buff({
@@ -162,7 +160,10 @@ export const maple: Character = {
     id: "normal",
     name: "通常攻撃",
     duration: 0.5,
-    hits: frameHits("light", [20], 0.42, 0.23),
+    hits: [
+      ...frameHits("light", [12, 16], 0.105, 0.23),
+      ...frameHits("light", [22, 28], 0.126, 0.23),
+    ],
   },
   onExit: exit,
   rotation: (combat) => {

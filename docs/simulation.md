@@ -2,7 +2,7 @@
 
 ## 戦闘条件
 
-固定編成はLv.100、無凸、スキルLv.12の塗山小玉・メイプル・メーツァで構成する。各キャラクターはLv.100の無凸モチーフアニマと、伝説品質・強化+15・重ね+6の推奨装備を使う。キボはLv.100、スキルLv.5で、表の因子を装備する。 [塗山小玉](https://promilia.wiki/hero/101010)・[メイプル](https://promilia.wiki/hero/199008)・[メーツァ](https://promilia.wiki/hero/107002)・[アニマ](https://azuprohub.com/zh-cn/lingzi/)・[キボ](https://github.com/karin0624/AzurPro-Kibodex)
+固定編成はLv.100、無凸、スキルLv.12の塗山小玉・メイプル・メーツァで構成する。各キャラクターはLv.100の無凸モチーフアニマと、伝説品質・強化+15・重ね+6の推奨装備を使う。キボはLv.100、スキルLv.5、絆Lv.10で、表の因子を装備する。 [アニマ](https://azuprohub.com/zh-cn/lingzi/)・[キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)
 
 | キャラクター | 行動方針 | アニマ／装備             | キボ         | 因子                     |
 | ------------ | -------- | ------------------------ | ------------ | ------------------------ |
@@ -18,11 +18,15 @@
 
 - メイプルは小玉の技に必要な光の刻印が不足すると、チャージ攻撃または星極から星響2段につなぎ、退場時に星閃を発動する。
 - メーツァは担当効果の更新時に、使用可能な星極、星響、チャージ攻撃の順に動く。
-- 小玉は登場時に星閃を発動し、縁結びまではチャージ攻撃を使う。強化チャージ4段、星響、星極の後には特殊チャージ攻撃へつなぐ。連携を終えるたびに使用可能な星極と縁結び中の星響を優先する。
+- 小玉は登場時に星閃を発動し、縁結びまではチャージ攻撃を使う。星響と星極の後は特殊チャージ攻撃へつなぐ。連携を終えるたびに使用可能な星極と縁結び中の星響を優先する。
 - 支援キボは担当効果の終了とクールタイムの回復が揃うと、効果を発動できる行動を要求する。頭脳明晰はフログレーミの攻撃が命中すると発動する。モフリーネ自身の効果はメイプルの出場中に更新する。モルフォーレは小玉の出場中に特殊スキルを使う。通常のキボスキルは出場キャラクターの攻撃から自動発動する。
 
 ## 集計と推定条件
 
-計算ボタンは、60秒までに命中した通常・EX・真ダメージを集計する。通常とEXの集計は会心率に基づく期待値を使う。タイムラインの時刻は行動の開始時点を示し、各行のダメージはその行動に由来する時間内の命中を合計する。 [中国正式版の戦闘式](https://yuanaruru.com/azur-promilia-wiki/systems/combat/)・[正式版の計算検証](https://vgtip.3loumao.org/article/lan-se-xing-yuan-lv-yao-shang.html)
+計算ボタンは、60秒までに命中した通常・EX・真ダメージを集計する。通常とEXの集計は会心率に基づく期待値を使う。タイムラインの時刻は行動の開始時点を示し、各行のダメージはその行動に由来する時間内の命中を合計する。 中国正式版の公開データに基づく星原档案室の参照式を使う。 [参照式](https://promilia.wiki/damage)
 
-公開データのフレームは60 fpsで換算する。入力間隔・一部の命中間隔・星極チャージの自然回復速度は推定値を使う。攻撃による星極チャージは命中したキャラクターに計上する。光刻印の追撃は5秒間隔で発動可能になる。もふもふ爆弾は単体に小爆弾4発が当たる条件で計算する。回復効果は固定編成全員に届く条件で扱う。 [塗山小玉の実戦記録](https://project-alelab.com/azur-promilia/characters/tushan-xiaoyu)・[星極チャージ](https://promilia.wiki/guide/104)・[モフリーネ](https://promilia.wiki/pet/500313)
+技能倍率と確認できる命中・刻印判定は中国正式版（PC 3217420）に基づく。判定フレームは60 fpsで換算する。小玉の強化チャージは1回5ヒットで、行動時間は共通のチャージ攻撃の推定値1.5秒を使う。 [小玉の判定データ](https://promilia.wiki/content/v2/details/hero/101010.json.gz)・[メイプルの判定データ](https://promilia.wiki/content/v2/details/hero/199008.json.gz)・[メーツァの判定データ](https://promilia.wiki/content/v2/details/hero/107002.json.gz)
+
+星極チャージの自然回復は、正式版の出場・控え別の基礎速度を毎秒集計する。攻撃の命中回復は命中したキャラクターに計上する。風・木の消費時の追加効果はCBT3の検証値を使う。光刻印の追撃は5秒間隔で発動可能になる。 [自然回復の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/template_value.json)・[刻印の検証](https://ap-cbt3.csxylic.com/strategy/damage-formula/)
+
+一部の操作間隔・命中間隔と焦燥のCT換算は推定値を使う。もふもふ爆弾は単体に小爆弾4発が当たる条件で計算する。出場者はメイプルの法陣内に留まり、メーツァの回復はチーム全員に届く。蝶生の種による継続回復の判定間隔は1秒とする。 [モフリーネ](https://promilia.wiki/pet/500313)・[メイプル](https://promilia.wiki/hero/199008)・[メーツァ](https://promilia.wiki/hero/107002)
