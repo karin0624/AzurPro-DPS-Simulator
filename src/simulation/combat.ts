@@ -1,0 +1,434 @@
+import { expectedDamage } from "./damage.ts";
+import {
+  type Action,
+  type Actor,
+  type Bonuses,
+  type Buff,
+  type Element,
+  elements,
+  type Hit,
+  type Member,
+  partyTarget,
+  type Result,
+  type Scenario,
+  type TimelineEntry,
+} from "./types.ts";
+
+type ScheduledEvent = { at: number; run: () => void };
+type ActiveBuff = Buff & { expiresAt: number; stacks: number };
+
+export const second = 1_000;
+export const markLimit = 5;
+const fullCharge = 100;
+
+export class Combat {
+  readonly timeline: TimelineEntry[] = [];
+  readonly members: readonly Member[];
+  readonly main: Member;
+  readonly duration: number;
+
+  active?: Member;
+  time = 0;
+
+  private readonly scenario: Scenario;
+  private readonly events: ScheduledEvent[] = [];
+  private readonly buffs = new Map<string, ActiveBuff>();
+  private readonly cooldowns = new Map<string, number>();
+  private readonly marks: Record<Element, number> = {
+    fire: 0,
+    wind: 0,
+    earth: 0,
+    wood: 0,
+    ice: 0,
+    water: 0,
+    lightning: 0,
+    light: 0,
+    dark: 0,
+  };
+  private readonly charges = new Map<string, number>();
+  private readonly resources = new Map<string, number>();
+  private entry?: TimelineEntry;
+  private lightOverlimitAt = Infinity;
+
+  constructor(scenario: Scenario) {
+    this.scenario = scenario;
+    this.members = scenario.members;
+    this.duration = scenario.duration;
+    const main = this.members.find((member) => member.policy.kind === "main");
+    if (!main) throw new Error("主力キャラクターを設定してください。");
+    this.main = main;
+    if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
+      this.repeat(1, Math.floor(this.duration / second), 1, () => {
+        for (const member of this.members) {
+          const { actor } = member.character;
+          const recovery =
+            this.active === member
+              ? actor.chargePerSecond?.active
+              : actor.chargePerSecond?.reserve;
+          if (recovery) this.gainCharge(actor, recovery);
+        }
+      });
+    }
+  }
+
+  buff(effect: Buff): number {
+    const key = `${effect.target}:${effect.id}`;
+    const stacks =
+      (this.buffs.get(key)?.expiresAt ?? 0) > this.time
+        ? (this.buffs.get(key)?.stacks ?? 0)
+        : 0;
+    const activeStacks = Math.min(stacks + 1, effect.maxStacks ?? 1);
+    this.buffs.set(key, {
+      ...effect,
+      stacks: activeStacks,
+      expiresAt: this.time + effect.duration * second,
+    });
+    return activeStacks;
+  }
+
+  hasBuff(id: string, target = partyTarget): boolean {
+    return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > this.time;
+  }
+
+  countMarks(element: Element): number {
+    return this.marks[element];
+  }
+
+  gainMarks(element: Element, amount: number): void {
+    this.changeMarks(
+      element,
+      Math.min(amount, markLimit - this.marks[element]),
+    );
+  }
+
+  resource(id: string): number {
+    return this.resources.get(id) ?? 0;
+  }
+
+  setResource(id: string, amount: number): void {
+    this.resources.set(id, amount);
+  }
+
+  gainCharge(actor: Actor, amount: number): void {
+    const recovery =
+      1 +
+      (this.bonuses(actor).chargeRecovery ?? 0) +
+      this.marks.wind * this.scenario.windCharge.held;
+    const charge = this.charges.get(actor.id) ?? 0;
+    this.charges.set(
+      actor.id,
+      Math.min(fullCharge, charge + amount * recovery),
+    );
+  }
+
+  ready(actor: Actor, action: Action): boolean {
+    return (
+      (this.cooldowns.get(this.cooldownKey(actor, action)) ?? 0) <= this.time &&
+      (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
+    );
+  }
+
+  canTriggerKiboSkill(member: Member): boolean {
+    return (
+      this.kiboSkillReady(member) &&
+      member.kibo.skills.some((skill) => this.ready(member.kibo.actor, skill))
+    );
+  }
+
+  repeat(
+    first: number,
+    count: number,
+    interval: number,
+    run: () => void,
+  ): void {
+    for (let index = 0; index < count; index += 1) {
+      this.schedule(first + index * interval, run);
+    }
+  }
+
+  switchTo(member: Member): void {
+    const previous = this.active;
+    if (previous === member) return;
+
+    this.active = member;
+    this.log(member.character.actor, member, previous ? "交代" : "出場");
+    member.kibo.onEntry?.(this, member.kibo.actor);
+
+    const exit = previous?.character.onExit;
+    const entry = member.character.onEntry;
+    const exitDuration =
+      previous && exit && this.ready(previous.character.actor, exit)
+        ? this.cast(previous, previous.character.actor, exit)
+        : 0;
+    const entryDuration =
+      entry && this.ready(member.character.actor, entry)
+        ? this.cast(member, member.character.actor, entry, true)
+        : 0;
+    this.advanceTo(this.time + Math.max(exitDuration, entryDuration) * second);
+  }
+
+  perform(member: Member, actor: Actor, action: Action): void {
+    if (this.time >= this.duration || !this.ready(actor, action)) return;
+    const duration = this.cast(
+      member,
+      actor,
+      action,
+      actor === member.character.actor,
+    );
+    this.advanceTo(this.time + duration * second);
+  }
+
+  wait(): void {
+    const nextCooldown = Math.min(
+      ...[...this.cooldowns.values()].filter((time) => time > this.time),
+    );
+    const nextBuffExpiry = Math.min(
+      ...[...this.buffs.values()]
+        .map((buff) => buff.expiresAt)
+        .filter((time) => time > this.time),
+    );
+    this.advanceTo(
+      Math.min(
+        this.events[0]?.at ?? Infinity,
+        nextCooldown,
+        nextBuffExpiry,
+        this.duration,
+      ),
+    );
+  }
+
+  result(): Result {
+    const totalDamage = this.timeline.reduce(
+      (total, entry) => total + entry.damage,
+      0,
+    );
+    return {
+      totalDamage,
+      damagePerSecond: (second * totalDamage) / this.duration,
+      timeline: this.timeline,
+    };
+  }
+
+  private cooldownKey(actor: Actor, action: Action): string {
+    return `${actor.id}:${action.id}`;
+  }
+
+  private schedule(offset: number, run: () => void): void {
+    const at = this.time + Math.round(offset * second);
+    if (at > this.duration) return;
+    const next = this.events.findIndex((event) => event.at > at);
+    this.events.splice(next === -1 ? this.events.length : next, 0, { at, run });
+  }
+
+  private advanceTo(time: number): void {
+    const end = Math.min(Math.round(time), this.duration);
+    while (this.events[0] && this.events[0].at <= end) {
+      const event = this.events.shift();
+      if (!event) break;
+      this.time = event.at;
+      event.run();
+    }
+    this.time = end;
+  }
+
+  private cast(
+    member: Member,
+    actor: Actor,
+    action: Action,
+    triggerKibo = false,
+  ): number {
+    const entry = this.log(actor, member, action.name, action.category);
+    if (action.cooldown) {
+      this.cooldowns.set(
+        this.cooldownKey(actor, action),
+        this.time + Math.round(action.cooldown * second),
+      );
+    }
+    if (action.chargeCost) {
+      this.charges.set(
+        actor.id,
+        (this.charges.get(actor.id) ?? 0) - action.chargeCost,
+      );
+    }
+    const hits =
+      typeof action.hits === "function" ? action.hits(this) : action.hits;
+    this.attribute(entry, () => {
+      actor.onCast?.(this, actor, action);
+      action.onStart?.(this, actor);
+    });
+
+    let firstHit = true;
+    for (const hit of hits ?? []) {
+      this.schedule(hit.at, () => {
+        this.attribute(entry, () => this.hit(entry, hit));
+        if (firstHit && triggerKibo && this.active === member)
+          this.triggerKiboSkills(member);
+        firstHit = false;
+      });
+    }
+    const onEnd = action.onEnd;
+    if (onEnd)
+      this.schedule(action.duration, () =>
+        this.attribute(entry, () => onEnd(this, actor)),
+      );
+    return action.duration;
+  }
+
+  private log(
+    actor: Actor,
+    member: Member,
+    action: string,
+    category?: Action["category"],
+  ): TimelineEntry {
+    const entry = {
+      at: this.time,
+      actor,
+      memberId: member.character.actor.id,
+      action,
+      category,
+      damage: 0,
+      marks: {},
+    };
+    this.timeline.push(entry);
+    return entry;
+  }
+
+  private attribute(entry: TimelineEntry, run: () => void): void {
+    const previous = this.entry;
+    this.entry = entry;
+    run();
+    this.entry = previous;
+  }
+
+  private hit(entry: TimelineEntry, hit: Hit): void {
+    const { actor } = entry;
+    const enemy = this.scenario.enemy;
+    const bonuses = this.bonuses(actor, hit.element);
+    const actionBonus =
+      actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
+    bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
+    entry.damage += expectedDamage(
+      actor,
+      enemy,
+      bonuses,
+      hit.element,
+      hit.multiplier,
+    );
+
+    if (
+      this.active?.character.actor === actor &&
+      this.time >= this.lightOverlimitAt
+    ) {
+      this.dealOverlimit(entry, "light", 0.01 * this.marks.light);
+      this.lightOverlimitAt = this.time + 5 * second;
+    }
+
+    const consumes =
+      typeof hit.consumes === "function" ? hit.consumes(this) : hit.consumes;
+    if (consumes) {
+      for (const element of elements) {
+        const count = Math.min(consumes[element] ?? 0, this.marks[element]);
+        if (count === 0) continue;
+        this.changeMarks(element, -count);
+        this.dealOverlimit(entry, element, 0.4 * count);
+        if (element === "wind" && this.active) {
+          this.gainCharge(
+            this.active.character.actor,
+            count * this.scenario.windCharge.consumed,
+          );
+        }
+        if (element === "light") this.fixedDamage(actor, 0.3 * count);
+        if (element === "wood") {
+          this.buff({
+            id: "木のEX",
+            target: partyTarget,
+            duration: 15,
+            bonuses: { exStrengthRate: 0.03 * count },
+          });
+        }
+        actor.onConsumeMarks?.(this, actor);
+      }
+    }
+    if (hit.charge) this.gainCharge(actor, hit.charge);
+    hit.onHit?.(this, actor);
+    actor.onDamage?.(this, actor);
+  }
+
+  private dealOverlimit(
+    entry: TimelineEntry,
+    element: Element,
+    multiplier: number,
+  ): void {
+    const { actor } = entry;
+    entry.damage += expectedDamage(
+      actor,
+      this.scenario.enemy,
+      this.bonuses(actor, element),
+      element,
+      multiplier,
+      true,
+    );
+    actor.onOverlimit?.(this, actor);
+  }
+
+  fixedDamage(actor: Actor, multiplier: number): void {
+    if (!this.entry) return;
+    const attack =
+      actor.baseAttack * (1 + (this.bonuses(actor).attackRate ?? 0)) +
+      (actor.flatAttack ?? 0);
+    this.entry.damage += attack * multiplier;
+  }
+
+  private changeMarks(element: Element, amount: number): void {
+    const previous = this.marks[element];
+    this.marks[element] += amount;
+    if (element === "light") {
+      if (this.marks.light === 0) this.lightOverlimitAt = Infinity;
+      else if (previous === 0) this.lightOverlimitAt = this.time + 5 * second;
+    }
+    if (this.entry && amount !== 0) {
+      this.entry.marks[element] = (this.entry.marks[element] ?? 0) + amount;
+    }
+  }
+
+  private kiboSkillReady(member: Member): boolean {
+    return (this.cooldowns.get(member.kibo.actor.id) ?? 0) <= this.time;
+  }
+
+  private triggerKiboSkills(member: Member): void {
+    const { kibo } = member;
+    for (const skill of kibo.skills) {
+      if (!this.kiboSkillReady(member) || !this.ready(kibo.actor, skill))
+        continue;
+      this.cast(member, kibo.actor, skill);
+      if (kibo.skillCooldown) {
+        this.cooldowns.set(
+          kibo.actor.id,
+          this.time + kibo.skillCooldown * second,
+        );
+      }
+    }
+  }
+
+  private bonuses(actor: Actor, element?: Element): Bonuses {
+    const bonuses = { ...actor.bonuses };
+    bonuses.exCriticalRate =
+      (bonuses.exCriticalRate ?? 0) + 0.002 * this.marks.wood;
+    if (element) {
+      bonuses.elementDamageBonus =
+        (bonuses.elementDamageBonus ?? 0) +
+        (actor.elementBonuses?.[element] ?? 0);
+    }
+    for (const buff of this.buffs.values()) {
+      const forActor = buff.target === partyTarget || buff.target === actor.id;
+      if (!forActor || buff.expiresAt <= this.time) continue;
+      if (buff.elements && (!element || !buff.elements.includes(element)))
+        continue;
+      for (const key of Object.keys(buff.bonuses ?? {}) as (keyof Bonuses)[]) {
+        bonuses[key] =
+          (bonuses[key] ?? 0) + (buff.bonuses?.[key] ?? 0) * buff.stacks;
+      }
+    }
+    return bonuses;
+  }
+}

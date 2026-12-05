@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/.astro",
+      "!**/dist",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!**/package-lock.json"
+    ]
+  },
+  "formatter": { "indentStyle": "space" },
+  "html": { "experimentalFullSupportEnabled": true }
+}

@@ -1,0 +1,160 @@
+import type { Combat } from "./combat.ts";
+
+export const elements = [
+  "fire",
+  "wind",
+  "earth",
+  "wood",
+  "ice",
+  "water",
+  "lightning",
+  "light",
+  "dark",
+] as const;
+export type Element = (typeof elements)[number];
+export type Marks = Partial<Record<Element, number>>;
+
+export type Bonuses = {
+  attackRate?: number;
+  criticalRate?: number;
+  criticalDamage?: number;
+  exStrength?: number;
+  exStrengthRate?: number;
+  exCriticalRate?: number;
+  damageBonus?: number;
+  elementDamageBonus?: number;
+  exDamageBonus?: number;
+  defensePenetration?: number;
+  defenseReduction?: number;
+  damageTaken?: number;
+  chargeRecovery?: number;
+};
+
+export type Actor = {
+  id: string;
+  name: string;
+  level: number;
+  baseAttack: number;
+  flatAttack?: number;
+  chargePerSecond?: { active: number; reserve: number };
+  elementBonuses?: Partial<Record<Element, number>>;
+  actionBonuses?: Partial<
+    Record<NonNullable<Action["category"]> | "通常攻撃", number>
+  >;
+  bonuses?: Bonuses;
+  onCast?: (combat: Combat, actor: Actor, action: Action) => void;
+  onDamage?: Effect;
+  onConsumeMarks?: Effect;
+  onOverlimit?: Effect;
+};
+
+export type Enemy = {
+  level: number;
+  defense: number;
+  affinity?: Partial<Record<Element, number>>;
+};
+
+export type Effect = (combat: Combat, actor: Actor) => void;
+export type Hit = {
+  at: number;
+  element: Element;
+  multiplier: number;
+  charge?: number;
+  consumes?: Marks | ((combat: Combat) => Marks);
+  onHit?: Effect;
+};
+
+export type Action = {
+  id: string;
+  name: string;
+  category?:
+    | "チャージ攻撃"
+    | "星響スキル"
+    | "星極スキル"
+    | "星閃スキル"
+    | "スキル"
+    | "特殊スキル";
+  duration: number;
+  cooldown?: number;
+  chargeCost?: number;
+  hits?: readonly Hit[] | ((combat: Combat) => readonly Hit[]);
+  onStart?: Effect;
+  onEnd?: Effect;
+};
+
+export const partyTarget = "party";
+
+export type Buff = {
+  id: string;
+  target: string;
+  duration: number;
+  bonuses?: Bonuses;
+  elements?: readonly Element[];
+  maxStacks?: number;
+};
+
+export type Rotation = (combat: Combat, member: Member) => readonly Action[];
+export type Character = {
+  actor: Actor;
+  elements: readonly Element[];
+  normalAttack: Action;
+  onEntry?: Action;
+  onExit?: Action;
+  rotation: Rotation;
+  wantedMarks?: (combat: Combat) => Marks;
+};
+
+export type CharacterPolicy =
+  | { kind: "main" }
+  | { kind: "supplyMarks"; supplies: readonly Element[] }
+  | { kind: "maintainBuff"; effects: readonly string[] };
+
+export type Kibo = {
+  actor: Actor;
+  special: Action;
+  skills: readonly Action[];
+  skillCooldown?: number;
+  onEntry?: Effect;
+};
+
+export type KiboPolicy =
+  | { kind: "main" }
+  | {
+      kind: "maintainBuff";
+      specialEffects?: readonly string[];
+      specialWhileActive?: boolean;
+      skillEffects?: readonly string[];
+    };
+
+export type Member = {
+  character: Character;
+  policy: CharacterPolicy;
+  kibo: Kibo;
+  kiboPolicy: KiboPolicy;
+  factors: readonly string[];
+  anima: string;
+  equipment: string;
+};
+
+export type Scenario = {
+  members: readonly Member[];
+  enemy: Enemy;
+  duration: number;
+  windCharge: { held: number; consumed: number };
+};
+
+export type TimelineEntry = {
+  at: number;
+  actor: Actor;
+  memberId: string;
+  action: string;
+  category?: Action["category"];
+  damage: number;
+  marks: Marks;
+};
+
+export type Result = {
+  totalDamage: number;
+  damagePerSecond: number;
+  timeline: readonly TimelineEntry[];
+};
