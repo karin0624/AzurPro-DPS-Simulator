@@ -1,5 +1,6 @@
 import { type Combat, second } from "../combat.ts";
 import { evenHits, frameHits } from "../hits.ts";
+import { framesPerSecond, intervalTimes } from "../timing.ts";
 import type { Action, Actor, Character, Effect, Hit } from "../types.ts";
 
 const bond = "縁結び";
@@ -23,7 +24,7 @@ function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
 
 function flowerDanceFromNormalAttacks(stages: number): Effect {
   return (combat, actor) =>
-    combat.repeat(0, stages, normalStageMotionDuration, () =>
+    combat.schedule(intervalTimes(0, normalStageMotionDuration, stages), () =>
       gainFlowerDance(combat, actor),
     );
 }
@@ -54,7 +55,7 @@ function normalStageHits(
   multiplier: number,
   charge = 0,
 ): Hit[] {
-  const startFrame = (stage - 1) * normalStageMotionDuration * 60;
+  const startFrame = (stage - 1) * normalStageMotionDuration * framesPerSecond;
   return frameHits(
     wind,
     frames.map((frame) => startFrame + frame),

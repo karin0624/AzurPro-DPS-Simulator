@@ -1,9 +1,11 @@
-import { evenHits } from "./hits.ts";
+import { evenHits, intervalHits } from "./hits.ts";
+import { framesPerSecond, intervalTimes } from "./timing.ts";
 import { type Actor, type Kibo, partyTarget } from "./types.ts";
 
 export const supportExpert = "応援上手・卓越";
 export const clearMind = "頭脳明晰";
 export const burstingSweetness = "弾ける甘さ";
+const kiboSkillCooldown = { id: "kibo-skill", duration: 2 };
 
 const morphore: Actor = {
   id: "morphore",
@@ -21,7 +23,6 @@ const morphore: Actor = {
 
 export const morphoreKibo: Kibo = {
   actor: morphore,
-  skillCooldown: 2,
   onEntry: (combat, actor) =>
     combat.buff({
       id: "利発でかわいい",
@@ -71,6 +72,7 @@ export const morphoreKibo: Kibo = {
       category: "スキル",
       motionDuration: 0,
       cooldown: 26,
+      sharedCooldown: kiboSkillCooldown,
       hits: [
         ...evenHits("wind", 0.25, 1, 4, 0.245),
         ...evenHits("wind", 1.4, 4.2, 8, 0.184),
@@ -82,6 +84,7 @@ export const morphoreKibo: Kibo = {
       category: "スキル",
       motionDuration: 0,
       cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
       hits: evenHits("light", 0.1, 0.6, 3, 0.35),
     },
   ],
@@ -105,7 +108,6 @@ const froglemi: Actor = {
 
 export const froglemiKibo: Kibo = {
   actor: froglemi,
-  skillCooldown: 2,
   special: {
     id: "special",
     name: "暴風の音域",
@@ -113,7 +115,7 @@ export const froglemiKibo: Kibo = {
     motionDuration: 0,
     cooldown: 24,
     onStart: (combat) => {
-      combat.schedule(14 / 60, () => combat.gainMarks("wind", 1));
+      combat.gainMarks("wind", 1);
       combat.buff({
         id: supportExpert,
         target: partyTarget,
@@ -134,7 +136,7 @@ export const froglemiKibo: Kibo = {
           });
         }
       }
-      combat.repeat(14 / 60, 5, 1, () => {
+      combat.schedule(intervalTimes(14 / framesPerSecond, 1, 5), () => {
         for (const { character } of combat.members) {
           if (character.elements.includes("wind"))
             combat.gainCharge(character.actor, 1.6);
@@ -149,6 +151,7 @@ export const froglemiKibo: Kibo = {
       category: "スキル",
       motionDuration: 0,
       cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
       hits: evenHits("wind", 0.3, 4.8, 16, 0.107),
     },
     {
@@ -157,6 +160,7 @@ export const froglemiKibo: Kibo = {
       category: "スキル",
       motionDuration: 0,
       cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
       hits: evenHits("lightning", 0.15, 0.4, 2, 0.219),
     },
   ],
@@ -200,8 +204,7 @@ export const moflineKibo: Kibo = {
           bonuses: { attackRate: 0.008 },
         }),
     })),
-    onStart: (combat) =>
-      combat.schedule(21 / 60, () => combat.gainMarks("light", 2)),
+    onStart: (combat) => combat.gainMarks("light", 2),
   },
   skills: [
     {
@@ -234,7 +237,7 @@ export const moflineKibo: Kibo = {
       cooldown: 5 / impatience,
       hits: [
         ...evenHits("light", 0.1, 0.4, 4, 0.128),
-        ...evenHits("light", 0.5, 3, 6, 0.119),
+        ...intervalHits("light", 0.5, 0.5, 6, 0.119),
       ],
     },
   ],

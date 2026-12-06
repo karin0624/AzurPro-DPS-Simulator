@@ -1,4 +1,14 @@
+import { frameTimes, intervalTimes } from "./timing.ts";
 import type { Element, Hit } from "./types.ts";
+
+function hitsAt(
+  element: Element,
+  times: readonly number[],
+  multiplier: number,
+  charge = 0,
+): Hit[] {
+  return times.map((at) => ({ at, element, multiplier, charge }));
+}
 
 export function frameHits(
   element: Element,
@@ -6,12 +16,23 @@ export function frameHits(
   multiplier: number,
   charge = 0,
 ): Hit[] {
-  return frames.map((frame) => ({
-    at: frame / 60,
+  return hitsAt(element, frameTimes(frames), multiplier, charge);
+}
+
+export function intervalHits(
+  element: Element,
+  first: number,
+  interval: number,
+  count: number,
+  multiplier: number,
+  charge = 0,
+): Hit[] {
+  return hitsAt(
     element,
+    intervalTimes(first, interval, count),
     multiplier,
     charge,
-  }));
+  );
 }
 
 export function evenHits(
@@ -23,10 +44,5 @@ export function evenHits(
   charge = 0,
 ): Hit[] {
   const interval = count > 1 ? (last - first) / (count - 1) : 0;
-  return Array.from({ length: count }, (_, index) => ({
-    at: first + interval * index,
-    element,
-    multiplier,
-    charge,
-  }));
+  return intervalHits(element, first, interval, count, multiplier, charge);
 }

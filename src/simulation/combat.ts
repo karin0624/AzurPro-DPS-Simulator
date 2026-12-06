@@ -1,9 +1,11 @@
 import { expectedDamage, trueDamage } from "./damage.ts";
+import { intervalTimes } from "./timing.ts";
 import {
   type Action,
   type Actor,
   type Bonuses,
   type Buff,
+  type Cooldown,
   type Element,
   elements,
   type Hit,
@@ -16,6 +18,7 @@ import {
 } from "./types.ts";
 
 type ScheduledEvent = { at: number; run: () => void };
+type CooldownScope = "action" | "effect";
 type ActiveBuff = Buff & { expiresAt: number; stacks: number };
 type FieldBuff = {
   effect: Omit<Buff, "target">;
@@ -26,6 +29,27 @@ type FieldBuff = {
 export const second = 1_000;
 export const markLimit = 5;
 const fullCharge = 100;
+const lightOverlimitCooldown: Cooldown = {
+  id: "light-overlimit",
+  duration: 5,
+};
+
+function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
+  const cooldowns: Cooldown[] = [];
+  if (action.cooldown) {
+    cooldowns.push({
+      id: JSON.stringify(["action", actor.id, action.id]),
+      duration: action.cooldown,
+    });
+  }
+  if (action.sharedCooldown) {
+    cooldowns.push({
+      id: JSON.stringify(["group", actor.id, action.sharedCooldown.id]),
+      duration: action.sharedCooldown.duration,
+    });
+  }
+  return cooldowns;
+}
 
 export class Combat {
   readonly timeline: TimelineEntry[] = [];
@@ -40,7 +64,10 @@ export class Combat {
   private readonly events: ScheduledEvent[] = [];
   private readonly buffs = new Map<string, ActiveBuff>();
   private readonly fieldBuffs = new Map<string, FieldBuff>();
-  private readonly cooldowns = new Map<string, number>();
+  private readonly cooldowns = {
+    action: new Map<string, number>(),
+    effect: new Map<string, number>(),
+  };
   private readonly marks: Record<Element, number> = {
     fire: 0,
     wind: 0,
@@ -55,7 +82,6 @@ export class Combat {
   private readonly charges = new Map<string, number>();
   private readonly resources = new Map<string, number>();
   private entry?: TimelineEntry;
-  private lightOverlimitAt = Infinity;
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
@@ -65,16 +91,19 @@ export class Combat {
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
-      this.repeat(1, Math.floor(this.duration / second), 1, () => {
-        for (const member of this.members) {
-          const { actor } = member.character;
-          const recovery =
-            this.active === member
-              ? actor.chargePerSecond?.active
-              : actor.chargePerSecond?.reserve;
-          if (recovery) this.gainCharge(actor, recovery);
-        }
-      });
+      this.schedule(
+        intervalTimes(1, 1, Math.floor(this.duration / second)),
+        () => {
+          for (const member of this.members) {
+            const { actor } = member.character;
+            const recovery =
+              this.active === member
+                ? actor.chargePerSecond?.active
+                : actor.chargePerSecond?.reserve;
+            if (recovery) this.gainCharge(actor, recovery);
+          }
+        },
+      );
     }
   }
 
@@ -142,27 +171,21 @@ export class Combat {
 
   ready(actor: Actor, action: Action): boolean {
     return (
-      (this.cooldowns.get(this.cooldownKey(actor, action)) ?? 0) <= this.time &&
-      (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
+      actionCooldowns(actor, action).every((cooldown) =>
+        this.cooldownReady("action", cooldown),
+      ) && (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
     );
+  }
+
+  tryEffectCooldown(cooldown: Cooldown): boolean {
+    if (!this.cooldownReady("effect", cooldown)) return false;
+    this.startCooldown("effect", cooldown);
+    return true;
   }
 
   canTriggerKiboSkill(member: Member): boolean {
-    return (
-      this.kiboSkillReady(member) &&
-      member.kibo.skills.some((skill) => this.ready(member.kibo.actor, skill))
-    );
-  }
-
-  repeat(
-    first: number,
-    count: number,
-    interval: number,
-    run: () => void,
-  ): void {
-    for (let index = 0; index < count; index += 1) {
-      this.schedule(first + index * interval, run);
-    }
+    const { actor, skills } = member.kibo;
+    return skills.some((skill) => this.ready(actor, skill));
   }
 
   switchTo(member: Member): void {
@@ -218,7 +241,7 @@ export class Combat {
 
   wait(): void {
     const nextCooldown = Math.min(
-      ...[...this.cooldowns.values()].filter((time) => time > this.time),
+      ...[...this.cooldowns.action.values()].filter((time) => time > this.time),
     );
     const nextBuffExpiry = Math.min(
       ...[...this.buffs.values()]
@@ -247,19 +270,33 @@ export class Combat {
     };
   }
 
-  private cooldownKey(actor: Actor, action: Action): string {
-    return `${actor.id}:${action.id}`;
+  private cooldownReady(scope: CooldownScope, cooldown: Cooldown): boolean {
+    return (this.cooldowns[scope].get(cooldown.id) ?? 0) <= this.time;
   }
 
-  schedule(offset: number, run: () => void): void {
-    const at = this.time + Math.round(offset * second);
-    if (at > this.duration) return;
-    const next = this.events.findIndex((event) => event.at > at);
+  private startCooldown(scope: CooldownScope, cooldown: Cooldown): void {
+    this.cooldowns[scope].set(
+      cooldown.id,
+      this.time + Math.round(cooldown.duration * second),
+    );
+  }
+
+  schedule(
+    times: number | readonly number[],
+    effect: (combat: Combat) => void,
+  ): void {
     const entry = this.entry;
-    this.events.splice(next === -1 ? this.events.length : next, 0, {
-      at,
-      run: entry ? () => this.attribute(entry, run) : run,
-    });
+    const run = () => effect(this);
+    const runEvent = entry ? () => this.attribute(entry, run) : run;
+    for (const offset of typeof times === "number" ? [times] : times) {
+      const at = this.time + Math.round(offset * second);
+      if (at > this.duration) continue;
+      const next = this.events.findIndex((event) => event.at > at);
+      this.events.splice(next === -1 ? this.events.length : next, 0, {
+        at,
+        run: runEvent,
+      });
+    }
   }
 
   private advanceTo(time: number): void {
@@ -280,12 +317,8 @@ export class Combat {
     triggerKibo = false,
   ): number {
     const entry = this.log(actor, member, action.name, action.category);
-    if (action.cooldown) {
-      this.cooldowns.set(
-        this.cooldownKey(actor, action),
-        this.time + Math.round(action.cooldown * second),
-      );
-    }
+    for (const cooldown of actionCooldowns(actor, action))
+      this.startCooldown("action", cooldown);
     if (action.chargeCost) {
       this.charges.set(
         actor.id,
@@ -359,10 +392,10 @@ export class Combat {
 
     if (
       this.active?.character.actor === actor &&
-      this.time >= this.lightOverlimitAt
+      this.marks.light > 0 &&
+      this.tryEffectCooldown(lightOverlimitCooldown)
     ) {
       this.dealOverlimit(entry, "light", 0.01 * this.marks.light);
-      this.lightOverlimitAt = this.time + 5 * second;
     }
 
     const consumes =
@@ -425,31 +458,17 @@ export class Combat {
   private changeMarks(element: Element, amount: number): void {
     const previous = this.marks[element];
     this.marks[element] += amount;
-    if (element === "light") {
-      if (this.marks.light === 0) this.lightOverlimitAt = Infinity;
-      else if (previous === 0) this.lightOverlimitAt = this.time + 5 * second;
-    }
+    if (element === "light" && previous === 0 && amount > 0)
+      this.startCooldown("effect", lightOverlimitCooldown);
     if (this.entry && amount !== 0) {
       this.entry.marks[element] = (this.entry.marks[element] ?? 0) + amount;
     }
   }
 
-  private kiboSkillReady(member: Member): boolean {
-    return (this.cooldowns.get(member.kibo.actor.id) ?? 0) <= this.time;
-  }
-
   private triggerKiboSkills(member: Member): void {
-    const { kibo } = member;
-    for (const skill of kibo.skills) {
-      if (!this.kiboSkillReady(member) || !this.ready(kibo.actor, skill))
-        continue;
-      this.cast(member, kibo.actor, skill);
-      if (kibo.skillCooldown) {
-        this.cooldowns.set(
-          kibo.actor.id,
-          this.time + kibo.skillCooldown * second,
-        );
-      }
+    const { actor, skills } = member.kibo;
+    for (const skill of skills) {
+      if (this.ready(actor, skill)) this.cast(member, actor, skill);
     }
   }
 

@@ -1,5 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { evenHits, frameHits } from "../hits.ts";
+import { frameTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
@@ -13,7 +14,6 @@ const seed = "霊木の種";
 const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
 const activationOfAnima = "風または木の刻印獲得";
-const windMarkAt = 74 / 60;
 const baseHp = 6675 + 3708;
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
@@ -121,8 +121,7 @@ const resonance: Action = {
     },
     ...resonanceHits,
   ],
-  onStart: (combat, actor) =>
-    combat.schedule(windMarkAt, () => gainMarkForAnima(combat, actor, "wind")),
+  onStart: (combat, actor) => gainMarkForAnima(combat, actor, "wind"),
 };
 
 const ultimate: Action = {
@@ -154,11 +153,9 @@ const ultimate: Action = {
       : hit,
   ),
   onStart: (combat, actor) => {
-    for (const frame of ultimateFrames) {
-      combat.schedule(frame / 60, () => applyLightOfMercy(combat));
-    }
-    combat.schedule(123 / 60, () => gainMarkForAnima(combat, actor, "wood"));
-    combat.schedule(128 / 60, () => gainMarkForAnima(combat, actor, "wind"));
+    gainMarkForAnima(combat, actor, "wood");
+    gainMarkForAnima(combat, actor, "wind");
+    combat.schedule(frameTimes(ultimateFrames), applyLightOfMercy);
   },
   onMotionEnd: (combat) => {
     combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
@@ -197,11 +194,8 @@ export const metsa: Character = {
     category: "星閃スキル",
     motionDuration: 1,
     cooldown: 24 * 0.9,
-    onStart: (combat) => {
-      for (const frame of [46, 61, 79, 98]) {
-        combat.schedule(frame / 60, () => applyLightOfMercy(combat));
-      }
-    },
+    onStart: (combat) =>
+      combat.schedule(frameTimes([46, 61, 79, 98]), applyLightOfMercy),
   },
   rotation: (combat) => {
     if (!combat.ready(actor, resonance)) return [];

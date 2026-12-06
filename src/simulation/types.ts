@@ -53,6 +53,9 @@ export type Enemy = {
 };
 
 export type Effect = (combat: Combat, actor: Actor) => void;
+
+export type Cooldown = { id: string; duration: number };
+
 export type Hit = {
   at: number;
   element: Element;
@@ -76,6 +79,7 @@ export type Action = {
     | "特殊スキル";
   motionDuration: number;
   cooldown?: number;
+  sharedCooldown?: Cooldown;
   chargeCost?: number;
   hits?: readonly Hit[] | ((combat: Combat) => readonly Hit[]);
   onStart?: Effect;
@@ -117,7 +121,6 @@ export type Kibo = {
   actor: Actor;
   special: Action;
   skills: readonly Action[];
-  skillCooldown?: number;
   onEntry?: Effect;
 };
 

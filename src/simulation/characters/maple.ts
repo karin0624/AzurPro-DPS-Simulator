@@ -1,5 +1,5 @@
 import type { Combat } from "../combat.ts";
-import { evenHits, frameHits } from "../hits.ts";
+import { evenHits, frameHits, intervalHits } from "../hits.ts";
 import {
   type Action,
   type Actor,
@@ -13,7 +13,8 @@ function grantRush(combat: Combat, actor: Actor): void {
   combat.buff({ id: rush, target: actor.id, duration: 10 });
 }
 
-function buffAnima(combat: Combat): void {
+function startResonance(combat: Combat): void {
+  combat.gainMarks("light", 1);
   combat.buff({
     id: "未来のスター",
     target: partyTarget,
@@ -38,9 +39,8 @@ const resonance: Action = {
   category: "星響スキル",
   motionDuration: 1,
   cooldown: 24,
-  onStart: buffAnima,
+  onStart: startResonance,
   onMotionEnd: (combat) => {
-    combat.gainMarks("light", 1);
     combat.buff({
       id: "キラキラ旋風 1段目",
       target: partyTarget,
@@ -56,9 +56,8 @@ const secondResonance: Action = {
   category: "星響スキル",
   motionDuration: 1,
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599),
-  onStart: buffAnima,
+  onStart: startResonance,
   onMotionEnd: (combat) => {
-    combat.gainMarks("light", 1);
     combat.buff({
       id: "キラキラ旋風 2段目",
       target: partyTarget,
@@ -77,9 +76,11 @@ const ultimate: Action = {
   hits: [
     ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63),
     ...frameHits("light", [138], 2.1),
-    ...evenHits("light", 3.3, 12.3, 10, 0.2),
+    ...intervalHits("light", 3.3, 1, 10, 0.2),
   ],
   onStart: (combat) => {
+    combat.gainMarks("light", 2);
+    combat.gainMarks("wood", 1);
     combat.buff({
       id: "破陣の勇志",
       target: partyTarget,
@@ -89,8 +90,6 @@ const ultimate: Action = {
   },
   onMotionEnd: (combat, actor) => {
     grantRush(combat, actor);
-    combat.gainMarks("light", 2);
-    combat.gainMarks("wood", 1);
     combat.buffOnField(
       { id: "肉球インパクト", duration: 10, bonuses: { exStrengthRate: 0.06 } },
       10,
@@ -105,7 +104,7 @@ const exit: Action = {
   motionDuration: 1,
   cooldown: 24,
   hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2),
-  onMotionEnd: (combat) => combat.gainMarks("light", 1),
+  onStart: (combat) => combat.gainMarks("light", 1),
 };
 
 const actor: Actor = {

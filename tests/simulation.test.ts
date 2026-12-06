@@ -190,19 +190,15 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
   assert.equal(combat.resource("縁結び値"), 40);
 });
 
-test("メーツァの星響はモーション中の74フレーム目に風の刻印を付与する", () => {
+test("メーツァの星響は最初の命中より前に風の刻印を付与する", () => {
   const [, metsa] = preset.members;
   const { actor } = metsa.character;
-  const windMarksAt = (duration: number) => {
-    const combat = new Combat({ ...preset, duration });
-    combat.switchTo(metsa);
-    const [resonance] = metsa.character.rotation(combat, metsa);
-    combat.perform(metsa, actor, resonance);
-    return combat.countMarks("wind");
-  };
-  const markAt = Math.round((74 * second) / 60);
-  assert.equal(windMarksAt(markAt - 1), 0);
-  assert.equal(windMarksAt(markAt), 1);
+  const combat = new Combat({ ...preset, duration: 1 });
+  combat.switchTo(metsa);
+  const [action] = metsa.character.rotation(combat, metsa);
+  combat.perform(metsa, actor, action);
+  assert.equal(combat.countMarks("wind"), 1);
+  assert.equal(combat.result().totalDamage, 0);
 
   const [resonance, charge] = simulate(preset).timeline.filter(
     (entry) => entry.actor === actor && entry.category,
@@ -210,6 +206,101 @@ test("メーツァの星響はモーション中の74フレーム目に風の刻
   assert.equal(resonance.action, "疾る若葉");
   assert.equal(charge.action, "チャージ攻撃");
   assert.equal(charge.at - resonance.at, 3 * second);
+});
+
+test("暴風の音域は発動時に刻印を付けて星極チャージを5回回復する", () => {
+  const [main, metsa] = preset.members;
+  const recipient = {
+    ...main.character.actor,
+    chargePerSecond: undefined,
+    bonuses: undefined,
+  };
+  const combat = new Combat({
+    ...preset,
+    windCharge: { ...preset.windCharge, held: 0 },
+    members: [
+      { ...main, character: { ...main.character, actor: recipient } },
+      metsa,
+    ],
+  });
+  const wait: Action = { id: "wait", name: "待機", motionDuration: 0 };
+  const canSpend = (chargeCost: number) =>
+    combat.ready(recipient, { ...wait, chargeCost });
+  const waitFor = (motionDuration: number) =>
+    combat.perform(metsa, metsa.character.actor, { ...wait, motionDuration });
+
+  combat.switchTo(metsa);
+  combat.perform(metsa, metsa.kibo.actor, metsa.kibo.special);
+  assert.equal(combat.countMarks("wind"), 1);
+  for (let tick = 1; tick <= 5; tick += 1) {
+    const charge = tick * 1.6 - 0.001;
+    waitFor(tick === 1 ? 0.232 : 0.999);
+    assert.equal(canSpend(charge), false);
+    waitFor(0.001);
+    assert.ok(canSpend(charge));
+  }
+  waitFor(1);
+  assert.equal(canSpend(8.01), false);
+});
+
+test("フログレーミの通常キボスキルは2秒の共通クールタイムを使う", () => {
+  const [, metsa] = preset.members;
+  const { actor, normalAttack } = metsa.character;
+  const combat = new Combat(preset);
+  combat.switchTo(metsa);
+  for (let attack = 0; attack < 5; attack += 1)
+    combat.perform(metsa, actor, normalAttack);
+
+  const skills = combat.timeline.filter(
+    (entry) => entry.actor === metsa.kibo.actor,
+  );
+  assert.deepEqual(
+    skills.map((entry) => entry.action),
+    ["旋風連射", "召雷"],
+  );
+  assert.equal(skills[1].at - skills[0].at, 2 * second);
+});
+
+test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => {
+  const [, metsa] = preset.members;
+  const member: Member = {
+    ...metsa,
+    policy: { kind: "main" },
+    character: {
+      ...metsa.character,
+      actor: { ...metsa.character.actor, chargePerSecond: undefined },
+    },
+    kibo: { ...metsa.kibo, skills: [] },
+  };
+  const scenario = { ...preset, members: [member] };
+  const attack: Action = {
+    id: "attack",
+    name: "攻撃",
+    motionDuration: 10,
+    hits: [0, 4.999, 5, 5, 9.999, 10].map((at) => ({
+      at,
+      element: "light",
+      multiplier: 0,
+    })),
+  };
+  const damageAt = (duration: number) => {
+    const combat = new Combat({ ...scenario, duration });
+    combat.switchTo(member);
+    combat.gainMarks("light", 1);
+    combat.perform(member, member.character.actor, attack);
+    return combat.result().totalDamage;
+  };
+
+  const proc = damageAt(5 * second);
+  assert.ok(proc > 0);
+  assert.equal(damageAt(5 * second - 1), 0);
+  assert.equal(damageAt(10 * second - 1), proc);
+  assert.equal(damageAt(10 * second), proc * 2);
+
+  const idle = new Combat(scenario);
+  idle.gainMarks("light", 1);
+  idle.wait();
+  assert.equal(idle.time, scenario.duration);
 });
 
 test("メーツァの種は回収時に星極チャージと慈悲の光を付与する", () => {
