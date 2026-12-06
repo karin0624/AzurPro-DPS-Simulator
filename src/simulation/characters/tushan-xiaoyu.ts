@@ -1,8 +1,8 @@
 import { gainFlowerDance } from "../anima.ts";
 import type { Combat } from "../combat.ts";
 import { castEquipment } from "../equipment.ts";
-import { evenHits, frameHits, lastHitTime } from "../hits.ts";
-import { framesPerSecond } from "../timing.ts";
+import { evenHits, firstHitTime, frameHits, lastHitTime } from "../hits.ts";
+import { attackInputDelay, framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character, Hit } from "../types.ts";
 
 const bond = "縁結び";
@@ -41,42 +41,30 @@ function normalCombo(
   stages: readonly (readonly Hit[] | number)[],
 ) {
   const hits: Hit[] = [];
-  const referenceStageEnds: number[] = [];
+  const nextStages: number[] = [];
   let offset = 0;
+  let transitionReference = 0;
   for (const [stageIndex, stage] of stages.entries()) {
+    if (stageIndex > 0) nextStages.push(offset);
     if (typeof stage === "number") {
       offset += stage;
-      referenceStageEnds.push(offset);
       continue;
     }
-    const end = lastHitTime(stage);
-    const last = stage.findLastIndex((hit) => hit.at === end);
-    for (const [index, hit] of stage.entries()) {
-      const at = offset + hit.at;
-      hits.push(
-        index === last && stageIndex < stages.length - 1
-          ? {
-              ...hit,
-              at,
-              onHit: (combat, actor) => {
-                hit.onHit?.(combat, actor);
-                continueNormalAttack(combat, actor);
-              },
-            }
-          : { ...hit, at },
-      );
-    }
-    offset += end;
+    const first = firstHitTime(stage);
+    transitionReference = offset + first;
+    hits.push(...stage.map((hit) => ({ ...hit, at: offset + hit.at })));
+    offset += attackInputDelay(first, lastHitTime(stage));
   }
   return {
     id,
     name,
     category: "通常攻撃",
     hits,
+    transitionReference,
     onStart: (combat, actor) => {
       gainFlowerDance(combat, actor);
-      combat.schedule(referenceStageEnds, () =>
-        continueNormalAttack(combat, actor),
+      combat.schedule(nextStages, () =>
+        combat.schedule(0, () => continueNormalAttack(combat, actor)),
       );
     },
   } satisfies Action;

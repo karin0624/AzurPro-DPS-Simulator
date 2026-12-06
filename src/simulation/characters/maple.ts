@@ -50,6 +50,7 @@ const resonance: Action = {
   name: "キラキラ旋風 1段目",
   category: "星響スキル",
   effectDuration: 1,
+  transitionReference: 0,
   cooldown: 24,
   onStart: startResonance,
   onEnd: (combat) => {

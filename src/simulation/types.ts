@@ -87,6 +87,7 @@ export type Action = {
     | "スキル"
     | "特殊スキル";
   effectDuration?: number;
+  transitionReference?: number;
   cooldown?: number;
   sharedCooldown?: Cooldown;
   chargeCost?: number;

@@ -65,40 +65,77 @@ function supportVisit(combat: Combat, member: Member): Visit | undefined {
   };
 }
 
+function nextSupport(combat: Combat): Visit | undefined {
+  return combat.members
+    .filter((member) => member !== combat.main)
+    .map((member) => supportVisit(combat, member))
+    .filter((visit) => visit !== undefined)
+    .sort((a, b) => a.priority - b.priority)[0];
+}
+
+function performRotation(
+  combat: Combat,
+  member: Member,
+  rotation: () => readonly PlannedAction[],
+): void {
+  const { actor } = member.character;
+  let remaining: readonly PlannedAction[] | undefined;
+  while (combat.time < combat.duration && remaining?.length !== 0) {
+    if (!combat.inputReady()) {
+      combat.wait();
+      continue;
+    }
+    if (member === combat.main && nextSupport(combat)) return;
+    const [planned, ...rest] = remaining ?? rotation();
+    if (!planned) return;
+    const resolved = typeof planned === "function" ? planned(combat) : planned;
+    const [action, ...followUps] = Array.isArray(resolved)
+      ? resolved
+      : [resolved];
+    if (action && combat.ready(actor, action)) {
+      if (!combat.inputReady(action)) {
+        combat.wait();
+        continue;
+      }
+      combat.startAction(member, action);
+    }
+    remaining = [...followUps, ...rest];
+  }
+}
+
 export function simulate(scenario: Scenario): Result {
   const combat = new Combat(scenario);
   while (combat.time < scenario.duration) {
+    if (!combat.inputReady()) {
+      combat.wait();
+      continue;
+    }
     const before = combat.time;
     const beforeActions = combat.timeline.length;
-    const support = combat.members
-      .filter((member) => member !== combat.main)
-      .map((member) => supportVisit(combat, member))
-      .filter((visit) => visit !== undefined)
-      .sort((a, b) => a.priority - b.priority)[0];
+    const support = nextSupport(combat);
 
     if (support) {
       const { member, special } = support;
-      combat.switchTo(member);
+      combat.switchTo(member, { waitForEffects: false });
       if (special) combat.perform(member, member.kibo.actor, special);
       const visit =
         special && !support.rotation ? supportVisit(combat, member) : support;
       const rotation =
         visit?.rotation ??
         (visit?.wantsSkill ? [member.character.normalAttack] : []);
-      for (const action of rotation)
-        combat.perform(member, member.character.actor, action);
+      performRotation(combat, member, () => rotation);
     } else {
       const main = combat.main;
-      combat.switchTo(main);
+      combat.switchTo(main, { waitForEffects: false });
       if (
         main.kiboPolicy.kind === "main" &&
         combat.ready(main.kibo.actor, main.kibo.special)
       ) {
         combat.perform(main, main.kibo.actor, main.kibo.special);
       }
-      for (const action of main.character.rotation(combat, main)) {
-        combat.perform(main, main.character.actor, action);
-      }
+      performRotation(combat, main, () =>
+        main.character.rotation(combat, main),
+      );
     }
     if (combat.time === before && combat.timeline.length === beforeActions)
       combat.wait();

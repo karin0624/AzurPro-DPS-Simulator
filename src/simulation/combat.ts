@@ -21,9 +21,9 @@ import {
   hitWithEquipment,
   overlimitWithEquipment,
 } from "./equipment.ts";
-import { lastHitTime } from "./hits.ts";
+import { firstHitTime, lastHitTime } from "./hits.ts";
 import { addBonuses } from "./stats.ts";
-import { intervalTimes } from "./timing.ts";
+import { attackInputDelay, intervalTimes, skillInputDelay } from "./timing.ts";
 import {
   type Action,
   type Actor,
@@ -112,6 +112,8 @@ export class Combat {
   };
   private readonly charges = new Map<string, number>();
   private readonly resources = new Map<string, number>();
+  private skillInputAt = 0;
+  private attackInputAt = 0;
   private entry?: TimelineEntry;
   private readonly characterMembers: Map<Actor, Member>;
 
@@ -262,11 +264,21 @@ export class Combat {
     return skills.some((skill) => this.ready(actor, skill));
   }
 
-  switchTo(member: Member): void {
+  inputReady(action?: Action): boolean {
+    const quick =
+      !action ||
+      action.category === "星響スキル" ||
+      action.category === "星極スキル";
+    return this.time >= (quick ? this.skillInputAt : this.attackInputAt);
+  }
+
+  switchTo(member: Member, { waitForEffects = true } = {}): void {
     const previous = this.active;
     if (previous === member) return;
 
     this.active = member;
+    this.skillInputAt = this.time;
+    this.attackInputAt = this.time;
     for (const { effect, expiresAt, linger } of this.fieldBuffs.values()) {
       if (expiresAt <= this.time) continue;
       if (previous)
@@ -295,7 +307,15 @@ export class Combat {
       entry && this.ready(member.character.actor, entry)
         ? this.cast(member, member.character.actor, entry, true)
         : 0;
-    this.advanceTo(this.time + Math.max(exitDurationMs, entryDurationMs));
+    this.advanceTo(
+      this.time +
+        (waitForEffects ? Math.max(exitDurationMs, entryDurationMs) : 0),
+    );
+  }
+
+  startAction(member: Member, action: Action): void {
+    this.cast(member, member.character.actor, action, true);
+    this.advanceTo(this.time);
   }
 
   perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
@@ -324,11 +344,15 @@ export class Combat {
         .filter((time) => time > this.time),
     );
     this.advanceTo(
-      Math.min(
-        this.events[0]?.at ?? Infinity,
-        nextCooldown,
-        nextBuffExpiry,
-        this.duration,
+      Math.ceil(
+        Math.min(
+          this.events[0]?.at ?? Infinity,
+          nextCooldown,
+          nextBuffExpiry,
+          this.skillInputAt > this.time ? this.skillInputAt : Infinity,
+          this.attackInputAt > this.time ? this.attackInputAt : Infinity,
+          this.duration,
+        ),
       ),
     );
   }
@@ -410,6 +434,17 @@ export class Combat {
       ? lastHitTime(hits)
       : (action.effectDuration ?? 0);
     const durationMs = Math.round(duration * second);
+    if (actor === this.active?.character.actor) {
+      const reference = Math.min(
+        duration,
+        action.transitionReference ??
+          (hits?.length ? firstHitTime(hits) : duration),
+      );
+      this.skillInputAt =
+        this.time + Math.round(skillInputDelay(reference, duration) * second);
+      this.attackInputAt =
+        this.time + Math.round(attackInputDelay(reference, duration) * second);
+    }
     this.attribute(entry, () => {
       actor.onCast?.(this, actor, action);
       if (actor === member.character.actor) {

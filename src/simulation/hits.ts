@@ -1,6 +1,10 @@
 import { frameTimes, intervalTimes } from "./timing.ts";
 import type { Element, Hit } from "./types.ts";
 
+export function firstHitTime(hits: readonly Hit[]): number {
+  return Math.min(...hits.map((hit) => hit.at));
+}
+
 export function lastHitTime(hits: readonly Hit[]): number {
   return hits.reduce((last, hit) => Math.max(last, hit.at), 0);
 }
