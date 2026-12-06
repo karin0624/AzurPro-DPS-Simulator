@@ -40,6 +40,18 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await damageValuesToggle.press("Enter");
   const partyDamage = page.getByRole("region", { name: "編成のダメージ割合" });
   await expect(partyDamage.getByRole("listitem")).toHaveCount(6);
+  const partyPie = partyDamage.getByRole("img");
+  const pieSize = await partyPie.evaluate((canvas) => {
+    const { width, height } = canvas.getBoundingClientRect();
+    return { width, height };
+  });
+  expect(pieSize.width).toBeCloseTo(pieSize.height);
+  await partyPie.hover({
+    position: { x: pieSize.width * 0.65, y: pieSize.height / 2 },
+  });
+  await expect(
+    partyDamage.getByRole("button", { name: /塗山小玉.*%/ }),
+  ).toHaveCSS("background-color", "rgb(240, 237, 249)");
   const kiboDamage = partyDamage.getByRole("button", {
     name: /モルフォーレ.*%/,
   });

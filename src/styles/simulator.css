@@ -593,6 +593,11 @@ a:focus-visible {
   justify-self: center;
 }
 
+.damage-pie canvas {
+  position: absolute;
+  inset: 0;
+}
+
 .damage-empty {
   position: absolute;
   inset: 0;
