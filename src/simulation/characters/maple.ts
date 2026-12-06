@@ -27,7 +27,7 @@ const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  duration: 1.5,
+  motionDuration: 1.5,
   hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43),
   onStart: grantRush,
 };
@@ -36,10 +36,10 @@ const resonance: Action = {
   id: "resonance",
   name: "キラキラ旋風 1段目",
   category: "星響スキル",
-  duration: 1,
+  motionDuration: 1,
   cooldown: 24,
   onStart: buffAnima,
-  onEnd: (combat) => {
+  onMotionEnd: (combat) => {
     combat.gainMarks("light", 1);
     combat.buff({
       id: "キラキラ旋風 1段目",
@@ -54,10 +54,10 @@ const secondResonance: Action = {
   id: "resonance-follow-up",
   name: "キラキラ旋風 2段目",
   category: "星響スキル",
-  duration: 1,
+  motionDuration: 1,
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599),
   onStart: buffAnima,
-  onEnd: (combat) => {
+  onMotionEnd: (combat) => {
     combat.gainMarks("light", 1);
     combat.buff({
       id: "キラキラ旋風 2段目",
@@ -72,7 +72,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "肉球インパクト",
   category: "星極スキル",
-  duration: 3,
+  motionDuration: 3,
   chargeCost: 100,
   hits: [
     ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63),
@@ -87,7 +87,7 @@ const ultimate: Action = {
       bonuses: { exDamageBonus: 0.2 },
     });
   },
-  onEnd: (combat, actor) => {
+  onMotionEnd: (combat, actor) => {
     grantRush(combat, actor);
     combat.gainMarks("light", 2);
     combat.gainMarks("wood", 1);
@@ -102,10 +102,10 @@ const exit: Action = {
   id: "exit",
   name: "元気鼓舞",
   category: "星閃スキル",
-  duration: 1,
+  motionDuration: 1,
   cooldown: 24,
   hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2),
-  onEnd: (combat) => combat.gainMarks("light", 1),
+  onMotionEnd: (combat) => combat.gainMarks("light", 1),
 };
 
 const actor: Actor = {
@@ -159,7 +159,7 @@ export const maple: Character = {
   normalAttack: {
     id: "normal",
     name: "通常攻撃",
-    duration: 0.5,
+    motionDuration: 0.5,
     hits: [
       ...frameHits("light", [12, 16], 0.105, 0.23),
       ...frameHits("light", [22, 28], 0.126, 0.23),

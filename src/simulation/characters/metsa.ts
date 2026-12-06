@@ -43,7 +43,7 @@ const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  duration: 1.5,
+  motionDuration: 1.5,
   hits: frameHits("wood", [48, 51, 63, 69, 76, 83, 90], 0.315, 0.46).map(
     (hit, index) =>
       index === 0
@@ -69,7 +69,7 @@ const charge: Action = {
       });
     }
   },
-  onEnd: (combat) => {
+  onMotionEnd: (combat) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
     const healingSeeds = combat.resource(healingSeed);
     combat.setResource(seed, 0);
@@ -102,20 +102,21 @@ const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
   category: "星響スキル",
-  duration: windMarkAt,
+  motionDuration: 3,
   cooldown: 24 * (1 - 0.1 - 0.075),
   hits: evenHits("wood", 0.25, 1, 18, 0.42, 0.27),
-  onEnd: (combat, actor) => {
-    gainMarkForAnima(combat, actor, "wind");
-    combat.setResource(seed, Math.min(6, combat.resource(seed) + 4));
-  },
+  onStart: (combat, actor) =>
+    combat.schedule(windMarkAt, () => {
+      gainMarkForAnima(combat, actor, "wind");
+      combat.setResource(seed, Math.min(6, combat.resource(seed) + 4));
+    }),
 };
 
 const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
   category: "星極スキル",
-  duration: 3.3,
+  motionDuration: 3.9,
   chargeCost: 100,
   hits: frameHits("wood", ultimateFrames, 2.625).map((hit, index) =>
     index === 0
@@ -145,10 +146,10 @@ const ultimate: Action = {
     }
     combat.schedule(123 / 60, () => gainMarkForAnima(combat, actor, "wood"));
     combat.schedule(128 / 60, () => gainMarkForAnima(combat, actor, "wind"));
-  },
-  onEnd: (combat) => {
-    combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
-    combat.setResource(healingSeed, combat.resource(healingSeed) + 3);
+    combat.schedule(3.3, () => {
+      combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
+      combat.setResource(healingSeed, combat.resource(healingSeed) + 3);
+    });
   },
 };
 
@@ -174,14 +175,14 @@ export const metsa: Character = {
   normalAttack: {
     id: "normal",
     name: "通常攻撃",
-    duration: 0.5,
+    motionDuration: 0.5,
     hits: [{ at: 1 / 3, element: "wood", multiplier: 0.105, charge: 0.17 }],
   },
   onExit: {
     id: "exit",
     name: "森の残影",
     category: "星閃スキル",
-    duration: 1,
+    motionDuration: 1,
     cooldown: 24 * 0.9,
     onStart: (combat) => {
       for (const frame of [46, 61, 79, 98]) {

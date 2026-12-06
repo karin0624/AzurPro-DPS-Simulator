@@ -33,7 +33,7 @@ export const morphoreKibo: Kibo = {
     id: "special",
     name: "幻惑の風",
     category: "特殊スキル",
-    duration: 0,
+    motionDuration: 0,
     cooldown: 24,
     hits: evenHits("wind", 0.4, 3.2, 8, 4.654),
     onStart: (combat, actor) => {
@@ -69,7 +69,7 @@ export const morphoreKibo: Kibo = {
       id: "wind-skill",
       name: "旋風陣列",
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 26,
       hits: [
         ...evenHits("wind", 0.25, 1, 4, 0.245),
@@ -80,7 +80,7 @@ export const morphoreKibo: Kibo = {
       id: "light-skill",
       name: "光体連射",
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 10,
       hits: evenHits("light", 0.1, 0.6, 3, 0.35),
     },
@@ -110,7 +110,7 @@ export const froglemiKibo: Kibo = {
     id: "special",
     name: "暴風の音域",
     category: "特殊スキル",
-    duration: 0,
+    motionDuration: 0,
     cooldown: 24,
     onStart: (combat) => {
       combat.schedule(14 / 60, () => combat.gainMarks("wind", 1));
@@ -147,7 +147,7 @@ export const froglemiKibo: Kibo = {
       id: "wind-skill",
       name: "旋風連射",
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 17,
       hits: evenHits("wind", 0.3, 4.8, 16, 0.107),
     },
@@ -155,7 +155,7 @@ export const froglemiKibo: Kibo = {
       id: "lightning-skill",
       name: "召雷",
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 4,
       hits: evenHits("lightning", 0.15, 0.4, 2, 0.219),
     },
@@ -184,7 +184,7 @@ export const moflineKibo: Kibo = {
     id: "special",
     name: "もふもふ爆弾",
     category: "特殊スキル",
-    duration: 0,
+    motionDuration: 0,
     cooldown: 24,
     hits: [
       ...evenHits("light", 0.45, 0.85, 4, 0.667),
@@ -208,7 +208,7 @@ export const moflineKibo: Kibo = {
       id: "charged-light",
       name: chargedLight,
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 1 / impatience,
       hits: (combat) => {
         const enhanced = combat.resource(chargedLight) === 6;
@@ -230,7 +230,7 @@ export const moflineKibo: Kibo = {
       id: "light-wind",
       name: "光耀旋風",
       category: "スキル",
-      duration: 0,
+      motionDuration: 0,
       cooldown: 5 / impatience,
       hits: [
         ...evenHits("light", 0.1, 0.4, 4, 0.128),

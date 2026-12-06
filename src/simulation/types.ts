@@ -74,12 +74,12 @@ export type Action = {
     | "星閃スキル"
     | "スキル"
     | "特殊スキル";
-  duration: number;
+  motionDuration: number;
   cooldown?: number;
   chargeCost?: number;
   hits?: readonly Hit[] | ((combat: Combat) => readonly Hit[]);
   onStart?: Effect;
-  onEnd?: Effect;
+  onMotionEnd?: Effect;
 };
 
 export const partyTarget = "party";

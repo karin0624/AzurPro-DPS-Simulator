@@ -5,8 +5,8 @@ import type { Action, Actor, Character, Effect, Hit } from "../types.ts";
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
-const chargeDuration = 1.5;
-const normalStageDuration = 0.5;
+const chargeMotionDuration = 1.5;
+const normalStageMotionDuration = 0.5;
 
 function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
   for (let stack = 0; stack < stacks; stack += 1) {
@@ -22,7 +22,7 @@ function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
 
 function flowerDanceFromNormalAttacks(stages: number): Effect {
   return (combat, actor) =>
-    combat.repeat(0, stages, normalStageDuration, () =>
+    combat.repeat(0, stages, normalStageMotionDuration, () =>
       gainFlowerDance(combat, actor),
     );
 }
@@ -53,7 +53,7 @@ function normalStageHits(
   multiplier: number,
   charge: number,
 ): Hit[] {
-  const startFrame = (stage - 1) * normalStageDuration * 60;
+  const startFrame = (stage - 1) * normalStageMotionDuration * 60;
   return frameHits(
     wind,
     frames.map((frame) => startFrame + frame),
@@ -77,12 +77,12 @@ const normalAttack: Action = {
   id: "normal",
   name: "通常攻撃（5段）",
   category: "通常攻撃",
-  duration: normalStageDuration * 5,
+  motionDuration: normalStageMotionDuration * 5,
   onStart: flowerDanceFromNormalAttacks(5),
   hits: [
     ...normalAttackHits,
     {
-      at: normalStageDuration * 4,
+      at: normalStageMotionDuration * 4,
       element: wind,
       multiplier:
         7.52 -
@@ -95,7 +95,7 @@ const bondedNormalAttack: Action = {
   id: "bonded-normal",
   name: "通常攻撃（縁結び・3段）",
   category: "通常攻撃",
-  duration: normalStageDuration * 3,
+  motionDuration: normalStageMotionDuration * 3,
   onStart: flowerDanceFromNormalAttacks(3),
   hits: [
     ...normalStageHits(1, [13, 18, 23, 28, 33, 38], 0.21, 0.27),
@@ -115,7 +115,7 @@ const chargedAttack: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  duration: chargeDuration,
+  motionDuration: chargeMotionDuration,
   hits: chargeHits,
 };
 
@@ -123,7 +123,7 @@ const enhancedChargedAttack: Action = {
   id: "enhanced-charged",
   name: "強化チャージ攻撃",
   category: "チャージ攻撃",
-  duration: chargeDuration,
+  motionDuration: chargeMotionDuration,
   hits: frameHits(wind, [20, 31, 36, 41, 46], 0.567, 0.43),
 };
 
@@ -131,7 +131,7 @@ const specialChargedAttack: Action = {
   id: "special-charged",
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
-  duration: 2,
+  motionDuration: 2,
   hits: evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37).map((hit, index) => ({
     ...hit,
     consumes: index === 0 ? { wind: 1 } : undefined,
@@ -143,7 +143,7 @@ const enhancedSpecialChargedAttack: Action = {
   id: "enhanced-special-charged",
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
-  duration: 2,
+  motionDuration: 2,
   hits: evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17).map((hit, index) =>
     index === 0 ? { ...hit, consumes: { wind: 1 } } : hit,
   ),
@@ -159,7 +159,7 @@ const resonance: Action = {
   id: "resonance",
   name: "千重の花影",
   category: "星響スキル",
-  duration: 1,
+  motionDuration: 1,
   cooldown: 16,
   hits: [
     ...frameHits(wind, [15, 21, 27], 1.05, 0.36),
@@ -181,7 +181,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "俗世の縁",
   category: "星極スキル",
-  duration: 4.8,
+  motionDuration: 3,
   chargeCost: 100,
   onStart: grantBond,
   hits: ultimateHits,
@@ -191,7 +191,7 @@ const entry: Action = {
   id: "entry",
   name: "仙風御さん",
   category: "星閃スキル",
-  duration: 1,
+  motionDuration: 1,
   cooldown: 24,
   hits: evenHits(wind, 0.25, 1, 8, 0.525, 0.4).map((hit, index) =>
     index === 7 ? { ...hit, consumes: { wind: 1 } } : hit,
@@ -292,7 +292,7 @@ export const tushanXiaoyu: Character = {
       combat.hasBuff(
         bond,
         actor.id,
-        combat.time + bondedNormalAttack.duration * second,
+        combat.time + bondedNormalAttack.motionDuration * second,
       )
     ) {
       return [bondedNormalAttack, specialChargedFollowUp];
