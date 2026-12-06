@@ -152,6 +152,25 @@ test("縁結び中の通常攻撃は連携途中の命中も集計する", () =>
   assert.ok((damageAt(1_217) ?? 0) > 0);
 });
 
+test("小玉の通常時の3・4段の合算は4段目開始の12フレーム後に計上する", () => {
+  const [main] = preset.members;
+  const { actor, normalAttack } = main.character;
+  const damageAt = (duration: number) => {
+    const combat = new Combat({ ...preset, members: [main], duration });
+    combat.switchTo(main);
+    combat.perform(main, actor, normalAttack);
+    const attack = combat.timeline.find(
+      (entry) => entry.action === "通常攻撃（5段）",
+    );
+    assert.ok(attack);
+    return attack.damage;
+  };
+
+  const damageBefore = damageAt(2_699);
+  assert.ok(damageBefore > 0);
+  assert.ok(damageAt(2_700) > damageBefore);
+});
+
 test("星響中に縁結びが切れると通常の特殊チャージへ派生する", () => {
   const [main] = preset.members;
   const { actor } = main.character;

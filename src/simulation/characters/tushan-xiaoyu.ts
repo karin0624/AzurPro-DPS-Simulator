@@ -7,6 +7,7 @@ const bondValue = "縁結び値";
 const wind = "wind";
 const chargeMotionDuration = 1.5;
 const normalStageMotionDuration = 0.5;
+const firstNormalHitFrame = 12;
 
 function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
   for (let stack = 0; stack < stacks; stack += 1) {
@@ -51,7 +52,7 @@ function normalStageHits(
   stage: number,
   frames: readonly number[],
   multiplier: number,
-  charge: number,
+  charge = 0,
 ): Hit[] {
   const startFrame = (stage - 1) * normalStageMotionDuration * 60;
   return frameHits(
@@ -63,8 +64,8 @@ function normalStageHits(
 }
 
 const normalAttackHits = [
-  ...normalStageHits(1, [12], 0.42, 0.67),
-  ...normalStageHits(2, [12], 0.42, 0.2899),
+  ...normalStageHits(1, [firstNormalHitFrame], 0.42, 0.67),
+  ...normalStageHits(2, [firstNormalHitFrame], 0.42, 0.2899),
   ...normalStageHits(2, [23, 28, 33], 0.21, 0.2899),
   ...normalStageHits(5, [31, 37, 43, 49, 55, 61, 67, 73], 0.336, 0.15).map(
     (hit, index) =>
@@ -81,13 +82,11 @@ const normalAttack: Action = {
   onStart: flowerDanceFromNormalAttacks(5),
   hits: [
     ...normalAttackHits,
-    {
-      at: normalStageMotionDuration * 4,
-      element: wind,
-      multiplier:
-        7.52 -
-        normalAttackHits.reduce((total, hit) => total + hit.multiplier, 0),
-    },
+    ...normalStageHits(
+      4,
+      [firstNormalHitFrame],
+      7.52 - normalAttackHits.reduce((total, hit) => total + hit.multiplier, 0),
+    ),
   ],
 };
 
