@@ -18,7 +18,7 @@ const baseHp = 6675 + 3708;
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
 
-function healParty(combat: Combat): void {
+function applyLightOfMercy(combat: Combat): void {
   for (const { character } of combat.members) {
     combat.buff({
       id: "慈悲の光",
@@ -75,10 +75,10 @@ const charge: Action = {
     combat.setResource(seed, 0);
     combat.setResource(ultimateSeed, 0);
     combat.setResource(healingSeed, 0);
-    if (healingSeeds) combat.repeat(0, 15, 1, () => healParty(combat));
+    if (healingSeeds) applyLightOfMercy(combat);
     if (chargeSeeds) {
       for (const { character } of combat.members)
-        combat.gainCharge(character.actor, chargeSeeds);
+        combat.gainFixedCharge(character.actor, chargeSeeds);
     }
     for (let index = 0; index < chargeSeeds + healingSeeds; index += 1) {
       combat.buff({
@@ -98,18 +98,31 @@ const charge: Action = {
   },
 };
 
+const [firstResonanceHit, ...resonanceHits] = evenHits(
+  "wood",
+  0.25,
+  1,
+  18,
+  0.42,
+  0.27,
+);
+
 const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
   category: "星響スキル",
   motionDuration: 3,
   cooldown: 24 * (1 - 0.1 - 0.075),
-  hits: evenHits("wood", 0.25, 1, 18, 0.42, 0.27),
+  hits: [
+    {
+      ...firstResonanceHit,
+      onHit: (combat) =>
+        combat.setResource(seed, Math.min(6, combat.resource(seed) + 4)),
+    },
+    ...resonanceHits,
+  ],
   onStart: (combat, actor) =>
-    combat.schedule(windMarkAt, () => {
-      gainMarkForAnima(combat, actor, "wind");
-      combat.setResource(seed, Math.min(6, combat.resource(seed) + 4));
-    }),
+    combat.schedule(windMarkAt, () => gainMarkForAnima(combat, actor, "wind")),
 };
 
 const ultimate: Action = {
@@ -142,14 +155,14 @@ const ultimate: Action = {
   ),
   onStart: (combat, actor) => {
     for (const frame of ultimateFrames) {
-      combat.schedule(frame / 60, () => healParty(combat));
+      combat.schedule(frame / 60, () => applyLightOfMercy(combat));
     }
     combat.schedule(123 / 60, () => gainMarkForAnima(combat, actor, "wood"));
     combat.schedule(128 / 60, () => gainMarkForAnima(combat, actor, "wind"));
-    combat.schedule(3.3, () => {
-      combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
-      combat.setResource(healingSeed, combat.resource(healingSeed) + 3);
-    });
+  },
+  onMotionEnd: (combat) => {
+    combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
+    combat.setResource(healingSeed, combat.resource(healingSeed) + 3);
   },
 };
 
@@ -186,7 +199,7 @@ export const metsa: Character = {
     cooldown: 24 * 0.9,
     onStart: (combat) => {
       for (const frame of [46, 61, 79, 98]) {
-        combat.schedule(frame / 60, () => healParty(combat));
+        combat.schedule(frame / 60, () => applyLightOfMercy(combat));
       }
     },
   },

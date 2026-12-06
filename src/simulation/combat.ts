@@ -132,11 +132,12 @@ export class Combat {
       1 +
       (this.bonuses(actor).chargeRecovery ?? 0) +
       this.marks.wind * this.scenario.windCharge.held;
+    this.gainFixedCharge(actor, amount * recovery);
+  }
+
+  gainFixedCharge(actor: Actor, amount: number): void {
     const charge = this.charges.get(actor.id) ?? 0;
-    this.charges.set(
-      actor.id,
-      Math.min(fullCharge, charge + amount * recovery),
-    );
+    this.charges.set(actor.id, Math.min(fullCharge, charge + amount));
   }
 
   ready(actor: Actor, action: Action): boolean {

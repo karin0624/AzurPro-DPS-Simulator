@@ -212,6 +212,47 @@ test("メーツァの星響はモーション中の74フレーム目に風の刻
   assert.equal(charge.at - resonance.at, 3 * second);
 });
 
+test("メーツァの種は回収時に星極チャージと慈悲の光を付与する", () => {
+  const [main, metsa] = preset.members;
+  const recipient = {
+    ...main.character.actor,
+    chargePerSecond: undefined,
+    bonuses: { chargeRecovery: 0.5 },
+  };
+  const combat = new Combat({
+    ...preset,
+    members: [
+      { ...main, character: { ...main.character, actor: recipient } },
+      metsa,
+    ],
+  });
+  const canSpend = (chargeCost: number) =>
+    combat.ready(recipient, {
+      id: "charge-probe",
+      name: "星極スキル",
+      chargeCost,
+      motionDuration: 0,
+    });
+
+  const { actor } = metsa.character;
+  combat.switchTo(metsa);
+  combat.gainCharge(actor, 100);
+  const [ultimate, resonance, charge] = metsa.character.rotation(combat, metsa);
+  combat.perform(metsa, actor, ultimate);
+  combat.perform(metsa, actor, resonance);
+  assert.equal(canSpend(1), false);
+
+  combat.perform(metsa, actor, charge);
+  assert.ok(canSpend(7));
+  assert.equal(canSpend(7.01), false);
+
+  const wait: Action = { id: "wait", name: "待機", motionDuration: 29.999 };
+  combat.perform(metsa, actor, wait);
+  assert.ok(combat.hasBuff("慈悲の光", recipient.id));
+  combat.perform(metsa, actor, { ...wait, motionDuration: 0.001 });
+  assert.equal(combat.hasBuff("慈悲の光", recipient.id), false);
+});
+
 test("小玉の星極は派生後の命中も星極の行に集計する", () => {
   const [main] = preset.members;
   const { actor } = main.character;
