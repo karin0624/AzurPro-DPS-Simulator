@@ -1,6 +1,7 @@
 ---
 import { ArrowLeftRight } from "@lucide/astro";
-import { animaOptions } from "../simulation/anima.ts";
+import { animaOptions, animaStages } from "../simulation/anima.ts";
+import { mapleStages } from "../simulation/characters/maple.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import type { CharacterPolicy, Member } from "../simulation/types.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
@@ -11,7 +12,7 @@ interface Props {
   member: Member;
 }
 
-const { character, policy, kibo, anima, equipment } = Astro.props.member;
+const { character, characterStage, policy, kibo, anima, animaStage, equipment } = Astro.props.member;
 const policies = {
   main: {
     label: "主力",
@@ -51,6 +52,24 @@ const loadout = [
   <TextTooltip id={descriptionId} label={label} description={description}>
     <span slot="prefix" class="template-label">行動指針</span>
   </TextTooltip>
+</div>
+<div class="stage-selects">
+  <label>
+    調律
+    <select data-stage="character" disabled={characterStage === undefined}>
+      {(characterStage === undefined ? [0] : mapleStages).map((stage) => (
+        <option value={stage} selected={stage === (characterStage ?? 0)}>{stage}</option>
+      ))}
+    </select>
+  </label>
+  <label>
+    アニマランク
+    <select data-stage="anima">
+      {animaStages.map((stage) => (
+        <option value={stage} selected={stage === animaStage}>Lv.{stage + 1}</option>
+      ))}
+    </select>
+  </label>
 </div>
 <div class="card-actions">
   {loadout.map(({ kind, label, name, image, value }) => (

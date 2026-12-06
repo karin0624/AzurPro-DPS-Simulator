@@ -1,12 +1,14 @@
 import {
   type AnimaName,
+  type AnimaStage,
   animaMatchesRole,
   castAnima,
+  healAnima,
   hitAnima,
   overlimitAnima,
   trackAnimaMarks,
 } from "./anima.ts";
-import { expectedDamage, trueDamage } from "./damage.ts";
+import { attackPower, expectedDamage, trueDamage } from "./damage.ts";
 import {
   castEquipment,
   type EquipmentName,
@@ -165,6 +167,10 @@ export class Combat {
     return this.marks[element];
   }
 
+  characterStageFor(actor: Actor): number {
+    return this.characterMembers.get(actor)?.characterStage ?? 0;
+  }
+
   gainMarks(element: Element, amount: number): number {
     const granted = Math.min(amount, markLimit - this.marks[element]);
     this.changeMarks(element, granted);
@@ -172,9 +178,11 @@ export class Combat {
     return granted;
   }
 
-  animaFor(actor: Actor): AnimaName | undefined {
-    const anima = this.characterMembers.get(actor)?.anima;
-    return anima && animaMatchesRole(anima, actor) ? anima : undefined;
+  animaFor(actor: Actor): { name: AnimaName; stage: AnimaStage } | undefined {
+    const member = this.characterMembers.get(actor);
+    if (member && animaMatchesRole(member.anima, actor)) {
+      return { name: member.anima, stage: member.animaStage };
+    }
   }
 
   equipmentFor(actor: Actor): EquipmentName | undefined {
@@ -182,27 +190,16 @@ export class Combat {
   }
 
   healParty(actor: Actor, category: Action["category"]): void {
+    healAnima(this, actor, category);
     const equipment = this.equipmentFor(actor);
-    const appliesAnima =
-      category === "星極スキル" && this.animaFor(actor) === "痛くな～い♪";
+    if (equipment !== "慈悲の光") return;
     for (const member of this.members) {
-      const target = member.character.actor.id;
-      if (equipment === "慈悲の光") {
-        this.buff({
-          id: equipment,
-          target,
-          duration: 30,
-          bonuses: { attackRate: 0.15 },
-        });
-      }
-      if (appliesAnima) {
-        this.buff({
-          id: "痛くな～い♪",
-          target,
-          duration: 20,
-          bonuses: { attackRate: 0.1 },
-        });
-      }
+      this.buff({
+        id: equipment,
+        target: member.character.actor.id,
+        duration: 30,
+        bonuses: { attackRate: 0.15 },
+      });
     }
   }
 
@@ -509,6 +506,10 @@ export class Combat {
     if (hit.charge) this.gainCharge(actor, hit.charge);
     hit.onHit?.(this, actor);
     actor.onDamage?.(this, actor);
+    for (const buff of this.buffs.values()) {
+      if (buff.target === actor.id && buff.expiresAt > this.time)
+        buff.onDamage?.(this, actor);
+    }
     hitAnima(this, actor, hit.element);
   }
 
@@ -543,6 +544,10 @@ export class Combat {
     this.entry.damage += trueDamage(actor, this.bonuses(actor), multiplier);
   }
 
+  attackPower(actor: Actor, excludeBuff?: string): number {
+    return attackPower(actor, this.bonuses(actor, undefined, excludeBuff));
+  }
+
   private changeMarks(element: Element, amount: number): void {
     const previous = this.marks[element];
     this.marks[element] += amount;
@@ -560,7 +565,11 @@ export class Combat {
     }
   }
 
-  private bonuses(actor: Actor, element?: Element): Bonuses {
+  private bonuses(
+    actor: Actor,
+    element?: Element,
+    excludeBuff?: string,
+  ): Bonuses {
     const bonuses = { ...actor.bonuses };
     bonuses.exCriticalRate =
       (bonuses.exCriticalRate ?? 0) + 0.002 * this.marks.wood;
@@ -571,7 +580,8 @@ export class Combat {
     }
     for (const buff of this.buffs.values()) {
       const forActor = buff.target === partyTarget || buff.target === actor.id;
-      if (!forActor || buff.expiresAt <= this.time) continue;
+      if (!forActor || buff.expiresAt <= this.time || buff.id === excludeBuff)
+        continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;
       for (const key of Object.keys(buff.bonuses ?? {}) as (keyof Bonuses)[]) {

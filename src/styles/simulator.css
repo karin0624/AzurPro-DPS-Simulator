@@ -230,6 +230,37 @@ button {
   color: var(--muted);
 }
 
+.stage-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  margin: 0 1rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.stage-selects label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.stage-selects select {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: #242237;
+  font: inherit;
+}
+
+.stage-selects select:disabled {
+  background: #f5f4f9;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
 .icon-button {
   display: grid;
   place-items: center;

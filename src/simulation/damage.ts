@@ -1,8 +1,10 @@
 import type { Actor, Bonuses, Element, Enemy } from "./types.ts";
 
-function attackPower(actor: Actor, bonuses: Bonuses): number {
+export function attackPower(actor: Actor, bonuses: Bonuses): number {
   return (
-    actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) + (actor.flatAttack ?? 0)
+    actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) +
+    (actor.flatAttack ?? 0) +
+    (bonuses.flatAttack ?? 0)
   );
 }
 

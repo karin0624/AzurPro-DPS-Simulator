@@ -573,6 +573,54 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
   assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
 });
 
+test("メイプルの調律1は交代先の命中に24秒間ニャンニャンラッシュを追加する", () => {
+  const damageAfterSwitch = (characterStage: number) => {
+    const scenario = scenarioWithSupports("metsa", "maple", [
+      {},
+      {},
+      { characterStage },
+    ]);
+    const [configured, , maple] = scenario.members;
+    const main = {
+      ...configured,
+      character: { ...configured.character, onEntry: undefined },
+      kibo: { ...configured.kibo, skills: [] },
+    };
+    const combat = new Combat({ ...scenario, members: [main, maple] });
+    combat.switchTo(maple);
+    const [charge] = maple.character.rotation(combat, maple);
+    combat.perform(maple, maple.character.actor, charge);
+    combat.switchTo(main);
+    assert.equal(
+      combat.hasBuff("ニャンニャンラッシュ", maple.character.actor.id),
+      characterStage === 0,
+    );
+    const damage = [combat.time, 12 * second, 24 * second].map((at) => {
+      combat.perform(main, main.character.actor, {
+        id: "wait",
+        name: "待機",
+        effectDuration: (at - combat.time) / second,
+      });
+      combat.perform(main, main.character.actor, {
+        id: "attack",
+        name: "攻撃",
+        hits: [{ at: 0, element: "water", multiplier: 1 }],
+      });
+      const entry = combat.timeline.at(-1);
+      assert.ok(entry && entry.actor === main.character.actor);
+      return entry.damage;
+    });
+    return { damage, actor: maple.character.actor };
+  };
+
+  const { damage: before } = damageAfterSwitch(0);
+  const { damage: after, actor: maple } = damageAfterSwitch(1);
+  const extra = trueDamage(maple, maple.bonuses ?? {}, 0.03);
+  assert.ok(Math.abs(after[0] - before[0] - extra) < 1e-9);
+  assert.ok(Math.abs(after[1] - before[1] - extra) < 1e-9);
+  assert.equal(after[2], before[2]);
+});
+
 test("60秒をまたぐ技は終了時刻までの命中を加算する", () => {
   const lateAttack: Action = {
     id: "attack",
@@ -657,4 +705,41 @@ test("別ロールのアニマ指定にはキャラクターの初期アニマ�
     scenario.members.map(({ anima }) => anima),
     ["花ノ舞", "新生", "千朔の夢"],
   );
+});
+
+test("装着できるすべてのアニマでランクを上げると効果が増える", () => {
+  const selections = [
+    [0, "花ノ舞", "maple"],
+    [0, "桃花の御札", "maple"],
+    [1, "新生", "maple"],
+    [1, "痛くな～い♪", "maple"],
+    [2, "未来のスター", "maple"],
+    [2, "千朔の夢", "lan-xiangzi"],
+  ] as const;
+
+  for (const [slot, anima, support] of selections) {
+    const damage = [0, 1, 2, 3, 4].map((animaStage) => {
+      const scenario = scenarioWithSupports(
+        "metsa",
+        support,
+        Array.from({ length: 3 }, (_, index) =>
+          index === slot ? { anima, animaStage } : {},
+        ),
+      );
+      if (anima !== "痛くな～い♪") return simulate(scenario).totalDamage;
+
+      const combat = new Combat(scenario);
+      const member = scenario.members[slot];
+      const { character } = member;
+      combat.switchTo(member);
+      combat.gainFixedCharge(character.actor, 100);
+      for (const action of character.rotation(combat, member))
+        combat.perform(member, character.actor, action);
+      return combat.result().totalDamage;
+    });
+    assert.ok(
+      damage.slice(1).every((value, index) => value > damage[index]),
+      anima,
+    );
+  }
 });

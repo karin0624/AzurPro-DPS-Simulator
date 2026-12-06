@@ -306,3 +306,52 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
     await page.keyboard.press("Escape");
   }
 });
+
+test("調律とアニマランクを選んでダメージを再計算できる", async ({ page }) => {
+  await page.goto("./");
+  const card = (name: string) =>
+    page.getByRole("listitem").filter({ hasText: name });
+  const maple = card("メイプル");
+  const tuning = maple.getByRole("combobox", { name: "調律" });
+  const rank = maple.getByRole("combobox", { name: "アニマランク" });
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+
+  for (const name of ["塗山小玉", "メーツァ"])
+    await expect(
+      card(name).getByRole("combobox", { name: "調律" }),
+    ).toBeDisabled();
+
+  await expect(tuning).toHaveValue("6");
+  await expect(tuning.getByRole("option")).toHaveCount(7);
+  await expect(rank).toHaveValue("4");
+  await expect(rank.getByRole("option")).toHaveText([
+    "Lv.1",
+    "Lv.2",
+    "Lv.3",
+    "Lv.4",
+    "Lv.5",
+  ]);
+  await calculate.click();
+  const initial = await total.textContent();
+
+  await tuning.selectOption("0");
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  const untuned = await total.textContent();
+  expect(untuned).not.toBe(initial);
+
+  await rank.selectOption("0");
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  await expect(total).not.toHaveText(untuned ?? "");
+
+  const picker = page.getByRole("dialog", { name: "アニマを選択" });
+  await maple.getByRole("button", { name: "未来のスター" }).click();
+  await picker.getByRole("button", { name: "千朔の夢" }).click();
+  await expect(rank).toHaveValue("0");
+  await maple.getByRole("button", { name: "千朔の夢" }).click();
+  await picker.getByRole("button", { name: "未来のスター" }).click();
+  await expect(rank).toHaveValue("4");
+  await expect(tuning).toHaveValue("0");
+});

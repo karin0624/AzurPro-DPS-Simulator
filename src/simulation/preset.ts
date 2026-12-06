@@ -1,6 +1,17 @@
-import { type AnimaName, animaMatchesRole, animaOptions } from "./anima.ts";
+import {
+  type AnimaName,
+  animaMatchesRole,
+  animaOptions,
+  animaStages,
+  defaultAnimaStage,
+} from "./anima.ts";
 import { lanXiangzi, woodenCoffin } from "./characters/lan-xiangzi.ts";
-import { maple } from "./characters/maple.ts";
+import {
+  defaultMapleStage,
+  maple,
+  mapleStages,
+  tunedMapleActor,
+} from "./characters/maple.ts";
 import { brambles, garden, metsa } from "./characters/metsa.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
@@ -12,19 +23,34 @@ export type Loadout = {
   kibo: KiboId;
   anima: AnimaName;
   equipment: EquipmentName;
+  characterStage?: number;
+  animaStage?: number;
 };
 
-type PresetMember = Pick<Member, "character" | "policy"> & Loadout;
+type PresetMember = Pick<Member, "character" | "policy"> &
+  Pick<Loadout, "kibo" | "anima" | "equipment">;
 
 function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
   const { character, policy } = member;
   const equipment = overrides?.equipment ?? member.equipment;
   const kiboId = overrides?.kibo ?? member.kibo;
-  const base = character.actor;
-  const anima =
-    overrides?.anima && animaMatchesRole(overrides.anima, base)
-      ? overrides.anima
-      : member.anima;
+  const characterStage =
+    character === maple
+      ? (mapleStages.find((stage) => stage === overrides?.characterStage) ??
+        defaultMapleStage)
+      : undefined;
+  const base =
+    characterStage === undefined
+      ? character.actor
+      : tunedMapleActor(characterStage);
+  const selectedAnima = overrides?.anima ?? member.anima;
+  const anima = animaMatchesRole(selectedAnima, base)
+    ? selectedAnima
+    : member.anima;
+  const animaStage =
+    anima === selectedAnima
+      ? animaStages.find((stage) => stage === overrides?.animaStage)
+      : undefined;
   const { kibo, supportPolicy } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
   const bonuses: Bonuses = { ...base.bonuses };
@@ -48,8 +74,10 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
   };
   return {
     anima,
+    animaStage: animaStage ?? defaultAnimaStage(anima),
     equipment,
     character: { ...character, actor },
+    characterStage,
     policy:
       policy.kind === "maintainBuff" && anima === "新生"
         ? { ...policy, effects: [...policy.effects, anima] }

@@ -8,9 +8,30 @@ import {
 } from "../types.ts";
 
 const rush = "ニャンニャンラッシュ";
+export const mapleStages = [0, 1, 2, 3, 4, 5, 6] as const;
+export type MapleStage = (typeof mapleStages)[number];
+export const defaultMapleStage = mapleStages[mapleStages.length - 1];
 
 function grantRush(combat: Combat, actor: Actor): void {
-  combat.buff({ id: rush, target: actor.id, duration: 10 });
+  const stage = combat.characterStageFor(actor);
+  const effect = {
+    id: rush,
+    duration: stage >= 1 ? 24 : 10,
+    bonuses:
+      stage >= 2
+        ? { flatAttack: combat.attackPower(actor, rush) * 0.08 }
+        : undefined,
+    onDamage: (combat: Combat) => {
+      combat.fixedDamage(actor, stage >= 1 ? 0.03 : 0.02);
+      if (
+        stage >= 2 &&
+        combat.tryEffectCooldown({ id: "躍動！夢幻の舞台", duration: 10 })
+      )
+        combat.fixedDamage(actor, 2.5);
+    },
+  };
+  if (stage >= 1) combat.buffOnField(effect, 0);
+  else combat.buff({ ...effect, target: actor.id });
 }
 
 function startResonance(combat: Combat): void {
@@ -86,7 +107,19 @@ const exit: Action = {
   name: "元気鼓舞",
   category: "星閃スキル",
   cooldown: 24,
-  hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2),
+  hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2).map((hit) => ({
+    ...hit,
+    onHit: (combat, actor) => {
+      if (combat.characterStageFor(actor) < 4) return;
+      combat.buff({
+        id: "にゃにゃ！しっぽのメロディ",
+        target: partyTarget,
+        duration: 24,
+        elements: ["light"],
+        bonuses: { damageTaken: 0.08 },
+      });
+    },
+  })),
   onStart: (combat) => combat.gainMarks("light", 1),
 };
 
@@ -96,6 +129,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 1070,
+  baseHp: 6075,
   flatAttack: 450,
   actionBonuses: { 通常攻撃: 0.22, チャージ攻撃: 0.22 },
   elementBonuses: { light: 1.08 },
@@ -107,6 +141,18 @@ const actor: Actor = {
     exCriticalRate: 0.022,
   },
   onCast: (combat, actor, action) => {
+    if (
+      action.category === "星響スキル" &&
+      combat.characterStageFor(actor) >= 6
+    ) {
+      combat.buff({
+        id: "繋がれ！星々の絆",
+        target: partyTarget,
+        duration: 20,
+        maxStacks: 2,
+        bonuses: { exStrengthRate: 0.06 },
+      });
+    }
     if (
       ![resonance, secondResonance, ultimate].includes(action) ||
       !combat.hasBuff(rush, actor.id)
@@ -129,11 +175,21 @@ const actor: Actor = {
       maxStacks: 10,
       bonuses: { damageBonus: 0.012 },
     });
-    if (combat.hasBuff(rush, actor.id)) {
-      combat.fixedDamage(actor, 0.02);
-    }
   },
 };
+
+export function tunedMapleActor(stage: MapleStage): Actor {
+  return {
+    ...actor,
+    baseAttack: actor.baseAttack + (stage >= 3 ? 40 : 0),
+    baseHp: (actor.baseHp ?? 0) + (stage >= 5 ? 600 : 0),
+    bonuses: {
+      ...actor.bonuses,
+      chargeRecovery:
+        (actor.bonuses?.chargeRecovery ?? 0) + (stage >= 3 ? 0.04 : 0),
+    },
+  };
+}
 
 export const maple: Character = {
   actor,

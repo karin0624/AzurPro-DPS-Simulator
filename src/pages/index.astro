@@ -75,6 +75,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </footer>
     </main>
     <script>
+      import { type AnimaName, defaultAnimaStage } from "../simulation/anima.ts";
       import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
@@ -200,6 +201,10 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           triggerName.textContent = name;
           triggerImage.src = image.src;
           trigger.value = id;
+          if (dialog.id === "anima-picker") {
+            const stage = trigger.closest(".member")?.querySelector<HTMLSelectElement>('select[data-stage="anima"]');
+            if (stage) stage.value = String(defaultAnimaStage(id as AnimaName));
+          }
           resetResult();
         });
       }
@@ -208,6 +213,10 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         if (!(event.target instanceof Element)) return;
         const trigger = event.target.closest<HTMLButtonElement>(".loadout-card");
         if (trigger) openLoadout.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
+      });
+
+      party?.addEventListener("change", (event) => {
+        if (event.target instanceof HTMLSelectElement && event.target.dataset.stage) resetResult();
       });
 
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
@@ -234,12 +243,19 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       document.querySelector("#calculate")?.addEventListener("click", () => {
         const [first, second] = supports.map((member) => member.dataset.member);
         if (!first || !second) return;
-        const loadouts = [...document.querySelectorAll(".member")].map((member) => (
-          Object.fromEntries(
+        const loadouts = [...document.querySelectorAll(".member")].map((member): Loadout => {
+          const cards = Object.fromEntries(
             [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
               .map((button) => [button.dataset.loadout, button.value]),
-          ) as Loadout
-        ));
+          ) as Loadout;
+          const characterStage = member.querySelector<HTMLSelectElement>('select[data-stage="character"]:enabled');
+          const animaStage = member.querySelector<HTMLSelectElement>('select[data-stage="anima"]');
+          return {
+            ...cards,
+            characterStage: characterStage ? Number(characterStage.value) : undefined,
+            animaStage: animaStage ? Number(animaStage.value) : undefined,
+          };
+        });
         const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second, loadouts));
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);

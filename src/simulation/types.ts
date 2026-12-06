@@ -1,4 +1,4 @@
-import type { AnimaName } from "./anima.ts";
+import type { AnimaName, AnimaStage } from "./anima.ts";
 import type { Combat } from "./combat.ts";
 import type { EquipmentName } from "./equipment.ts";
 
@@ -19,6 +19,7 @@ export type Marks = Partial<Record<Element, number>>;
 
 export type Bonuses = {
   attackRate?: number;
+  flatAttack?: number;
   criticalRate?: number;
   criticalDamage?: number;
   exStrength?: number;
@@ -100,6 +101,7 @@ export type Buff = {
   bonuses?: Bonuses;
   elements?: readonly Element[];
   maxStacks?: number;
+  onDamage?: Effect;
 };
 
 export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
@@ -141,10 +143,12 @@ export type KiboPolicy =
 
 export type Member = {
   character: Character;
+  characterStage?: number;
   policy: CharacterPolicy;
   kibo: Kibo;
   kiboPolicy: KiboPolicy;
   anima: AnimaName;
+  animaStage: AnimaStage;
   equipment: EquipmentName;
 };
 

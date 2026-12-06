@@ -78,9 +78,18 @@ const definitions = {
 
 export type AnimaName = keyof typeof definitions;
 export const animaOptions: Record<AnimaName, Anima> = definitions;
+export const animaStages = [0, 1, 2, 3, 4] as const;
+export type AnimaStage = (typeof animaStages)[number];
+
+export function defaultAnimaStage(name: AnimaName): AnimaStage {
+  return animaOptions[name].rarity === 4 ? 4 : 0;
+}
 
 export function animaMatchesRole(name: AnimaName, actor: Actor): boolean {
-  return animaOptions[name].role === characterRoles[actor.id];
+  return (
+    Object.hasOwn(animaOptions, name) &&
+    animaOptions[name].role === characterRoles[actor.id]
+  );
 }
 
 const markForRebirth = "風または木の刻印獲得";
@@ -90,14 +99,16 @@ export function gainFlowerDance(
   actor: Actor,
   stacks = 1,
 ): void {
-  if (combat.animaFor(actor) !== "花ノ舞") return;
+  const anima = combat.animaFor(actor);
+  if (anima?.name !== "花ノ舞") return;
+  const exCriticalRate = [0.065, 0.0813, 0.0975, 0.1138, 0.13][anima.stage];
   for (let stack = 0; stack < stacks; stack += 1) {
     combat.buff({
       id: "花舞",
       target: actor.id,
       duration: 4,
       maxStacks: 3,
-      bonuses: { exCriticalRate: 0.065 },
+      bonuses: { exCriticalRate },
     });
   }
 }
@@ -108,7 +119,7 @@ export function trackAnimaMarks(
   element: Element,
 ): void {
   if (
-    combat.animaFor(actor) === "新生" &&
+    combat.animaFor(actor)?.name === "新生" &&
     (element === "wind" || element === "wood")
   ) {
     combat.buff({ id: markForRebirth, target: actor.id, duration: 6 });
@@ -116,7 +127,8 @@ export function trackAnimaMarks(
 }
 
 export function castAnima(combat: Combat, actor: Actor, action: Action): void {
-  switch (combat.animaFor(actor)) {
+  const anima = combat.animaFor(actor);
+  switch (anima?.name) {
     case "花ノ舞":
       if (action.category === "星響スキル" || action.category === "星極スキル")
         gainFlowerDance(combat, actor, 3);
@@ -128,7 +140,9 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
           target: partyTarget,
           duration: 15,
           maxStacks: 2,
-          bonuses: { attackRate: 0.054 },
+          bonuses: {
+            attackRate: [0.054, 0.0675, 0.081, 0.0945, 0.108][anima.stage],
+          },
         });
       }
       break;
@@ -141,7 +155,9 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
           id: "新生",
           target: partyTarget,
           duration: 20,
-          bonuses: { attackRate: 0.18 },
+          bonuses: {
+            attackRate: [0.18, 0.225, 0.27, 0.315, 0.36][anima.stage],
+          },
         });
       }
       break;
@@ -149,9 +165,10 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
 }
 
 export function hitAnima(combat: Combat, actor: Actor, element: Element): void {
+  const anima = combat.animaFor(actor);
   if (
     element === "dark" &&
-    combat.animaFor(actor) === "千朔の夢" &&
+    anima?.name === "千朔の夢" &&
     combat.tryEffectCooldown({ id: `${actor.id}/千朔の夢`, duration: 2.8 })
   ) {
     combat.buff({
@@ -159,7 +176,7 @@ export function hitAnima(combat: Combat, actor: Actor, element: Element): void {
       target: partyTarget,
       duration: 20,
       maxStacks: 5,
-      bonuses: { attackRate: 0.044 },
+      bonuses: { attackRate: [0.044, 0.055, 0.066, 0.077, 0.088][anima.stage] },
     });
   }
 }
@@ -169,13 +186,14 @@ export function overlimitAnima(
   actor: Actor,
   element: Element,
 ): void {
-  switch (combat.animaFor(actor)) {
+  const anima = combat.animaFor(actor);
+  switch (anima?.name) {
     case "花ノ舞":
       combat.buff({
         id: "花ノ舞",
         target: actor.id,
         duration: 8,
-        bonuses: { exStrengthRate: 0.2 },
+        bonuses: { exStrengthRate: [0.2, 0.25, 0.3, 0.35, 0.4][anima.stage] },
       });
       break;
     case "桃花の御札":
@@ -185,9 +203,29 @@ export function overlimitAnima(
           target: actor.id,
           duration: 12,
           elements: ["wind"],
-          bonuses: { elementDamageBonus: 0.1 },
+          bonuses: {
+            elementDamageBonus: [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage],
+          },
         });
       }
       break;
+  }
+}
+
+export function healAnima(
+  combat: Combat,
+  actor: Actor,
+  category: Action["category"],
+): void {
+  const anima = combat.animaFor(actor);
+  if (category !== "星極スキル" || anima?.name !== "痛くな～い♪") return;
+  const attackRate = [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage];
+  for (const member of combat.members) {
+    combat.buff({
+      id: anima.name,
+      target: member.character.actor.id,
+      duration: 20,
+      bonuses: { attackRate },
+    });
   }
 }
