@@ -12,7 +12,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(
     page.getByRole("table", { name: "行動タイムライン" }),
   ).toBeHidden();
-  const line = page.getByRole("img", { name: "1秒ごとのダメージ" });
+  const line = page.getByRole("img", { name: "累積ダメージ" });
   await expect(line).toBeHidden();
 
   const calculate = page.getByRole("button", { name: "計算する" });
@@ -28,16 +28,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
   await expect(page.locator("#dps")).toHaveText(/^[1-9][\d,]+$/);
   await expect(line).toBeVisible();
-  const damageValues = page.getByRole("table", { name: "1秒ごとのダメージ" });
-  await expect(damageValues).toBeHidden();
-  const damageValuesToggle = page.getByText("1秒ごとの数値", { exact: true });
-  await damageValuesToggle.press("Enter");
-  await expect(damageValues).toBeVisible();
-  await expect(damageValues.locator("tbody tr")).toHaveCount(60);
-  await expect(
-    damageValues.getByText("59〜60秒", { exact: true }),
-  ).toBeVisible();
-  await damageValuesToggle.press("Enter");
+  await expect(page.getByText("1秒ごとの数値", { exact: true })).toHaveCount(0);
   const partyDamage = page.getByRole("region", { name: "編成のダメージ割合" });
   await expect(partyDamage.getByRole("listitem")).toHaveCount(6);
   const partyPie = partyDamage.getByRole("img");
@@ -61,6 +52,13 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   const characterDamage = page.getByRole("region", {
     name: "キャラクター別ダメージ割合",
   });
+  const lineTop = await line.evaluate(
+    (chart) => chart.getBoundingClientRect().top,
+  );
+  const pieBottom = await characterDamage.evaluate(
+    (chart) => chart.getBoundingClientRect().bottom,
+  );
+  expect(lineTop).toBeGreaterThan(pieBottom);
   await expect(
     characterDamage.getByText("風属性EXダメージ", { exact: true }),
   ).toBeVisible();

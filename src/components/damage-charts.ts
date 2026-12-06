@@ -47,30 +47,20 @@ type Slice = { name: string; damage: number };
 
 function renderLine(
   canvas: HTMLCanvasElement,
-  table: HTMLTableSectionElement,
   duration: number,
   events: readonly DamageEvent[],
 ): void {
   const seconds = duration / second;
-  const points = Array.from({ length: Math.ceil(seconds) }, (_, index) => ({
-    x: Math.min(index + 1, seconds),
-    y: 0,
-  }));
-  for (const { at, damage } of events) {
-    const interval =
-      points[Math.min(Math.floor(at / second), points.length - 1)];
-    if (interval) interval.y += damage;
-  }
-
-  const intervals = points.map(({ x }, index) => `${index}〜${x}秒`);
-  table.replaceChildren(
-    ...points.map(({ y }, index) => {
-      const row = document.createElement("tr");
-      row.insertCell().textContent = intervals[index];
-      row.insertCell().textContent = number.format(y);
-      return row;
-    }),
-  );
+  let total = 0;
+  let nextHit = 0;
+  const points = Array.from({ length: Math.ceil(seconds) + 1 }, (_, index) => {
+    const at = Math.min(index * second, duration);
+    while (nextHit < events.length && events[nextHit].at <= at) {
+      total += events[nextHit].damage;
+      nextHit += 1;
+    }
+    return { x: at / second, y: total };
+  });
 
   new Chart(canvas, {
     type: "line",
@@ -113,8 +103,9 @@ function renderLine(
         tooltip: {
           displayColors: false,
           callbacks: {
-            title: ([point]) => intervals[point.dataIndex],
-            label: ({ parsed }) => `ダメージ ${number.format(parsed.y ?? 0)}`,
+            title: ([point]) => `${point.parsed.x}秒`,
+            label: ({ parsed }) =>
+              `累積ダメージ ${number.format(parsed.y ?? 0)}`,
           },
         },
       },
@@ -223,9 +214,6 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
 export function createDamageCharts() {
   const panel = document.querySelector<HTMLElement>("#damage-charts");
   const line = panel?.querySelector<HTMLCanvasElement>(".damage-line canvas");
-  const values = panel?.querySelector<HTMLTableSectionElement>(
-    ".damage-values tbody",
-  );
   const partyPie = panel?.querySelector<HTMLElement>(
     '[data-damage-pie="party"]',
   );
@@ -233,8 +221,7 @@ export function createDamageCharts() {
     '[data-damage-pie="character"]',
   );
   const select = panel?.querySelector<HTMLSelectElement>("#damage-character");
-  if (!panel || !line || !values || !partyPie || !characterPie || !select)
-    return;
+  if (!panel || !line || !partyPie || !characterPie || !select) return;
 
   const clear = (): void => {
     for (const canvas of panel.querySelectorAll("canvas")) {
@@ -275,7 +262,7 @@ export function createDamageCharts() {
           },
         ];
       });
-      renderLine(line, values, scenario.duration, events);
+      renderLine(line, scenario.duration, events);
       renderPie(partyPie, partySlices);
 
       const characters = scenario.members.map(

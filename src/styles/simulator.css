@@ -534,27 +534,11 @@ a:focus-visible {
   margin-top: 0.75rem;
 }
 
-.damage-values {
-  margin-top: 0.625rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.damage-values summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-.damage-values-scroll {
-  max-height: 12rem;
-  overflow: auto;
-}
-
 .damage-breakdowns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
 .damage-chart-heading {
