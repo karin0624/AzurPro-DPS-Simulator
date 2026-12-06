@@ -1,28 +1,77 @@
 ---
-import { Leaf, Snowflake, Sun, Wind } from "@lucide/astro";
-import { type Element, elementNames, type Member } from "../simulation/types.ts";
+import { ChevronDown, Info } from "@lucide/astro";
+import type { CharacterPolicy, Member } from "../simulation/types.ts";
+import CharacterIdentity from "./CharacterIdentity.astro";
+import { partyImage } from "./party.ts";
 
 interface Props {
   member: Member;
 }
 
 const { character, policy, kibo, factors, anima, equipment } = Astro.props.member;
-const icons: Partial<Record<Element, typeof Wind>> = { wind: Wind, wood: Leaf, light: Sun, ice: Snowflake };
-const Icon = icons[character.elements[0]];
-const element = character.elements.map((value) => elementNames[value]).join("・");
-const policies = { main: "主力", maintainBuff: "バフ維持", supplyMarks: "刻印供給" };
+const policies = {
+  main: {
+    label: "主力",
+    description: "サポートが出場する必要がない間、攻撃を続けます。",
+  },
+  maintainBuff: {
+    label: "バフ維持",
+    description: "担当するバフやデバフが切れたら、かけ直せるタイミングで出場します。",
+  },
+  supplyMarks: {
+    label: "刻印供給",
+    description: "主力に必要な刻印が足りないとき、刻印を補えるスキルが使えれば出場します。",
+  },
+} satisfies Record<CharacterPolicy["kind"], { label: string; description: string }>;
+const { label, description } = policies[policy.kind];
+const descriptionId = `policy-${character.actor.id}`;
+const metaId = `member-${character.actor.id}-metadata`;
+const animaImages: Record<string, string> = {
+  花ノ舞: "hana-no-mai",
+  新生: "rebirth",
+  未来のスター: "future-star",
+  千朔の夢: "dream",
+};
+const equipmentImages: Record<string, string> = {
+  大空の調べ: "ozora-no-shirabe",
+  慈悲の光: "jihi-no-hikari",
+  破陣の勇志: "hajin-no-yushi",
+};
+const loadout = [
+  { category: "キボ", name: kibo.actor.name, image: kibo.actor.id.split("/").at(-1) },
+  { category: "アニマ", name: anima, image: animaImages[anima] },
+  { category: "装備", name: equipment, image: equipmentImages[equipment] },
+];
 ---
 
-<div class="member-details">
-  {Icon && <span class="element-icon"><Icon aria-hidden="true" size={22} /></span>}
-  <p class="role">{policies[policy.kind]} <span>·</span> {element}</p>
-  {policy.kind === "main" && <h3>{character.actor.name}</h3>}
-  <dl class="loadout">
-    <div><dt>キボ</dt><dd>{kibo.actor.name}</dd></div>
-    <div><dt>アニマ</dt><dd>{anima}</dd></div>
-    <div><dt>装備</dt><dd>{equipment}</dd></div>
-  </dl>
-  <ul class="factors" aria-label="因子">
-    {factors.map((factor) => <li>{factor}</li>)}
-  </ul>
+<h3>
+  {policy.kind === "main" ? (
+    <span class="character-header"><CharacterIdentity character={character} showRole /></span>
+  ) : (
+    <button type="button" class="character-header character-action" aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={metaId}>
+      <CharacterIdentity character={character} showRole metaId={metaId} />
+      <ChevronDown class="character-chevron" size={18} aria-hidden="true" />
+    </button>
+  )}
+</h3>
+<ul class="factors" aria-label="因子">
+  {factors.map((factor) => <li>{factor}</li>)}
+</ul>
+<div class="action-template">
+  <span class="template-label">行動テンプレート</span>
+  <span class="template-name">{label}</span>
+  <div class="template-help">
+    <button type="button" class="icon-button template-info" aria-label={`${label}の説明`} aria-describedby={descriptionId}>
+      <Info size={17} aria-hidden="true" />
+    </button>
+    <span role="tooltip" id={descriptionId} class="template-tooltip">{description}</span>
+  </div>
+</div>
+<div class="card-actions">
+  {loadout.map(({ category, name, image }) => (
+    <button type="button" class="loadout-card">
+      <span><span class="loadout-category">{category}：</span><wbr /><span class="loadout-name">{name}</span></span>
+      {image && <img src={partyImage(image)} alt="" width="44" height="44" />}
+    </button>
+  ))}
 </div>

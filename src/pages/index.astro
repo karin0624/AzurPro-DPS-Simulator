@@ -1,6 +1,7 @@
 ---
 import { Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
+import CharacterPicker from "../components/CharacterPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
 import { preset, supportMembers } from "../simulation/preset.ts";
 import "../styles/simulator.css";
@@ -33,23 +34,13 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       <section class="party" aria-labelledby="party-heading">
         <h2 id="party-heading">編成</h2>
         <ul class="party-list">
-          {preset.members.map((member, index) => (
-            <li class="member" data-member={member.character.actor.id}>
-              {member.policy.kind !== "main" && (
-                <select class="support-select" aria-label={`サポート ${index}`}>
-                  {supportMembers.map(({ character: { actor } }) => (
-                    <option
-                      value={actor.id}
-                      selected={actor.id === member.character.actor.id}
-                      disabled={preset.members.some((other) => other !== member && other.character.actor.id === actor.id)}
-                    >{actor.name}</option>
-                  ))}
-                </select>
-              )}
+          {preset.members.map((member) => (
+            <li class="member" data-member={member.character.actor.id} data-support-slot={member.policy.kind !== "main" ? "" : undefined}>
               <MemberDetails member={member} />
             </li>
           ))}
         </ul>
+        <CharacterPicker />
         {supportMembers.map((member) => (
           <template data-support={member.character.actor.id}><MemberDetails member={member} /></template>
         ))}
@@ -90,39 +81,83 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
       const time = new Intl.NumberFormat("ja", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      const supports = [...document.querySelectorAll<HTMLSelectElement>(".support-select")];
+      const party = document.querySelector<HTMLElement>(".party");
+      const supports = [...document.querySelectorAll<HTMLElement>(".member[data-support-slot]")];
       const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-support]")];
+      const picker = document.querySelector<HTMLDialogElement>("#character-picker");
+      const choices = picker?.querySelectorAll<HTMLButtonElement>(".picker-character");
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
 
-      function updateParty(): void {
-        for (const select of supports) {
-          for (const option of select.options) {
-            option.disabled = supports.some((other) => other !== select && other.value === option.value);
-          }
-          const card = select.closest<HTMLElement>(".member");
-          const details = templates.find((template) => template.dataset.support === select.value);
-          if (card && details && card.dataset.member !== select.value) {
-            card.querySelector(".member-details")?.replaceWith(details.content.cloneNode(true));
-            card.dataset.member = select.value;
-          }
-        }
-      }
+      let pickingMember: HTMLElement | undefined;
 
-      for (const select of supports) {
-        select.addEventListener("change", () => {
-          updateParty();
-          if (totalOutput) totalOutput.value = totalOutput.defaultValue;
-          if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
-          if (timelinePanel) timelinePanel.hidden = true;
-          actions?.replaceChildren();
-          if (status) status.textContent = "編成が変わりました。";
+      party?.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const trigger = event.target.closest<HTMLButtonElement>(".character-action");
+        const member = trigger?.closest<HTMLElement>(".member");
+        if (!picker || !trigger || !member) return;
+
+        for (const choice of choices ?? []) {
+          choice.disabled = supports.some((other) => other !== member && other.dataset.member === choice.value);
+          choice.setAttribute("aria-pressed", String(member.dataset.member === choice.value));
+        }
+        pickingMember = member;
+        picker.returnValue = "";
+        trigger.focus({ preventScroll: true });
+        picker.showModal();
+      });
+
+      if (picker && !Reflect.has(picker, "closedBy")) {
+        let pressedBackdrop = false;
+        picker.addEventListener("pointerdown", (event) => { pressedBackdrop = event.target === picker; });
+        picker.addEventListener("click", (event) => {
+          if (pressedBackdrop && event.target === picker) picker.close();
         });
       }
-      updateParty();
+
+      picker?.addEventListener("close", () => {
+        const member = pickingMember;
+        pickingMember = undefined;
+        const id = picker.returnValue;
+        if (!member || !id || member.dataset.member === id) return;
+        const template = templates.find((entry) => entry.dataset.support === id);
+        if (!template) return;
+
+        member.replaceChildren(template.content.cloneNode(true));
+        member.dataset.member = id;
+        member.querySelector<HTMLButtonElement>(".character-action")?.focus({ preventScroll: true });
+        if (totalOutput) totalOutput.value = totalOutput.defaultValue;
+        if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
+        if (timelinePanel) timelinePanel.hidden = true;
+        actions?.replaceChildren();
+        if (status) status.textContent = "編成が変わりました。";
+      });
+
+      party?.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const info = event.target.closest<HTMLButtonElement>(".template-info");
+        info?.parentElement?.removeAttribute("data-dismissed");
+        info?.focus({ preventScroll: true });
+      });
+      party?.addEventListener("focusin", (event) => {
+        if (event.target instanceof Element) event.target.closest(".template-help")?.removeAttribute("data-dismissed");
+      });
+      party?.addEventListener("pointerover", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const help = event.target.closest(".template-help");
+        if (help && !(event.relatedTarget instanceof Node && help.contains(event.relatedTarget))) {
+          help.removeAttribute("data-dismissed");
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || picker?.open) return;
+        for (const help of party?.querySelectorAll(".template-help:is(:hover, :focus-within)") ?? []) {
+          help.setAttribute("data-dismissed", "");
+        }
+      });
 
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
         const row = document.createElement("tr");
@@ -146,9 +181,9 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       }
 
       document.querySelector("#calculate")?.addEventListener("click", () => {
-        const [first, second] = supports;
+        const [first, second] = supports.map((member) => member.dataset.member);
         if (!first || !second) return;
-        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first.value, second.value));
+        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second));
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 

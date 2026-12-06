@@ -1,0 +1,43 @@
+---
+import { X } from "@lucide/astro";
+import { supportMembers } from "../simulation/preset.ts";
+import CharacterIdentity from "./CharacterIdentity.astro";
+import { characterRoles, partyImage, roleNames } from "./party.ts";
+
+const groups = Object.entries(roleNames).map(([role, name]) => ({
+  role,
+  name,
+  members: supportMembers.filter(({ character }) => characterRoles[character.actor.id] === role),
+})).filter(({ members }) => members.length > 0);
+---
+
+<dialog id="character-picker" class="character-picker" aria-labelledby="character-picker-title" closedby="any">
+  <form method="dialog">
+    <header class="picker-header">
+      <h2 id="character-picker-title">キャラクターを選択</h2>
+      <button type="submit" value="" class="icon-button" aria-label="閉じる" autofocus>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </header>
+    <div class="picker-content">
+      {groups.map(({ role, name, members }) => (
+        <section class="picker-section">
+          <h3><img src={partyImage(role)} alt="" width="24" height="24" />{name}</h3>
+          <div class="character-grid">
+            {members.map(({ character }) => (
+              <button
+                type="submit"
+                class="picker-character"
+                value={character.actor.id}
+                aria-label={character.actor.name}
+                aria-describedby={`choice-${character.actor.id}-elements`}
+              >
+                <CharacterIdentity character={character} metaId={`choice-${character.actor.id}-elements`} />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  </form>
+</dialog>

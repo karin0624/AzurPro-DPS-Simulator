@@ -38,24 +38,53 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   page,
 }) => {
   await page.goto("./");
-  const first = page.getByRole("combobox", { name: "サポート 1" });
-  const second = page.getByRole("combobox", { name: "サポート 2" });
+  const metsa = page.getByRole("button", { name: "メーツァ", exact: true });
+  const maple = page.getByRole("button", { name: "メイプル", exact: true });
+  const lan = page.getByRole("button", { name: "蘭香子", exact: true });
+  const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
+  const choice = (name: string) =>
+    picker.getByRole("button", { name, exact: true });
   const calculate = page.getByRole("button", { name: "計算する" });
   const table = page.getByRole("table", { name: "行動タイムライン" });
   const total = page.locator("#total");
 
-  await expect(page.getByRole("heading", { name: "塗山小玉" })).toBeVisible();
-  await expect(first.getByRole("option", { name: "メイプル" })).toBeDisabled();
-  await expect(second.getByRole("option", { name: "メーツァ" })).toBeDisabled();
+  const main = page.getByRole("heading", { name: /塗山小玉/ });
+  await expect(main).toBeVisible();
+  await expect(main.getByRole("button")).toHaveCount(0);
+  await expect(metsa).toHaveAccessibleDescription("木属性 風属性 支援");
   await calculate.click();
   const initialDamage = await total.textContent();
 
-  await first.selectOption({ label: "蘭香子" });
+  await metsa.click();
+  await expect(picker.getByRole("heading", { name: "増幅" })).toBeVisible();
+  await expect(picker.getByRole("heading", { name: "支援" })).toBeVisible();
+  await expect(choice("蘭香子")).toHaveAccessibleDescription("氷属性 闇属性");
+  await expect(choice("メーツァ")).toHaveAttribute("aria-pressed", "true");
+  await expect(choice("メイプル")).toBeDisabled();
+  await picker.getByRole("button", { name: "閉じる" }).click();
+  await expect(picker).toBeHidden();
+  await expect(metsa).toBeFocused();
+  await expect(total).toHaveText(initialDamage ?? "");
+
+  await maple.click();
+  await expect(choice("メーツァ")).toBeDisabled();
+  await page.mouse.click(5, 5);
+  await expect(picker).toBeHidden();
+  await expect(maple).toBeFocused();
+  await expect(total).toHaveText(initialDamage ?? "");
+
+  await metsa.click();
+  await choice("蘭香子").click();
+  await expect(picker).toBeHidden();
+  await expect(lan).toBeFocused();
   await expect(page.getByText("千朔の夢")).toBeVisible();
-  await expect(second.getByRole("option", { name: "蘭香子" })).toBeDisabled();
-  await expect(second.getByRole("option", { name: "メーツァ" })).toBeEnabled();
   await expect(total).toHaveText("—");
   await expect(table).toBeHidden();
+
+  await maple.click();
+  await expect(choice("蘭香子")).toBeDisabled();
+  await expect(choice("メーツァ")).toBeEnabled();
+  await page.keyboard.press("Escape");
   await calculate.click();
 
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
@@ -63,13 +92,53 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await expect(table.getByText("メーツァ", { exact: true })).toHaveCount(0);
   await expect(total).not.toHaveText(initialDamage ?? "");
 
-  await first.selectOption({ label: "メーツァ" });
-  await second.selectOption({ label: "蘭香子" });
-  await expect(first.getByRole("option", { name: "蘭香子" })).toBeDisabled();
-  await expect(page.getByText("フログレーミ", { exact: true })).toHaveCount(2);
+  await lan.click();
+  await choice("メーツァ").click();
+  await maple.click();
+  await choice("蘭香子").click();
+  await expect(
+    page.getByRole("button", { name: "キボ： フログレーミ" }),
+  ).toHaveCount(2);
   await calculate.click();
 
   await expect(table.getByText("疾る若葉").first()).toBeVisible();
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
   await expect(table.getByText("メイプル", { exact: true })).toHaveCount(0);
+});
+
+test("行動テンプレートの説明と画像付きの装備カードを使える", async ({
+  page,
+}) => {
+  await page.goto("./");
+
+  const info = page.getByRole("button", { name: "バフ維持の説明" });
+  await info.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "かけ直せるタイミングで出場します",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await info.focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+
+  const kibo = page.getByRole("button", { name: "キボ： モルフォーレ" });
+  const anima = page.getByRole("button", { name: "アニマ： 花ノ舞" });
+  const equipment = page.getByRole("button", { name: "装備： 大空の調べ" });
+  for (const card of [kibo, anima, equipment]) {
+    await expect(card).toBeEnabled();
+    await expect(card.locator("img")).toHaveJSProperty("complete", true);
+    expect(
+      await card
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    ).toBeGreaterThan(0);
+  }
+  expect((await kibo.boundingBox())?.y).toBe((await anima.boundingBox())?.y);
+  await kibo.click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await anima.boundingBox())?.y ?? 0).toBeGreaterThan(
+    (await kibo.boundingBox())?.y ?? Infinity,
+  );
 });
