@@ -55,10 +55,11 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await calculate.click();
   const initialDamage = await total.textContent();
 
-  await metsa.click();
+  await metsa.click({ position: { x: 8, y: 20 } });
   await expect(picker.getByRole("heading", { name: "増幅" })).toBeVisible();
   await expect(picker.getByRole("heading", { name: "支援" })).toBeVisible();
   await expect(choice("蘭香子")).toHaveAccessibleDescription("氷属性 闇属性");
+  await expect(choice("蘭香子")).toContainText(/氷\s*\/\s*闇/);
   await expect(choice("メーツァ")).toHaveAttribute("aria-pressed", "true");
   await expect(choice("メイプル")).toBeDisabled();
   await picker.getByRole("button", { name: "閉じる" }).click();
@@ -97,7 +98,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await maple.click();
   await choice("蘭香子").click();
   await expect(
-    page.getByRole("button", { name: "キボ： フログレーミ" }),
+    page.getByRole("button", { name: "フログレーミ", exact: true }),
   ).toHaveCount(2);
   await calculate.click();
 
@@ -106,11 +107,11 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await expect(table.getByText("メイプル", { exact: true })).toHaveCount(0);
 });
 
-test("行動テンプレートの説明と画像付きの装備カードを使える", async ({
-  page,
-}) => {
+test("行動指針の説明と名前だけの画像付きカードを使える", async ({ page }) => {
   await page.goto("./");
 
+  await expect(page.getByText("行動指針", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("破竹の勢い", { exact: true })).toHaveCount(0);
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
   await expect(page.getByRole("tooltip")).toContainText(
@@ -121,9 +122,12 @@ test("行動テンプレートの説明と画像付きの装備カードを使�
   await info.focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
 
-  const kibo = page.getByRole("button", { name: "キボ： モルフォーレ" });
-  const anima = page.getByRole("button", { name: "アニマ： 花ノ舞" });
-  const equipment = page.getByRole("button", { name: "装備： 大空の調べ" });
+  const kibo = page.getByRole("button", { name: "モルフォーレ", exact: true });
+  const anima = page.getByRole("button", { name: "花ノ舞", exact: true });
+  const equipment = page.getByRole("button", {
+    name: "大空の調べ",
+    exact: true,
+  });
   for (const card of [kibo, anima, equipment]) {
     await expect(card).toBeEnabled();
     await expect(card.locator("img")).toHaveJSProperty("complete", true);

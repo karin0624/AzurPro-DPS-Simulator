@@ -1,5 +1,5 @@
 ---
-import { ChevronDown, Info } from "@lucide/astro";
+import { ArrowLeftRight, Info } from "@lucide/astro";
 import type { CharacterPolicy, Member } from "../simulation/types.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
@@ -8,7 +8,7 @@ interface Props {
   member: Member;
 }
 
-const { character, policy, kibo, factors, anima, equipment } = Astro.props.member;
+const { character, policy, kibo, anima, equipment } = Astro.props.member;
 const policies = {
   main: {
     label: "主力",
@@ -38,9 +38,9 @@ const equipmentImages: Record<string, string> = {
   破陣の勇志: "hajin-no-yushi",
 };
 const loadout = [
-  { category: "キボ", name: kibo.actor.name, image: kibo.actor.id.split("/").at(-1) },
-  { category: "アニマ", name: anima, image: animaImages[anima] },
-  { category: "装備", name: equipment, image: equipmentImages[equipment] },
+  { name: kibo.actor.name, image: kibo.actor.id.split("/").at(-1) },
+  { name: anima, image: animaImages[anima] },
+  { name: equipment, image: equipmentImages[equipment] },
 ];
 ---
 
@@ -50,15 +50,12 @@ const loadout = [
   ) : (
     <button type="button" class="character-header character-action" aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={metaId}>
       <CharacterIdentity character={character} showRole metaId={metaId} />
-      <ChevronDown class="character-chevron" size={18} aria-hidden="true" />
+      <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
     </button>
   )}
 </h3>
-<ul class="factors" aria-label="因子">
-  {factors.map((factor) => <li>{factor}</li>)}
-</ul>
 <div class="action-template">
-  <span class="template-label">行動テンプレート</span>
+  <span class="template-label">行動指針</span>
   <span class="template-name">{label}</span>
   <div class="template-help">
     <button type="button" class="icon-button template-info" aria-label={`${label}の説明`} aria-describedby={descriptionId}>
@@ -68,10 +65,10 @@ const loadout = [
   </div>
 </div>
 <div class="card-actions">
-  {loadout.map(({ category, name, image }) => (
+  {loadout.map(({ name, image }) => (
     <button type="button" class="loadout-card">
-      <span><span class="loadout-category">{category}：</span><wbr /><span class="loadout-name">{name}</span></span>
-      {image && <img src={partyImage(image)} alt="" width="44" height="44" />}
+      <span>{name}</span>
+      {image && <img src={partyImage(image)} alt="" width="72" height="72" />}
     </button>
   ))}
 </div>
