@@ -1,5 +1,5 @@
 import { gainFlowerDance } from "../anima.ts";
-import { type Combat, second } from "../combat.ts";
+import type { Combat } from "../combat.ts";
 import { castEquipment } from "../equipment.ts";
 import { evenHits, frameHits, lastHitTime } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
@@ -126,10 +126,6 @@ const bondedNormalAttack = normalCombo(
     frameHits(wind, [32, 38, 44, 50, 56], 0.42, 0.27),
   ],
 );
-const bondedNormalDuration = Math.round(
-  lastHitTime(bondedNormalAttack.hits) * second,
-);
-
 const chargeHits = [
   ...frameHits(wind, [43, 48, 53, 58, 63], 0.315, 0.36),
   ...evenHits(wind, 1.15, 1.35, 2, 0.735, 0.36),
@@ -255,12 +251,8 @@ export const tushanXiaoyu: Character = {
     if (!combat.hasBuff(bond, actor.id)) return [chargedAttack];
     if (combat.ready(actor, resonance))
       return [resonance, specialChargedFollowUp];
-    if (
-      combat.countMarks(wind) &&
-      combat.hasBuff(bond, actor.id, combat.time + bondedNormalDuration)
-    ) {
-      return [bondedNormalAttack, specialChargedFollowUp];
-    }
+    if (combat.countMarks(wind))
+      return [bondedNormalAttack, enhancedSpecialChargedAttack];
     return [enhancedChargedAttack];
   },
   wantedMarks: (combat) => {

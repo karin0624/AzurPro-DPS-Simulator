@@ -252,6 +252,38 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
   assert.equal(combat.resource("縁結び値"), 40);
 });
 
+test("長押し連携は途中で縁結びが切れても強化特殊チャージまで続く", () => {
+  const [main] = preset.members;
+  const { actor, rotation } = main.character;
+  const combat = new Combat({ ...preset, members: [main] });
+  combat.switchTo(main);
+  combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+  const [resonance] = rotation(combat, main);
+  combat.perform(main, actor, resonance);
+
+  combat.buff({ id: "縁結び", target: actor.id, duration: 2 });
+  combat.gainMarks("wind", 1);
+  const start = combat.timeline.length;
+  for (const action of rotation(combat, main)) {
+    combat.perform(main, actor, action);
+  }
+  assert.equal(combat.hasBuff("縁結び", actor.id), false);
+  assert.equal(combat.resource("縁結び値"), 0);
+
+  const [next] = rotation(combat, main);
+  combat.perform(main, actor, next);
+
+  const actions = combat.timeline
+    .slice(start)
+    .filter((entry) => entry.actor === actor);
+  assert.deepEqual(
+    actions.map((entry) => entry.action),
+    ["通常攻撃（縁結び・3段）", "強化特殊チャージ攻撃", "チャージ攻撃"],
+  );
+  assert.ok(actions[1].at > actions[0].at + 2 * second);
+  assert.equal(actions[1].marks.wind, -1);
+});
+
 test("メーツァの星響は最初の命中より前に風の刻印を付与する", () => {
   const [, metsa] = preset.members;
   const { actor } = metsa.character;
