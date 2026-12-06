@@ -1,4 +1,5 @@
 import type { Combat } from "../combat.ts";
+import { hajinNoYushi } from "../equipment.ts";
 import { evenHits, frameHits, intervalHits } from "../hits.ts";
 import {
   type Action,
@@ -78,12 +79,7 @@ const ultimate: Action = {
   onStart: (combat) => {
     combat.gainMarks("light", 2);
     combat.gainMarks("wood", 1);
-    combat.buff({
-      id: "破陣の勇志",
-      target: partyTarget,
-      duration: 30,
-      bonuses: { exDamageBonus: 0.2 },
-    });
+    combat.buff(hajinNoYushi);
   },
   onEnd: (combat, actor) => {
     grantRush(combat, actor);

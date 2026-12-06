@@ -1,17 +1,18 @@
 import type { Combat } from "./combat.ts";
 
-export const elements = [
-  "fire",
-  "wind",
-  "earth",
-  "wood",
-  "ice",
-  "water",
-  "lightning",
-  "light",
-  "dark",
-] as const;
-export type Element = (typeof elements)[number];
+export const elementNames = {
+  fire: "火",
+  wind: "風",
+  earth: "地",
+  wood: "木",
+  ice: "氷",
+  water: "水",
+  lightning: "雷",
+  light: "光",
+  dark: "闇",
+};
+export type Element = keyof typeof elementNames;
+export const elements = Object.keys(elementNames) as Element[];
 export type Marks = Partial<Record<Element, number>>;
 
 export type Bonuses = {
@@ -98,7 +99,7 @@ export type Buff = {
   maxStacks?: number;
 };
 
-export type PlannedAction = Action | ((combat: Combat) => Action);
+export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
 export type Rotation = (
   combat: Combat,
   member: Member,

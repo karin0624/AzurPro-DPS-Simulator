@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
-import { preset } from "../src/simulation/preset.ts";
+import { preset, scenarioWithSupports } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -11,7 +11,7 @@ import type {
   Scenario,
 } from "../src/simulation/types.ts";
 
-test("固定編成の行動を60秒間再現する", () => {
+test("初期編成の行動を60秒間再現する", () => {
   const result = simulate(preset);
   const timeline = result.timeline;
 
@@ -271,6 +271,126 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   );
   const interval = skills[1].at - skills[0].at;
   assert.ok(interval >= 2 * second && interval < 2 * second + skills[0].at);
+});
+
+test("同じサポートキャラクターを2枠に編成できない", () => {
+  assert.throws(
+    () => simulate(scenarioWithSupports("lan-xiangzi", "lan-xiangzi")),
+    /同じキャラクターを編成できません/,
+  );
+});
+
+test("2体のフログレーミが個別にスキルを使い、同名のチームバフを更新する", () => {
+  const scenario = scenarioWithSupports("metsa", "lan-xiangzi");
+  const [main, metsa, lanXiangzi] = scenario.members;
+
+  function fight(metsaUsesSpecial: boolean) {
+    const combat = new Combat(scenario);
+    for (const member of [metsa, lanXiangzi]) {
+      const { character, kibo } = member;
+      combat.switchTo(member);
+      if (member === lanXiangzi || metsaUsesSpecial)
+        combat.perform(member, kibo.actor, kibo.special);
+      combat.perform(member, character.actor, character.normalAttack);
+    }
+    combat.switchTo(main);
+    combat.gainMarks("fire", 1);
+    combat.perform(main, main.character.actor, {
+      id: "attack",
+      name: "攻撃",
+      hits: [{ at: 0, element: "fire", multiplier: 1, consumes: { fire: 1 } }],
+    });
+    return combat.result().timeline;
+  }
+
+  const timeline = fight(true);
+  for (const name of ["暴風の音域", "旋風連射"]) {
+    const skills = timeline.filter((entry) => entry.action === name);
+    assert.deepEqual(
+      skills.map((entry) => entry.memberId),
+      ["metsa", "lan-xiangzi"],
+    );
+    assert.ok(skills[1].at - skills[0].at < 2 * second);
+  }
+  const damage = timeline.find((entry) => entry.action === "攻撃")?.damage;
+  assert.ok(damage);
+  assert.equal(
+    damage,
+    fight(false).find((entry) => entry.action === "攻撃")?.damage,
+  );
+});
+
+test("星極チャージが不足している蘭香子は通常攻撃4段と星閃で木棺を強化する", () => {
+  const scenario = scenarioWithSupports("lan-xiangzi", "maple");
+  const [main, lanXiangzi] = scenario.members;
+  const combat = new Combat(scenario);
+  combat.switchTo(lanXiangzi);
+  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
+    combat.perform(lanXiangzi, lanXiangzi.character.actor, action);
+  combat.switchTo(main);
+
+  const actions = combat.timeline.filter(
+    (entry) => entry.actor.name === "蘭香子",
+  );
+  assert.deepEqual(
+    actions.map((entry) => entry.action),
+    [
+      "出場",
+      "幽寒柩",
+      "湮魂 1段目",
+      "湮魂 2段目",
+      "湮魂 3段目",
+      "湮魂 4段目",
+      "護影の札",
+    ],
+  );
+  const coffin = actions[1];
+  const damageOnSwitch = coffin.damage;
+  combat.perform(main, main.character.actor, {
+    id: "wait",
+    name: "待機",
+    effectDuration: 13 - combat.time / second,
+  });
+  assert.ok(coffin.damage > damageOnSwitch);
+  assert.equal(combat.countMarks("ice"), 4);
+  assert.ok(combat.hasBuff("千朔の夢"));
+
+  combat.perform(main, main.character.actor, {
+    id: "wait",
+    name: "待機",
+    effectDuration: 6,
+  });
+  const damageAfterExpiry = coffin.damage;
+  combat.perform(main, main.character.actor, {
+    id: "wait",
+    name: "待機",
+    effectDuration: 5,
+  });
+  assert.equal(combat.countMarks("ice"), 5);
+  assert.equal(coffin.damage, damageAfterExpiry);
+});
+
+test("星響の命中で星極チャージが満タンになった蘭香子は続けて星極を使う", () => {
+  const scenario = scenarioWithSupports("lan-xiangzi", "maple");
+  const [, lanXiangzi] = scenario.members;
+  const { actor } = lanXiangzi.character;
+  const combat = new Combat(scenario);
+  combat.switchTo(lanXiangzi);
+  combat.gainFixedCharge(actor, 99);
+  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
+    combat.perform(lanXiangzi, actor, action);
+
+  const actions = combat.timeline.filter(
+    (entry) => entry.actor === actor && entry.category,
+  );
+  assert.deepEqual(
+    actions.map((entry) => entry.action),
+    ["幽寒柩", "深窟の幽蘭"],
+  );
+  assert.equal(actions[1].marks.dark, 2);
+  assert.ok(actions[1].damage > 0);
+  assert.ok(combat.hasBuff("深窟の幽蘭"));
+  assert.ok(combat.hasBuff("破陣の勇志"));
 });
 
 test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => {

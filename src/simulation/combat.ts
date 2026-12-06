@@ -88,6 +88,11 @@ export class Combat {
     this.scenario = scenario;
     this.members = scenario.members;
     this.duration = scenario.duration;
+    const characterIds = new Set(
+      this.members.map(({ character }) => character.actor.id),
+    );
+    if (characterIds.size !== this.members.length)
+      throw new Error("同じキャラクターを編成できません。");
     const main = this.members.find((member) => member.policy.kind === "main");
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
@@ -226,12 +231,15 @@ export class Combat {
 
   perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
     if (this.time >= this.duration) return;
-    const action =
+    const planned =
       typeof plannedAction === "function" ? plannedAction(this) : plannedAction;
-    if (!this.ready(actor, action)) return;
     const isCharacter = actor === member.character.actor;
-    const durationMs = this.cast(member, actor, action, isCharacter);
-    this.advanceTo(this.time + (isCharacter ? durationMs : 0));
+    for (const action of Array.isArray(planned) ? planned : [planned]) {
+      if (this.time >= this.duration) return;
+      if (!this.ready(actor, action)) continue;
+      const durationMs = this.cast(member, actor, action, isCharacter);
+      this.advanceTo(this.time + (isCharacter ? durationMs : 0));
+    }
   }
 
   wait(): void {
@@ -322,30 +330,28 @@ export class Combat {
     }
     const hits =
       typeof action.hits === "function" ? action.hits(this) : action.hits;
-    this.attribute(entry, () => {
-      actor.onCast?.(this, actor, action);
-      action.onStart?.(this, actor);
-    });
-
-    let firstHit = true;
-    for (const hit of hits ?? []) {
-      this.schedule(hit.at, () => {
-        this.attribute(entry, () => this.hit(entry, hit));
-        if (firstHit && triggerKibo && this.active === member)
-          this.triggerKiboSkills(member);
-        firstHit = false;
-      });
-    }
     const { onEnd, hitsAfterEnd } = action;
     const duration = hits?.length
       ? lastHitTime(hits)
       : (action.effectDuration ?? 0);
     const durationMs = Math.round(duration * second);
     this.attribute(entry, () => {
+      actor.onCast?.(this, actor, action);
+      action.onStart?.(this, actor);
+
+      let firstHit = true;
+      for (const hit of hits ?? []) {
+        this.schedule(hit.at, () => {
+          this.hit(hit);
+          if (firstHit && triggerKibo && this.active === member)
+            this.triggerKiboSkills(member);
+          firstHit = false;
+        });
+      }
       if (onEnd) this.schedule(duration, () => onEnd(this, actor));
       for (const hit of hitsAfterEnd ?? []) {
         const at = (durationMs + Math.round(hit.at * second)) / second;
-        this.schedule(at, () => this.hit(entry, hit));
+        this.schedule(at, () => this.hit(hit));
       }
     });
     return durationMs;
@@ -377,7 +383,9 @@ export class Combat {
     this.entry = previous;
   }
 
-  private hit(entry: TimelineEntry, hit: Hit): void {
+  hit(hit: Omit<Hit, "at">): void {
+    const entry = this.entry;
+    if (!entry) return;
     const { actor } = entry;
     const enemy = this.scenario.enemy;
     const bonuses = this.bonuses(actor, hit.element);

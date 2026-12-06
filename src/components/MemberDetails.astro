@@ -1,0 +1,28 @@
+---
+import { Leaf, Snowflake, Sun, Wind } from "@lucide/astro";
+import { type Element, elementNames, type Member } from "../simulation/types.ts";
+
+interface Props {
+  member: Member;
+}
+
+const { character, policy, kibo, factors, anima, equipment } = Astro.props.member;
+const icons: Partial<Record<Element, typeof Wind>> = { wind: Wind, wood: Leaf, light: Sun, ice: Snowflake };
+const Icon = icons[character.elements[0]];
+const element = character.elements.map((value) => elementNames[value]).join("・");
+const policies = { main: "主力", maintainBuff: "バフ維持", supplyMarks: "刻印供給" };
+---
+
+<div class="member-details">
+  {Icon && <span class="element-icon"><Icon aria-hidden="true" size={22} /></span>}
+  <p class="role">{policies[policy.kind]} <span>·</span> {element}</p>
+  {policy.kind === "main" && <h3>{character.actor.name}</h3>}
+  <dl class="loadout">
+    <div><dt>キボ</dt><dd>{kibo.actor.name}</dd></div>
+    <div><dt>アニマ</dt><dd>{anima}</dd></div>
+    <div><dt>装備</dt><dd>{equipment}</dd></div>
+  </dl>
+  <ul class="factors" aria-label="因子">
+    {factors.map((factor) => <li>{factor}</li>)}
+  </ul>
+</div>

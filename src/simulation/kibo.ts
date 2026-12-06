@@ -39,7 +39,7 @@ export const morphoreKibo: Kibo = {
     onStart: (combat, actor) => {
       combat.gainMarks("wind", 1);
       const partner = combat.members.find(
-        (member) => member.kibo.actor.id === actor.id,
+        (member) => member.kibo.actor === actor,
       )?.character;
       if (partner?.elements.includes("wind")) {
         combat.buff({

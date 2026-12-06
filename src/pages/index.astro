@@ -1,19 +1,10 @@
 ---
-import { Leaf, Play, Sun, Wind } from "@lucide/astro";
+import { Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
-import { preset } from "../simulation/preset.ts";
+import MemberDetails from "../components/MemberDetails.astro";
+import { preset, supportMembers } from "../simulation/preset.ts";
 import "../styles/simulator.css";
 
-const characterStyles = {
-  "tushan-xiaoyu": { icon: Wind, element: "風・光" },
-  metsa: { icon: Leaf, element: "木・風" },
-  maple: { icon: Sun, element: "光・木" },
-};
-const policies = {
-  main: "主力",
-  maintainBuff: "バフ維持",
-  supplyMarks: "刻印供給",
-};
 const duration = preset.duration / 1_000;
 const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
 ---
@@ -23,7 +14,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="固定編成で60秒間のダメージと行動を計算するアズールプロミリアのシミュレーター。" />
+    <meta name="description" content="編成を選び、60秒間のダメージと行動を計算するアズールプロミリアのシミュレーター。" />
     <title>ダメージシミュレーター | アズールプロミリア</title>
   </head>
   <body>
@@ -40,32 +31,28 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </header>
 
       <section class="party" aria-labelledby="party-heading">
-        <h2 id="party-heading">固定編成</h2>
+        <h2 id="party-heading">編成</h2>
         <ul class="party-list">
-          {preset.members.map(({ character, policy, kibo, factors, anima, equipment }) => {
-            const { id, name } = character.actor;
-            const { icon: Icon, element } = characterStyles[id as keyof typeof characterStyles];
-            return (
-              <li class="member" data-member={id}>
-                <div class="member-heading">
-                  <span class="element-icon"><Icon aria-hidden="true" size={22} /></span>
-                  <div>
-                    <p class="role">{policies[policy.kind]} <span>·</span> {element}</p>
-                    <h3>{name}</h3>
-                  </div>
-                </div>
-                <dl class="loadout">
-                  <div><dt>キボ</dt><dd>{kibo.actor.name}</dd></div>
-                  <div><dt>アニマ</dt><dd>{anima}</dd></div>
-                  <div><dt>装備</dt><dd>{equipment}</dd></div>
-                </dl>
-                <ul class="factors" aria-label="因子">
-                  {factors.map((factor) => <li>{factor}</li>)}
-                </ul>
-              </li>
-            );
-          })}
+          {preset.members.map((member, index) => (
+            <li class="member" data-member={member.character.actor.id}>
+              {member.policy.kind !== "main" && (
+                <select class="support-select" aria-label={`サポート ${index}`}>
+                  {supportMembers.map(({ character: { actor } }) => (
+                    <option
+                      value={actor.id}
+                      selected={actor.id === member.character.actor.id}
+                      disabled={preset.members.some((other) => other !== member && other.character.actor.id === actor.id)}
+                    >{actor.name}</option>
+                  ))}
+                </select>
+              )}
+              <MemberDetails member={member} />
+            </li>
+          ))}
         </ul>
+        {supportMembers.map((member) => (
+          <template data-support={member.character.actor.id}><MemberDetails member={member} /></template>
+        ))}
       </section>
 
       <section class="result" aria-labelledby="result-heading">
@@ -96,24 +83,46 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </footer>
     </main>
     <script>
-      import { preset } from "../simulation/preset.ts";
+      import { scenarioWithSupports } from "../simulation/preset.ts";
       import { simulate } from "../simulation/simulate.ts";
-      import type { Element, TimelineEntry } from "../simulation/types.ts";
+      import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
 
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
       const time = new Intl.NumberFormat("ja", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      const elementNames: Record<Element, string> = {
-        fire: "火",
-        wind: "風",
-        earth: "地",
-        wood: "木",
-        ice: "氷",
-        water: "水",
-        lightning: "雷",
-        light: "光",
-        dark: "闇",
-      };
+      const supports = [...document.querySelectorAll<HTMLSelectElement>(".support-select")];
+      const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-support]")];
+      const totalOutput = document.querySelector<HTMLOutputElement>("#total");
+      const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
+      const timelinePanel = document.querySelector<HTMLElement>("#timeline");
+      const actions = document.querySelector("#actions");
+      const status = document.querySelector("#status");
+
+      function updateParty(): void {
+        for (const select of supports) {
+          for (const option of select.options) {
+            option.disabled = supports.some((other) => other !== select && other.value === option.value);
+          }
+          const card = select.closest<HTMLElement>(".member");
+          const details = templates.find((template) => template.dataset.support === select.value);
+          if (card && details && card.dataset.member !== select.value) {
+            card.querySelector(".member-details")?.replaceWith(details.content.cloneNode(true));
+            card.dataset.member = select.value;
+          }
+        }
+      }
+
+      for (const select of supports) {
+        select.addEventListener("change", () => {
+          updateParty();
+          if (totalOutput) totalOutput.value = totalOutput.defaultValue;
+          if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
+          if (timelinePanel) timelinePanel.hidden = true;
+          actions?.replaceChildren();
+          if (status) status.textContent = "編成が変わりました。";
+        });
+      }
+      updateParty();
 
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
         const row = document.createElement("tr");
@@ -137,17 +146,15 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       }
 
       document.querySelector("#calculate")?.addEventListener("click", () => {
-        const { totalDamage, damagePerSecond, timeline } = simulate(preset);
+        const [first, second] = supports;
+        if (!first || !second) return;
+        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first.value, second.value));
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
-        const totalOutput = document.querySelector<HTMLOutputElement>("#total");
-        const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
-        const timelinePanel = document.querySelector<HTMLElement>("#timeline");
-        const status = document.querySelector("#status");
 
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
-        document.querySelector("#actions")?.replaceChildren(...timeline.map(timelineRow));
+        actions?.replaceChildren(...timeline.map(timelineRow));
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。タイムライン ${timeline.length}件。`;
       });
