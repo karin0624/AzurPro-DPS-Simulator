@@ -11,6 +11,37 @@ import type {
   Scenario,
 } from "../src/simulation/types.ts";
 
+test("小玉の育成・装備・アニマを合算し、選択した効果だけを適用する", () => {
+  const main = preset.members[0];
+  const { actor } = main.character;
+  const combat = new Combat(preset);
+  assert.equal(actor.baseAttack, 1797);
+  assert.equal(actor.maxHp, 14892);
+  assert.equal(actor.baseExStrength, 928);
+  assert.equal(actor.bonuses?.exStrength, 1030);
+  assert.equal(actor.bonuses?.exCriticalRate, 0.0825);
+  assert.equal(actor.elementBonuses?.wind, 1.08);
+  assert.equal(actor.actionBonuses?.星響スキル, 0.13);
+  assert.equal(Math.round(combat.attackPower(actor) * 10), 30632);
+
+  combat.buff({
+    id: "攻撃力補正",
+    target: actor.id,
+    duration: 8,
+    bonuses: { attackRate: 0.2, flatAttack: 80 },
+  });
+  assert.equal(Math.round(combat.attackPower(actor) * 10), 35026);
+
+  const changed = scenarioWithSupports("metsa", "maple", [
+    { anima: "桃花の御札", equipment: "星月の和音" },
+  ]).members[0].character.actor;
+  assert.equal(changed.baseAttack, 1592);
+  assert.equal(changed.baseExStrength, 928);
+  assert.equal(changed.bonuses?.exStrength, 640);
+  assert.equal(changed.bonuses?.exCriticalRate, 0.1625);
+  assert.equal(changed.actionBonuses?.星響スキル, 0.13);
+});
+
 test("初期編成の行動を60秒間再現する", () => {
   const result = simulate(preset);
   const timeline = result.timeline;
@@ -709,6 +740,17 @@ test("正式版の参照式で通常・EX・真ダメージの強度補正を計
   assert.equal(normal, 500 * 1.25 * 1.025 * 1.25);
   assert.equal(ex, 200 * 1.5 * 2 * 1.25);
   assert.equal(trueDamage(actor, { exStrength: 200 }, 1.8), 1890);
+  assert.equal(
+    expectedDamage(
+      { ...actor, baseExStrength: 100 },
+      { level: 100, defense: 0 },
+      { exStrength: 100, exStrengthRate: 0.25, temporaryExStrength: 50 },
+      "wind",
+      0.4,
+      true,
+    ),
+    1600,
+  );
 });
 
 test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {

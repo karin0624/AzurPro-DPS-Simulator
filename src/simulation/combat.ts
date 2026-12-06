@@ -8,18 +8,25 @@ import {
   overlimitAnima,
   trackAnimaMarks,
 } from "./anima.ts";
-import { attackPower, expectedDamage, trueDamage } from "./damage.ts";
+import {
+  attackPower,
+  type DamageBonuses,
+  expectedDamage,
+  trueDamage,
+} from "./damage.ts";
 import {
   castEquipment,
   type EquipmentName,
   enterWithEquipment,
+  hitWithEquipment,
+  overlimitWithEquipment,
 } from "./equipment.ts";
 import { lastHitTime } from "./hits.ts";
+import { addBonuses } from "./stats.ts";
 import { intervalTimes } from "./timing.ts";
 import {
   type Action,
   type Actor,
-  type Bonuses,
   type Buff,
   type Cooldown,
   type DamageEvent,
@@ -55,9 +62,14 @@ const lightOverlimitCooldown: Cooldown = {
 function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   const cooldowns: Cooldown[] = [];
   if (action.cooldown) {
+    const reduction =
+      (actor.bonuses?.cooldownReduction ?? 0) +
+      (action.category === "星響スキル"
+        ? (actor.bonuses?.resonanceCooldownReduction ?? 0)
+        : 0);
     cooldowns.push({
       id: JSON.stringify(["action", actor.id, action.id]),
-      duration: action.cooldown,
+      duration: action.cooldown * Math.max(0, 1 - reduction),
     });
   }
   if (action.sharedCooldown) {
@@ -190,6 +202,10 @@ export class Combat {
 
   equipmentFor(actor: Actor): EquipmentName | undefined {
     return this.characterMembers.get(actor)?.equipment;
+  }
+
+  equipmentAffixRank(actor: Actor, affix: number): number | undefined {
+    return this.characterMembers.get(actor)?.equipmentAffixes?.[affix];
   }
 
   healParty(actor: Actor, category: Action["category"]): void {
@@ -516,6 +532,7 @@ export class Combat {
     if (hit.charge) this.gainCharge(actor, hit.charge);
     hit.onHit?.(this, actor);
     actor.onDamage?.(this, actor);
+    hitWithEquipment(this, actor);
     for (const buff of this.buffs.values()) {
       if (buff.target === actor.id && buff.expiresAt > this.time)
         buff.onDamage?.(this, actor);
@@ -542,7 +559,7 @@ export class Combat {
         true,
       ),
     );
-    actor.onOverlimit?.(this, actor);
+    overlimitWithEquipment(this, actor);
     overlimitAnima(this, actor, element);
     if (this.equipmentFor(actor) === "星月の和音") {
       this.buff({
@@ -601,8 +618,8 @@ export class Combat {
     actor: Actor,
     element?: Element,
     excludeBuff?: string,
-  ): Bonuses {
-    const bonuses = { ...actor.bonuses };
+  ): DamageBonuses {
+    const bonuses: DamageBonuses = { ...actor.bonuses };
     bonuses.exCriticalRate =
       (bonuses.exCriticalRate ?? 0) + 0.002 * this.marks.wood;
     if (element) {
@@ -616,9 +633,11 @@ export class Combat {
         continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;
-      for (const key of Object.keys(buff.bonuses ?? {}) as (keyof Bonuses)[]) {
-        bonuses[key] =
-          (bonuses[key] ?? 0) + (buff.bonuses?.[key] ?? 0) * buff.stacks;
+      const { exStrength, ...effects } = buff.bonuses ?? {};
+      addBonuses(bonuses, effects, buff.stacks);
+      if (exStrength !== undefined) {
+        bonuses.temporaryExStrength =
+          (bonuses.temporaryExStrength ?? 0) + exStrength * buff.stacks;
       }
     }
     return bonuses;

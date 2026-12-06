@@ -10,14 +10,20 @@ import {
   defaultMapleStage,
   maple,
   mapleStages,
-  tunedMapleActor,
+  mapleTuningStats,
 } from "./characters/maple.ts";
 import { brambles, garden, metsa } from "./characters/metsa.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
 import { type EquipmentName, equipmentOptions } from "./equipment.ts";
-import { type KiboId, kiboOptions } from "./kibo.ts";
-import type { Bonuses, Member, Scenario } from "./types.ts";
+import { fixedEquipment } from "./equipment-stats.ts";
+import { type KiboId, kiboOptions, maxKiboBondStats } from "./kibo.ts";
+import {
+  equipActor,
+  maxAscensionStats,
+  maxFavorabilityStats,
+} from "./stats.ts";
+import type { Member, Scenario } from "./types.ts";
 
 export type Loadout = {
   kibo: KiboId;
@@ -39,12 +45,8 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
       ? (mapleStages.find((stage) => stage === overrides?.characterStage) ??
         defaultMapleStage)
       : undefined;
-  const base =
-    characterStage === undefined
-      ? character.actor
-      : tunedMapleActor(characterStage);
   const selectedAnima = overrides?.anima ?? member.anima;
-  const anima = animaMatchesRole(selectedAnima, base)
+  const anima = animaMatchesRole(selectedAnima, character.actor)
     ? selectedAnima
     : member.anima;
   const animaStage =
@@ -53,29 +55,29 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
       : undefined;
   const { kibo, supportPolicy } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
-  const bonuses: Bonuses = { ...base.bonuses };
-  for (const bonus of [
-    animaStats.bonus,
-    equipmentOptions[equipment].bonus,
-    { exStrength: 50 },
-  ]) {
-    if (!bonus) continue;
-    for (const key of Object.keys(bonus) as (keyof Bonuses)[]) {
-      bonuses[key] = (bonuses[key] ?? 0) + (bonus[key] ?? 0);
-    }
-  }
-  const actor = {
-    ...base,
-    baseAttack: base.baseAttack + animaStats.attack,
-    baseHp:
-      ((base.baseHp ?? 0) + animaStats.hp) * (1 + (animaStats.hpRate ?? 0)),
-    flatAttack: (base.flatAttack ?? 0) + 100,
-    bonuses,
-  };
+  const gear = fixedEquipment.get(character.actor.id);
+  if (!gear)
+    throw new Error(`${character.actor.name}の装備データがありません。`);
+  const actor = equipActor(character.actor, [
+    maxAscensionStats,
+    ...(character.starBlessings ? [character.starBlessings] : []),
+    ...(characterStage === undefined ? [] : [mapleTuningStats(characterStage)]),
+    maxFavorabilityStats,
+    ...gear.stats,
+    { bonuses: equipmentOptions[equipment].bonus },
+    {
+      baseAttack: animaStats.attack,
+      baseHp: animaStats.hp,
+      hpRate: animaStats.hpRate,
+      bonuses: animaStats.bonus,
+    },
+    maxKiboBondStats,
+  ]);
   return {
     anima,
     animaStage: animaStage ?? defaultAnimaStage(anima),
     equipment,
+    equipmentAffixes: gear.affixes,
     character: { ...character, actor },
     characterStage,
     policy:
@@ -90,7 +92,7 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
         id: `${actor.id}/${kiboId}`,
         flatAttack:
           (kibo.actor.flatAttack ?? 0) +
-          (actor.baseAttack + actor.flatAttack) * 0.18,
+          (actor.baseAttack + (actor.flatAttack ?? 0)) * 0.18,
       },
     },
   };

@@ -1,6 +1,7 @@
 import type { AnimaName, AnimaStage } from "./anima.ts";
 import type { Combat } from "./combat.ts";
 import type { EquipmentName } from "./equipment.ts";
+import type { StatSource } from "./stats.ts";
 
 export const elementNames = {
   fire: "火",
@@ -32,6 +33,8 @@ export type Bonuses = {
   defenseReduction?: number;
   damageTaken?: number;
   chargeRecovery?: number;
+  cooldownReduction?: number;
+  resonanceCooldownReduction?: number;
 };
 
 export type Actor = {
@@ -40,6 +43,8 @@ export type Actor = {
   level: number;
   baseAttack: number;
   baseHp?: number;
+  maxHp?: number;
+  baseExStrength?: number;
   flatAttack?: number;
   chargePerSecond?: { active: number; reserve: number };
   elementBonuses?: Partial<Record<Element, number>>;
@@ -48,7 +53,6 @@ export type Actor = {
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
   onConsumeMarks?: Effect;
-  onOverlimit?: Effect;
 };
 
 export type Enemy = {
@@ -111,6 +115,7 @@ export type Rotation = (
 ) => readonly PlannedAction[];
 export type Character = {
   actor: Actor;
+  starBlessings?: StatSource;
   elements: readonly Element[];
   normalAttack: PlannedAction;
   onEntry?: Action;
@@ -150,6 +155,7 @@ export type Member = {
   anima: AnimaName;
   animaStage: AnimaStage;
   equipment: EquipmentName;
+  equipmentAffixes?: Readonly<Partial<Record<number, number>>>;
 };
 
 export type Scenario = {

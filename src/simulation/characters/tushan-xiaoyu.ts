@@ -220,40 +220,12 @@ const actor: Actor = {
   name: "塗山小玉",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 795 + 352,
-  flatAttack: 70,
-  elementBonuses: { wind: 1.08 },
-  actionBonuses: {
-    通常攻撃: 0.2,
-    チャージ攻撃: 0.2,
-    星響スキル: 0.2,
-    星極スキル: 0.2,
-  },
-  bonuses: {
-    attackRate: 0.6,
-    criticalRate: 0.05,
-    exStrength: 466 + 462 + 320 + 330,
-    exCriticalRate: 0.19,
-  },
+  baseAttack: 795,
+  baseHp: 3752,
+  baseExStrength: 466,
+  bonuses: { criticalRate: 0.05 },
   onCast: (combat, actor, action) => {
     const isChargedAttack = action.category === "チャージ攻撃";
-    if (isChargedAttack) {
-      const stacks = combat.buff({
-        id: "超限·重锋",
-        target: actor.id,
-        duration: 15,
-        maxStacks: 4,
-        bonuses: { exStrength: 55 },
-      });
-      if (stacks === 4) {
-        combat.buff({
-          id: "超限·重锋 会心",
-          target: actor.id,
-          duration: 15,
-          bonuses: { exCriticalRate: 0.1 },
-        });
-      }
-    }
     if (isChargedAttack || action === ultimate || action === entry) {
       combat.buff({
         id: "玉光尽きず",
@@ -264,18 +236,15 @@ const actor: Actor = {
       });
     }
   },
-  onOverlimit: (combat, actor) => {
-    combat.buff({
-      id: "EX強度",
-      target: actor.id,
-      duration: 15,
-      bonuses: { exCriticalRate: 0.1 },
-    });
-  },
 };
 
 export const tushanXiaoyu: Character = {
   actor,
+  starBlessings: {
+    baseAttack: 232,
+    baseHp: 1780,
+    baseExStrength: 462,
+  },
   elements: [wind, "light"],
   normalAttack: (combat) =>
     combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack,

@@ -1,5 +1,7 @@
 import type { Actor, Bonuses, Element, Enemy } from "./types.ts";
 
+export type DamageBonuses = Bonuses & { temporaryExStrength?: number };
+
 export function attackPower(actor: Actor, bonuses: Bonuses): number {
   return (
     actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) +
@@ -8,24 +10,30 @@ export function attackPower(actor: Actor, bonuses: Bonuses): number {
   );
 }
 
-function exStrength(bonuses: Bonuses): number {
-  return (bonuses.exStrength ?? 0) * (1 + (bonuses.exStrengthRate ?? 0));
+function exStrength(actor: Actor, bonuses: DamageBonuses): number {
+  return (
+    ((actor.baseExStrength ?? 0) + (bonuses.exStrength ?? 0)) *
+      (1 + (bonuses.exStrengthRate ?? 0)) +
+    (bonuses.temporaryExStrength ?? 0)
+  );
 }
 
 export function trueDamage(
   actor: Actor,
-  bonuses: Bonuses,
+  bonuses: DamageBonuses,
   multiplier: number,
 ): number {
   return (
-    attackPower(actor, bonuses) * multiplier * (1 + exStrength(bonuses) / 4_000)
+    attackPower(actor, bonuses) *
+    multiplier *
+    (1 + exStrength(actor, bonuses) / 4_000)
   );
 }
 
 export function expectedDamage(
   actor: Actor,
   enemy: Enemy,
-  bonuses: Bonuses,
+  bonuses: DamageBonuses,
   element: Element,
   multiplier: number,
   overlimit = false,
@@ -43,7 +51,7 @@ export function expectedDamage(
   const criticalDamage = overlimit ? 2 : (bonuses.criticalDamage ?? 1.5);
   const criticalMultiplier =
     1 + Math.min(1, Math.max(0, criticalRate ?? 0)) * (criticalDamage - 1);
-  const strength = exStrength(bonuses);
+  const strength = exStrength(actor, bonuses);
   const strengthMultiplier = overlimit
     ? Math.max(1, 1 + strength / 100)
     : 1 + strength / 4_000;

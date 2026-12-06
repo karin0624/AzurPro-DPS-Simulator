@@ -20,7 +20,7 @@ const coffinHits = [
 ] as const;
 
 function applyCourage(combat: Combat, actor: Actor): void {
-  const baseExStrength = actor.bonuses?.exStrength ?? 0;
+  const baseExStrength = actor.baseExStrength ?? 0;
   combat.buff({
     id: courage,
     target: partyTarget,
@@ -140,20 +140,19 @@ const actor: Actor = {
   name: "蘭香子",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 820 + 120,
-  flatAttack: 50 + 40 + 100,
-  elementBonuses: { ice: 0.36 * 3 },
-  bonuses: {
-    attackRate: 0.3 + 0.058 + 0.045 * 2,
-    criticalRate: 0.05,
-    exStrength: 320 + 70,
-    exCriticalRate: 0.03,
-    chargeRecovery: 0.3 + 0.05,
-  },
+  baseAttack: 820,
+  baseHp: 3752,
+  baseExStrength: 288,
+  bonuses: { criticalRate: 0.05 },
 };
 
 export const lanXiangzi: Character = {
   actor,
+  starBlessings: {
+    baseAttack: 224,
+    baseHp: 1820,
+    baseExStrength: 416,
+  },
   elements: ["ice", "dark"],
   normalAttack: normalAttacks[0],
   onExit: {

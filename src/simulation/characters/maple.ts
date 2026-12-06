@@ -1,5 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { evenHits, frameHits, intervalHits } from "../hits.ts";
+import type { StatSource } from "../stats.ts";
 import {
   type Action,
   type Actor,
@@ -126,18 +127,10 @@ const actor: Actor = {
   name: "メイプル",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 1070,
-  baseHp: 6075,
-  flatAttack: 450,
-  actionBonuses: { 通常攻撃: 0.22, チャージ攻撃: 0.22 },
-  elementBonuses: { light: 1.08 },
-  bonuses: {
-    attackRate: 0.3 + 0.25,
-    criticalRate: 0.05,
-    exStrength: 696,
-    chargeRecovery: 0.6 + 0.17,
-    exCriticalRate: 0.022,
-  },
+  baseAttack: 726,
+  baseHp: 3655,
+  baseExStrength: 280,
+  bonuses: { criticalRate: 0.05 },
   onCast: (combat, actor, action) => {
     if (
       action.category === "星響スキル" &&
@@ -165,32 +158,23 @@ const actor: Actor = {
       bonuses: { elementDamageBonus: 0.06 },
     });
   },
-  onDamage: (combat, actor) => {
-    combat.buff({
-      id: "累勢",
-      target: actor.id,
-      duration: 15,
-      maxStacks: 10,
-      bonuses: { damageBonus: 0.012 },
-    });
-  },
 };
 
-export function tunedMapleActor(stage: MapleStage): Actor {
+export function mapleTuningStats(stage: MapleStage): StatSource {
   return {
-    ...actor,
-    baseAttack: actor.baseAttack + (stage >= 3 ? 40 : 0),
-    baseHp: (actor.baseHp ?? 0) + (stage >= 5 ? 600 : 0),
-    bonuses: {
-      ...actor.bonuses,
-      chargeRecovery:
-        (actor.bonuses?.chargeRecovery ?? 0) + (stage >= 3 ? 0.04 : 0),
-    },
+    baseAttack: stage >= 3 ? 40 : 0,
+    baseHp: stage >= 5 ? 600 : 0,
+    bonuses: { chargeRecovery: stage >= 3 ? 0.04 : 0 },
   };
 }
 
 export const maple: Character = {
   actor,
+  starBlessings: {
+    baseAttack: 224,
+    baseHp: 1820,
+    baseExStrength: 416,
+  },
   elements: ["light", "wood"],
   normalAttack: {
     id: "normal",

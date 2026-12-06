@@ -1,4 +1,5 @@
 import { evenHits, intervalHits } from "./hits.ts";
+import type { StatSource } from "./stats.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
 import {
   type Actor,
@@ -13,15 +14,22 @@ export const clearMind = "頭脳明晰";
 export const burstingSweetness = "弾ける甘さ";
 const kiboSkillCooldown = { id: "kibo-skill", duration: 2 };
 
+export const maxKiboBondStats: StatSource = {
+  flatAttack: 100,
+  flatHp: 400,
+  bonuses: { exStrength: 50 },
+};
+
 const morphore: Actor = {
   id: "morphore",
   name: "モルフォーレ",
   level: 100,
   baseAttack: 522.335,
+  baseExStrength: 240.196,
   flatAttack: 450 + 16,
   bonuses: {
     criticalRate: 0.1806,
-    exStrength: 240.196 + 336,
+    exStrength: 336,
     exCriticalRate: 0.36,
     defensePenetration: 0.17 + 0.21,
   },
@@ -53,7 +61,10 @@ export const morphoreKibo: Kibo = {
           target: partner.actor.id,
           duration: 16,
           bonuses: {
-            exStrengthRate: Math.min(0.27, 0.027 + (0.016 * 240.196) / 100),
+            exStrengthRate: Math.min(
+              0.27,
+              0.027 + (0.016 * (actor.baseExStrength ?? 0)) / 100,
+            ),
           },
         });
       }
@@ -98,8 +109,9 @@ const froglemi: Actor = {
   name: "フログレーミ",
   level: 100,
   baseAttack: 482.515,
+  baseExStrength: 215.2288,
   flatAttack: 450 + 16,
-  bonuses: { criticalRate: 0.1668 + 0.3375, exStrength: 215.2288 },
+  bonuses: { criticalRate: 0.1668 + 0.3375 },
   onDamage: (combat) =>
     combat.buff({
       id: clearMind,
@@ -171,10 +183,11 @@ const mofline: Actor = {
   name: "モフリーネ",
   level: 100,
   baseAttack: 407.33,
+  baseExStrength: 260.4664,
   flatAttack: 450 + 16,
   bonuses: {
     criticalRate: 0.2479,
-    exStrength: 260.4664 + 336,
+    exStrength: 336,
     exCriticalRate: 0.36,
     damageBonus: 0.25,
   },

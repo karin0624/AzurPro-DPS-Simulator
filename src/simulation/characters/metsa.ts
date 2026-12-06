@@ -77,7 +77,7 @@ const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
   category: "星響スキル",
-  cooldown: 24 * (1 - 0.1 - 0.075),
+  cooldown: 24,
   hits: [
     {
       ...firstResonanceHit,
@@ -134,20 +134,15 @@ const actor: Actor = {
   name: "メーツァ",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 1287,
-  baseHp: 6675,
-  flatAttack: 300,
-  elementBonuses: { wood: 1.08 },
-  bonuses: {
-    attackRate: 0.215,
-    criticalRate: 0.05,
-    exStrength: 230,
-    chargeRecovery: 0.3 + 0.07,
-  },
+  baseAttack: 747,
+  baseHp: 3975,
+  baseExStrength: 230,
+  bonuses: { criticalRate: 0.05 },
 };
 
 export const metsa: Character = {
   actor,
+  starBlessings: { baseAttack: 420, baseHp: 2100 },
   elements,
   normalAttack: {
     id: "normal",
@@ -159,7 +154,7 @@ export const metsa: Character = {
     name: "森の残影",
     category: "星閃スキル",
     effectDuration: exitHealTimes.at(-1),
-    cooldown: 24 * 0.9,
+    cooldown: 24,
     onStart: (combat, actor) =>
       combat.schedule(exitHealTimes, () =>
         combat.healParty(actor, "星閃スキル"),

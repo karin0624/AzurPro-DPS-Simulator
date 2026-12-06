@@ -1,0 +1,143 @@
+import type { StatSource } from "./stats.ts";
+
+type EquipmentPiece = {
+  main: StatSource;
+  affixes: Partial<Record<number, number>>;
+};
+
+const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
+  1468611: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1001: 1, 1007: 3, 1014: 4, 1015: 2 },
+  },
+  1460111: {
+    main: { flatHp: 3150 },
+    affixes: { 1004: 6, 1007: 4 },
+  },
+  1460211: {
+    main: {},
+    affixes: { 1005: 3, 1008: 3, 1015: 4 },
+  },
+  1460511: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1001: 2, 1008: 3, 1014: 2, 1024: 1 },
+  },
+  1460811: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1005: 3, 1007: 3, 1024: 2 },
+  },
+  1469011: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { wood: 0.36 } },
+    affixes: { 1005: 3, 1006: 4, 1012: 3 },
+  },
+  1465911: {
+    main: { flatHp: 3150 },
+    affixes: { 1003: 3, 1005: 3, 1016: 2 },
+  },
+  1466011: {
+    main: {},
+    affixes: { 1001: 1, 1003: 2, 1006: 3, 1013: 3, 1016: 2 },
+  },
+  1466211: {
+    main: { elementBonuses: { wood: 0.36 } },
+    affixes: { 1001: 2, 1003: 2, 1006: 3, 1012: 1, 1016: 2 },
+  },
+  1466511: {
+    main: {
+      bonuses: { cooldownReduction: 0.1 },
+      elementBonuses: { wood: 0.36 },
+    },
+    affixes: { 1001: 3, 1003: 3, 1005: 4, 1012: 2 },
+  },
+  1469111: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { light: 0.36 } },
+    affixes: { 1001: 3, 1002: 3, 1008: 2, 1013: 3 },
+  },
+  1464911: {
+    main: { flatHp: 3150 },
+    affixes: { 1001: 2, 1003: 2, 1004: 2, 1006: 5 },
+  },
+  1465011: {
+    main: {},
+    affixes: { 1001: 1, 1002: 3, 1003: 3, 1004: 2, 1006: 2 },
+  },
+  1465311: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { light: 0.36 } },
+    affixes: { 1003: 1, 1004: 3, 1013: 3, 1014: 2 },
+  },
+  1465711: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { light: 0.36 } },
+    affixes: { 1001: 4, 1004: 3, 1014: 4 },
+  },
+  1468811: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { ice: 0.36 } },
+    affixes: { 1007: 4, 1008: 3, 1020: 2 },
+  },
+  1465111: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { ice: 0.36 } },
+    affixes: { 1002: 2, 1003: 2, 1004: 4, 1006: 2 },
+  },
+  1465511: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { ice: 0.36 } },
+    affixes: { 1001: 4, 1002: 2, 1004: 2, 1013: 3 },
+  },
+};
+
+const recommendedEquipment: Record<string, readonly number[]> = {
+  "tushan-xiaoyu": [1468611, 1460111, 1460211, 1460511, 1460811],
+  metsa: [1469011, 1465911, 1466011, 1466211, 1466511],
+  maple: [1469111, 1464911, 1465011, 1465311, 1465711],
+  "lan-xiangzi": [1468811, 1464911, 1465011, 1465111, 1465511],
+};
+
+const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
+  1001: {
+    3: { flatAttack: 70 },
+    6: { flatAttack: 190 },
+    7: { flatAttack: 240 },
+    10: { flatAttack: 390 },
+  },
+  1002: {
+    6: { bonuses: { attackRate: 0.15 } },
+    7: { bonuses: { attackRate: 0.2 } },
+  },
+  1005: { 6: { flatHp: 1500 }, 10: { flatHp: 3050 } },
+  1006: { 7: { hpRate: 0.215 }, 9: { hpRate: 0.305 }, 10: { hpRate: 0.34 } },
+  1007: {
+    4: { bonuses: { exStrength: 70 } },
+    10: { bonuses: { exStrength: 270 } },
+  },
+  1008: {
+    2: { bonuses: { exCriticalRate: 0.0225 } },
+    3: { bonuses: { exCriticalRate: 0.03 } },
+    6: { bonuses: { exCriticalRate: 0.0825 } },
+  },
+  1012: { 6: { bonuses: { resonanceCooldownReduction: 0.06 } } },
+  1013: {
+    3: { bonuses: { chargeRecovery: 0.05 } },
+    6: { bonuses: { chargeRecovery: 0.12 } },
+  },
+  1014: { 6: { actionBonuses: { 通常攻撃: 0.13, チャージ攻撃: 0.13 } } },
+  1015: { 6: { actionBonuses: { 星響スキル: 0.13, 星極スキル: 0.13 } } },
+  1016: { 6: { hpRate: 0.09, bonuses: { attackRate: 0.175 } } },
+};
+
+export const fixedEquipment = new Map(
+  Object.entries(recommendedEquipment).map(([character, pieces]) => {
+    const affixes: Partial<Record<number, number>> = {};
+    const stats: StatSource[] = [];
+    for (const id of pieces) {
+      const piece = legendaryEquipmentAtLevel15[id];
+      stats.push(piece.main);
+      for (const [affix, rank] of Object.entries(piece.affixes)) {
+        const key = Number(affix);
+        affixes[key] = (affixes[key] ?? 0) + (rank ?? 0);
+      }
+    }
+    for (const [affix, rank] of Object.entries(affixes)) {
+      const bonus = affixStats[Number(affix)]?.[rank ?? 0];
+      if (bonus) stats.push(bonus);
+    }
+    return [character, { affixes, stats }];
+  }),
+);

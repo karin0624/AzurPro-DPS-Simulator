@@ -76,6 +76,26 @@ export function castEquipment(
   category: Action["category"],
 ): void {
   const equipment = combat.equipmentFor(actor);
+  if (
+    category === "チャージ攻撃" &&
+    combat.equipmentAffixRank(actor, 1024) === 3
+  ) {
+    const stacks = combat.buff({
+      id: "EX・重鋒",
+      target: actor.id,
+      duration: 15,
+      maxStacks: 4,
+      bonuses: { exStrength: 55 },
+    });
+    if (stacks === 4) {
+      combat.buff({
+        id: "EX・重鋒 会心",
+        target: actor.id,
+        duration: 15,
+        bonuses: { exCriticalRate: 0.1 },
+      });
+    }
+  }
   if (equipment === "破陣の勇志" && category === "星極スキル") {
     combat.buff({
       id: equipment,
@@ -112,4 +132,25 @@ export function castEquipment(
       bonuses: { damageBonus: 0.025 },
     });
   }
+}
+
+export function hitWithEquipment(combat: Combat, actor: Actor): void {
+  if (combat.equipmentAffixRank(actor, 1001) !== 10) return;
+  combat.buff({
+    id: "累勢",
+    target: actor.id,
+    duration: 15,
+    maxStacks: 10,
+    bonuses: { damageBonus: 0.012 },
+  });
+}
+
+export function overlimitWithEquipment(combat: Combat, actor: Actor): void {
+  if (combat.equipmentAffixRank(actor, 1007) !== 10) return;
+  combat.buff({
+    id: "EX強度",
+    target: actor.id,
+    duration: 15,
+    bonuses: { exCriticalRate: 0.1 },
+  });
 }
