@@ -617,7 +617,7 @@ test("正式版の参照式で通常・EX・真ダメージの強度補正を計
 
 test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {
   const scenario = scenarioWithSupports("metsa", "maple", [
-    { equipment: "鋒砕き", anima: "未来のスター" },
+    { equipment: "鋒砕き", anima: "桃花の御札" },
   ]);
   const [configured] = scenario.members;
   const main = {
@@ -644,5 +644,17 @@ test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす",
       "water",
       1,
     ),
+  );
+});
+
+test("別ロールのアニマ指定にはキャラクターの初期アニマを使う", () => {
+  const scenario = scenarioWithSupports("metsa", "maple", [
+    { anima: "千朔の夢" },
+    { anima: "桃花の御札" },
+    { anima: "千朔の夢" },
+  ]);
+  assert.deepEqual(
+    scenario.members.map(({ anima }) => anima),
+    ["花ノ舞", "新生", "千朔の夢"],
   );
 });

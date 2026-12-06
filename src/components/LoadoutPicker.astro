@@ -3,36 +3,35 @@ import { Check, ChevronDown, X } from "@lucide/astro";
 import { animaOptions } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import { kiboOptions } from "../simulation/kibo.ts";
-import { roleNames } from "../simulation/roles.ts";
+import type { Role } from "../simulation/roles.ts";
 import { elementNames } from "../simulation/types.ts";
 import { elementGlyphStyle, partyImage } from "./party.ts";
 
 const kibos = Object.entries(kiboOptions);
 const factorGroups = { innate: "先天因子", shiny: "輝く因子" } as const;
-const catalogs = [
+type CatalogOption = {
+  name: string;
+  image: string;
+  summary: string;
+  rarity?: 4 | 5;
+  role?: Role;
+};
+
+const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
   {
     kind: "anima",
     title: "アニマを選択",
-    condition: "Lv.100・無凸 / ロール効果は対象ロールに適用",
-    groups: Object.entries(roleNames).map(([role, name]) => ({
-      name, image: role, options: Object.entries(animaOptions)
-        .filter(([, option]) => option.role === role)
-        .map(([name, option]) => ({ ...option, name })),
-    })),
+    options: Object.entries(animaOptions).map(([name, option]) => ({ ...option, name })),
   },
   {
     kind: "equipment",
     title: "装備セットを選択",
-    condition: "伝説品質・強化+15・重ね+6 / セット効果を比較",
-    groups: [{
-      name: "", image: "",
-      options: Object.entries(equipmentOptions).map(([name, option]) => ({ ...option, name, rarity: undefined })),
-    }],
+    options: Object.entries(equipmentOptions).map(([name, option]) => ({ ...option, name })),
   },
 ];
 ---
 
-<dialog id="kibo-picker" class="picker-dialog loadout-picker kibo-picker" aria-labelledby="kibo-picker-title" closedby="any">
+<dialog id="kibo-picker" class="picker-dialog loadout-picker" aria-labelledby="kibo-picker-title" closedby="any">
   <form method="dialog">
     <header class="picker-header">
       <h2 id="kibo-picker-title">キボを選択</h2>
@@ -41,8 +40,7 @@ const catalogs = [
       </button>
     </header>
     <div class="picker-content loadout-picker-content">
-      <fieldset class="kibo-options">
-        <legend>計算対応のキボ</legend>
+      <fieldset class="kibo-options" aria-labelledby="kibo-picker-title">
         <div class="kibo-grid">
           {kibos.map(([id, { kibo, elements, summary }]) => (
             <label class="kibo-option">
@@ -63,18 +61,14 @@ const catalogs = [
           ))}
         </div>
       </fieldset>
-      <section class="kibo-factors" aria-labelledby="kibo-factors-heading">
-        <header>
-          <h3 id="kibo-factors-heading">因子</h3>
-          <span class="loadout-option-effect">キボごとに固定</span>
-        </header>
+      <div class="kibo-factors">
         {kibos.map(([id, option]) => (
           <div class="factor-groups" data-kibo-factors={id} hidden>
             {Object.entries(factorGroups).map(([kind, label]) => {
               const factor = option[kind as keyof typeof factorGroups];
               return (
                 <section class="factor-group">
-                  <h4>{label}</h4>
+                  <h3>{label}</h3>
                   <details>
                     <summary>{factor.name}<ChevronDown size={16} aria-hidden="true" /></summary>
                     <p>{factor.description}</p>
@@ -84,7 +78,7 @@ const catalogs = [
             })}
           </div>
         ))}
-      </section>
+      </div>
     </div>
     <footer class="loadout-picker-footer">
       <button type="submit" class="loadout-confirm" data-kibo-confirm>このキボを選択</button>
@@ -92,35 +86,25 @@ const catalogs = [
   </form>
 </dialog>
 
-{catalogs.map(({ kind, title, condition, groups }) => (
+{catalogs.map(({ kind, title, options }) => (
   <dialog id={`${kind}-picker`} class="picker-dialog loadout-picker" aria-labelledby={`${kind}-picker-title`} closedby="any">
     <form method="dialog">
       <header class="picker-header">
-        <div>
-          <h2 id={`${kind}-picker-title`}>{title}</h2>
-          <p class="loadout-option-effect">{condition}</p>
-        </div>
+        <h2 id={`${kind}-picker-title`}>{title}</h2>
         <button type="submit" value="" class="icon-button" aria-label="閉じる" autofocus>
           <X size={22} aria-hidden="true" />
         </button>
       </header>
-      <div class="picker-content loadout-picker-content">
-        {groups.map(({ name, image, options }) => (
-          <section class="picker-section">
-            {name && <h3><img src={partyImage(image)} alt="" width="24" height="24" />{name}</h3>}
-            <div class="loadout-option-grid">
-              {options.map(({ name, image, rarity, summary }) => (
-                <button type="submit" value={name} class="loadout-option" aria-label={name} aria-describedby={`effect-${image}`}>
-                  <img class="loadout-option-image" src={partyImage(image)} alt="" width="44" height="44" />
-                  <span class="loadout-option-copy">
-                    <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
-                    <span id={`effect-${image}`} class="loadout-option-effect">{rarity && <span class="visually-hidden">星{rarity}。 </span>}{summary}</span>
-                  </span>
-                  <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
-                </button>
-              ))}
-            </div>
-          </section>
+      <div class="picker-content loadout-picker-content loadout-option-grid">
+        {options.map(({ name, image, rarity, role, summary }) => (
+          <button type="submit" value={name} class="loadout-option" data-anima-role={role} aria-label={name} aria-describedby={`effect-${image}`}>
+            <img class="loadout-option-image" src={partyImage(image)} alt="" width="44" height="44" />
+            <span class="loadout-option-copy">
+              <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
+              <span id={`effect-${image}`} class="loadout-option-effect">{rarity && <span class="visually-hidden">星{rarity}。 </span>}{summary}</span>
+            </span>
+            <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
+          </button>
         ))}
       </div>
     </form>

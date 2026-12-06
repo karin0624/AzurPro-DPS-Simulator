@@ -17,14 +17,14 @@ export type Loadout = {
 type PresetMember = Pick<Member, "character" | "policy"> & Loadout;
 
 function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
-  const {
-    character,
-    policy,
-    anima,
-    equipment,
-    kibo: kiboId,
-  } = { ...member, ...overrides };
+  const { character, policy } = member;
+  const equipment = overrides?.equipment ?? member.equipment;
+  const kiboId = overrides?.kibo ?? member.kibo;
   const base = character.actor;
+  const anima =
+    overrides?.anima && animaMatchesRole(overrides.anima, base)
+      ? overrides.anima
+      : member.anima;
   const { kibo, supportPolicy } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
   const bonuses: Bonuses = { ...base.bonuses };
@@ -51,9 +51,7 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
     equipment,
     character: { ...character, actor },
     policy:
-      policy.kind === "maintainBuff" &&
-      anima === "新生" &&
-      animaMatchesRole(anima, actor)
+      policy.kind === "maintainBuff" && anima === "新生"
         ? { ...policy, effects: [...policy.effects, anima] }
         : policy,
     kiboPolicy: policy.kind === "main" ? { kind: "main" } : supportPolicy,

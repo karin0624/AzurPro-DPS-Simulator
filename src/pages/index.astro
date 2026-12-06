@@ -76,6 +76,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
     </main>
     <script>
       import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
+      import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
 
@@ -158,10 +159,17 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         }
 
         openLoadout.set(dialog.id, (trigger) => {
+          const memberId = trigger.closest<HTMLElement>(".member")?.dataset.member;
+          const role = memberId && characterRoles[memberId];
           for (const option of options) {
             const selected = option.value === trigger.value;
-            if (option instanceof HTMLInputElement) option.checked = selected;
-            else option.setAttribute("aria-pressed", String(selected));
+            if (option instanceof HTMLInputElement) {
+              option.checked = selected;
+            } else {
+              const animaRole = option.dataset.animaRole;
+              option.hidden = animaRole !== undefined && animaRole !== role;
+              option.setAttribute("aria-pressed", String(selected));
+            }
           }
           showFactors(trigger.value);
           activeTrigger = trigger;
@@ -181,7 +189,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           activeTrigger = undefined;
           const id = dialog.returnValue;
           if (!trigger || !id || trigger.value === id) return;
-          const option = options.find((entry) => entry.value === id);
+          const option = options.find((entry) => entry.value === id && !entry.hidden);
           const card = option instanceof HTMLInputElement ? option.closest("label") : option;
           const name = card?.querySelector(".loadout-option-name")?.textContent;
           const image = card?.querySelector("img");
