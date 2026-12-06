@@ -22,7 +22,9 @@ import {
   type Bonuses,
   type Buff,
   type Cooldown,
+  type DamageEvent,
   type Element,
+  elementNames,
   elements,
   type Hit,
   type Member,
@@ -78,6 +80,7 @@ export class Combat {
 
   private readonly scenario: Scenario;
   private readonly events: ScheduledEvent[] = [];
+  private readonly damageEvents: DamageEvent[] = [];
   private readonly buffs = new Map<string, ActiveBuff>();
   private readonly fieldBuffs = new Map<string, FieldBuff>();
   private readonly cooldowns = {
@@ -323,6 +326,7 @@ export class Combat {
       totalDamage,
       damagePerSecond: totalDamage / (this.duration / second),
       timeline: this.timeline,
+      damageEvents: this.damageEvents,
     };
   }
 
@@ -451,12 +455,15 @@ export class Combat {
     const actionBonus =
       actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
     bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
-    entry.damage += expectedDamage(
+    const category =
+      entry.category === "チャージ攻撃"
+        ? entry.action
+        : (entry.category ?? entry.action);
+    this.recordDamage(
+      entry,
       actor,
-      enemy,
-      bonuses,
-      hit.element,
-      hit.multiplier,
+      category,
+      expectedDamage(actor, enemy, bonuses, hit.element, hit.multiplier),
     );
 
     if (
@@ -482,7 +489,7 @@ export class Combat {
           );
         }
         if (element === "light") {
-          this.fixedDamage(actor, 0.3 * count);
+          this.fixedDamage(actor, 0.3 * count, "真ダメージ");
           this.gainCharge(actor, 0.3799);
         }
         if (element === "wood") {
@@ -522,13 +529,18 @@ export class Combat {
     multiplier: number,
   ): void {
     const { actor } = entry;
-    entry.damage += expectedDamage(
+    this.recordDamage(
+      entry,
       actor,
-      this.scenario.enemy,
-      this.bonuses(actor, element),
-      element,
-      multiplier,
-      true,
+      `${elementNames[element]}属性EXダメージ`,
+      expectedDamage(
+        actor,
+        this.scenario.enemy,
+        this.bonuses(actor, element),
+        element,
+        multiplier,
+        true,
+      ),
     );
     actor.onOverlimit?.(this, actor);
     overlimitAnima(this, actor, element);
@@ -542,9 +554,26 @@ export class Combat {
     }
   }
 
-  fixedDamage(actor: Actor, multiplier: number): void {
+  fixedDamage(actor: Actor, multiplier: number, category: string): void {
     if (!this.entry) return;
-    this.entry.damage += trueDamage(actor, this.bonuses(actor), multiplier);
+    this.recordDamage(
+      this.entry,
+      actor,
+      category,
+      trueDamage(actor, this.bonuses(actor), multiplier),
+    );
+  }
+
+  private recordDamage(
+    entry: TimelineEntry,
+    actor: Actor,
+    category: string,
+    damage: number,
+  ): void {
+    entry.damage += damage;
+    if (damage !== 0) {
+      this.damageEvents.push({ at: this.time, actor, category, damage });
+    }
   }
 
   attackPower(actor: Actor, excludeBuff?: string): number {

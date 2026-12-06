@@ -8,6 +8,7 @@ import {
 } from "../types.ts";
 
 const rush = "ニャンニャンラッシュ";
+const encore = "躍動！夢幻の舞台";
 export const mapleStages = [0, 1, 2, 3, 4, 5, 6] as const;
 export type MapleStage = (typeof mapleStages)[number];
 export const defaultMapleStage = mapleStages[mapleStages.length - 1];
@@ -22,12 +23,9 @@ function grantRush(combat: Combat, actor: Actor): void {
         ? { flatAttack: combat.attackPower(actor, rush) * 0.08 }
         : undefined,
     onDamage: (combat: Combat) => {
-      combat.fixedDamage(actor, stage >= 1 ? 0.03 : 0.02);
-      if (
-        stage >= 2 &&
-        combat.tryEffectCooldown({ id: "躍動！夢幻の舞台", duration: 10 })
-      )
-        combat.fixedDamage(actor, 2.5);
+      combat.fixedDamage(actor, stage >= 1 ? 0.03 : 0.02, rush);
+      if (stage >= 2 && combat.tryEffectCooldown({ id: encore, duration: 10 }))
+        combat.fixedDamage(actor, 2.5, encore);
     },
   };
   if (stage >= 1) combat.buffOnField(effect, 0);

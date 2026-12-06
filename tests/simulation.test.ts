@@ -30,6 +30,17 @@ test("初期編成の行動を60秒間再現する", () => {
     timeline.reduce((total, entry) => total + entry.damage, 0),
     result.totalDamage,
   );
+  const damageFromHits = result.damageEvents.reduce(
+    (total, event) => total + event.damage,
+    0,
+  );
+  assert.ok(Math.abs(damageFromHits - result.totalDamage) < 1e-8);
+  assert.ok(
+    result.damageEvents.some(
+      ({ actor, category }) =>
+        actor.name === "メイプル" && category === "ニャンニャンラッシュ",
+    ),
+  );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
   assert.ok(result.totalDamage > 0);
 
@@ -672,10 +683,17 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
     },
   };
   const scenario: Scenario = { ...preset, members: [member] };
-  const { totalDamage, timeline } = simulate(scenario);
+  const { totalDamage, timeline, damageEvents } = simulate(scenario);
 
   assert.equal(totalDamage, 1_000);
   assert.equal(timeline.filter((entry) => entry.action === "攻撃").length, 1);
+  assert.deepEqual(
+    damageEvents.map(({ at, damage }) => [at, damage]),
+    [
+      [59 * second, 500],
+      [60 * second, 500],
+    ],
+  );
 });
 
 test("正式版の参照式で通常・EX・真ダメージの強度補正を計算する", () => {

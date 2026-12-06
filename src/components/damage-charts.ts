@@ -1,0 +1,304 @@
+import {
+  ArcElement,
+  Chart,
+  Filler,
+  LinearScale,
+  LineController,
+  LineElement,
+  PieController,
+  PointElement,
+  Tooltip,
+} from "chart.js";
+import { second } from "../simulation/combat.ts";
+import type { Actor, DamageEvent, Scenario } from "../simulation/types.ts";
+
+Chart.register(
+  ArcElement,
+  Filler,
+  LineController,
+  LineElement,
+  LinearScale,
+  PieController,
+  PointElement,
+  Tooltip,
+);
+
+const colors = [
+  "#654bb2",
+  "#3b7d70",
+  "#b3613a",
+  "#4565a5",
+  "#a34d7b",
+  "#887142",
+  "#277c9c",
+  "#667839",
+  "#9d5353",
+  "#7c639e",
+  "#5c6c79",
+];
+const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat("ja", { notation: "compact" });
+const percent = new Intl.NumberFormat("ja", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
+type Slice = { name: string; damage: number };
+
+function renderLine(
+  canvas: HTMLCanvasElement,
+  table: HTMLTableSectionElement,
+  duration: number,
+  events: readonly DamageEvent[],
+): void {
+  const seconds = duration / second;
+  const points = Array.from({ length: Math.ceil(seconds) }, (_, index) => ({
+    x: Math.min(index + 1, seconds),
+    y: 0,
+  }));
+  for (const { at, damage } of events) {
+    const interval =
+      points[Math.min(Math.floor(at / second), points.length - 1)];
+    if (interval) interval.y += damage;
+  }
+
+  const intervals = points.map(({ x }, index) => `${index}〜${x}秒`);
+  table.replaceChildren(
+    ...points.map(({ y }, index) => {
+      const row = document.createElement("tr");
+      row.insertCell().textContent = intervals[index];
+      row.insertCell().textContent = number.format(y);
+      return row;
+    }),
+  );
+
+  new Chart(canvas, {
+    type: "line",
+    data: {
+      datasets: [
+        {
+          data: points,
+          borderColor: colors[0],
+          backgroundColor: "#654bb21c",
+          borderWidth: 2,
+          fill: true,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+        },
+      ],
+    },
+    options: {
+      animation: false,
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", axis: "x", intersect: false },
+      scales: {
+        x: {
+          type: "linear",
+          min: 0,
+          max: seconds,
+          grid: { display: false },
+          ticks: { maxTicksLimit: 7 },
+          title: { display: true, text: "時刻（秒）" },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: "#eeeaf5" },
+          ticks: {
+            maxTicksLimit: 5,
+            callback: (value) => compact.format(Number(value)),
+          },
+        },
+      },
+      plugins: {
+        tooltip: {
+          displayColors: false,
+          callbacks: {
+            title: ([point]) => intervals[point.dataIndex],
+            label: ({ parsed }) => `ダメージ ${number.format(parsed.y ?? 0)}`,
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
+  const canvas = panel.querySelector("canvas");
+  const legend = panel.querySelector(".damage-legend");
+  const empty = panel.querySelector<HTMLElement>(".damage-empty");
+  if (!canvas || !legend || !empty) return;
+
+  Chart.getChart(canvas)?.destroy();
+  const total = slices.reduce((sum, { damage }) => sum + damage, 0);
+  const sliceColors = slices.map((_, index) => colors[index % colors.length]);
+  canvas.hidden = total === 0;
+  empty.hidden = total !== 0;
+
+  const entries = slices.map(({ name, damage }, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.disabled = damage === 0;
+
+    const swatch = document.createElement("span");
+    swatch.className = "damage-swatch";
+    swatch.style.backgroundColor = sliceColors[index];
+    const label = document.createElement("span");
+    label.textContent = name;
+    const amount = document.createElement("small");
+    amount.textContent = number.format(damage);
+    const share = document.createElement("strong");
+    share.textContent = percent.format(total ? damage / total : 0);
+    button.append(swatch, label, amount, share);
+
+    const item = document.createElement("li");
+    item.append(button);
+    return { item, button };
+  });
+  legend.replaceChildren(...entries.map(({ item }) => item));
+  if (total === 0) return;
+
+  function highlightLegend(index?: number): void {
+    for (const [itemIndex, { item }] of entries.entries()) {
+      item.toggleAttribute("data-active", itemIndex === index);
+    }
+  }
+
+  const chart = new Chart(canvas, {
+    type: "pie",
+    data: {
+      labels: slices.map(({ name }) => name),
+      datasets: [
+        {
+          data: slices.map(({ damage }) => damage),
+          backgroundColor: sliceColors,
+          borderColor: "#fff",
+          borderWidth: 2,
+          hoverOffset: 7,
+        },
+      ],
+    },
+    options: {
+      animation: false,
+      maintainAspectRatio: false,
+      layout: { padding: 6 },
+      onHover: (_, [slice]) => highlightLegend(slice?.index),
+      plugins: {
+        tooltip: {
+          displayColors: false,
+          callbacks: {
+            title: ([item]) => item.label.split(/(?=（)/),
+            label: ({ parsed }) =>
+              `${number.format(parsed)}（${percent.format(parsed / total)}）`,
+          },
+        },
+      },
+    },
+  });
+
+  function highlightSlice(index?: number): void {
+    const active = index === undefined ? [] : [{ datasetIndex: 0, index }];
+    chart.setActiveElements(active);
+    chart.tooltip?.setActiveElements(active, {
+      x: chart.width / 2,
+      y: chart.height / 2,
+    });
+    chart.update("none");
+    highlightLegend(index);
+  }
+
+  canvas.onpointerleave = () => highlightLegend();
+  for (const [index, { button }] of entries.entries()) {
+    if (button.disabled) continue;
+    const highlight = () => highlightSlice(index);
+    const clear = () => highlightSlice();
+    for (const type of ["pointerenter", "focus", "click"])
+      button.addEventListener(type, highlight);
+    button.addEventListener("pointerleave", () => {
+      if (!button.matches(":focus-visible")) clear();
+    });
+    button.addEventListener("blur", clear);
+  }
+}
+
+export function createDamageCharts() {
+  const panel = document.querySelector<HTMLElement>("#damage-charts");
+  const line = panel?.querySelector<HTMLCanvasElement>(".damage-line canvas");
+  const values = panel?.querySelector<HTMLTableSectionElement>(
+    ".damage-values tbody",
+  );
+  const partyPie = panel?.querySelector<HTMLElement>(
+    '[data-damage-pie="party"]',
+  );
+  const characterPie = panel?.querySelector<HTMLElement>(
+    '[data-damage-pie="character"]',
+  );
+  const select = panel?.querySelector<HTMLSelectElement>("#damage-character");
+  if (!panel || !line || !values || !partyPie || !characterPie || !select)
+    return;
+
+  const clear = (): void => {
+    for (const canvas of panel.querySelectorAll("canvas")) {
+      Chart.getChart(canvas)?.destroy();
+      canvas.onpointerleave = null;
+    }
+    select.onchange = null;
+    panel.hidden = true;
+  };
+
+  return {
+    clear,
+    render(scenario: Scenario, events: readonly DamageEvent[]): void {
+      const previous = select.value;
+      clear();
+      panel.hidden = false;
+
+      const totals = new Map<Actor, number>();
+      for (const { actor, damage } of events) {
+        totals.set(actor, (totals.get(actor) ?? 0) + damage);
+      }
+      const partySlices = scenario.members.flatMap(({ character, kibo }) => {
+        const duplicate = scenario.members.some(
+          (member) =>
+            member.character !== character &&
+            member.kibo.actor.name === kibo.actor.name,
+        );
+        return [
+          {
+            name: character.actor.name,
+            damage: totals.get(character.actor) ?? 0,
+          },
+          {
+            name: duplicate
+              ? `${kibo.actor.name}（${character.actor.name}）`
+              : kibo.actor.name,
+            damage: totals.get(kibo.actor) ?? 0,
+          },
+        ];
+      });
+      renderLine(line, values, scenario.duration, events);
+      renderPie(partyPie, partySlices);
+
+      const characters = scenario.members.map(
+        ({ character }) => character.actor,
+      );
+      select.replaceChildren(
+        ...characters.map(({ name, id }) => new Option(name, id)),
+      );
+      if (characters.some(({ id }) => id === previous)) select.value = previous;
+      const renderCharacter = () => {
+        const character = characters[select.selectedIndex];
+        const categories = new Map<string, number>();
+        for (const { actor, category, damage } of events) {
+          if (actor !== character) continue;
+          categories.set(category, (categories.get(category) ?? 0) + damage);
+        }
+        const slices = [...categories]
+          .sort(([, a], [, b]) => b - a)
+          .map(([name, damage]) => ({ name, damage }));
+        renderPie(characterPie, slices);
+      };
+      select.onchange = renderCharacter;
+      renderCharacter();
+    },
+  };
+}

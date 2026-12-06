@@ -169,8 +169,16 @@ export type TimelineEntry = {
   marks: Marks;
 };
 
+export type DamageEvent = {
+  at: number;
+  actor: Actor;
+  category: string;
+  damage: number;
+};
+
 export type Result = {
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];
+  damageEvents: readonly DamageEvent[];
 };

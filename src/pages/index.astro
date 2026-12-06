@@ -2,6 +2,7 @@
 import { Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
 import CharacterPicker from "../components/CharacterPicker.astro";
+import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
 import { preset, supportMembers } from "../simulation/preset.ts";
@@ -58,6 +59,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           <div><dt>平均DPS</dt><dd><output id="dps" for="calculate">—</output></dd></div>
         </dl>
         <p id="status" class="visually-hidden" role="status"></p>
+        <DamageCharts />
         <div id="timeline" hidden>
           <h3>タイムライン</h3>
           <table aria-label="行動タイムライン">
@@ -75,6 +77,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </footer>
     </main>
     <script>
+      import { createDamageCharts } from "../components/damage-charts.ts";
       import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
@@ -90,6 +93,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const choices = [...(picker?.querySelectorAll<HTMLButtonElement>(".picker-character") ?? [])];
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
+      const damageCharts = createDamageCharts();
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
@@ -99,6 +103,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       function resetResult(): void {
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
         if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
+        damageCharts?.clear();
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
         if (status) status.textContent = "編成が変わりました。";
@@ -296,7 +301,8 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
             animaStage: animaStage === undefined ? undefined : Number(animaStage),
           };
         });
-        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second, loadouts));
+        const scenario = scenarioWithSupports(first, second, loadouts);
+        const { totalDamage, damagePerSecond, timeline, damageEvents } = simulate(scenario);
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 
@@ -305,6 +311,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         actions?.replaceChildren(...timeline.map(timelineRow));
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。タイムライン ${timeline.length}件。`;
+        damageCharts?.render(scenario, damageEvents);
       });
     </script>
   </body>

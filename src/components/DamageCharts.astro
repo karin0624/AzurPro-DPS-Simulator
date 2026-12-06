@@ -1,0 +1,43 @@
+---
+const breakdowns = [
+  { kind: "party", title: "編成のダメージ割合" },
+  { kind: "character", title: "キャラクター別ダメージ割合" },
+];
+---
+
+<div id="damage-charts" hidden>
+  <section class="damage-chart" aria-labelledby="damage-over-time-heading">
+    <h3 id="damage-over-time-heading">1秒ごとのダメージ</h3>
+    <div class="damage-line">
+      <canvas role="img" aria-labelledby="damage-over-time-heading"></canvas>
+    </div>
+    <details class="damage-values">
+      <summary>1秒ごとの数値</summary>
+      <div class="damage-values-scroll">
+        <table aria-label="1秒ごとのダメージ">
+          <thead><tr><th scope="col">時刻</th><th scope="col">ダメージ</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <div class="damage-breakdowns">
+    {breakdowns.map(({ kind, title }) => (
+      <section class="damage-chart" aria-labelledby={`${kind}-damage-heading`} data-damage-pie={kind}>
+        <div class="damage-chart-heading">
+          <h3 id={`${kind}-damage-heading`}>{title}</h3>
+          {kind === "character" && (
+            <select id="damage-character" aria-label="ダメージ割合を表示するキャラクター"></select>
+          )}
+        </div>
+        <div class="damage-pie-layout">
+          <div class="damage-pie">
+            <canvas role="img" aria-labelledby={`${kind}-damage-heading`}></canvas>
+            <p class="damage-empty" hidden>ダメージなし</p>
+          </div>
+          <ul class="damage-legend"></ul>
+        </div>
+      </section>
+    ))}
+  </div>
+</div>

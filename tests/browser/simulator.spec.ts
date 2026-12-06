@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("計算ボタンで総ダメージとタイムラインを表示する", async ({ page }) => {
+test("計算ボタンで総ダメージ・グラフ・タイムラインを表示する", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
 
@@ -10,6 +12,8 @@ test("計算ボタンで総ダメージとタイムラインを表示する", as
   await expect(
     page.getByRole("table", { name: "行動タイムライン" }),
   ).toBeHidden();
+  const line = page.getByRole("img", { name: "1秒ごとのダメージ" });
+  await expect(line).toBeHidden();
 
   const calculate = page.getByRole("button", { name: "計算する" });
   await calculate.click();
@@ -23,12 +27,52 @@ test("計算ボタンで総ダメージとタイムラインを表示する", as
   await expect(table.getByText("幻惑の風").first()).toBeVisible();
   await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
   await expect(page.locator("#dps")).toHaveText(/^[1-9][\d,]+$/);
+  await expect(line).toBeVisible();
+  const damageValues = page.getByRole("table", { name: "1秒ごとのダメージ" });
+  await expect(damageValues).toBeHidden();
+  const damageValuesToggle = page.getByText("1秒ごとの数値", { exact: true });
+  await damageValuesToggle.press("Enter");
+  await expect(damageValues).toBeVisible();
+  await expect(damageValues.locator("tbody tr")).toHaveCount(60);
+  await expect(
+    damageValues.getByText("59〜60秒", { exact: true }),
+  ).toBeVisible();
+  await damageValuesToggle.press("Enter");
+  const partyDamage = page.getByRole("region", { name: "編成のダメージ割合" });
+  await expect(partyDamage.getByRole("listitem")).toHaveCount(6);
+  const kiboDamage = partyDamage.getByRole("button", {
+    name: /モルフォーレ.*%/,
+  });
+  await kiboDamage.hover();
+  await expect(kiboDamage).toHaveCSS("background-color", "rgb(240, 237, 249)");
+
+  const characterDamage = page.getByRole("region", {
+    name: "キャラクター別ダメージ割合",
+  });
+  await expect(
+    characterDamage.getByText("風属性EXダメージ", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    characterDamage.getByText("強化特殊チャージ攻撃", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    characterDamage.getByText("星響スキル", { exact: true }),
+  ).toBeVisible();
+  const character = characterDamage.getByRole("combobox");
+  await character.selectOption({ label: "メイプル" });
+  await expect(
+    characterDamage.getByText("ニャンニャンラッシュ", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    characterDamage.getByText("風属性EXダメージ", { exact: true }),
+  ).toHaveCount(0);
 
   const firstTotal = await page.locator("#total").textContent();
   const firstRowCount = await table.locator("tbody tr").count();
   await calculate.click();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await expect(table.locator("tbody tr")).toHaveCount(firstRowCount);
+  await expect(character).toHaveValue("maple");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
@@ -87,6 +131,8 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   ).toBeVisible();
   await expect(total).toHaveText("—");
   await expect(table).toBeHidden();
+  const partyDamage = page.getByRole("region", { name: "編成のダメージ割合" });
+  await expect(partyDamage).toBeHidden();
 
   await maple.click();
   await expect(choice("蘭香子")).toBeDisabled();
@@ -113,6 +159,12 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await expect(table.getByText("疾る若葉").first()).toBeVisible();
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
   await expect(table.getByText("メイプル", { exact: true })).toHaveCount(0);
+  await expect(
+    partyDamage.getByText("フログレーミ（メーツァ）", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    partyDamage.getByText("フログレーミ（蘭香子）", { exact: true }),
+  ).toBeVisible();
 });
 
 test("行動指針の説明と画像付きカードを使える", async ({ page }) => {

@@ -501,6 +501,7 @@ a {
 }
 
 button:focus-visible,
+select:focus-visible,
 a:focus-visible {
   outline: 3px solid #9374d9;
   outline-offset: 3px;
@@ -514,6 +515,140 @@ a:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+#damage-charts {
+  margin-top: 1rem;
+}
+
+.damage-chart {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.damage-line {
+  position: relative;
+  height: clamp(13rem, 32vw, 18rem);
+  margin-top: 0.75rem;
+}
+
+.damage-values {
+  margin-top: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.damage-values summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.damage-values-scroll {
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.damage-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.damage-chart-heading {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#damage-character {
+  max-width: 100%;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--primary);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.damage-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.damage-pie {
+  position: relative;
+  width: min(100%, 10rem);
+  aspect-ratio: 1;
+  justify-self: center;
+}
+
+.damage-empty {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.damage-legend {
+  display: grid;
+  gap: 0.125rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.damage-legend button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(5ch, auto);
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.375rem;
+  border: 0;
+  border-radius: 0.375rem;
+  text-align: start;
+  background: transparent;
+  font-size: 0.8rem;
+}
+
+.damage-legend button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.damage-legend [data-active] button {
+  background: #f0edf9;
+}
+
+.damage-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.damage-legend small,
+.damage-legend strong {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.damage-legend small {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 @media (max-width: 44rem) {
@@ -542,6 +677,10 @@ a:focus-visible {
 }
 
 @media (max-width: 32rem) {
+  .damage-pie-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .card-actions {
     grid-template-columns: 1fr;
   }
