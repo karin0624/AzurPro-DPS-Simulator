@@ -35,13 +35,13 @@ function supportVisit(combat: Combat, member: Member): Visit | undefined {
   const rotation =
     wantsBuff || wantsMarks ? character.rotation(combat, member) : [];
 
+  const onField = combat.active === member || rotation.length > 0;
   const wantsSpecial =
-    kiboPolicy.kind === "maintainBuff" &&
-    (!kiboPolicy.specialWhileActive ||
-      combat.active === member ||
-      rotation.length > 0) &&
-    missing(kiboPolicy.specialEffects ?? []) &&
-    combat.ready(kibo.actor, kibo.special);
+    combat.ready(kibo.actor, kibo.special) &&
+    ((kiboPolicy.kind === "whileActive" && onField) ||
+      (kiboPolicy.kind === "maintainBuff" &&
+        (!kiboPolicy.specialWhileActive || onField) &&
+        missing(kiboPolicy.specialEffects ?? [])));
   const wantsSkill =
     kiboPolicy.kind === "maintainBuff" &&
     missing(kiboPolicy.skillEffects ?? []) &&
@@ -53,7 +53,9 @@ function supportVisit(combat: Combat, member: Member): Visit | undefined {
     priority:
       wantsSkill ||
       (wantsBuff && rotation.length > 0) ||
-      (wantsSpecial && !kiboPolicy.specialWhileActive)
+      (wantsSpecial &&
+        kiboPolicy.kind === "maintainBuff" &&
+        !kiboPolicy.specialWhileActive)
         ? 0
         : 1,
     special: wantsSpecial ? kibo.special : undefined,

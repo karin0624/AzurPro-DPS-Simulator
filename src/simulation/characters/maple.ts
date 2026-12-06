@@ -1,5 +1,4 @@
 import type { Combat } from "../combat.ts";
-import { hajinNoYushi } from "../equipment.ts";
 import { evenHits, frameHits, intervalHits } from "../hits.ts";
 import {
   type Action,
@@ -16,13 +15,6 @@ function grantRush(combat: Combat, actor: Actor): void {
 
 function startResonance(combat: Combat): void {
   combat.gainMarks("light", 1);
-  combat.buff({
-    id: "未来のスター",
-    target: partyTarget,
-    duration: 15,
-    maxStacks: 2,
-    bonuses: { attackRate: 0.054 },
-  });
 }
 
 const charge: Action = {
@@ -79,7 +71,6 @@ const ultimate: Action = {
   onStart: (combat) => {
     combat.gainMarks("light", 2);
     combat.gainMarks("wood", 1);
-    combat.buff(hajinNoYushi);
   },
   onEnd: (combat, actor) => {
     grantRush(combat, actor);
@@ -104,14 +95,14 @@ const actor: Actor = {
   name: "メイプル",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 1070 + 477,
+  baseAttack: 1070,
   flatAttack: 450,
   actionBonuses: { 通常攻撃: 0.22, チャージ攻撃: 0.22 },
   elementBonuses: { light: 1.08 },
   bonuses: {
     attackRate: 0.3 + 0.25,
     criticalRate: 0.05,
-    exStrength: 696 + 120,
+    exStrength: 696,
     chargeRecovery: 0.6 + 0.17,
     exCriticalRate: 0.022,
   },

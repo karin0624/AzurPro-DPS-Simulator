@@ -1,5 +1,4 @@
 import type { Combat } from "../combat.ts";
-import { hajinNoYushi } from "../equipment.ts";
 import { frameHits } from "../hits.ts";
 import { intervalTimes } from "../timing.ts";
 import {
@@ -10,7 +9,6 @@ import {
 } from "../types.ts";
 
 export const woodenCoffin = "木棺";
-export const dream = "千朔の夢";
 const courage = "勇気を出す";
 const shockWave = "衝撃波";
 const coffinDuration = 18;
@@ -20,17 +18,6 @@ const coffinHits = [
   { multiplier: 0.756, charge: 1.02 },
   { multiplier: 1.701 },
 ] as const;
-
-function applyDream(combat: Combat): void {
-  if (!combat.tryEffectCooldown({ id: dream, duration: 2.8 })) return;
-  combat.buff({
-    id: dream,
-    target: partyTarget,
-    duration: 20,
-    maxStacks: 5,
-    bonuses: { attackRate: 0.044 },
-  });
-}
 
 function applyCourage(combat: Combat, actor: Actor): void {
   const baseExStrength = actor.bonuses?.exStrength ?? 0;
@@ -48,7 +35,7 @@ function applyCourage(combat: Combat, actor: Actor): void {
 
 function strikeWithWoodenCoffin(combat: Combat): void {
   const stage = combat.resource(woodenCoffin);
-  combat.hit({ ...coffinHits[stage - 1], element: "dark", onHit: applyDream });
+  combat.hit({ ...coffinHits[stage - 1], element: "dark" });
   if (stage === 3) {
     combat.hit({ element: "ice", multiplier: 0.42, charge: 0.28 });
     const shockWaves = combat.resource(shockWave) + 1;
@@ -135,8 +122,7 @@ const ultimate: Action = {
     ...frameHits("dark", [196, 200, 205, 210, 215, 220, 225, 230, 235], 0.126),
     ...frameHits("dark", [241], 1.05),
     ...frameHits("dark", [246, 251, 256], 0.42),
-  ].map((hit) => ({ ...hit, onHit: applyDream })),
-  onStart: (combat) => combat.buff(hajinNoYushi),
+  ],
   onEnd: (combat, actor) => {
     upgradeWoodenCoffin(combat, actor, 2);
     combat.gainMarks("dark", 2);
@@ -154,13 +140,13 @@ const actor: Actor = {
   name: "蘭香子",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 820 + 120 + 635,
+  baseAttack: 820 + 120,
   flatAttack: 50 + 40 + 100,
   elementBonuses: { ice: 0.36 * 3 },
   bonuses: {
     attackRate: 0.3 + 0.058 + 0.045 * 2,
     criticalRate: 0.05,
-    exStrength: 270 + 320 + 70 + 120,
+    exStrength: 320 + 70,
     exCriticalRate: 0.03,
     chargeRecovery: 0.3 + 0.05,
   },

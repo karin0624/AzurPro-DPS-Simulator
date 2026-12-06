@@ -1,115 +1,130 @@
-import { dream, lanXiangzi, woodenCoffin } from "./characters/lan-xiangzi.ts";
+import { type AnimaName, animaMatchesRole, animaOptions } from "./anima.ts";
+import { lanXiangzi, woodenCoffin } from "./characters/lan-xiangzi.ts";
 import { maple } from "./characters/maple.ts";
 import { brambles, garden, metsa } from "./characters/metsa.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
-import { hajinNoYushi } from "./equipment.ts";
-import {
-  burstingSweetness,
-  clearMind,
-  froglemiKibo,
-  moflineKibo,
-  morphoreKibo,
-  supportExpert,
-} from "./kibo.ts";
-import type { Member, Scenario } from "./types.ts";
+import { type EquipmentName, equipmentOptions } from "./equipment.ts";
+import { type KiboId, kiboOptions } from "./kibo.ts";
+import type { Bonuses, Member, Scenario } from "./types.ts";
 
-function withMaxKiboBond(member: Member): Member {
-  const base = member.character.actor;
-  const flatAttack = (base.flatAttack ?? 0) + 100;
+export type Loadout = {
+  kibo: KiboId;
+  anima: AnimaName;
+  equipment: EquipmentName;
+};
+
+type PresetMember = Pick<Member, "character" | "policy"> & Loadout;
+
+function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
+  const {
+    character,
+    policy,
+    anima,
+    equipment,
+    kibo: kiboId,
+  } = { ...member, ...overrides };
+  const base = character.actor;
+  const { kibo, supportPolicy } = kiboOptions[kiboId];
+  const animaStats = animaOptions[anima];
+  const bonuses: Bonuses = { ...base.bonuses };
+  for (const bonus of [
+    animaStats.bonus,
+    equipmentOptions[equipment].bonus,
+    { exStrength: 50 },
+  ]) {
+    if (!bonus) continue;
+    for (const key of Object.keys(bonus) as (keyof Bonuses)[]) {
+      bonuses[key] = (bonuses[key] ?? 0) + (bonus[key] ?? 0);
+    }
+  }
   const actor = {
     ...base,
-    flatAttack,
-    bonuses: {
-      ...base.bonuses,
-      exStrength: (base.bonuses?.exStrength ?? 0) + 50,
-    },
+    baseAttack: base.baseAttack + animaStats.attack,
+    baseHp:
+      ((base.baseHp ?? 0) + animaStats.hp) * (1 + (animaStats.hpRate ?? 0)),
+    flatAttack: (base.flatAttack ?? 0) + 100,
+    bonuses,
   };
-  const kibo = member.kibo.actor;
   return {
-    ...member,
-    character: { ...member.character, actor },
+    anima,
+    equipment,
+    character: { ...character, actor },
+    policy:
+      policy.kind === "maintainBuff" &&
+      anima === "新生" &&
+      animaMatchesRole(anima, actor)
+        ? { ...policy, effects: [...policy.effects, anima] }
+        : policy,
+    kiboPolicy: policy.kind === "main" ? { kind: "main" } : supportPolicy,
     kibo: {
-      ...member.kibo,
+      ...kibo,
       actor: {
-        ...kibo,
-        id: `${actor.id}/${kibo.id}`,
+        ...kibo.actor,
+        id: `${actor.id}/${kiboId}`,
         flatAttack:
-          (kibo.flatAttack ?? 0) + (actor.baseAttack + flatAttack) * 0.18,
+          (kibo.actor.flatAttack ?? 0) +
+          (actor.baseAttack + actor.flatAttack) * 0.18,
       },
     },
   };
 }
 
-const main = withMaxKiboBond({
+const main: PresetMember = {
   character: tushanXiaoyu,
   policy: { kind: "main" },
-  kibo: morphoreKibo,
-  kiboPolicy: { kind: "main" },
-  factors: ["破竹の勢い", "抜け目ない"],
+  kibo: "morphore",
   anima: "花ノ舞",
   equipment: "大空の調べ",
-});
+};
 
-const froglemi = {
-  kibo: froglemiKibo,
-  kiboPolicy: {
-    kind: "maintainBuff",
-    specialEffects: [supportExpert],
-    skillEffects: [clearMind],
+const supports = [
+  {
+    character: metsa,
+    policy: { kind: "maintainBuff", effects: [brambles, garden] },
+    kibo: "froglemi",
+    anima: "新生",
+    equipment: "慈悲の光",
   },
-  factors: ["応援上手・卓越", "頭脳明晰"],
-} satisfies Pick<Member, "kibo" | "kiboPolicy" | "factors">;
+  {
+    character: maple,
+    policy: { kind: "supplyMarks", supplies: ["light"] },
+    kibo: "mofline",
+    anima: "未来のスター",
+    equipment: "破陣の勇志",
+  },
+  {
+    character: lanXiangzi,
+    policy: { kind: "maintainBuff", effects: [woodenCoffin] },
+    kibo: "froglemi",
+    anima: "千朔の夢",
+    equipment: "破陣の勇志",
+  },
+] satisfies PresetMember[];
 
-export const supportMembers = (
-  [
-    {
-      ...froglemi,
-      character: metsa,
-      policy: { kind: "maintainBuff", effects: [brambles, garden, "新生"] },
-      anima: "新生",
-      equipment: "慈悲の光",
-    },
-    {
-      character: maple,
-      policy: { kind: "supplyMarks", supplies: ["light"] },
-      kibo: moflineKibo,
-      kiboPolicy: {
-        kind: "maintainBuff",
-        specialEffects: [burstingSweetness],
-        specialWhileActive: true,
-      },
-      factors: ["享楽主義", "焦燥"],
-      anima: "未来のスター",
-      equipment: hajinNoYushi.id,
-    },
-    {
-      ...froglemi,
-      character: lanXiangzi,
-      policy: { kind: "maintainBuff", effects: [woodenCoffin] },
-      anima: dream,
-      equipment: hajinNoYushi.id,
-    },
-  ] satisfies Member[]
-).map(withMaxKiboBond);
+export const supportMembers = supports.map((member) => equip(member));
 
 export const preset = {
   enemy: { level: 100, defense: 1000 },
   duration: 60 * second,
   windCharge: { held: 0.004, consumed: 0.3 },
-  members: [main, ...supportMembers.slice(0, 2)],
+  members: [equip(main), ...supportMembers.slice(0, 2)],
 } satisfies Scenario;
 
 export function scenarioWithSupports(
   firstId: string,
   secondId: string,
+  loadouts: readonly Partial<Loadout>[] = [],
 ): Scenario {
-  const supports = [firstId, secondId].map((id) => {
-    const member = supportMembers.find(
-      ({ character }) => character.actor.id === id,
-    );
+  const selected = [firstId, secondId].map((id) => {
+    const member = supports.find(({ character }) => character.actor.id === id);
     if (!member) throw new Error("サポートキャラクターを選んでください。");
     return member;
   });
-  return { ...preset, members: [main, ...supports] };
+  return {
+    ...preset,
+    members: [main, ...selected].map((member, index) =>
+      equip(member, loadouts[index]),
+    ),
+  };
 }

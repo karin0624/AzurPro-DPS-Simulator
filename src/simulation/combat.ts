@@ -1,4 +1,17 @@
+import {
+  type AnimaName,
+  animaMatchesRole,
+  castAnima,
+  hitAnima,
+  overlimitAnima,
+  trackAnimaMarks,
+} from "./anima.ts";
 import { expectedDamage, trueDamage } from "./damage.ts";
+import {
+  castEquipment,
+  type EquipmentName,
+  enterWithEquipment,
+} from "./equipment.ts";
 import { lastHitTime } from "./hits.ts";
 import { intervalTimes } from "./timing.ts";
 import {
@@ -83,10 +96,14 @@ export class Combat {
   private readonly charges = new Map<string, number>();
   private readonly resources = new Map<string, number>();
   private entry?: TimelineEntry;
+  private readonly characterMembers: Map<Actor, Member>;
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
     this.members = scenario.members;
+    this.characterMembers = new Map(
+      this.members.map((member) => [member.character.actor, member]),
+    );
     this.duration = scenario.duration;
     const characterIds = new Set(
       this.members.map(({ character }) => character.actor.id),
@@ -151,7 +168,42 @@ export class Combat {
   gainMarks(element: Element, amount: number): number {
     const granted = Math.min(amount, markLimit - this.marks[element]);
     this.changeMarks(element, granted);
+    if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
     return granted;
+  }
+
+  animaFor(actor: Actor): AnimaName | undefined {
+    const anima = this.characterMembers.get(actor)?.anima;
+    return anima && animaMatchesRole(anima, actor) ? anima : undefined;
+  }
+
+  equipmentFor(actor: Actor): EquipmentName | undefined {
+    return this.characterMembers.get(actor)?.equipment;
+  }
+
+  healParty(actor: Actor, category: Action["category"]): void {
+    const equipment = this.equipmentFor(actor);
+    const appliesAnima =
+      category === "星極スキル" && this.animaFor(actor) === "痛くな～い♪";
+    for (const member of this.members) {
+      const target = member.character.actor.id;
+      if (equipment === "慈悲の光") {
+        this.buff({
+          id: equipment,
+          target,
+          duration: 30,
+          bonuses: { attackRate: 0.15 },
+        });
+      }
+      if (appliesAnima) {
+        this.buff({
+          id: "痛くな～い♪",
+          target,
+          duration: 20,
+          bonuses: { attackRate: 0.1 },
+        });
+      }
+    }
   }
 
   resource(id: string): number {
@@ -215,6 +267,7 @@ export class Combat {
     }
     this.log(member.character.actor, member, previous ? "交代" : "出場");
     member.kibo.onEntry?.(this, member.kibo.actor);
+    enterWithEquipment(this, member.character.actor, member.equipment);
 
     const exit = previous?.character.onExit;
     const entry = member.character.onEntry;
@@ -329,7 +382,9 @@ export class Combat {
       );
     }
     const hits =
-      typeof action.hits === "function" ? action.hits(this) : action.hits;
+      typeof action.hits === "function"
+        ? action.hits(this, actor)
+        : action.hits;
     const { onEnd, hitsAfterEnd } = action;
     const duration = hits?.length
       ? lastHitTime(hits)
@@ -337,6 +392,10 @@ export class Combat {
     const durationMs = Math.round(duration * second);
     this.attribute(entry, () => {
       actor.onCast?.(this, actor, action);
+      if (actor === member.character.actor) {
+        castAnima(this, actor, action);
+        castEquipment(this, actor, action.category);
+      }
       action.onStart?.(this, actor);
 
       let firstHit = true;
@@ -435,12 +494,22 @@ export class Combat {
           });
         }
         actor.onConsumeMarks?.(this, actor);
+        if (this.equipmentFor(actor) === "大空の調べ") {
+          this.buff({
+            id: "大空の調べ",
+            target: actor.id,
+            duration: 15,
+            maxStacks: 3,
+            bonuses: { exDamageBonus: 0.08 },
+          });
+        }
         hit.onConsumeMarks?.(this, actor);
       }
     }
     if (hit.charge) this.gainCharge(actor, hit.charge);
     hit.onHit?.(this, actor);
     actor.onDamage?.(this, actor);
+    hitAnima(this, actor, hit.element);
   }
 
   private dealOverlimit(
@@ -458,6 +527,15 @@ export class Combat {
       true,
     );
     actor.onOverlimit?.(this, actor);
+    overlimitAnima(this, actor, element);
+    if (this.equipmentFor(actor) === "星月の和音") {
+      this.buff({
+        id: "星月の和音 防御貫通",
+        target: actor.id,
+        duration: 15,
+        bonuses: { defensePenetration: 0.08 },
+      });
+    }
   }
 
   fixedDamage(actor: Actor, multiplier: number): void {

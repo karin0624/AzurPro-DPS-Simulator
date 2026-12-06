@@ -1,4 +1,3 @@
-import type { Combat } from "../combat.ts";
 import { evenHits, frameHits } from "../hits.ts";
 import { framesPerSecond, frameTimes } from "../timing.ts";
 import {
@@ -13,32 +12,9 @@ export const garden = "ガーデンの風";
 const seed = "霊木の種";
 const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
-const activationOfAnima = "風または木の刻印獲得";
-const baseHp = 6675 + 3708;
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
 const exitHealTimes = frameTimes([46, 61, 79, 98]);
-
-function applyLightOfMercy(combat: Combat): void {
-  for (const { character } of combat.members) {
-    combat.buff({
-      id: "慈悲の光",
-      target: character.actor.id,
-      duration: 30,
-      bonuses: { attackRate: 0.15 },
-    });
-  }
-}
-
-function gainMarkForAnima(
-  combat: Combat,
-  actor: Actor,
-  element: "wind" | "wood",
-): void {
-  if (combat.gainMarks(element, 1) > 0) {
-    combat.buff({ id: activationOfAnima, target: actor.id, duration: 6 });
-  }
-}
 
 const charge: Action = {
   id: "charged",
@@ -59,23 +35,13 @@ const charge: Action = {
           }
         : hit,
   ),
-  onStart: (combat, actor) => {
-    if (combat.hasBuff(activationOfAnima, actor.id)) {
-      combat.buff({
-        id: "新生",
-        target: partyTarget,
-        duration: 20,
-        bonuses: { attackRate: 0.18 },
-      });
-    }
-  },
-  onEnd: (combat) => {
+  onEnd: (combat, actor) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
     const healingSeeds = combat.resource(healingSeed);
     combat.setResource(seed, 0);
     combat.setResource(ultimateSeed, 0);
     combat.setResource(healingSeed, 0);
-    if (healingSeeds) applyLightOfMercy(combat);
+    if (healingSeeds) combat.healParty(actor, "チャージ攻撃");
     if (chargeSeeds) {
       for (const { character } of combat.members)
         combat.gainFixedCharge(character.actor, chargeSeeds);
@@ -90,7 +56,7 @@ const charge: Action = {
         bonuses: {
           elementDamageBonus: Math.min(
             0.08,
-            0.04 + 0.01 * Math.floor(baseHp / 4000),
+            0.04 + 0.01 * Math.floor((actor.baseHp ?? 0) / 4000),
           ),
         },
       });
@@ -120,7 +86,7 @@ const resonance: Action = {
     },
     ...resonanceHits,
   ],
-  onStart: (combat, actor) => gainMarkForAnima(combat, actor, "wind"),
+  onStart: (combat) => combat.gainMarks("wind", 1),
 };
 
 const ultimate: Action = {
@@ -134,7 +100,7 @@ const ultimate: Action = {
           ...hit,
           consumes: (combat) =>
             combat.countMarks("wood") ? { wood: 1 } : { wind: 1 },
-          onConsumeMarks: (combat) =>
+          onConsumeMarks: (combat, actor) =>
             combat.buff({
               id: "翠緑の祈り",
               target: partyTarget,
@@ -143,7 +109,7 @@ const ultimate: Action = {
               bonuses: {
                 elementDamageBonus: Math.min(
                   0.32,
-                  0.16 + 0.01 * Math.floor(baseHp / 1_000),
+                  0.16 + 0.01 * Math.floor((actor.baseHp ?? 0) / 1_000),
                 ),
               },
             }),
@@ -151,9 +117,11 @@ const ultimate: Action = {
       : hit,
   ),
   onStart: (combat, actor) => {
-    gainMarkForAnima(combat, actor, "wood");
-    gainMarkForAnima(combat, actor, "wind");
-    combat.schedule(frameTimes(ultimateFrames), applyLightOfMercy);
+    combat.gainMarks("wood", 1);
+    combat.gainMarks("wind", 1);
+    combat.schedule(frameTimes(ultimateFrames), () =>
+      combat.healParty(actor, "星極スキル"),
+    );
   },
   onEnd: (combat) => {
     combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
@@ -166,7 +134,8 @@ const actor: Actor = {
   name: "メーツァ",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 1287 + 620,
+  baseAttack: 1287,
+  baseHp: 6675,
   flatAttack: 300,
   elementBonuses: { wood: 1.08 },
   bonuses: {
@@ -191,7 +160,10 @@ export const metsa: Character = {
     category: "星閃スキル",
     effectDuration: exitHealTimes.at(-1),
     cooldown: 24 * 0.9,
-    onStart: (combat) => combat.schedule(exitHealTimes, applyLightOfMercy),
+    onStart: (combat, actor) =>
+      combat.schedule(exitHealTimes, () =>
+        combat.healParty(actor, "星閃スキル"),
+      ),
   },
   rotation: (combat) => {
     if (!combat.ready(actor, resonance)) return [];

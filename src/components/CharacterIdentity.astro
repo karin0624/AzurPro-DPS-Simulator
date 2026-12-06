@@ -1,6 +1,7 @@
 ---
+import { characterRoles, roleNames } from "../simulation/roles.ts";
 import { type Character, elementNames } from "../simulation/types.ts";
-import { characterRoles, partyImage, roleNames } from "./party.ts";
+import { elementGlyphStyle, partyImage } from "./party.ts";
 
 interface Props {
   character: Character;
@@ -11,17 +12,7 @@ interface Props {
 const { character, showRole, metaId } = Astro.props;
 const { id, name } = character.actor;
 const role = characterRoles[id];
-const elementColors = {
-  fire: "#b94548",
-  wind: "#a0520d",
-  earth: "#955936",
-  wood: "#4f7d22",
-  ice: "#17797a",
-  water: "#267aa9",
-  lightning: "#455cc5",
-  light: "#8d6d08",
-  dark: "#7050a5",
-};
+
 ---
 
 <img class="character-portrait" src={partyImage(id)} alt="" width="54" height="54" />
@@ -35,7 +26,7 @@ const elementColors = {
             class="element-glyph"
             role="img"
             aria-label={`${elementNames[element]}属性`}
-            style={{ "--element-image": `url(${partyImage(element)})`, "--element-color": elementColors[element] }}
+            style={elementGlyphStyle(element)}
           ></span>
           {!showRole && <span aria-hidden="true">{elementNames[element]}</span>}
         </Fragment>

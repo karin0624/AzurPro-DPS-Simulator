@@ -1,4 +1,6 @@
+import { gainFlowerDance } from "../anima.ts";
 import { type Combat, second } from "../combat.ts";
+import { castEquipment } from "../equipment.ts";
 import { evenHits, frameHits, lastHitTime } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character, Hit } from "../types.ts";
@@ -7,18 +9,6 @@ const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
 const firstNormalHitFrame = 12;
-
-function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
-  for (let stack = 0; stack < stacks; stack += 1) {
-    combat.buff({
-      id: "花舞",
-      target: actor.id,
-      duration: 4,
-      maxStacks: 3,
-      bonuses: { exCriticalRate: 0.065 },
-    });
-  }
-}
 
 function grantBond(combat: Combat, actor: Actor): void {
   combat.setResource(bondValue, 0);
@@ -38,6 +28,11 @@ function gainBondValue(combat: Combat, actor: Actor): void {
     grantBond(combat, actor);
     combat.gainMarks(wind, 2);
   }
+}
+
+function continueNormalAttack(combat: Combat, actor: Actor): void {
+  gainFlowerDance(combat, actor);
+  castEquipment(combat, actor, "通常攻撃");
 }
 
 function normalCombo(
@@ -65,7 +60,7 @@ function normalCombo(
               at,
               onHit: (combat, actor) => {
                 hit.onHit?.(combat, actor);
-                gainFlowerDance(combat, actor);
+                continueNormalAttack(combat, actor);
               },
             }
           : { ...hit, at },
@@ -80,7 +75,9 @@ function normalCombo(
     hits,
     onStart: (combat, actor) => {
       gainFlowerDance(combat, actor);
-      combat.schedule(referenceStageEnds, () => gainFlowerDance(combat, actor));
+      combat.schedule(referenceStageEnds, () =>
+        continueNormalAttack(combat, actor),
+      );
     },
   } satisfies Action;
 }
@@ -223,7 +220,7 @@ const actor: Actor = {
   name: "塗山小玉",
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
-  baseAttack: 795 + 352 + 650,
+  baseAttack: 795 + 352,
   flatAttack: 70,
   elementBonuses: { wind: 1.08 },
   actionBonuses: {
@@ -235,14 +232,11 @@ const actor: Actor = {
   bonuses: {
     attackRate: 0.6,
     criticalRate: 0.05,
-    exStrength: 466 + 462 + 270 + 120 + 320 + 330,
+    exStrength: 466 + 462 + 320 + 330,
     exCriticalRate: 0.19,
   },
   onCast: (combat, actor, action) => {
     const isChargedAttack = action.category === "チャージ攻撃";
-    if (action === resonance || action === ultimate) {
-      gainFlowerDance(combat, actor, 3);
-    }
     if (isChargedAttack) {
       const stacks = combat.buff({
         id: "超限·重锋",
@@ -270,27 +264,12 @@ const actor: Actor = {
       });
     }
   },
-  onConsumeMarks: (combat, actor) => {
-    combat.buff({
-      id: "大空の調べ",
-      target: actor.id,
-      duration: 15,
-      maxStacks: 3,
-      bonuses: { exDamageBonus: 0.08 },
-    });
-  },
   onOverlimit: (combat, actor) => {
     combat.buff({
       id: "EX強度",
       target: actor.id,
       duration: 15,
       bonuses: { exCriticalRate: 0.1 },
-    });
-    combat.buff({
-      id: "花ノ舞",
-      target: actor.id,
-      duration: 8,
-      bonuses: { exStrengthRate: 0.2 },
     });
   },
 };

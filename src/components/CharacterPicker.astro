@@ -1,8 +1,9 @@
 ---
 import { X } from "@lucide/astro";
 import { supportMembers } from "../simulation/preset.ts";
+import { characterRoles, roleNames } from "../simulation/roles.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
-import { characterRoles, partyImage, roleNames } from "./party.ts";
+import { partyImage } from "./party.ts";
 
 const groups = Object.entries(roleNames).map(([role, name]) => ({
   role,
@@ -11,7 +12,7 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
 })).filter(({ members }) => members.length > 0);
 ---
 
-<dialog id="character-picker" class="character-picker" aria-labelledby="character-picker-title" closedby="any">
+<dialog id="character-picker" class="picker-dialog" aria-labelledby="character-picker-title" closedby="any">
   <form method="dialog">
     <header class="picker-header">
       <h2 id="character-picker-title">キャラクターを選択</h2>

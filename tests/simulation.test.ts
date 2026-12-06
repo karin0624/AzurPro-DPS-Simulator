@@ -614,3 +614,35 @@ test("正式版の参照式で通常・EX・真ダメージの強度補正を計
   assert.equal(ex, 200 * 1.5 * 2 * 1.25);
   assert.equal(trueDamage(actor, { exStrength: 200 }, 1.8), 1890);
 });
+
+test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {
+  const scenario = scenarioWithSupports("metsa", "maple", [
+    { equipment: "鋒砕き", anima: "未来のスター" },
+  ]);
+  const [configured] = scenario.members;
+  const main = {
+    ...configured,
+    character: { ...configured.character, onEntry: undefined },
+    kibo: { ...configured.kibo, skills: [] },
+  };
+  const { actor, normalAttack } = main.character;
+  const combat = new Combat({ ...scenario, members: [main] });
+  combat.switchTo(main);
+  combat.perform(main, actor, normalAttack);
+  combat.perform(main, actor, {
+    id: "probe",
+    name: "装備効果の確認",
+    category: "星閃スキル",
+    hits: [{ at: 0, element: "water", multiplier: 1 }],
+  });
+  assert.equal(
+    combat.timeline.at(-1)?.damage,
+    expectedDamage(
+      actor,
+      scenario.enemy,
+      { ...actor.bonuses, damageBonus: 0.025 * 5 },
+      "water",
+      1,
+    ),
+  );
+});

@@ -2,6 +2,7 @@
 import { Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
 import CharacterPicker from "../components/CharacterPicker.astro";
+import LoadoutPicker from "../components/LoadoutPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
 import { preset, supportMembers } from "../simulation/preset.ts";
 import "../styles/simulator.css";
@@ -41,6 +42,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           ))}
         </ul>
         <CharacterPicker />
+        <LoadoutPicker />
         {supportMembers.map((member) => (
           <template data-support={member.character.actor.id}><MemberDetails member={member} /></template>
         ))}
@@ -73,7 +75,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </footer>
     </main>
     <script>
-      import { scenarioWithSupports } from "../simulation/preset.ts";
+      import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
 
@@ -93,6 +95,14 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
 
       let pickingMember: HTMLElement | undefined;
 
+      function resetResult(): void {
+        if (totalOutput) totalOutput.value = totalOutput.defaultValue;
+        if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
+        if (timelinePanel) timelinePanel.hidden = true;
+        actions?.replaceChildren();
+        if (status) status.textContent = "編成が変わりました。";
+      }
+
       party?.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;
         const trigger = event.target.closest<HTMLButtonElement>(".character-action");
@@ -109,11 +119,12 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         picker.showModal();
       });
 
-      if (picker && !Reflect.has(picker, "closedBy")) {
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog")) {
+        if (Reflect.has(dialog, "closedBy")) continue;
         let pressedBackdrop = false;
-        picker.addEventListener("pointerdown", (event) => { pressedBackdrop = event.target === picker; });
-        picker.addEventListener("click", (event) => {
-          if (pressedBackdrop && event.target === picker) picker.close();
+        dialog.addEventListener("pointerdown", (event) => { pressedBackdrop = event.target === dialog; });
+        dialog.addEventListener("click", (event) => {
+          if (pressedBackdrop && event.target === dialog) dialog.close("");
         });
       }
 
@@ -128,11 +139,67 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         member.replaceChildren(template.content.cloneNode(true));
         member.dataset.member = id;
         member.querySelector<HTMLButtonElement>(".character-action")?.focus({ preventScroll: true });
-        if (totalOutput) totalOutput.value = totalOutput.defaultValue;
-        if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
-        if (timelinePanel) timelinePanel.hidden = true;
-        actions?.replaceChildren();
-        if (status) status.textContent = "編成が変わりました。";
+        resetResult();
+      });
+
+      const openLoadout = new Map<string, (trigger: HTMLButtonElement) => void>();
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>(".loadout-picker")) {
+        const options = [...dialog.querySelectorAll<HTMLButtonElement | HTMLInputElement>(".loadout-option, input[name=kibo]")];
+        const confirm = dialog.querySelector<HTMLButtonElement>("[data-kibo-confirm]");
+        const factors = dialog.querySelectorAll<HTMLElement>("[data-kibo-factors]");
+        let activeTrigger: HTMLButtonElement | undefined;
+
+        function showFactors(id: string): void {
+          if (confirm) confirm.value = id;
+          for (const group of factors) {
+            group.hidden = group.dataset.kiboFactors !== id;
+            for (const details of group.querySelectorAll("details")) details.open = false;
+          }
+        }
+
+        openLoadout.set(dialog.id, (trigger) => {
+          for (const option of options) {
+            const selected = option.value === trigger.value;
+            if (option instanceof HTMLInputElement) option.checked = selected;
+            else option.setAttribute("aria-pressed", String(selected));
+          }
+          showFactors(trigger.value);
+          activeTrigger = trigger;
+          dialog.returnValue = "";
+          trigger.focus({ preventScroll: true });
+          dialog.showModal();
+          dialog.querySelector(".picker-content")?.scrollTo(0, 0);
+        });
+
+        dialog.querySelector("[data-dismiss]")?.addEventListener("click", () => dialog.close(""));
+        dialog.addEventListener("change", (event) => {
+          if (event.target instanceof HTMLInputElement) showFactors(event.target.value);
+        });
+
+        dialog.addEventListener("close", () => {
+          const trigger = activeTrigger;
+          activeTrigger = undefined;
+          const id = dialog.returnValue;
+          if (!trigger || !id || trigger.value === id) return;
+          const option = options.find((entry) => entry.value === id);
+          const card = option instanceof HTMLInputElement ? option.closest("label") : option;
+          const name = card?.querySelector(".loadout-option-name")?.textContent;
+          const image = card?.querySelector("img");
+          const triggerName = trigger.querySelector("span");
+          const triggerImage = trigger.querySelector("img");
+          if (!name || !image || !triggerName || !triggerImage) return;
+
+          triggerName.textContent = name;
+          triggerImage.src = image.src;
+          trigger.value = id;
+          resetResult();
+        });
+      }
+
+      party?.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const trigger = event.target.closest<HTMLButtonElement>(".loadout-card");
+        if (trigger) openLoadout.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
       });
 
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
@@ -159,7 +226,13 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       document.querySelector("#calculate")?.addEventListener("click", () => {
         const [first, second] = supports.map((member) => member.dataset.member);
         if (!first || !second) return;
-        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second));
+        const loadouts = [...document.querySelectorAll(".member")].map((member) => (
+          Object.fromEntries(
+            [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
+              .map((button) => [button.dataset.loadout, button.value]),
+          ) as Loadout
+        ));
+        const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second, loadouts));
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 

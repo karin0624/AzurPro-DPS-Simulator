@@ -1,0 +1,193 @@
+import type { Combat } from "./combat.ts";
+import { characterRoles, type Role } from "./roles.ts";
+import {
+  type Action,
+  type Actor,
+  type Bonuses,
+  type Element,
+  partyTarget,
+} from "./types.ts";
+
+type Anima = {
+  image: string;
+  role: Role;
+  rarity: 4 | 5;
+  attack: number;
+  hp: number;
+  hpRate?: number;
+  bonus?: Bonuses;
+  summary: string;
+};
+
+const definitions = {
+  花ノ舞: {
+    image: "hana-no-mai",
+    role: "onslaught",
+    rarity: 5,
+    attack: 650,
+    hp: 3600,
+    bonus: { exStrength: 270 },
+    summary: "EX会心率・EX強度",
+  },
+  桃花の御札: {
+    image: "momohana-no-ofuda",
+    role: "onslaught",
+    rarity: 4,
+    attack: 445,
+    hp: 2520,
+    bonus: { attackRate: 0.168 },
+    summary: "風属性ダメージ",
+  },
+  千朔の夢: {
+    image: "dream",
+    role: "amplification",
+    rarity: 5,
+    attack: 635,
+    hp: 3492,
+    bonus: { exStrength: 270 },
+    summary: "闇属性の命中で味方の攻撃力アップ",
+  },
+  未来のスター: {
+    image: "future-star",
+    role: "amplification",
+    rarity: 4,
+    attack: 477,
+    hp: 2808,
+    hpRate: 0.225,
+    summary: "星響スキルで味方の攻撃力アップ",
+  },
+  新生: {
+    image: "rebirth",
+    role: "support",
+    rarity: 5,
+    attack: 620,
+    hp: 3708,
+    hpRate: 0.3,
+    summary: "風・木の刻印とチャージ攻撃で味方の攻撃力アップ",
+  },
+  "痛くな～い♪": {
+    image: "itakunai",
+    role: "support",
+    rarity: 4,
+    attack: 477,
+    hp: 2700,
+    hpRate: 0.225,
+    summary: "星極スキルの回復で味方の攻撃力アップ",
+  },
+} satisfies Record<string, Anima>;
+
+export type AnimaName = keyof typeof definitions;
+export const animaOptions: Record<AnimaName, Anima> = definitions;
+
+export function animaMatchesRole(name: AnimaName, actor: Actor): boolean {
+  return animaOptions[name].role === characterRoles[actor.id];
+}
+
+const markForRebirth = "風または木の刻印獲得";
+
+export function gainFlowerDance(
+  combat: Combat,
+  actor: Actor,
+  stacks = 1,
+): void {
+  if (combat.animaFor(actor) !== "花ノ舞") return;
+  for (let stack = 0; stack < stacks; stack += 1) {
+    combat.buff({
+      id: "花舞",
+      target: actor.id,
+      duration: 4,
+      maxStacks: 3,
+      bonuses: { exCriticalRate: 0.065 },
+    });
+  }
+}
+
+export function trackAnimaMarks(
+  combat: Combat,
+  actor: Actor,
+  element: Element,
+): void {
+  if (
+    combat.animaFor(actor) === "新生" &&
+    (element === "wind" || element === "wood")
+  ) {
+    combat.buff({ id: markForRebirth, target: actor.id, duration: 6 });
+  }
+}
+
+export function castAnima(combat: Combat, actor: Actor, action: Action): void {
+  switch (combat.animaFor(actor)) {
+    case "花ノ舞":
+      if (action.category === "星響スキル" || action.category === "星極スキル")
+        gainFlowerDance(combat, actor, 3);
+      break;
+    case "未来のスター":
+      if (action.category === "星響スキル") {
+        combat.buff({
+          id: "未来のスター",
+          target: partyTarget,
+          duration: 15,
+          maxStacks: 2,
+          bonuses: { attackRate: 0.054 },
+        });
+      }
+      break;
+    case "新生":
+      if (
+        action.category === "チャージ攻撃" &&
+        combat.hasBuff(markForRebirth, actor.id)
+      ) {
+        combat.buff({
+          id: "新生",
+          target: partyTarget,
+          duration: 20,
+          bonuses: { attackRate: 0.18 },
+        });
+      }
+      break;
+  }
+}
+
+export function hitAnima(combat: Combat, actor: Actor, element: Element): void {
+  if (
+    element === "dark" &&
+    combat.animaFor(actor) === "千朔の夢" &&
+    combat.tryEffectCooldown({ id: `${actor.id}/千朔の夢`, duration: 2.8 })
+  ) {
+    combat.buff({
+      id: "千朔の夢",
+      target: partyTarget,
+      duration: 20,
+      maxStacks: 5,
+      bonuses: { attackRate: 0.044 },
+    });
+  }
+}
+
+export function overlimitAnima(
+  combat: Combat,
+  actor: Actor,
+  element: Element,
+): void {
+  switch (combat.animaFor(actor)) {
+    case "花ノ舞":
+      combat.buff({
+        id: "花ノ舞",
+        target: actor.id,
+        duration: 8,
+        bonuses: { exStrengthRate: 0.2 },
+      });
+      break;
+    case "桃花の御札":
+      if (element === "wind") {
+        combat.buff({
+          id: "桃花の御札",
+          target: actor.id,
+          duration: 12,
+          elements: ["wind"],
+          bonuses: { elementDamageBonus: 0.1 },
+        });
+      }
+      break;
+  }
+}

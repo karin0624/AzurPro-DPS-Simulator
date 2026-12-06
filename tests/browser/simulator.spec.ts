@@ -78,7 +78,9 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await choice("蘭香子").click();
   await expect(picker).toBeHidden();
   await expect(lan).toBeFocused();
-  await expect(page.getByText("千朔の夢")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "千朔の夢", exact: true }),
+  ).toBeVisible();
   await expect(total).toHaveText("—");
   await expect(table).toBeHidden();
 
@@ -111,7 +113,7 @@ test("行動指針の説明と名前だけの画像付きカードを使える",
   await page.goto("./");
 
   await expect(page.getByText("行動指針", { exact: true })).toHaveCount(3);
-  await expect(page.getByText("破竹の勢い", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("破竹の勢い", { exact: true })).toBeHidden();
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
   await expect(page.getByRole("tooltip")).toContainText(
@@ -138,8 +140,6 @@ test("行動指針の説明と名前だけの画像付きカードを使える",
     ).toBeGreaterThan(0);
   }
   expect((await kibo.boundingBox())?.y).toBe((await anima.boundingBox())?.y);
-  await kibo.click();
-  await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await anima.boundingBox())?.y ?? 0).toBeGreaterThan(
@@ -192,4 +192,91 @@ test("行動指針の文字と説明アイコンの中心が揃う", async ({ pa
       expect(distance, `${width}pxの${label}`).toBeLessThan(1);
     }
   }
+});
+
+test("キボを比較し、固定因子を確認してから編成に反映する", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const main = page.getByRole("listitem").filter({ hasText: "塗山小玉" });
+  const picker = page.getByRole("dialog", { name: "キボを選択" });
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+  const original = main.getByRole("button", { name: "モルフォーレ" });
+
+  await calculate.click();
+  const initial = await total.textContent();
+  await original.click();
+  await expect(
+    picker.getByRole("radio", { name: "モルフォーレ" }),
+  ).toBeChecked();
+  await expect(picker.getByRole("radio")).toHaveCount(3);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    picker.getByRole("radio", { name: "フログレーミ" }),
+  ).toBeChecked();
+  await expect(picker.getByRole("heading", { name: "先天因子" })).toBeVisible();
+  await expect(picker.getByRole("heading", { name: "輝く因子" })).toBeVisible();
+  await picker.getByText("頭脳明晰", { exact: true }).click();
+  await expect(picker.getByText(/全属性ダメージが15%増加/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(original).toBeFocused();
+  await expect(total).toHaveText(initial ?? "");
+
+  await original.click();
+  await expect(
+    picker.getByRole("radio", { name: "モルフォーレ" }),
+  ).toBeChecked();
+  await picker.getByText("モフリーネ", { exact: true }).click();
+  await expect(picker.getByText("焦燥", { exact: true })).toBeVisible();
+  await expect(
+    picker.getByRole("button", { name: "このキボを選択" }),
+  ).toBeVisible();
+  await picker.getByRole("radio", { name: "モフリーネ" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(main.getByRole("button", { name: "モフリーネ" })).toBeFocused();
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  const table = page.getByRole("table", { name: "行動タイムライン" });
+  await expect(table.getByText("幻惑の風")).toHaveCount(0);
+  await expect(table.getByText("もふもふ爆弾").first()).toBeVisible();
+  await expect(total).not.toHaveText(initial ?? "");
+});
+
+test("ロール別のアニマと伝説品質の装備セットを変更できる", async ({ page }) => {
+  await page.goto("./");
+  const main = page.getByRole("listitem").filter({ hasText: "塗山小玉" });
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+  await calculate.click();
+  const initial = await total.textContent();
+
+  await main.getByRole("button", { name: "花ノ舞" }).click();
+  const anima = page.getByRole("dialog", { name: "アニマを選択" });
+  for (const role of ["猛攻", "増幅", "支援"]) {
+    await expect(anima.getByRole("heading", { name: role })).toBeVisible();
+  }
+  await expect(
+    anima.getByRole("button", { name: "花ノ舞" }),
+  ).toHaveAccessibleDescription(/星5/);
+  const seal = anima.getByRole("button", { name: "桃花の御札" });
+  await expect(seal).toHaveAccessibleDescription(/星4/);
+  await seal.click();
+  await expect(main.getByRole("button", { name: "桃花の御札" })).toBeVisible();
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  await expect(total).not.toHaveText(initial ?? "");
+  const afterAnima = await total.textContent();
+
+  await main.getByRole("button", { name: "大空の調べ" }).click();
+  const equipment = page.getByRole("dialog", { name: "装備セットを選択" });
+  await expect(
+    equipment.getByText(/伝説品質・強化\+15・重ね\+6/),
+  ).toBeVisible();
+  await equipment.getByRole("button", { name: "星月の和音" }).click();
+  await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  await expect(total).not.toHaveText(afterAnima ?? "");
+  await expect(main.getByRole("button", { name: "桃花の御札" })).toBeVisible();
 });

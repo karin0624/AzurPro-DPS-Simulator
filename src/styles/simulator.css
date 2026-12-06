@@ -282,7 +282,7 @@ button {
   background: #e9e3f8;
 }
 
-.character-picker {
+.picker-dialog {
   width: min(100% - 1.5rem, 36rem);
   max-height: calc(100% - 1.5rem);
   padding: 0;
@@ -293,7 +293,7 @@ button {
   box-shadow: 0 1rem 3rem #24223740;
 }
 
-.character-picker::backdrop {
+.picker-dialog::backdrop {
   background: #24223780;
 }
 
@@ -534,5 +534,334 @@ a:focus-visible {
   .loadout-card img {
     width: 3.5rem;
     height: 3.5rem;
+  }
+}
+
+.loadout-picker {
+  width: min(100% - 1.5rem, 43rem);
+  max-height: calc(100dvh - 1.5rem);
+}
+
+.loadout-picker > form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem);
+}
+
+.loadout-picker .picker-header {
+  position: static;
+  flex: none;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.loadout-picker .icon-button {
+  flex: none;
+}
+
+.loadout-picker-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 1.2rem;
+}
+
+.kibo-options {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.kibo-options legend {
+  padding: 0;
+  margin-block-end: 0.6rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.kibo-grid,
+.loadout-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.kibo-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kibo-option,
+.loadout-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  text-align: start;
+}
+
+.kibo-option {
+  flex-direction: column;
+  justify-content: flex-start;
+  cursor: pointer;
+  text-align: center;
+  padding-block: 0.85rem;
+}
+
+.kibo-option:hover,
+.loadout-option:hover {
+  background: #f7f5fc;
+}
+
+.kibo-option:has(input:checked),
+.loadout-option[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: #f1edf9;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.kibo-option:has(input:focus-visible) {
+  outline: 3px solid #9374d9;
+  outline-offset: 2px;
+}
+
+.loadout-option-check {
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.55rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  visibility: hidden;
+}
+
+.loadout-option[aria-pressed="true"] .loadout-option-check,
+.kibo-option:has(input:checked) .loadout-option-check {
+  visibility: visible;
+}
+
+.loadout-option-copy,
+.kibo-option-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.loadout-option-copy {
+  padding-inline-end: 1.05rem;
+}
+
+.kibo-portrait {
+  padding: 0.32rem;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #ece8f7;
+}
+
+.loadout-option-image {
+  flex: none;
+  object-fit: contain;
+  border-radius: 0.45rem;
+  background: #f1eef7;
+}
+
+.loadout-option-name {
+  font-size: 0.92rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.loadout-option-effect {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.loadout-rarity {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  color: #795215;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.kibo-elements,
+.kibo-elements > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.kibo-elements {
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.kibo-elements .element-glyph {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.kibo-factors {
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  padding: 0.75rem;
+  background: #f8f7fb;
+}
+
+.kibo-factors > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+  margin: 0 0 0.6rem;
+}
+
+.kibo-factors h3 {
+  font-size: 0.95rem;
+}
+
+.factor-groups:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.factor-group h4 {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.kibo-factors details {
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface);
+}
+
+.kibo-factors summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.55rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.kibo-factors summary:focus-visible {
+  outline: 3px solid #9374d9;
+  outline-offset: 2px;
+}
+
+.kibo-factors summary::-webkit-details-marker {
+  display: none;
+}
+
+.kibo-factors summary svg {
+  flex: none;
+  color: var(--primary);
+}
+
+.kibo-factors details[open] summary svg {
+  rotate: 180deg;
+}
+
+.kibo-factors details p {
+  padding: 0 0.55rem 0.6rem;
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.loadout-picker-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  margin: 0;
+  padding: 0.65rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.loadout-confirm {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  color: white;
+  background: var(--primary);
+  font-size: 0.86rem;
+  font-weight: 720;
+}
+
+.loadout-confirm:hover {
+  background: #423186;
+}
+
+@media (max-width: 38rem) {
+  .loadout-option-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 33rem) {
+  .kibo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kibo-option {
+    flex-direction: row;
+    padding: 0.35rem 2.05rem 0.35rem 0.45rem;
+    text-align: start;
+  }
+
+  .kibo-portrait {
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+  }
+
+  .kibo-option-copy {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.1rem 0.45rem;
+  }
+
+  .kibo-elements {
+    justify-content: flex-start;
+  }
+
+  .kibo-option-copy > .loadout-option-effect {
+    grid-column: 1 / -1;
+  }
+
+  .loadout-picker .picker-content,
+  .loadout-picker-footer {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .kibo-option-copy {
+    grid-template-columns: 1fr;
+  }
+
+  .factor-groups:not([hidden]) {
+    grid-template-columns: 1fr;
   }
 }

@@ -1,5 +1,7 @@
 ---
 import { ArrowLeftRight } from "@lucide/astro";
+import { animaOptions } from "../simulation/anima.ts";
+import { equipmentOptions } from "../simulation/equipment.ts";
 import type { CharacterPolicy, Member } from "../simulation/types.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
@@ -27,21 +29,11 @@ const policies = {
 const { label, description } = policies[policy.kind];
 const descriptionId = `policy-${character.actor.id}`;
 const metaId = `member-${character.actor.id}-metadata`;
-const animaImages: Record<string, string> = {
-  花ノ舞: "hana-no-mai",
-  新生: "rebirth",
-  未来のスター: "future-star",
-  千朔の夢: "dream",
-};
-const equipmentImages: Record<string, string> = {
-  大空の調べ: "ozora-no-shirabe",
-  慈悲の光: "jihi-no-hikari",
-  破陣の勇志: "hajin-no-yushi",
-};
+const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
 const loadout = [
-  { name: kibo.actor.name, image: kibo.actor.id.split("/").at(-1) },
-  { name: anima, image: animaImages[anima] },
-  { name: equipment, image: equipmentImages[equipment] },
+  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, image: kiboId, value: kiboId },
+  { kind: "anima", label: "アニマを変更", name: anima, image: animaOptions[anima].image, value: anima },
+  { kind: "equipment", label: "装備セットを変更", name: equipment, image: equipmentOptions[equipment].image, value: equipment },
 ];
 ---
 
@@ -61,10 +53,10 @@ const loadout = [
   </TextTooltip>
 </div>
 <div class="card-actions">
-  {loadout.map(({ name, image }) => (
-    <button type="button" class="loadout-card">
+  {loadout.map(({ kind, label, name, image, value }) => (
+    <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} data-loadout={kind} value={value} title={label}>
       <span>{name}</span>
-      {image && <img src={partyImage(image)} alt="" width="72" height="72" />}
+      <img src={partyImage(image)} alt="" width="72" height="72" />
     </button>
   ))}
 </div>

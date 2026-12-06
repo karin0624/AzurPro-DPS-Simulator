@@ -1,4 +1,6 @@
+import type { AnimaName } from "./anima.ts";
 import type { Combat } from "./combat.ts";
+import type { EquipmentName } from "./equipment.ts";
 
 export const elementNames = {
   fire: "火",
@@ -36,6 +38,7 @@ export type Actor = {
   name: string;
   level: number;
   baseAttack: number;
+  baseHp?: number;
   flatAttack?: number;
   chargePerSecond?: { active: number; reserve: number };
   elementBonuses?: Partial<Record<Element, number>>;
@@ -82,7 +85,7 @@ export type Action = {
   cooldown?: number;
   sharedCooldown?: Cooldown;
   chargeCost?: number;
-  hits?: readonly Hit[] | ((combat: Combat) => readonly Hit[]);
+  hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   onStart?: Effect;
   onEnd?: Effect;
@@ -128,6 +131,7 @@ export type Kibo = {
 
 export type KiboPolicy =
   | { kind: "main" }
+  | { kind: "whileActive" }
   | {
       kind: "maintainBuff";
       specialEffects?: readonly string[];
@@ -140,9 +144,8 @@ export type Member = {
   policy: CharacterPolicy;
   kibo: Kibo;
   kiboPolicy: KiboPolicy;
-  factors: readonly string[];
-  anima: string;
-  equipment: string;
+  anima: AnimaName;
+  equipment: EquipmentName;
 };
 
 export type Scenario = {

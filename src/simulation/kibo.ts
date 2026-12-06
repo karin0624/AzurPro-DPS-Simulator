@@ -1,6 +1,12 @@
 import { evenHits, intervalHits } from "./hits.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
-import { type Actor, type Kibo, partyTarget } from "./types.ts";
+import {
+  type Actor,
+  type Element,
+  type Kibo,
+  type KiboPolicy,
+  partyTarget,
+} from "./types.ts";
 
 export const supportExpert = "応援上手・卓越";
 export const clearMind = "頭脳明晰";
@@ -205,8 +211,8 @@ export const moflineKibo: Kibo = {
       name: chargedLight,
       category: "スキル",
       cooldown: 1 / impatience,
-      hits: (combat) => {
-        const enhanced = combat.resource(chargedLight) === 6;
+      hits: (combat, actor) => {
+        const enhanced = combat.resource(`${actor.id}/${chargedLight}`) === 6;
         return evenHits(
           "light",
           0.15,
@@ -215,11 +221,10 @@ export const moflineKibo: Kibo = {
           0.262,
         );
       },
-      onStart: (combat) =>
-        combat.setResource(
-          chargedLight,
-          (combat.resource(chargedLight) + 1) % 7,
-        ),
+      onStart: (combat, actor) => {
+        const id = `${actor.id}/${chargedLight}`;
+        combat.setResource(id, (combat.resource(id) + 1) % 7);
+      },
     },
     {
       id: "light-wind",
@@ -233,3 +238,68 @@ export const moflineKibo: Kibo = {
     },
   ],
 };
+
+type KiboFactor = { name: string; description: string };
+
+type KiboOption = {
+  kibo: Kibo;
+  supportPolicy: KiboPolicy;
+  elements: readonly Element[];
+  summary: string;
+  innate: KiboFactor;
+  shiny: KiboFactor;
+};
+
+export const kiboOptions = {
+  morphore: {
+    kibo: morphoreKibo,
+    supportPolicy: { kind: "whileActive" },
+    elements: ["wind", "light"],
+    summary: "風の刻印・風属性のEX強度",
+    innate: {
+      name: "破竹の勢い",
+      description: "自身の防御貫通が17%上昇する。",
+    },
+    shiny: { name: "抜け目ない", description: "自身の防御貫通が21%上昇する。" },
+  },
+  froglemi: {
+    kibo: froglemiKibo,
+    supportPolicy: {
+      kind: "maintainBuff",
+      specialEffects: [supportExpert],
+      skillEffects: [clearMind],
+    },
+    elements: ["wind", "lightning"],
+    summary: "風の刻印・味方のEX強化",
+    innate: {
+      name: supportExpert,
+      description:
+        "自身がキボ特殊スキルを発動した後、味方全員のEX強度が5%、EX会心率が6%上昇する（スタック不可、効果時間：10秒）。",
+    },
+    shiny: {
+      name: clearMind,
+      description:
+        "自身が敵にダメージを与えた時、敵が受ける全属性ダメージが15%増加する（10秒間）。",
+    },
+  },
+  mofline: {
+    kibo: moflineKibo,
+    supportPolicy: {
+      kind: "maintainBuff",
+      specialEffects: [burstingSweetness],
+      specialWhileActive: true,
+    },
+    elements: ["light", "fire"],
+    summary: "光の刻印を2つ供給",
+    innate: {
+      name: "享楽主義",
+      description: "自身の防御力が4.2%低下し、与ダメージが25%増加する。",
+    },
+    shiny: {
+      name: "焦燥",
+      description: "スキルのクールタイム効率が21%上昇する。",
+    },
+  },
+} satisfies Record<string, KiboOption>;
+
+export type KiboId = keyof typeof kiboOptions;
