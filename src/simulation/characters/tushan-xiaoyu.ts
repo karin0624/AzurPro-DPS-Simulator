@@ -1,13 +1,11 @@
 import { type Combat, second } from "../combat.ts";
-import { evenHits, frameHits } from "../hits.ts";
-import { framesPerSecond, intervalTimes } from "../timing.ts";
-import type { Action, Actor, Character, Effect, Hit } from "../types.ts";
+import { evenHits, frameHits, lastHitTime } from "../hits.ts";
+import { framesPerSecond } from "../timing.ts";
+import type { Action, Actor, Character, Hit } from "../types.ts";
 
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
-const chargeMotionDuration = 1.5;
-const normalStageMotionDuration = 0.5;
 const firstNormalHitFrame = 12;
 
 function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
@@ -20,13 +18,6 @@ function gainFlowerDance(combat: Combat, actor: Actor, stacks = 1): void {
       bonuses: { exCriticalRate: 0.065 },
     });
   }
-}
-
-function flowerDanceFromNormalAttacks(stages: number): Effect {
-  return (combat, actor) =>
-    combat.schedule(intervalTimes(0, normalStageMotionDuration, stages), () =>
-      gainFlowerDance(combat, actor),
-    );
 }
 
 function grantBond(combat: Combat, actor: Actor): void {
@@ -49,62 +40,98 @@ function gainBondValue(combat: Combat, actor: Actor): void {
   }
 }
 
-function normalStageHits(
-  stage: number,
-  frames: readonly number[],
-  multiplier: number,
-  charge = 0,
-): Hit[] {
-  const startFrame = (stage - 1) * normalStageMotionDuration * framesPerSecond;
-  return frameHits(
-    wind,
-    frames.map((frame) => startFrame + frame),
-    multiplier,
-    charge,
-  );
+function normalCombo(
+  id: string,
+  name: string,
+  stages: readonly (readonly Hit[] | number)[],
+) {
+  const hits: Hit[] = [];
+  const referenceStageEnds: number[] = [];
+  let offset = 0;
+  for (const [stageIndex, stage] of stages.entries()) {
+    if (typeof stage === "number") {
+      offset += stage;
+      referenceStageEnds.push(offset);
+      continue;
+    }
+    const end = lastHitTime(stage);
+    const last = stage.findLastIndex((hit) => hit.at === end);
+    for (const [index, hit] of stage.entries()) {
+      const at = offset + hit.at;
+      hits.push(
+        index === last && stageIndex < stages.length - 1
+          ? {
+              ...hit,
+              at,
+              onHit: (combat, actor) => {
+                hit.onHit?.(combat, actor);
+                gainFlowerDance(combat, actor);
+              },
+            }
+          : { ...hit, at },
+      );
+    }
+    offset += end;
+  }
+  return {
+    id,
+    name,
+    category: "通常攻撃",
+    hits,
+    onStart: (combat, actor) => {
+      gainFlowerDance(combat, actor);
+      combat.schedule(referenceStageEnds, () => gainFlowerDance(combat, actor));
+    },
+  } satisfies Action;
 }
 
-const normalAttackHits = [
-  ...normalStageHits(1, [firstNormalHitFrame], 0.42, 0.67),
-  ...normalStageHits(2, [firstNormalHitFrame], 0.42, 0.2899),
-  ...normalStageHits(2, [23, 28, 33], 0.21, 0.2899),
-  ...normalStageHits(5, [31, 37, 43, 49, 55, 61, 67, 73], 0.336, 0.15).map(
-    (hit, index) =>
-      index === 0
-        ? { ...hit, onHit: (combat: Combat) => combat.gainMarks(wind, 1) }
-        : hit,
-  ),
+const normalFirst = frameHits(wind, [firstNormalHitFrame], 0.42, 0.67);
+const normalSecond = [
+  ...frameHits(wind, [firstNormalHitFrame], 0.42, 0.2899),
+  ...frameHits(wind, [23, 28, 33], 0.21, 0.2899),
 ];
-const normalAttack: Action = {
-  id: "normal",
-  name: "通常攻撃（5段）",
-  category: "通常攻撃",
-  motionDuration: normalStageMotionDuration * 5,
-  onStart: flowerDanceFromNormalAttacks(5),
-  hits: [
-    ...normalAttackHits,
-    ...normalStageHits(
-      4,
-      [firstNormalHitFrame],
-      7.52 - normalAttackHits.reduce((total, hit) => total + hit.multiplier, 0),
-    ),
-  ],
-};
+const normalFifth = frameHits(
+  wind,
+  [31, 37, 43, 49, 55, 61, 67, 73],
+  0.336,
+  0.15,
+).map((hit, index) =>
+  index === 0
+    ? { ...hit, onHit: (combat: Combat) => combat.gainMarks(wind, 1) }
+    : hit,
+);
+const normalThirdAndFourthMultiplier =
+  7.52 -
+  [...normalFirst, ...normalSecond, ...normalFifth].reduce(
+    (total, hit) => total + hit.multiplier,
+    0,
+  );
+const normalAttack = normalCombo("normal", "通常攻撃（5段）", [
+  normalFirst,
+  normalSecond,
+  firstNormalHitFrame / framesPerSecond,
+  frameHits(wind, [firstNormalHitFrame], normalThirdAndFourthMultiplier),
+  normalFifth,
+]);
 
-const bondedNormalAttack: Action = {
-  id: "bonded-normal",
-  name: "通常攻撃（縁結び・3段）",
-  category: "通常攻撃",
-  motionDuration: normalStageMotionDuration * 3,
-  onStart: flowerDanceFromNormalAttacks(3),
-  hits: [
-    ...normalStageHits(1, [13, 18, 23, 28, 33, 38], 0.21, 0.27),
-    ...normalStageHits(1, [55, 60, 65], 0.42, 0.27),
-    ...normalStageHits(2, [8, 13, 27, 32], 0.63, 0.2099),
-    ...normalStageHits(2, [57, 63, 69, 75, 81, 87, 93, 99], 0.105, 0.2099),
-    ...normalStageHits(3, [32, 38, 44, 50, 56], 0.42, 0.27),
+const bondedNormalAttack = normalCombo(
+  "bonded-normal",
+  "通常攻撃（縁結び・3段）",
+  [
+    [
+      ...frameHits(wind, [13, 18, 23, 28, 33, 38], 0.21, 0.27),
+      ...frameHits(wind, [55, 60, 65], 0.42, 0.27),
+    ],
+    [
+      ...frameHits(wind, [8, 13, 27, 32], 0.63, 0.2099),
+      ...frameHits(wind, [57, 63, 69, 75, 81, 87, 93, 99], 0.105, 0.2099),
+    ],
+    frameHits(wind, [32, 38, 44, 50, 56], 0.42, 0.27),
   ],
-};
+);
+const bondedNormalDuration = Math.round(
+  lastHitTime(bondedNormalAttack.hits) * second,
+);
 
 const chargeHits = [
   ...frameHits(wind, [43, 48, 53, 58, 63], 0.315, 0.36),
@@ -115,7 +142,6 @@ const chargedAttack: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  motionDuration: chargeMotionDuration,
   hits: chargeHits,
 };
 
@@ -123,7 +149,6 @@ const enhancedChargedAttack: Action = {
   id: "enhanced-charged",
   name: "強化チャージ攻撃",
   category: "チャージ攻撃",
-  motionDuration: chargeMotionDuration,
   hits: frameHits(wind, [20, 31, 36, 41, 46], 0.567, 0.43),
 };
 
@@ -131,7 +156,6 @@ const specialChargedAttack: Action = {
   id: "special-charged",
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
-  motionDuration: 2,
   hits: evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37).map((hit, index) => ({
     ...hit,
     consumes: index === 0 ? { wind: 1 } : undefined,
@@ -143,7 +167,6 @@ const enhancedSpecialChargedAttack: Action = {
   id: "enhanced-special-charged",
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
-  motionDuration: 2,
   hits: evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17).map((hit, index) =>
     index === 0 ? { ...hit, consumes: { wind: 1 } } : hit,
   ),
@@ -159,7 +182,6 @@ const resonance: Action = {
   id: "resonance",
   name: "千重の花影",
   category: "星響スキル",
-  motionDuration: 1,
   cooldown: 16,
   hits: [
     ...frameHits(wind, [15, 21, 27], 1.05, 0.36),
@@ -181,7 +203,6 @@ const ultimate: Action = {
   id: "ultimate",
   name: "俗世の縁",
   category: "星極スキル",
-  motionDuration: 3,
   chargeCost: 100,
   onStart: grantBond,
   hits: ultimateHits,
@@ -191,7 +212,6 @@ const entry: Action = {
   id: "entry",
   name: "仙風御さん",
   category: "星閃スキル",
-  motionDuration: 1,
   cooldown: 24,
   hits: evenHits(wind, 0.25, 1, 8, 0.525, 0.4).map((hit, index) =>
     index === 7 ? { ...hit, consumes: { wind: 1 } } : hit,
@@ -289,11 +309,7 @@ export const tushanXiaoyu: Character = {
       return [resonance, specialChargedFollowUp];
     if (
       combat.countMarks(wind) &&
-      combat.hasBuff(
-        bond,
-        actor.id,
-        combat.time + bondedNormalAttack.motionDuration * second,
-      )
+      combat.hasBuff(bond, actor.id, combat.time + bondedNormalDuration)
     ) {
       return [bondedNormalAttack, specialChargedFollowUp];
     }

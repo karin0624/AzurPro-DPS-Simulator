@@ -1,4 +1,5 @@
 import { expectedDamage, trueDamage } from "./damage.ts";
+import { lastHitTime } from "./hits.ts";
 import { intervalTimes } from "./timing.ts";
 import {
   type Action,
@@ -212,17 +213,15 @@ export class Combat {
 
     const exit = previous?.character.onExit;
     const entry = member.character.onEntry;
-    const exitMotionDuration =
+    const exitDurationMs =
       previous && exit && this.ready(previous.character.actor, exit)
         ? this.cast(previous, previous.character.actor, exit)
         : 0;
-    const entryMotionDuration =
+    const entryDurationMs =
       entry && this.ready(member.character.actor, entry)
         ? this.cast(member, member.character.actor, entry, true)
         : 0;
-    this.advanceTo(
-      this.time + Math.max(exitMotionDuration, entryMotionDuration) * second,
-    );
+    this.advanceTo(this.time + Math.max(exitDurationMs, entryDurationMs));
   }
 
   perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
@@ -230,13 +229,9 @@ export class Combat {
     const action =
       typeof plannedAction === "function" ? plannedAction(this) : plannedAction;
     if (!this.ready(actor, action)) return;
-    const motionDuration = this.cast(
-      member,
-      actor,
-      action,
-      actor === member.character.actor,
-    );
-    this.advanceTo(this.time + motionDuration * second);
+    const isCharacter = actor === member.character.actor;
+    const durationMs = this.cast(member, actor, action, isCharacter);
+    this.advanceTo(this.time + (isCharacter ? durationMs : 0));
   }
 
   wait(): void {
@@ -265,7 +260,7 @@ export class Combat {
     );
     return {
       totalDamage,
-      damagePerSecond: (second * totalDamage) / this.duration,
+      damagePerSecond: totalDamage / (this.duration / second),
       timeline: this.timeline,
     };
   }
@@ -341,12 +336,19 @@ export class Combat {
         firstHit = false;
       });
     }
-    const { motionDuration, onMotionEnd } = action;
-    if (onMotionEnd)
-      this.schedule(motionDuration, () =>
-        this.attribute(entry, () => onMotionEnd(this, actor)),
-      );
-    return motionDuration;
+    const { onEnd, hitsAfterEnd } = action;
+    const duration = hits?.length
+      ? lastHitTime(hits)
+      : (action.effectDuration ?? 0);
+    const durationMs = Math.round(duration * second);
+    this.attribute(entry, () => {
+      if (onEnd) this.schedule(duration, () => onEnd(this, actor));
+      for (const hit of hitsAfterEnd ?? []) {
+        const at = (durationMs + Math.round(hit.at * second)) / second;
+        this.schedule(at, () => this.hit(entry, hit));
+      }
+    });
+    return durationMs;
   }
 
   private log(

@@ -1,6 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { evenHits, frameHits } from "../hits.ts";
-import { frameTimes } from "../timing.ts";
+import { framesPerSecond, frameTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
@@ -17,6 +17,7 @@ const activationOfAnima = "風または木の刻印獲得";
 const baseHp = 6675 + 3708;
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
+const exitHealTimes = frameTimes([46, 61, 79, 98]);
 
 function applyLightOfMercy(combat: Combat): void {
   for (const { character } of combat.members) {
@@ -43,7 +44,6 @@ const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  motionDuration: 1.5,
   hits: frameHits("wood", [48, 51, 63, 69, 76, 83, 90], 0.315, 0.46).map(
     (hit, index) =>
       index === 0
@@ -69,7 +69,7 @@ const charge: Action = {
       });
     }
   },
-  onMotionEnd: (combat) => {
+  onEnd: (combat) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
     const healingSeeds = combat.resource(healingSeed);
     combat.setResource(seed, 0);
@@ -101,7 +101,7 @@ const charge: Action = {
 const [firstResonanceHit, ...resonanceHits] = evenHits(
   "wood",
   0.25,
-  1,
+  114 / framesPerSecond,
   18,
   0.42,
   0.27,
@@ -111,7 +111,6 @@ const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
   category: "星響スキル",
-  motionDuration: 3,
   cooldown: 24 * (1 - 0.1 - 0.075),
   hits: [
     {
@@ -128,7 +127,6 @@ const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
   category: "星極スキル",
-  motionDuration: 3.9,
   chargeCost: 100,
   hits: frameHits("wood", ultimateFrames, 2.625).map((hit, index) =>
     index === 0
@@ -157,7 +155,7 @@ const ultimate: Action = {
     gainMarkForAnima(combat, actor, "wind");
     combat.schedule(frameTimes(ultimateFrames), applyLightOfMercy);
   },
-  onMotionEnd: (combat) => {
+  onEnd: (combat) => {
     combat.setResource(ultimateSeed, combat.resource(ultimateSeed) + 3);
     combat.setResource(healingSeed, combat.resource(healingSeed) + 3);
   },
@@ -185,17 +183,15 @@ export const metsa: Character = {
   normalAttack: {
     id: "normal",
     name: "通常攻撃",
-    motionDuration: 0.5,
     hits: [{ at: 1 / 3, element: "wood", multiplier: 0.105, charge: 0.17 }],
   },
   onExit: {
     id: "exit",
     name: "森の残影",
     category: "星閃スキル",
-    motionDuration: 1,
+    effectDuration: exitHealTimes.at(-1),
     cooldown: 24 * 0.9,
-    onStart: (combat) =>
-      combat.schedule(frameTimes([46, 61, 79, 98]), applyLightOfMercy),
+    onStart: (combat) => combat.schedule(exitHealTimes, applyLightOfMercy),
   },
   rotation: (combat) => {
     if (!combat.ready(actor, resonance)) return [];

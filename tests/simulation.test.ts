@@ -56,6 +56,19 @@ test("固定編成の行動を60秒間再現する", () => {
   const mainActions = timeline.filter(
     (entry) => entry.actor.name === "塗山小玉",
   );
+  const firstCharge = mainActions.find(
+    (entry) => entry.action === "チャージ攻撃",
+  );
+  const firstKiboSpecial = timeline.find(
+    (entry) => entry.action === "幻惑の風",
+  );
+  assert.ok(firstCharge && firstKiboSpecial);
+  assert.equal(firstCharge.at, firstKiboSpecial.at);
+  const firstEntry = mainActions.find((entry) => entry.action === "仙風御さん");
+  const firstExit = timeline.find((entry) => entry.action === "森の残影");
+  assert.ok(firstEntry && firstExit);
+  assert.equal(firstEntry.at, firstExit.at);
+  assert.equal(firstCharge.at - firstExit.at, Math.round((98 * second) / 60));
   assert.deepEqual(
     mainActions
       .filter((entry) => entry.action === "チャージ攻撃")
@@ -116,13 +129,9 @@ test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞
   const { actor, normalAttack } = main.character;
   const combat = new Combat({ ...preset, members: [main] });
   combat.switchTo(main);
+  const startedAt = combat.time;
   combat.perform(main, actor, normalAttack);
-  assert.equal(combat.countMarks("wind"), 0);
-  combat.perform(main, actor, {
-    id: "wait-for-impact",
-    name: "着弾待ち",
-    motionDuration: 0.02,
-  });
+  assert.equal(combat.time - startedAt, Math.round((142 * second) / 60));
   assert.equal(combat.countMarks("wind"), 1);
   assert.ok(combat.hasBuff("花舞", actor.id));
 
@@ -136,7 +145,7 @@ test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞
   );
 });
 
-test("縁結び中の通常攻撃は連携途中の命中も集計する", () => {
+test("縁結び中の通常攻撃は前段の最終判定で次の段へ進む", () => {
   const [main] = preset.members;
   const { actor, normalAttack } = main.character;
   const damageAt = (duration: number) => {
@@ -150,6 +159,8 @@ test("縁結び中の通常攻撃は連携途中の命中も集計する", () =>
   };
   assert.equal(damageAt(1_216), 0);
   assert.ok((damageAt(1_217) ?? 0) > 0);
+  assert.equal(damageAt(2_216), damageAt(2_083));
+  assert.ok((damageAt(2_217) ?? 0) > (damageAt(2_216) ?? 0));
 });
 
 test("小玉の通常時の3・4段の合算は4段目開始の12フレーム後に計上する", () => {
@@ -166,9 +177,9 @@ test("小玉の通常時の3・4段の合算は4段目開始の12フレーム後
     return attack.damage;
   };
 
-  const damageBefore = damageAt(2_699);
+  const damageBefore = damageAt(2_149);
   assert.ok(damageBefore > 0);
-  assert.ok(damageAt(2_700) > damageBefore);
+  assert.ok(damageAt(2_150) > damageBefore);
 });
 
 test("星響中に縁結びが切れると通常の特殊チャージへ派生する", () => {
@@ -205,7 +216,7 @@ test("メーツァの星響は最初の命中より前に風の刻印を付与�
   );
   assert.equal(resonance.action, "疾る若葉");
   assert.equal(charge.action, "チャージ攻撃");
-  assert.equal(charge.at - resonance.at, 3 * second);
+  assert.equal(charge.at - resonance.at, 1_900);
 });
 
 test("暴風の音域は発動時に刻印を付けて星極チャージを5回回復する", () => {
@@ -223,11 +234,11 @@ test("暴風の音域は発動時に刻印を付けて星極チャージを5回�
       metsa,
     ],
   });
-  const wait: Action = { id: "wait", name: "待機", motionDuration: 0 };
+  const wait: Action = { id: "wait", name: "待機" };
   const canSpend = (chargeCost: number) =>
     combat.ready(recipient, { ...wait, chargeCost });
-  const waitFor = (motionDuration: number) =>
-    combat.perform(metsa, metsa.character.actor, { ...wait, motionDuration });
+  const waitFor = (effectDuration: number) =>
+    combat.perform(metsa, metsa.character.actor, { ...wait, effectDuration });
 
   combat.switchTo(metsa);
   combat.perform(metsa, metsa.kibo.actor, metsa.kibo.special);
@@ -248,7 +259,7 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   const { actor, normalAttack } = metsa.character;
   const combat = new Combat(preset);
   combat.switchTo(metsa);
-  for (let attack = 0; attack < 5; attack += 1)
+  for (let attack = 0; attack < 8; attack += 1)
     combat.perform(metsa, actor, normalAttack);
 
   const skills = combat.timeline.filter(
@@ -258,7 +269,8 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
     skills.map((entry) => entry.action),
     ["旋風連射", "召雷"],
   );
-  assert.equal(skills[1].at - skills[0].at, 2 * second);
+  const interval = skills[1].at - skills[0].at;
+  assert.ok(interval >= 2 * second && interval < 2 * second + skills[0].at);
 });
 
 test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => {
@@ -276,7 +288,6 @@ test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => 
   const attack: Action = {
     id: "attack",
     name: "攻撃",
-    motionDuration: 10,
     hits: [0, 4.999, 5, 5, 9.999, 10].map((at) => ({
       at,
       element: "light",
@@ -322,7 +333,6 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
       id: "charge-probe",
       name: "星極スキル",
       chargeCost,
-      motionDuration: 0,
     });
 
   const { actor } = metsa.character;
@@ -337,21 +347,21 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
   assert.ok(canSpend(7));
   assert.equal(canSpend(7.01), false);
 
-  const wait: Action = { id: "wait", name: "待機", motionDuration: 29.999 };
+  const wait: Action = { id: "wait", name: "待機", effectDuration: 29.999 };
   combat.perform(metsa, actor, wait);
   assert.ok(combat.hasBuff("慈悲の光", recipient.id));
-  combat.perform(metsa, actor, { ...wait, motionDuration: 0.001 });
+  combat.perform(metsa, actor, { ...wait, effectDuration: 0.001 });
   assert.equal(combat.hasBuff("慈悲の光", recipient.id), false);
 });
 
-test("小玉の星極は派生後の命中も星極の行に集計する", () => {
+test("小玉の星極は最後のダメージ判定で特殊チャージへ派生する", () => {
   const [main] = preset.members;
   const { actor } = main.character;
   const timelineAt = (duration: number) => {
     const combat = new Combat({ ...preset, members: [main], duration });
     combat.switchTo(main);
     combat.gainCharge(actor, 100);
-    combat.gainMarks("wind", 2);
+    combat.gainMarks("wind", 4);
     for (const action of main.character.rotation(combat, main)) {
       combat.perform(main, actor, action);
     }
@@ -365,8 +375,8 @@ test("小玉の星極は派生後の命中も星極の行に集計する", () =>
   );
   assert.ok(ultimate && followUp);
   const lastHitAt = ultimate.at + Math.round((284 * second) / 60);
-  assert.equal(followUp.at - ultimate.at, 3 * second);
-  assert.equal(ultimate.marks.wind, -1);
+  assert.equal(followUp.at, lastHitAt);
+  assert.equal(ultimate.marks.wind, -3);
   assert.equal(followUp.marks.wind, -1);
 
   const damageAt = (duration: number) =>
@@ -374,6 +384,34 @@ test("小玉の星極は派生後の命中も星極の行に集計する", () =>
       ?.damage ?? 0;
   assert.ok(damageAt(lastHitAt) > damageAt(lastHitAt - 1));
   assert.equal(damageAt(lastHitAt), ultimate.damage);
+});
+
+test("最後のダメージ判定と次の行動は同じ時刻になる", () => {
+  const [, metsa] = preset.members;
+  const { actor } = metsa.character;
+  const combat = new Combat(preset);
+  combat.switchTo(metsa);
+  const wait: Action = { id: "wait", name: "待機", effectDuration: 1 };
+  combat.perform(metsa, actor, wait);
+  let lastHitAt: number | undefined;
+  combat.perform(metsa, actor, {
+    id: "attack",
+    name: "攻撃",
+    hits: [
+      {
+        at: 0.5005,
+        element: "wood",
+        multiplier: 1,
+        onHit: (combat) => {
+          lastHitAt = combat.time;
+        },
+      },
+      { at: 0.1, element: "wood", multiplier: 1 },
+    ],
+  });
+  combat.perform(metsa, actor, wait);
+  assert.ok(lastHitAt !== undefined);
+  assert.equal(combat.timeline.at(-1)?.at, lastHitAt);
 });
 
 const actor: Actor = {
@@ -392,16 +430,24 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
   const [ultimate] = maple.character.rotation(combat, maple);
   assert.ok(ultimate && typeof ultimate !== "function");
   assert.equal(ultimate.name, "肉球インパクト");
+  const startedAt = combat.time;
   combat.perform(maple, carry, ultimate);
+  assert.equal(combat.time - startedAt, 2_300);
+  const attack = combat.timeline.find(
+    (entry) => entry.action === ultimate.name,
+  );
+  assert.ok(attack);
+  const damageBeforeField = attack.damage;
 
   const switchedAt = combat.time;
   combat.switchTo(metsa);
+  assert.ok(attack.damage > damageBeforeField);
   assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
   assert.ok(combat.hasBuff(ultimate.name, carry.id));
   combat.perform(metsa, metsa.character.actor, {
     id: "hold-field",
     name: "待機",
-    motionDuration: (switchedAt + 10 * second - combat.time) / second,
+    effectDuration: (switchedAt + 10 * second - combat.time) / second,
   });
   assert.equal(combat.hasBuff(ultimate.name, carry.id), false);
   assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
@@ -411,7 +457,6 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
   const lateAttack: Action = {
     id: "attack",
     name: "攻撃",
-    motionDuration: 61,
     hits: [59, 60, 60.01].map((at) => ({ at, element: "wind", multiplier: 1 })),
   };
   const member: Member = {
@@ -424,7 +469,7 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
     },
     kibo: {
       ...preset.members[0].kibo,
-      special: { id: "special", name: "補助", motionDuration: 0, cooldown: 24 },
+      special: { id: "special", name: "補助", cooldown: 24 },
       skills: [],
     },
   };
