@@ -1,8 +1,9 @@
 ---
-import { ArrowLeftRight, Info } from "@lucide/astro";
+import { ArrowLeftRight } from "@lucide/astro";
 import type { CharacterPolicy, Member } from "../simulation/types.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
+import TextTooltip from "./TextTooltip.astro";
 
 interface Props {
   member: Member;
@@ -55,14 +56,9 @@ const loadout = [
   )}
 </h3>
 <div class="action-template">
-  <span class="template-label">行動指針</span>
-  <div class="template-help">
-    <button type="button" class="template-info" aria-label={`${label}の説明`} aria-describedby={descriptionId}>
-      {label}
-      <Info size={16} aria-hidden="true" />
-    </button>
-    <span role="tooltip" id={descriptionId} class="template-tooltip">{description}</span>
-  </div>
+  <TextTooltip id={descriptionId} label={label} description={description}>
+    <span slot="prefix" class="template-label">行動指針</span>
+  </TextTooltip>
 </div>
 <div class="card-actions">
   {loadout.map(({ name, image }) => (

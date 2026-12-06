@@ -146,3 +146,50 @@ test("行動指針の説明と名前だけの画像付きカードを使える",
     (await kibo.boundingBox())?.y ?? Infinity,
   );
 });
+
+test("行動指針の文字と説明アイコンの中心が揃う", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => document.fonts.ready);
+  const triggers = page.getByRole("button", {
+    name: /^(主力|バフ維持|刻印供給)の説明$/,
+  });
+  await expect(triggers).toHaveCount(3);
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const offsets = await triggers.evaluateAll((buttons) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw new Error("文字の計測に失敗しました。");
+
+      return buttons.map((button) => {
+        const text = [...button.childNodes].find(
+          (node): node is Text =>
+            node instanceof Text && node.data.trim() !== "",
+        );
+        const icon = button.querySelector("svg");
+        if (!text || !icon) throw new Error("指針名とアイコンが必要です。");
+
+        const range = document.createRange();
+        range.setStart(text, text.data.search(/\S/));
+        range.setEnd(text, text.data.trimEnd().length);
+        context.font = getComputedStyle(button).font;
+        const metrics = context.measureText(text.data.trim());
+        const baseline =
+          range.getBoundingClientRect().top + metrics.fontBoundingBoxAscent;
+        const textCenter =
+          baseline +
+          (metrics.actualBoundingBoxDescent - metrics.actualBoundingBoxAscent) /
+            2;
+        const { top, height } = icon.getBoundingClientRect();
+        return {
+          label: text.data.trim(),
+          distance: Math.abs(top + height / 2 - textCenter),
+        };
+      });
+    });
+
+    for (const { label, distance } of offsets) {
+      expect(distance, `${width}pxの${label}`).toBeLessThan(1);
+    }
+  }
+});

@@ -136,29 +136,6 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         if (status) status.textContent = "編成が変わりました。";
       });
 
-      party?.addEventListener("click", (event) => {
-        if (!(event.target instanceof Element)) return;
-        const info = event.target.closest<HTMLButtonElement>(".template-info");
-        info?.parentElement?.removeAttribute("data-dismissed");
-        info?.focus({ preventScroll: true });
-      });
-      party?.addEventListener("focusin", (event) => {
-        if (event.target instanceof Element) event.target.closest(".template-help")?.removeAttribute("data-dismissed");
-      });
-      party?.addEventListener("pointerover", (event) => {
-        if (!(event.target instanceof Element)) return;
-        const help = event.target.closest(".template-help");
-        if (help && !(event.relatedTarget instanceof Node && help.contains(event.relatedTarget))) {
-          help.removeAttribute("data-dismissed");
-        }
-      });
-      document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || picker?.open) return;
-        for (const help of party?.querySelectorAll(".template-help:is(:hover, :focus-within)") ?? []) {
-          help.setAttribute("data-dismissed", "");
-        }
-      });
-
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
         const row = document.createElement("tr");
         row.insertCell().textContent = `${time.format(entry.at / 1_000)}秒`;

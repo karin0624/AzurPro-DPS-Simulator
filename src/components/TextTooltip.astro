@@ -1,0 +1,114 @@
+---
+import { Info } from "@lucide/astro";
+
+interface Props {
+  id: string;
+  label: string;
+  description: string;
+}
+
+const { id, label, description } = Astro.props;
+---
+
+<span class="text-tooltip">
+  <slot name="prefix" />
+  <span class="text-tooltip-anchor">
+    <button type="button" class="text-tooltip-trigger" aria-label={`${label}の説明`} aria-describedby={id}>
+      {label}<Info size={16} aria-hidden="true" />
+    </button>
+    <span class="text-tooltip-content" role="tooltip" id={id}>{description}</span>
+  </span>
+</span>
+
+<style>
+  .text-tooltip {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.25rem;
+  }
+
+  .text-tooltip-anchor {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  .text-tooltip-trigger {
+    display: inline-block;
+    min-inline-size: 3rem;
+    min-block-size: 3rem;
+    padding: 0 0.5rem 0 0.25rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .text-tooltip-trigger svg {
+    --icon-size: 1rem;
+    display: inline-block;
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+    margin-inline-start: 0.25rem;
+    vertical-align: calc((1cap - var(--icon-size)) / 2);
+    color: var(--muted, currentColor);
+  }
+
+  .text-tooltip-trigger:hover {
+    background: #f0edf9;
+  }
+
+  .text-tooltip-content {
+    position: absolute;
+    z-index: 1;
+    inset: 100% auto auto 0;
+    inline-size: max-content;
+    max-inline-size: min(100%, 18rem);
+    visibility: hidden;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #373249;
+    color: white;
+    line-height: 1.55;
+  }
+
+  .text-tooltip-anchor:not([data-dismissed]):is(:hover, :focus-within) .text-tooltip-content {
+    visibility: visible;
+  }
+</style>
+
+<script>
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const trigger = event.target.closest<HTMLButtonElement>(".text-tooltip-trigger");
+    trigger?.closest(".text-tooltip-anchor")?.removeAttribute("data-dismissed");
+    trigger?.focus({ preventScroll: true });
+  });
+
+  document.addEventListener("focusin", (event) => {
+    if (event.target instanceof Element) {
+      event.target.closest(".text-tooltip-anchor")?.removeAttribute("data-dismissed");
+    }
+  });
+
+  document.addEventListener("pointerover", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const anchor = event.target.closest(".text-tooltip-anchor");
+    if (anchor && !(event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget))) {
+      anchor.removeAttribute("data-dismissed");
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const anchor of document.querySelectorAll(".text-tooltip-anchor:is(:hover, :focus-within)")) {
+      anchor.setAttribute("data-dismissed", "");
+    }
+  });
+</script>
