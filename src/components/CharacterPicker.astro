@@ -1,9 +1,11 @@
 ---
 import { X } from "@lucide/astro";
+import { mapleStages } from "../simulation/characters/maple.ts";
 import { supportMembers } from "../simulation/preset.ts";
 import { characterRoles, roleNames } from "../simulation/roles.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
+import StagePickerFooter from "./StagePickerFooter.astro";
 
 const groups = Object.entries(roleNames).map(([role, name]) => ({
   role,
@@ -16,7 +18,7 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
   <form method="dialog">
     <header class="picker-header">
       <h2 id="character-picker-title">キャラクターを選択</h2>
-      <button type="submit" value="" class="icon-button" aria-label="閉じる" autofocus>
+      <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
         <X size={22} aria-hidden="true" />
       </button>
     </header>
@@ -25,11 +27,12 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         <section class="picker-section">
           <h3><img src={partyImage(role)} alt="" width="24" height="24" />{name}</h3>
           <div class="character-grid">
-            {members.map(({ character }) => (
+            {members.map(({ character, characterStage }) => (
               <button
-                type="submit"
+                type="button"
                 class="picker-character"
                 value={character.actor.id}
+                data-default-stage={characterStage}
                 aria-label={character.actor.name}
                 aria-describedby={`choice-${character.actor.id}-elements`}
               >
@@ -40,5 +43,6 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         </section>
       ))}
     </div>
+    <StagePickerFooter stages={mapleStages} confirmLabel="このキャラクターを選択" />
   </form>
 </dialog>

@@ -1,11 +1,12 @@
 ---
 import { Check, ChevronDown, X } from "@lucide/astro";
-import { animaOptions } from "../simulation/anima.ts";
+import { type AnimaName, animaOptions, animaStages, defaultAnimaStage } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import { kiboOptions } from "../simulation/kibo.ts";
 import type { Role } from "../simulation/roles.ts";
 import { elementNames } from "../simulation/types.ts";
 import { elementGlyphStyle, partyImage } from "./party.ts";
+import StagePickerFooter from "./StagePickerFooter.astro";
 
 const kibos = Object.entries(kiboOptions);
 const factorGroups = { innate: "先天因子", shiny: "輝く因子" } as const;
@@ -15,13 +16,14 @@ type CatalogOption = {
   summary: string;
   rarity?: 4 | 5;
   role?: Role;
+  defaultStage?: number;
 };
 
 const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
   {
     kind: "anima",
     title: "アニマを選択",
-    options: Object.entries(animaOptions).map(([name, option]) => ({ ...option, name })),
+    options: (Object.keys(animaOptions) as AnimaName[]).map((name) => ({ ...animaOptions[name], name, defaultStage: defaultAnimaStage(name) })),
   },
   {
     kind: "equipment",
@@ -80,8 +82,8 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
         ))}
       </div>
     </div>
-    <footer class="loadout-picker-footer">
-      <button type="submit" class="loadout-confirm" data-kibo-confirm>このキボを選択</button>
+    <footer class="picker-footer">
+      <button type="submit" class="picker-confirm" data-kibo-confirm>このキボを選択</button>
     </footer>
   </form>
 </dialog>
@@ -91,13 +93,13 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
     <form method="dialog">
       <header class="picker-header">
         <h2 id={`${kind}-picker-title`}>{title}</h2>
-        <button type="submit" value="" class="icon-button" aria-label="閉じる" autofocus>
+        <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
           <X size={22} aria-hidden="true" />
         </button>
       </header>
       <div class="picker-content loadout-picker-content loadout-option-grid">
-        {options.map(({ name, image, rarity, role, summary }) => (
-          <button type="submit" value={name} class="loadout-option" data-anima-role={role} aria-label={name} aria-describedby={`effect-${image}`}>
+        {options.map(({ name, image, rarity, role, summary, defaultStage }) => (
+          <button type={kind === "anima" ? "button" : "submit"} value={name} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${image}`}>
             <img class="loadout-option-image" src={partyImage(image)} alt="" width="44" height="44" />
             <span class="loadout-option-copy">
               <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
@@ -107,6 +109,7 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
           </button>
         ))}
       </div>
+      {kind === "anima" && <StagePickerFooter stages={animaStages} confirmLabel="このアニマを選択" />}
     </form>
   </dialog>
 ))}

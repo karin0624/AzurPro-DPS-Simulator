@@ -7,9 +7,10 @@ interface Props {
   character: Character;
   showRole?: boolean;
   metaId?: string;
+  stage?: number;
 }
 
-const { character, showRole, metaId } = Astro.props;
+const { character, showRole, metaId, stage } = Astro.props;
 const { id, name } = character.actor;
 const role = characterRoles[id];
 
@@ -39,5 +40,7 @@ const role = characterRoles[id];
       </span>
     )}
   </span>
-  <span class="character-name">{name}</span>
+  <span class="character-name">
+    {name}{stage !== undefined && <> <span class="stage-label" id={metaId && `${metaId}-stage`} data-stage-label>({stage}凸)</span></>}
+  </span>
 </span>

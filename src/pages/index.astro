@@ -75,7 +75,6 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       </footer>
     </main>
     <script>
-      import { type AnimaName, defaultAnimaStage } from "../simulation/anima.ts";
       import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
@@ -88,14 +87,14 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const supports = [...document.querySelectorAll<HTMLElement>(".member[data-support-slot]")];
       const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-support]")];
       const picker = document.querySelector<HTMLDialogElement>("#character-picker");
-      const choices = picker?.querySelectorAll<HTMLButtonElement>(".picker-character");
+      const choices = [...(picker?.querySelectorAll<HTMLButtonElement>(".picker-character") ?? [])];
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
 
-      let pickingMember: HTMLElement | undefined;
+      const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
 
       function resetResult(): void {
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
@@ -105,23 +104,91 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         if (status) status.textContent = "編成が変わりました。";
       }
 
-      party?.addEventListener("click", (event) => {
-        if (!(event.target instanceof Element)) return;
-        const trigger = event.target.closest<HTMLButtonElement>(".character-action");
-        const member = trigger?.closest<HTMLElement>(".member");
-        if (!picker || !trigger || !member) return;
+      function stagePicker(dialog: HTMLDialogElement, choices: readonly HTMLButtonElement[]) {
+        const stage = dialog.querySelector<HTMLSelectElement>("select[data-stage]");
+        const confirm = dialog.querySelector<HTMLButtonElement>("[data-stage-confirm]");
+        if (!stage || !confirm) return;
+        let opener: HTMLButtonElement | undefined;
 
-        for (const choice of choices ?? []) {
+        const selectChoice = (choice: HTMLButtonElement): void => {
+          if (!opener || confirm.value === choice.value) return;
+          confirm.value = choice.value;
+          for (const option of choices) option.setAttribute("aria-pressed", String(option === choice));
+          stage.disabled = choice.dataset.defaultStage === undefined;
+          const stageOnCard = choice.value === opener.value ? opener.dataset.stage : undefined;
+          stage.value = stageOnCard ?? choice.dataset.defaultStage ?? "0";
+        };
+
+        for (const choice of choices) choice.addEventListener("click", () => selectChoice(choice));
+        return {
+          stage,
+          prepare(trigger: HTMLButtonElement): void {
+            opener = trigger;
+            confirm.value = "";
+            const selected = choices.find((choice) => choice.value === trigger.value);
+            if (selected) selectChoice(selected);
+          },
+        };
+      }
+
+      function applyStage(trigger: HTMLButtonElement, stage?: HTMLSelectElement): boolean {
+        if (!stage || stage.disabled || trigger.dataset.stage === stage.value) return false;
+        const label = trigger.querySelector("[data-stage-label]");
+        if (!label) return false;
+        trigger.dataset.stage = stage.value;
+        label.textContent = `(${stage.value}凸)`;
+        return true;
+      }
+
+      function registerPicker(
+        dialog: HTMLDialogElement,
+        prepare: (trigger: HTMLButtonElement) => void,
+        commit: (trigger: HTMLButtonElement, id: string) => void,
+      ): void {
+        let opener: HTMLButtonElement | undefined;
+        openPicker.set(dialog.id, (trigger) => {
+          prepare(trigger);
+          opener = trigger;
+          dialog.returnValue = "";
+          trigger.focus({ preventScroll: true });
+          dialog.showModal();
+          dialog.querySelector(".picker-content")?.scrollTo(0, 0);
+        });
+        dialog.addEventListener("close", () => {
+          const trigger = opener;
+          opener = undefined;
+          if (trigger && dialog.returnValue) commit(trigger, dialog.returnValue);
+        });
+      }
+
+      const characterStagePicker = picker && stagePicker(picker, choices);
+      if (picker) registerPicker(picker, (trigger) => {
+        const member = trigger.closest<HTMLElement>(".member");
+        for (const choice of choices) {
           choice.disabled = supports.some((other) => other !== member && other.dataset.member === choice.value);
-          choice.setAttribute("aria-pressed", String(member.dataset.member === choice.value));
         }
-        pickingMember = member;
-        picker.returnValue = "";
-        trigger.focus({ preventScroll: true });
-        picker.showModal();
+        characterStagePicker?.prepare(trigger);
+      }, (trigger, id) => {
+        const member = trigger.closest<HTMLElement>(".member");
+        if (!member) return;
+        if (member.dataset.member === id) {
+          if (applyStage(trigger, characterStagePicker?.stage)) resetResult();
+        } else {
+          const template = templates.find((entry) => entry.dataset.support === id);
+          if (!template) return;
+          member.replaceChildren(template.content.cloneNode(true));
+          member.dataset.member = id;
+          const replacement = member.querySelector<HTMLButtonElement>(".character-action");
+          if (replacement) {
+            applyStage(replacement, characterStagePicker?.stage);
+            replacement.focus({ preventScroll: true });
+          }
+          resetResult();
+        }
       });
 
       for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog")) {
+        dialog.querySelector("[data-dismiss]")?.addEventListener("click", () => dialog.close(""));
         if (Reflect.has(dialog, "closedBy")) continue;
         let pressedBackdrop = false;
         dialog.addEventListener("pointerdown", (event) => { pressedBackdrop = event.target === dialog; });
@@ -130,26 +197,13 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         });
       }
 
-      picker?.addEventListener("close", () => {
-        const member = pickingMember;
-        pickingMember = undefined;
-        const id = picker.returnValue;
-        if (!member || !id || member.dataset.member === id) return;
-        const template = templates.find((entry) => entry.dataset.support === id);
-        if (!template) return;
-
-        member.replaceChildren(template.content.cloneNode(true));
-        member.dataset.member = id;
-        member.querySelector<HTMLButtonElement>(".character-action")?.focus({ preventScroll: true });
-        resetResult();
-      });
-
-      const openLoadout = new Map<string, (trigger: HTMLButtonElement) => void>();
       for (const dialog of document.querySelectorAll<HTMLDialogElement>(".loadout-picker")) {
         const options = [...dialog.querySelectorAll<HTMLButtonElement | HTMLInputElement>(".loadout-option, input[name=kibo]")];
+        const animaStagePicker = dialog.id === "anima-picker"
+          ? stagePicker(dialog, options.filter((option) => option instanceof HTMLButtonElement))
+          : undefined;
         const confirm = dialog.querySelector<HTMLButtonElement>("[data-kibo-confirm]");
         const factors = dialog.querySelectorAll<HTMLElement>("[data-kibo-factors]");
-        let activeTrigger: HTMLButtonElement | undefined;
 
         function showFactors(id: string): void {
           if (confirm) confirm.value = id;
@@ -159,7 +213,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           }
         }
 
-        openLoadout.set(dialog.id, (trigger) => {
+        registerPicker(dialog, (trigger) => {
           const memberId = trigger.closest<HTMLElement>(".member")?.dataset.member;
           const role = memberId && characterRoles[memberId];
           for (const option of options) {
@@ -169,54 +223,40 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
             } else {
               const animaRole = option.dataset.animaRole;
               option.hidden = animaRole !== undefined && animaRole !== role;
-              option.setAttribute("aria-pressed", String(selected));
+              if (!animaStagePicker) option.setAttribute("aria-pressed", String(selected));
             }
           }
           showFactors(trigger.value);
-          activeTrigger = trigger;
-          dialog.returnValue = "";
-          trigger.focus({ preventScroll: true });
-          dialog.showModal();
-          dialog.querySelector(".picker-content")?.scrollTo(0, 0);
-        });
-
-        dialog.querySelector("[data-dismiss]")?.addEventListener("click", () => dialog.close(""));
-        dialog.addEventListener("change", (event) => {
-          if (event.target instanceof HTMLInputElement) showFactors(event.target.value);
-        });
-
-        dialog.addEventListener("close", () => {
-          const trigger = activeTrigger;
-          activeTrigger = undefined;
-          const id = dialog.returnValue;
-          if (!trigger || !id || trigger.value === id) return;
+          animaStagePicker?.prepare(trigger);
+        }, (trigger, id) => {
+          if (trigger.value === id) {
+            if (applyStage(trigger, animaStagePicker?.stage)) resetResult();
+            return;
+          }
           const option = options.find((entry) => entry.value === id && !entry.hidden);
           const card = option instanceof HTMLInputElement ? option.closest("label") : option;
           const name = card?.querySelector(".loadout-option-name")?.textContent;
           const image = card?.querySelector("img");
-          const triggerName = trigger.querySelector("span");
+          const triggerName = trigger.querySelector("[data-loadout-name]");
           const triggerImage = trigger.querySelector("img");
           if (!name || !image || !triggerName || !triggerImage) return;
 
           triggerName.textContent = name;
           triggerImage.src = image.src;
           trigger.value = id;
-          if (dialog.id === "anima-picker") {
-            const stage = trigger.closest(".member")?.querySelector<HTMLSelectElement>('select[data-stage="anima"]');
-            if (stage) stage.value = String(defaultAnimaStage(id as AnimaName));
-          }
+          applyStage(trigger, animaStagePicker?.stage);
           resetResult();
+        });
+
+        dialog.addEventListener("change", (event) => {
+          if (event.target instanceof HTMLInputElement) showFactors(event.target.value);
         });
       }
 
       party?.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;
-        const trigger = event.target.closest<HTMLButtonElement>(".loadout-card");
-        if (trigger) openLoadout.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
-      });
-
-      party?.addEventListener("change", (event) => {
-        if (event.target instanceof HTMLSelectElement && event.target.dataset.stage) resetResult();
+        const trigger = event.target.closest<HTMLButtonElement>(".character-action, .loadout-card");
+        if (trigger) openPicker.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
       });
 
       function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
@@ -248,12 +288,12 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
             [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
               .map((button) => [button.dataset.loadout, button.value]),
           ) as Loadout;
-          const characterStage = member.querySelector<HTMLSelectElement>('select[data-stage="character"]:enabled');
-          const animaStage = member.querySelector<HTMLSelectElement>('select[data-stage="anima"]');
+          const characterStage = member.querySelector<HTMLElement>(".character-action")?.dataset.stage;
+          const animaStage = member.querySelector<HTMLElement>('[data-loadout="anima"]')?.dataset.stage;
           return {
             ...cards,
-            characterStage: characterStage ? Number(characterStage.value) : undefined,
-            animaStage: animaStage ? Number(animaStage.value) : undefined,
+            characterStage: characterStage === undefined ? undefined : Number(characterStage),
+            animaStage: animaStage === undefined ? undefined : Number(animaStage),
           };
         });
         const { totalDamage, damagePerSecond, timeline } = simulate(scenarioWithSupports(first, second, loadouts));

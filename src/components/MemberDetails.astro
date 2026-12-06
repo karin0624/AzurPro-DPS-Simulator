@@ -1,7 +1,6 @@
 ---
 import { ArrowLeftRight } from "@lucide/astro";
-import { animaOptions, animaStages } from "../simulation/anima.ts";
-import { mapleStages } from "../simulation/characters/maple.ts";
+import { animaOptions } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import type { CharacterPolicy, Member } from "../simulation/types.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
@@ -33,17 +32,17 @@ const metaId = `member-${character.actor.id}-metadata`;
 const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
 const loadout = [
   { kind: "kibo", label: "キボを変更", name: kibo.actor.name, image: kiboId, value: kiboId },
-  { kind: "anima", label: "アニマを変更", name: anima, image: animaOptions[anima].image, value: anima },
+  { kind: "anima", label: "アニマを変更", name: anima, image: animaOptions[anima].image, value: anima, stage: animaStage },
   { kind: "equipment", label: "装備セットを変更", name: equipment, image: equipmentOptions[equipment].image, value: equipment },
 ];
 ---
 
 <h3>
   {policy.kind === "main" ? (
-    <span class="character-header"><CharacterIdentity character={character} showRole /></span>
+    <span class="character-header"><CharacterIdentity character={character} stage={characterStage ?? 0} showRole /></span>
   ) : (
-    <button type="button" class="character-header character-action" aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={metaId}>
-      <CharacterIdentity character={character} showRole metaId={metaId} />
+    <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${metaId} ${metaId}-stage`}>
+      <CharacterIdentity character={character} stage={characterStage ?? 0} showRole metaId={metaId} />
       <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
     </button>
   )}
@@ -53,29 +52,15 @@ const loadout = [
     <span slot="prefix" class="template-label">行動指針</span>
   </TextTooltip>
 </div>
-<div class="stage-selects">
-  <label>
-    調律
-    <select data-stage="character" disabled={characterStage === undefined}>
-      {(characterStage === undefined ? [0] : mapleStages).map((stage) => (
-        <option value={stage} selected={stage === (characterStage ?? 0)}>{stage}</option>
-      ))}
-    </select>
-  </label>
-  <label>
-    アニマランク
-    <select data-stage="anima">
-      {animaStages.map((stage) => (
-        <option value={stage} selected={stage === animaStage}>Lv.{stage + 1}</option>
-      ))}
-    </select>
-  </label>
-</div>
 <div class="card-actions">
-  {loadout.map(({ kind, label, name, image, value }) => (
-    <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} data-loadout={kind} value={value} title={label}>
-      <span>{name}</span>
-      <img src={partyImage(image)} alt="" width="72" height="72" />
-    </button>
-  ))}
+  {loadout.map(({ kind, label, name, image, value, stage }) => {
+    const nameId = stage === undefined ? undefined : `${character.actor.id}-${kind}-name`;
+    const stageId = stage === undefined ? undefined : `${character.actor.id}-${kind}-stage`;
+    return (
+      <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId} data-loadout={kind} data-stage={stage} value={value} title={label}>
+        <span><span id={nameId} data-loadout-name>{name}</span>{stage !== undefined && <> <span class="stage-label" id={stageId} data-stage-label>({stage}凸)</span></>}</span>
+        <img src={partyImage(image)} alt="" width="72" height="72" />
+      </button>
+    );
+  })}
 </div>
