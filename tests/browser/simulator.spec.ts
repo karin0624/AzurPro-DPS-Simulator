@@ -88,6 +88,65 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   );
 });
 
+test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }) => {
+  await page.goto("./");
+  const settings = page.getByRole("group", { name: "戦闘時間" });
+  const oneMinute = settings.getByRole("radio", { name: "1分" });
+  const fourMinutes = settings.getByRole("radio", { name: "4分" });
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+  const dps = page.locator("#dps");
+  const chart = page.getByRole("img", { name: "累積ダメージ" });
+  const timeline = page.getByRole("table", { name: "行動タイムライン" });
+  const lastActionTime = timeline
+    .locator("tbody tr")
+    .last()
+    .locator("td")
+    .first();
+
+  await expect(oneMinute).toBeChecked();
+  await calculate.click();
+  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+  expect(
+    Number.parseFloat((await lastActionTime.textContent()) ?? ""),
+  ).toBeLessThanOrEqual(60);
+  const oneMinuteTotal = (await total.textContent()) ?? "";
+
+  await oneMinute.focus();
+  await oneMinute.press("ArrowRight");
+  await expect(fourMinutes).toBeChecked();
+  await expect(total).toHaveText("—");
+  await expect(dps).toHaveText("—");
+  await expect(timeline).toBeHidden();
+  await expect(chart).toBeHidden();
+
+  await calculate.click();
+  await expect(
+    page.getByRole("heading", { name: "240秒の結果" }),
+  ).toBeVisible();
+  await expect(chart).toBeVisible();
+  const lastTime = Number.parseFloat(
+    (await lastActionTime.textContent()) ?? "",
+  );
+  expect(lastTime).toBeGreaterThan(60);
+  expect(lastTime).toBeLessThanOrEqual(240);
+  const fourMinuteTotal = Number(
+    ((await total.textContent()) ?? "").replaceAll(",", ""),
+  );
+  const fourMinuteDps = Number(
+    ((await dps.textContent()) ?? "").replaceAll(",", ""),
+  );
+  expect(fourMinuteTotal).toBeGreaterThan(
+    Number(oneMinuteTotal.replaceAll(",", "")),
+  );
+  expect(Math.abs(fourMinuteDps - fourMinuteTotal / 240)).toBeLessThan(1);
+
+  await settings.getByText("1分", { exact: true }).click();
+  await calculate.click();
+  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+  await expect(total).toHaveText(oneMinuteTotal);
+});
+
 test("どちらのサポート枠も重複を避けて変更でき、変更後の編成で再計算する", async ({
   page,
 }) => {

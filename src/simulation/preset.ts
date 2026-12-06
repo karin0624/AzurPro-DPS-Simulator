@@ -130,9 +130,11 @@ const supports = [
 
 export const supportMembers = supports.map((member) => equip(member));
 
+export const battleDurations = [60 * second, 240 * second] as const;
+
 export const preset = {
   enemy: { level: 100, defense: 1000 },
-  duration: 60 * second,
+  duration: battleDurations[0],
   windCharge: { held: 0.004, consumed: 0.3 },
   members: [equip(main), ...supportMembers.slice(0, 2)],
 } satisfies Scenario;

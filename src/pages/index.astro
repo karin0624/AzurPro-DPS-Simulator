@@ -5,10 +5,10 @@ import CharacterPicker from "../components/CharacterPicker.astro";
 import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
-import { preset, supportMembers } from "../simulation/preset.ts";
+import { second } from "../simulation/combat.ts";
+import { battleDurations, preset, supportMembers } from "../simulation/preset.ts";
 import "../styles/simulator.css";
 
-const duration = preset.duration / 1_000;
 const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
 ---
 
@@ -17,7 +17,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="編成を選び、60秒間のダメージと行動を計算するアズールプロミリアのシミュレーター。" />
+    <meta name="description" content="編成と戦闘時間を選び、ダメージと行動を計算するアズールプロミリアのシミュレーター。" />
     <title>ダメージシミュレーター | アズールプロミリア</title>
   </head>
   <body>
@@ -27,10 +27,23 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           <p class="game-name">アズールプロミリア</p>
           <h1>ダメージシミュレーター</h1>
         </div>
-        <button type="button" id="calculate">
-          <Play aria-hidden="true" size={18} />
-          計算する
-        </button>
+        <div class="simulation-controls">
+          <fieldset id="battle-duration">
+            <legend>戦闘時間</legend>
+            <div class="battle-duration-options">
+              {battleDurations.map((duration) => (
+                <label>
+                  <input class="visually-hidden" type="radio" name="battle-duration" value={duration} checked={duration === preset.duration} />
+                  <span class="battle-duration-option">{duration / (60 * second)}分</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <button type="button" id="calculate">
+            <Play aria-hidden="true" size={18} />
+            計算する
+          </button>
+        </div>
       </header>
 
       <section class="party" aria-labelledby="party-heading">
@@ -51,7 +64,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
 
       <section class="result" aria-labelledby="result-heading">
         <div class="result-heading">
-          <h2 id="result-heading">{duration}秒の結果</h2>
+          <h2 id="result-heading">結果</h2>
           <p>敵 Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍</p>
         </div>
         <dl class="metrics">
@@ -78,7 +91,8 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { type Loadout, scenarioWithSupports } from "../simulation/preset.ts";
+      import { second } from "../simulation/combat.ts";
+      import { type Loadout, preset, scenarioWithSupports } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
@@ -91,6 +105,8 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-support]")];
       const picker = document.querySelector<HTMLDialogElement>("#character-picker");
       const choices = [...(picker?.querySelectorAll<HTMLButtonElement>(".picker-character") ?? [])];
+      const battleDuration = document.querySelector("#battle-duration");
+      const resultHeading = document.querySelector("#result-heading");
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const damageCharts = createDamageCharts();
@@ -100,14 +116,17 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
 
-      function resetResult(): void {
+      function resetResult(message = "編成が変わりました。"): void {
+        if (resultHeading) resultHeading.textContent = "結果";
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
         if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
         damageCharts?.clear();
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
-        if (status) status.textContent = "編成が変わりました。";
+        if (status) status.textContent = message;
       }
+
+      battleDuration?.addEventListener("change", () => resetResult("戦闘時間が変わりました。"));
 
       function stagePicker(dialog: HTMLDialogElement, choices: readonly HTMLButtonElement[]) {
         const stage = dialog.querySelector<HTMLSelectElement>("select[data-stage]");
@@ -286,8 +305,8 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       }
 
       document.querySelector("#calculate")?.addEventListener("click", () => {
-        const [first, second] = supports.map((member) => member.dataset.member);
-        if (!first || !second) return;
+        const [firstSupport, secondSupport] = supports.map((member) => member.dataset.member);
+        if (!firstSupport || !secondSupport) return;
         const loadouts = [...document.querySelectorAll(".member")].map((member): Loadout => {
           const cards = Object.fromEntries(
             [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
@@ -301,11 +320,13 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
             animaStage: animaStage === undefined ? undefined : Number(animaStage),
           };
         });
-        const scenario = scenarioWithSupports(first, second, loadouts);
+        const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
+        const scenario = { ...scenarioWithSupports(firstSupport, secondSupport, loadouts), duration };
         const { totalDamage, damagePerSecond, timeline, damageEvents } = simulate(scenario);
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 
+        if (resultHeading) resultHeading.textContent = `${duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
         actions?.replaceChildren(...timeline.map(timelineRow));
