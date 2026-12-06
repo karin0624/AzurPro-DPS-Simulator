@@ -56,10 +56,10 @@ const loadout = [
 </h3>
 <div class="action-template">
   <span class="template-label">行動指針</span>
-  <span class="template-name">{label}</span>
   <div class="template-help">
-    <button type="button" class="icon-button template-info" aria-label={`${label}の説明`} aria-describedby={descriptionId}>
-      <Info size={17} aria-hidden="true" />
+    <button type="button" class="template-info" aria-label={`${label}の説明`} aria-describedby={descriptionId}>
+      {label}
+      <Info size={16} aria-hidden="true" />
     </button>
     <span role="tooltip" id={descriptionId} class="template-tooltip">{description}</span>
   </div>

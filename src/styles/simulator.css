@@ -47,24 +47,20 @@ h3 {
   font-weight: 700;
 }
 
-.page-header,
-.result-heading {
+.page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-}
-
-.page-header {
-  margin-bottom: 2.4rem;
+  margin-bottom: 2rem;
 }
 
 .game-name {
   color: var(--primary);
   font-size: 0.84rem;
   font-weight: 750;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.25rem;
 }
 
 #calculate {
@@ -92,7 +88,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 1rem;
-  margin: 0.7rem 0 1.5rem;
+  margin: 0.75rem 0 2rem;
 }
 
 .member,
@@ -142,7 +138,7 @@ button {
 .picker-character {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.75rem;
   width: 100%;
   text-align: start;
 }
@@ -155,10 +151,6 @@ button {
   background: transparent;
 }
 
-.character-action:hover {
-  background: #f0edf9;
-}
-
 .character-portrait {
   flex: none;
   border-radius: 50%;
@@ -169,19 +161,14 @@ button {
 .character-copy {
   min-width: 0;
   display: grid;
-  gap: 0.16rem;
-}
-
-.character-meta,
-.character-role {
-  display: flex;
-  align-items: center;
-  gap: 0.24rem;
+  gap: 0.25rem;
 }
 
 .character-meta {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.25rem 0.5rem;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 650;
@@ -209,7 +196,9 @@ button {
 }
 
 .character-role {
-  margin-inline-start: 0.22rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   color: var(--member-ink, var(--muted));
 }
 
@@ -235,8 +224,8 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
-  margin: auto 1rem 0.15rem;
+  column-gap: 0.25rem;
+  margin: auto 1rem 0.5rem;
   padding-top: 0.25rem;
   border-top: 1px solid var(--line);
   font-size: 0.8rem;
@@ -244,10 +233,6 @@ button {
 
 .template-label {
   color: var(--muted);
-}
-
-.template-name {
-  font-weight: 700;
 }
 
 .icon-button {
@@ -262,22 +247,33 @@ button {
   color: var(--muted);
 }
 
-.icon-button:hover {
-  background: #f0edf9;
+.template-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0 0.5rem 0 0.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-weight: 700;
 }
 
-.template-info {
-  width: 2.25rem;
-  height: 2.25rem;
+.template-info svg {
+  flex: none;
+  color: var(--muted);
 }
 
 .template-tooltip {
   position: absolute;
   z-index: 1;
-  inset: 100% 0 auto;
+  inset: 100% auto auto 0;
+  inline-size: max-content;
+  max-inline-size: min(100%, 18rem);
   visibility: hidden;
   border-radius: 0.5rem;
-  padding: 0.55rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   background: #373249;
   color: white;
   line-height: 1.55;
@@ -299,11 +295,11 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
+  justify-content: center;
+  gap: 0.5rem;
   min-width: 0;
-  min-height: 7.3rem;
-  padding: 0.62rem 0.3rem;
+  min-height: 7.25rem;
+  padding: 0.5rem 0.25rem;
   border: 1px solid var(--line);
   border-radius: 0.65rem;
   background: #f8f7fc;
@@ -318,6 +314,9 @@ button {
   object-fit: contain;
 }
 
+.character-action:hover,
+.icon-button:hover,
+.template-info:hover,
 .loadout-card:hover {
   background: #f0edf9;
 }
@@ -348,22 +347,22 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.6rem 0.75rem 0.45rem 1.2rem;
+  padding: 0.5rem 0.75rem 0.5rem 1.25rem;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 
 .picker-content {
   display: grid;
-  gap: 1.15rem;
-  padding: 1rem 1.2rem 1.2rem;
+  gap: 1.5rem;
+  padding: 1rem 1.25rem 1.25rem;
 }
 
 .picker-section h3 {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.45rem;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -403,7 +402,6 @@ button {
 @media (min-width: 52rem) {
   .character-header {
     padding: 1.25rem 1rem;
-    gap: 0.85rem;
   }
 
   .character-header .character-portrait {
@@ -425,11 +423,14 @@ dd {
 }
 
 .result {
-  padding: 1.2rem;
+  padding: 1.25rem;
 }
 
 .result-heading {
-  gap: 0.4rem 1rem;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
 }
 
 .result-heading p,
@@ -439,21 +440,21 @@ footer {
 }
 
 .metrics {
-  margin: 0.8rem 0 0;
+  margin: 1rem 0 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 
 .metrics > div {
   border-radius: 0.75rem;
   background: #f0edf9;
-  padding: 0.8rem 1rem;
+  padding: 0.75rem 1rem;
 }
 
 .metrics dt {
   font-size: 0.77rem;
-  margin-bottom: 0.16rem;
+  margin-bottom: 0.25rem;
 }
 
 .metrics dd {
@@ -466,11 +467,11 @@ footer {
 }
 
 #timeline {
-  margin-top: 1.3rem;
+  margin-top: 1.5rem;
 }
 
 table {
-  margin: 0.55rem 0 0;
+  margin: 0.5rem 0 0;
   width: 100%;
   border-collapse: collapse;
   text-align: left;
@@ -515,11 +516,10 @@ td small {
 }
 
 footer {
-  margin-top: 1rem;
+  margin-top: 1.5rem;
   display: flex;
-  gap: 0.7rem;
+  gap: 0.25rem 1rem;
   flex-wrap: wrap;
-  justify-content: space-between;
 }
 
 a {
@@ -564,7 +564,7 @@ a:focus-visible {
   }
 
   .result {
-    padding: 0.65rem;
+    padding: 0.75rem;
   }
 }
 
