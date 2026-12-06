@@ -11,7 +11,8 @@ type Visit = {
   member: Member;
   priority: number;
   special?: Action;
-  rotation: readonly PlannedAction[];
+  rotation?: readonly PlannedAction[];
+  wantsSkill: boolean;
 };
 
 function supportVisit(combat: Combat, member: Member): Visit | undefined {
@@ -59,11 +60,8 @@ function supportVisit(combat: Combat, member: Member): Visit | undefined {
         ? 0
         : 1,
     special: wantsSpecial ? kibo.special : undefined,
-    rotation: rotation.length
-      ? rotation
-      : wantsSkill
-        ? [character.normalAttack]
-        : [],
+    rotation: rotation.length ? rotation : undefined,
+    wantsSkill,
   };
 }
 
@@ -79,9 +77,14 @@ export function simulate(scenario: Scenario): Result {
       .sort((a, b) => a.priority - b.priority)[0];
 
     if (support) {
-      const { member, special, rotation } = support;
+      const { member, special } = support;
       combat.switchTo(member);
       if (special) combat.perform(member, member.kibo.actor, special);
+      const visit =
+        special && !support.rotation ? supportVisit(combat, member) : support;
+      const rotation =
+        visit?.rotation ??
+        (visit?.wantsSkill ? [member.character.normalAttack] : []);
       for (const action of rotation)
         combat.perform(member, member.character.actor, action);
     } else {

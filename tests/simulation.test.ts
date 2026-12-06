@@ -63,12 +63,21 @@ test("初期編成の行動を60秒間再現する", () => {
     (entry) => entry.action === "幻惑の風",
   );
   assert.ok(firstCharge && firstKiboSpecial);
-  assert.equal(firstCharge.at, firstKiboSpecial.at);
+  assert.equal(firstCharge.at - firstKiboSpecial.at, second);
+  const opening = simulate({ ...preset, duration: firstCharge.at });
+  const earlySpecial = opening.timeline.find(
+    (entry) => entry.action === firstKiboSpecial.action,
+  );
+  assert.ok(earlySpecial && earlySpecial.damage > 0);
+  assert.ok(earlySpecial.damage < firstKiboSpecial.damage);
   const firstEntry = mainActions.find((entry) => entry.action === "仙風御さん");
   const firstExit = timeline.find((entry) => entry.action === "森の残影");
   assert.ok(firstEntry && firstExit);
   assert.equal(firstEntry.at, firstExit.at);
-  assert.equal(firstCharge.at - firstExit.at, Math.round((98 * second) / 60));
+  assert.equal(
+    firstKiboSpecial.at - firstExit.at,
+    Math.round((98 * second) / 60),
+  );
   assert.deepEqual(
     mainActions
       .filter((entry) => entry.action === "チャージ攻撃")
@@ -226,32 +235,36 @@ test("暴風の音域は発動時に刻印を付けて星極チャージを5回�
     chargePerSecond: undefined,
     bonuses: undefined,
   };
-  const combat = new Combat({
+  const scenario = {
     ...preset,
     windCharge: { ...preset.windCharge, held: 0 },
     members: [
       { ...main, character: { ...main.character, actor: recipient } },
       metsa,
     ],
-  });
+  };
   const wait: Action = { id: "wait", name: "待機" };
-  const canSpend = (chargeCost: number) =>
-    combat.ready(recipient, { ...wait, chargeCost });
-  const waitFor = (effectDuration: number) =>
-    combat.perform(metsa, metsa.character.actor, { ...wait, effectDuration });
+  const combatAt = (duration: number) => {
+    const combat = new Combat({ ...scenario, duration });
+    combat.switchTo(metsa);
+    combat.perform(metsa, metsa.kibo.actor, metsa.kibo.special);
+    combat.perform(metsa, metsa.character.actor, {
+      ...wait,
+      effectDuration: (duration - combat.time) / second,
+    });
+    return combat;
+  };
+  const canSpendAt = (duration: number, chargeCost: number) =>
+    combatAt(duration).ready(recipient, { ...wait, chargeCost });
 
-  combat.switchTo(metsa);
-  combat.perform(metsa, metsa.kibo.actor, metsa.kibo.special);
-  assert.equal(combat.countMarks("wind"), 1);
+  assert.equal(combatAt(1).countMarks("wind"), 1);
   for (let tick = 1; tick <= 5; tick += 1) {
+    const at = 233 + (tick - 1) * second;
     const charge = tick * 1.6 - 0.001;
-    waitFor(tick === 1 ? 0.232 : 0.999);
-    assert.equal(canSpend(charge), false);
-    waitFor(0.001);
-    assert.ok(canSpend(charge));
+    assert.equal(canSpendAt(at - 1, charge), false);
+    assert.ok(canSpendAt(at, charge));
   }
-  waitFor(1);
-  assert.equal(canSpend(8.01), false);
+  assert.equal(canSpendAt(5 * second + 233, 8.01), false);
 });
 
 test("フログレーミの通常キボスキルは2秒の共通クールタイムを使う", () => {
@@ -273,6 +286,20 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   assert.ok(interval >= 2 * second && interval < 2 * second + skills[0].at);
 });
 
+test("キボ特殊スキルの後に使用可能になった支援の星響を使う", () => {
+  const scenario = scenarioWithSupports("lan-xiangzi", "metsa");
+  const actions = simulate(scenario).timeline.filter(
+    (entry) => entry.memberId === "lan-xiangzi" && entry.category,
+  );
+  const [, secondSpecial] = actions.filter(
+    (entry) => entry.action === "暴風の音域",
+  );
+  assert.ok(secondSpecial);
+  const next = actions[actions.indexOf(secondSpecial) + 1];
+  assert.equal(next?.action, "幽寒柩");
+  assert.equal(next.at - secondSpecial.at, second);
+});
+
 test("同じサポートキャラクターを2枠に編成できない", () => {
   assert.throws(
     () => simulate(scenarioWithSupports("lan-xiangzi", "lan-xiangzi")),
@@ -292,6 +319,10 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
       if (member === lanXiangzi || metsaUsesSpecial)
         combat.perform(member, kibo.actor, kibo.special);
       combat.perform(member, character.actor, character.normalAttack);
+      if (member === metsa) {
+        assert.equal(combat.canTriggerKiboSkill(metsa), false);
+        assert.ok(combat.canTriggerKiboSkill(lanXiangzi));
+      }
     }
     combat.switchTo(main);
     combat.gainMarks("fire", 1);
@@ -310,7 +341,6 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
       skills.map((entry) => entry.memberId),
       ["metsa", "lan-xiangzi"],
     );
-    assert.ok(skills[1].at - skills[0].at < 2 * second);
   }
   const damage = timeline.find((entry) => entry.action === "攻撃")?.damage;
   assert.ok(damage);
@@ -625,7 +655,7 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
   const lateAttack: Action = {
     id: "attack",
     name: "攻撃",
-    hits: [59, 60, 60.01].map((at) => ({ at, element: "wind", multiplier: 1 })),
+    hits: [58, 59, 59.01].map((at) => ({ at, element: "wind", multiplier: 1 })),
   };
   const member: Member = {
     ...preset.members[0],

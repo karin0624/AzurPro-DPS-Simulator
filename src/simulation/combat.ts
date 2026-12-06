@@ -288,7 +288,10 @@ export class Combat {
       if (this.time >= this.duration) return;
       if (!this.ready(actor, action)) continue;
       const durationMs = this.cast(member, actor, action, isCharacter);
-      this.advanceTo(this.time + (isCharacter ? durationMs : 0));
+      const kiboSpecialWaitMs = action === member.kibo.special ? second : 0;
+      this.advanceTo(
+        this.time + (isCharacter ? durationMs : kiboSpecialWaitMs),
+      );
     }
   }
 
