@@ -706,17 +706,19 @@ export class Combat {
       (total, entry) => total + entry.damage,
       0,
     );
+    const elapsedDamage = (event: DamageEvent): DamageEvent => ({
+      ...event,
+      at: this.battleClock.elapsedAt(event.at),
+    });
     return {
       totalDamage,
       damagePerSecond: totalDamage / (this.scenario.duration / second),
       timeline: this.timeline.map((entry) => ({
         ...entry,
         at: this.battleClock.elapsedAt(entry.at),
+        damageEvents: entry.damageEvents.map(elapsedDamage),
       })),
-      damageEvents: this.damageEvents.map((event) => ({
-        ...event,
-        at: this.battleClock.elapsedAt(event.at),
-      })),
+      damageEvents: this.damageEvents.map(elapsedDamage),
       breakWindows: this.breakWindows.map(({ start, end }) => ({
         start: this.battleClock.elapsedAt(start),
         end: this.battleClock.elapsedAt(Math.min(end, this.actionDeadline)),
@@ -875,13 +877,14 @@ export class Combat {
     action: string,
     category?: Action["category"],
   ): TimelineEntry {
-    const entry = {
+    const entry: TimelineEntry = {
       at: this.time,
       actor,
       memberId,
       action,
       category,
       damage: 0,
+      damageEvents: [],
       marks: {},
     };
     this.timeline.push(entry);
@@ -1390,14 +1393,16 @@ export class Combat {
     const dealt = damage * multiplier * pursuitMultiplier;
     entry.damage += dealt;
     if (dealt !== 0) {
-      this.damageEvents.push({
+      const event = {
         at: this.time,
         actor,
         category,
         actionCategory,
         damage: dealt,
         duringBreak,
-      });
+      };
+      entry.damageEvents.push(event);
+      this.damageEvents.push(event);
     }
   }
 

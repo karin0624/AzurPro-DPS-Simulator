@@ -228,6 +228,7 @@ export type TimelineEntry = {
   action: string;
   category?: Action["category"];
   damage: number;
+  damageEvents: DamageEvent[];
   marks: Marks;
 };
 

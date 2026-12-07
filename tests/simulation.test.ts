@@ -1485,6 +1485,10 @@ test("次の入力によって行動開始を早め、先に出した技の命�
         ["終了効果", 1_800],
       ],
     );
+    const original = result.timeline.find(({ action }) => action === "攻撃");
+    const next = result.timeline.find(({ action }) => action === "次の技");
+    assert.deepEqual(original?.damageEvents, result.damageEvents);
+    assert.deepEqual(next?.damageEvents, []);
   }
 });
 

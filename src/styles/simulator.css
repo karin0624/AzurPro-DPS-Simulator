@@ -601,6 +601,47 @@ td small {
   margin-top: 0.12rem;
 }
 
+.timeline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  text-align: start;
+}
+
+.timeline-toggle:hover,
+.timeline-toggle[aria-expanded="true"] {
+  background: #f0edf9;
+}
+
+td.timeline-damage-details {
+  background: #f7f6fb;
+  text-align: start;
+  white-space: normal;
+}
+
+.timeline-damage-details ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-damage-details li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 0.65rem;
+}
+
+.timeline-damage-details li > :first-child {
+  color: var(--muted);
+}
+
 footer {
   margin-top: 1.5rem;
 }
@@ -1117,11 +1158,13 @@ a:focus-visible {
   display: none;
 }
 
+.timeline-toggle svg,
 .kibo-factors summary svg {
   flex: none;
   color: var(--primary);
 }
 
+.timeline-toggle[aria-expanded="true"] svg,
 .kibo-factors[open] summary svg {
   rotate: 180deg;
 }
