@@ -279,7 +279,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await choose("ミィティ").click();
   await confirm.click();
   for (const [label, summary] of [
-    ["主力", "無限弾薬"],
+    ["主力", "登場星閃で補給する"],
     ["バフ維持", "花照る夜"],
     ["刻印供給", "招雷の矢"],
   ]) {
