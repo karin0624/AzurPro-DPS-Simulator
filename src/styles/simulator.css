@@ -157,26 +157,6 @@ input:focus-visible + .segment-option {
   background: #f0edf9;
 }
 
-.optimization-feedback {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0 0.5rem;
-}
-
-#optimization-status:not(:empty) {
-  margin-top: 0.4rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-#optimization-progress {
-  margin-top: 0.4rem;
-  inline-size: 6rem;
-  accent-color: var(--primary);
-}
-
 .party-list {
   padding: 0;
   list-style: none;

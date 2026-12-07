@@ -51,6 +51,29 @@ type PartyIds = readonly [
 ];
 type PartyLoadout = Pick<Loadout, "kibo" | "equipment">;
 
+type SupportPreset = { id: string; kibo: KiboId };
+
+export const supportPresets: Readonly<
+  Partial<Record<string, readonly [SupportPreset, SupportPreset]>>
+> = {
+  "tushan-xiaoyu": [
+    { id: "faridah", kibo: "cloneck" },
+    { id: "nono", kibo: "mofline" },
+  ],
+  rubina: [
+    { id: "faridah", kibo: "dream-nine-tail" },
+    { id: "nono", kibo: "cloneck" },
+  ],
+  shalle: [
+    { id: "nono", kibo: "trango" },
+    { id: "luruka", kibo: "black-white-wuan" },
+  ],
+  peipei: [
+    { id: "nono", kibo: "cloneck" },
+    { id: "starborn", kibo: "black-white-wuan" },
+  ],
+};
+
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export type ConfiguredMember = Member & {
@@ -606,13 +629,6 @@ function partyMembers([main, firstSupport, secondSupport]: PartyIds) {
     partyMember(firstSupport, false),
     partyMember(secondSupport, false),
   ] as const;
-}
-
-export function defaultPartyLoadouts(
-  ids: PartyIds,
-  overrides: readonly Partial<PartyLoadout>[] = [],
-): PartyLoadout[] {
-  return resolvePartyLoadouts(partyMembers(ids), overrides);
 }
 
 export const availableMembers = memberPresets.map((member) => equip(member));

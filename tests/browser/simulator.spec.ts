@@ -744,8 +744,7 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   }
 });
 
-test("主力変更と編成ボタンで同じサポート編成を最適化する", async ({ page }) => {
-  test.setTimeout(210_000);
+test("主力変更と編成ボタンで同じサポート編成に切り替える", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto("./");
   const party = page.getByRole("region", { name: "編成", exact: true });
@@ -761,8 +760,6 @@ test("主力変更と編成ボタンで同じサポート編成を最適化す�
   const optimize = party.getByRole("button", {
     name: "サポートキャラを最適化",
   });
-  const cancel = party.getByRole("button", { name: "最適化を中止" });
-  const status = party.getByRole("status");
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
   const selectShalle = async (optimizeOnConfirm: boolean) => {
@@ -790,21 +787,9 @@ test("主力変更と編成ボタンで同じサポート編成を最適化す�
   await selectShalle(false);
   expect((await currentCards()).slice(1)).toEqual(initialSupports);
   await calculate.click();
-  const initialTotal = (await total.textContent()) ?? "";
   const [mainCard] = await currentCards();
 
   await optimize.press("Enter");
-  await expect(status).toHaveText("サポート編成を比較中…");
-  await expect(party.getByRole("progressbar")).toBeVisible();
-  await cancel.press("Enter");
-  await expect(status).toHaveText("最適化を中止しました。");
-  await expect(total).toHaveText(initialTotal);
-  expect((await currentCards()).slice(1)).toEqual(initialSupports);
-
-  await optimize.press("Enter");
-  await expect(status).toHaveText("サポート編成の最適化が完了しました。", {
-    timeout: 65_000,
-  });
   expect((await currentCards())[0]).toEqual(mainCard);
   await expect(
     cards.nth(1).getByRole("button", { name: "ノノ", exact: true }),
@@ -821,16 +806,13 @@ test("主力変更と編成ボタンで同じサポート編成を最適化す�
   await expect(total).toHaveText("—");
   await calculate.click();
   const optimizedTotal = (await total.textContent()) ?? "";
-  expect(Number(optimizedTotal.replaceAll(",", ""))).toBeGreaterThan(
-    Number(initialTotal.replaceAll(",", "")),
-  );
+  await optimize.press("Enter");
+  await expect(total).toHaveText(optimizedTotal);
   const optimizedParty = await currentCards();
 
   await page.reload();
+  await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
-  await expect(status).toHaveText("サポート編成の最適化が完了しました。", {
-    timeout: 65_000,
-  });
   expect(await currentCards()).toEqual(optimizedParty);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
@@ -841,19 +823,11 @@ test("主力変更と編成ボタンで同じサポート編成を最適化す�
   await nono.getByRole("button", { name: "トランゴ", exact: true }).click();
   await kiboPicker.getByText("クローネック", { exact: true }).click();
   await kiboPicker.getByRole("button", { name: "このキボを選択" }).click();
-  await calculate.click();
-  const manualTotal = (await total.textContent()) ?? "";
-  expect(Number(manualTotal.replaceAll(",", ""))).toBeGreaterThan(
-    Number(optimizedTotal.replaceAll(",", "")),
-  );
-  await optimize.press("Enter");
-  await expect(status).toHaveText("サポート編成の変更はありません。", {
-    timeout: 65_000,
-  });
   await expect(
     nono.getByRole("button", { name: "クローネック", exact: true }),
   ).toBeVisible();
-  await expect(total).toHaveText(manualTotal);
+  await optimize.press("Enter");
+  expect(await currentCards()).toEqual(optimizedParty);
 });
 
 test("手動で装備やキャラクターを変更しても別の枠の装備を維持する", async ({
