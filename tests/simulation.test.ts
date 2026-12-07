@@ -152,6 +152,102 @@ test("初期編成の行動を60秒間再現する", () => {
   );
 });
 
+test("バフ維持と刻印供給は主力に足りない刻印を補い、他の効果を持つ技も使う", () => {
+  const attack: Action = {
+    id: "attack",
+    name: "主力の攻撃",
+    cooldown: 10,
+    hits: [{ at: 0.2, element: "wind", multiplier: 1, consumes: { wind: 1 } }],
+  };
+  const supply: Action = {
+    id: "supply",
+    name: "補給",
+    grantsMarks: { wind: 1 },
+  };
+  const followUp: Action = {
+    id: "follow-up",
+    name: "支援の攻撃",
+    grantsMarks: { wind: 1 },
+    hits: [{ at: 0.1, element: "wind", multiplier: 1 }],
+  };
+  const [base, support] = preset.members;
+  const main: Member = {
+    ...base,
+    kiboPolicy: { kind: "whileActive" },
+    kibo: { ...base.kibo, skills: [] },
+    character: {
+      actor,
+      elements: ["wind"],
+      normalAttack: attack,
+      rotation: () => [attack],
+    },
+  };
+  for (const policy of [
+    { kind: "supplyMarks" },
+    { kind: "maintainBuff", effects: [] },
+  ] as const) {
+    const supporter: Member = {
+      ...support,
+      policy,
+      kiboPolicy: { kind: "whileActive" },
+      kibo: {
+        ...support.kibo,
+        special: { ...support.kibo.special, chargeCost: 100 },
+        skills: [],
+      },
+      character: {
+        actor: { ...actor, id: "support" },
+        elements: ["wind"],
+        normalAttack: followUp,
+        rotation: () => [
+          supply,
+          { ...supply, id: "extra", name: "追加の補給" },
+          followUp,
+        ],
+      },
+    };
+    const { timeline } = simulate({
+      ...preset,
+      duration: second,
+      members: [main, supporter],
+    });
+    assert.deepEqual(
+      timeline.map(({ action }) => action),
+      ["出場", "補給", "支援の攻撃", "交代", "主力の攻撃"],
+    );
+    assert.equal(timeline.at(-1)?.marks.wind, -1);
+
+    const provisionedMain: Member = {
+      ...main,
+      character: {
+        ...main.character,
+        onEntry: { ...attack, id: "entry", name: "主力の登場技" },
+      },
+      kiboPolicy: { kind: "main" },
+      kibo: {
+        ...main.kibo,
+        special: {
+          ...supply,
+          name: "主力のキボ特殊",
+          grantsMarks: { wind: 2 },
+          cooldown: 10,
+        },
+      },
+    };
+    const { timeline: withKibo } = simulate({
+      ...preset,
+      duration: 2 * second,
+      members: [provisionedMain, supporter],
+    });
+    assert.deepEqual(
+      withKibo.map(({ action }) => action),
+      ["出場", "主力の登場技", "主力のキボ特殊", "主力の攻撃"],
+    );
+    assert.equal(withKibo[1]?.marks.wind, -1);
+    assert.equal(withKibo.at(-1)?.marks.wind, -1);
+  }
+});
+
 test("強化チャージは5つの判定時刻で命中し、風刻印は増えない", () => {
   const scenario = { ...preset, members: [preset.members[0]] };
   const attack = simulate(scenario).timeline.find(

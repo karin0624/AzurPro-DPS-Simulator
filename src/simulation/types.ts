@@ -70,7 +70,8 @@ export type Hit = {
   element: Element;
   multiplier: number;
   charge?: number;
-  consumes?: Marks | ((combat: Combat) => Marks);
+  consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
+  grantsMarks?: Marks;
   onConsumeMarks?: Effect;
   onHit?: Effect;
 };
@@ -93,6 +94,8 @@ export type Action = {
   chargeCost?: number;
   hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
+  grantsMarks?: Marks;
+  grantsMarksOnEnd?: Marks;
   onStart?: Effect;
   onEnd?: Effect;
 };
@@ -122,12 +125,11 @@ export type Character = {
   onEntry?: Action;
   onExit?: Action;
   rotation: Rotation;
-  wantedMarks?: (combat: Combat) => Marks;
 };
 
 export type CharacterPolicy =
   | { kind: "main" }
-  | { kind: "supplyMarks"; supplies: readonly Element[] }
+  | { kind: "supplyMarks" }
   | { kind: "maintainBuff"; effects: readonly string[] };
 
 export type Kibo = {

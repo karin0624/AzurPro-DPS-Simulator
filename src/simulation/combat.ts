@@ -21,7 +21,7 @@ import {
   hitWithEquipment,
   overlimitWithEquipment,
 } from "./equipment.ts";
-import { firstHitTime, lastHitTime } from "./hits.ts";
+import { actionHits, firstHitTime, lastHitTime } from "./hits.ts";
 import { addBonuses } from "./stats.ts";
 import { attackInputDelay, intervalTimes, skillInputDelay } from "./timing.ts";
 import {
@@ -34,6 +34,7 @@ import {
   elementNames,
   elements,
   type Hit,
+  type Marks,
   type Member,
   type PlannedAction,
   partyTarget,
@@ -193,6 +194,14 @@ export class Combat {
     this.changeMarks(element, granted);
     if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
     return granted;
+  }
+
+  private grantMarks(marks: Marks | undefined): void {
+    if (!marks) return;
+    for (const element of elements) {
+      const amount = marks[element];
+      if (amount) this.gainMarks(element, amount);
+    }
   }
 
   animaFor(actor: Actor): { name: AnimaName; stage: AnimaStage } | undefined {
@@ -425,12 +434,9 @@ export class Combat {
         (this.charges.get(actor.id) ?? 0) - action.chargeCost,
       );
     }
-    const hits =
-      typeof action.hits === "function"
-        ? action.hits(this, actor)
-        : action.hits;
-    const { onEnd, hitsAfterEnd } = action;
-    const duration = hits?.length
+    const hits = actionHits(this, actor, action);
+    const { onEnd, hitsAfterEnd, grantsMarksOnEnd } = action;
+    const duration = hits.length
       ? lastHitTime(hits)
       : (action.effectDuration ?? 0);
     const durationMs = Math.round(duration * second);
@@ -438,7 +444,7 @@ export class Combat {
       const reference = Math.min(
         duration,
         action.transitionReference ??
-          (hits?.length ? firstHitTime(hits) : duration),
+          (hits.length ? firstHitTime(hits) : duration),
       );
       this.skillInputAt =
         this.time + Math.round(skillInputDelay(reference, duration) * second);
@@ -451,10 +457,11 @@ export class Combat {
         castAnima(this, actor, action);
         castEquipment(this, actor, action.category);
       }
+      this.grantMarks(action.grantsMarks);
       action.onStart?.(this, actor);
 
       let firstHit = true;
-      for (const hit of hits ?? []) {
+      for (const hit of hits) {
         this.schedule(hit.at, () => {
           this.hit(hit);
           if (firstHit && triggerKibo && this.active === member)
@@ -462,7 +469,12 @@ export class Combat {
           firstHit = false;
         });
       }
-      if (onEnd) this.schedule(duration, () => onEnd(this, actor));
+      if (onEnd || grantsMarksOnEnd) {
+        this.schedule(duration, () => {
+          this.grantMarks(grantsMarksOnEnd);
+          onEnd?.(this, actor);
+        });
+      }
       for (const hit of hitsAfterEnd ?? []) {
         const at = (durationMs + Math.round(hit.at * second)) / second;
         this.schedule(at, () => this.hit(hit));
@@ -526,7 +538,9 @@ export class Combat {
     }
 
     const consumes =
-      typeof hit.consumes === "function" ? hit.consumes(this) : hit.consumes;
+      typeof hit.consumes === "function"
+        ? hit.consumes(this.marks)
+        : hit.consumes;
     if (consumes) {
       for (const element of elements) {
         const count = Math.min(consumes[element] ?? 0, this.marks[element]);
@@ -565,6 +579,7 @@ export class Combat {
       }
     }
     if (hit.charge) this.gainCharge(actor, hit.charge);
+    this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
     actor.onDamage?.(this, actor);
     hitWithEquipment(this, actor);

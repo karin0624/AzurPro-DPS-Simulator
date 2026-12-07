@@ -116,7 +116,7 @@ const supports = [
   },
   {
     character: maple,
-    policy: { kind: "supplyMarks", supplies: ["light"] },
+    policy: { kind: "supplyMarks" },
     kibo: "mofline",
     anima: "未来のスター",
     equipment: "破陣の勇志",

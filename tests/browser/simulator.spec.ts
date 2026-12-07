@@ -244,12 +244,16 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
   await expect(page.getByRole("tooltip")).toContainText(
-    "かけ直せるタイミングで出場します",
+    "主力が次の攻撃で使う刻印を補えるときに出場します",
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
   await info.focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.getByRole("button", { name: "刻印供給の説明" }).click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "主力の次の攻撃に必要な刻印が足りず",
+  );
 
   const kibo = page.getByRole("button", { name: "モルフォーレ", exact: true });
   const anima = page.getByRole("button", { name: "花ノ舞", exact: true });

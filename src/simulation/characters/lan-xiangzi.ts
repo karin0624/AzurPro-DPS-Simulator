@@ -105,7 +105,7 @@ const resonance: Action = {
     ...frameHits("ice", [30], 1.26, 0.5),
     ...frameHits("ice", [35, 40, 45], 0.525, 0.5),
   ],
-  onStart: (combat) => combat.gainMarks("ice", 1),
+  grantsMarks: { ice: 1 },
   onEnd: (combat, actor) => {
     if (combat.hasBuff(woodenCoffin, actor.id))
       upgradeWoodenCoffin(combat, actor, 1);
@@ -123,9 +123,9 @@ const ultimate: Action = {
     ...frameHits("dark", [241], 1.05),
     ...frameHits("dark", [246, 251, 256], 0.42),
   ],
+  grantsMarksOnEnd: { dark: 2 },
   onEnd: (combat, actor) => {
     upgradeWoodenCoffin(combat, actor, 2);
-    combat.gainMarks("dark", 2);
     combat.buff({
       id: ultimate.name,
       target: partyTarget,
@@ -161,7 +161,7 @@ export const lanXiangzi: Character = {
     category: "星閃スキル",
     cooldown: 24,
     hits: frameHits("ice", [20], 1.701, 3.97),
-    onStart: (combat) => combat.gainMarks("ice", 1),
+    grantsMarks: { ice: 1 },
     onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
   },
   rotation: (combat, member) =>

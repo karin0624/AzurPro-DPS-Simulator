@@ -1,5 +1,18 @@
+import type { Combat } from "./combat.ts";
 import { frameTimes, intervalTimes } from "./timing.ts";
-import type { Element, Hit } from "./types.ts";
+import type { Action, Actor, Element, Hit } from "./types.ts";
+
+export function actionHits(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+): readonly Hit[] {
+  return (
+    (typeof action.hits === "function"
+      ? action.hits(combat, actor)
+      : action.hits) ?? []
+  );
+}
 
 export function firstHitTime(hits: readonly Hit[]): number {
   return Math.min(...hits.map((hit) => hit.at));

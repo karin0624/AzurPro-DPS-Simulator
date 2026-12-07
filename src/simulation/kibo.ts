@@ -50,8 +50,8 @@ export const morphoreKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     hits: evenHits("wind", 0.4, 3.2, 8, 4.654),
+    grantsMarks: { wind: 1 },
     onStart: (combat, actor) => {
-      combat.gainMarks("wind", 1);
       const partner = combat.members.find(
         (member) => member.kibo.actor === actor,
       )?.character;
@@ -128,8 +128,8 @@ export const froglemiKibo: Kibo = {
     name: "暴風の音域",
     category: "特殊スキル",
     cooldown: 24,
+    grantsMarks: { wind: 1 },
     onStart: (combat) => {
-      combat.gainMarks("wind", 1);
       combat.buff({
         id: supportExpert,
         target: partyTarget,
@@ -216,7 +216,7 @@ export const moflineKibo: Kibo = {
           bonuses: { attackRate: 0.008 },
         }),
     })),
-    onStart: (combat) => combat.gainMarks("light", 2),
+    grantsMarks: { light: 2 },
   },
   skills: [
     {

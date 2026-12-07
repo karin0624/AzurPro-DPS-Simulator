@@ -86,7 +86,7 @@ const resonance: Action = {
     },
     ...resonanceHits,
   ],
-  onStart: (combat) => combat.gainMarks("wind", 1),
+  grantsMarks: { wind: 1 },
 };
 
 const ultimate: Action = {
@@ -98,8 +98,7 @@ const ultimate: Action = {
     index === 0
       ? {
           ...hit,
-          consumes: (combat) =>
-            combat.countMarks("wood") ? { wood: 1 } : { wind: 1 },
+          consumes: (marks) => (marks.wood ? { wood: 1 } : { wind: 1 }),
           onConsumeMarks: (combat, actor) =>
             combat.buff({
               id: "翠緑の祈り",
@@ -116,9 +115,8 @@ const ultimate: Action = {
         }
       : hit,
   ),
+  grantsMarks: { wood: 1, wind: 1 },
   onStart: (combat, actor) => {
-    combat.gainMarks("wood", 1);
-    combat.gainMarks("wind", 1);
     combat.schedule(frameTimes(ultimateFrames), () =>
       combat.healParty(actor, "星極スキル"),
     );

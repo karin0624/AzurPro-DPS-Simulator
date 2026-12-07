@@ -33,10 +33,6 @@ function grantRush(combat: Combat, actor: Actor): void {
   else combat.buff({ ...effect, target: actor.id });
 }
 
-function startResonance(combat: Combat): void {
-  combat.gainMarks("light", 1);
-}
-
 const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
@@ -52,7 +48,7 @@ const resonance: Action = {
   effectDuration: 1,
   transitionReference: 0,
   cooldown: 24,
-  onStart: startResonance,
+  grantsMarks: { light: 1 },
   onEnd: (combat) => {
     combat.buff({
       id: "キラキラ旋風 1段目",
@@ -68,7 +64,7 @@ const secondResonance: Action = {
   name: "キラキラ旋風 2段目",
   category: "星響スキル",
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599),
-  onStart: startResonance,
+  grantsMarks: { light: 1 },
   onEnd: (combat) => {
     combat.buff({
       id: "キラキラ旋風 2段目",
@@ -89,10 +85,7 @@ const ultimate: Action = {
     ...frameHits("light", [138], 2.1),
   ],
   hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2),
-  onStart: (combat) => {
-    combat.gainMarks("light", 2);
-    combat.gainMarks("wood", 1);
-  },
+  grantsMarks: { light: 2, wood: 1 },
   onEnd: (combat, actor) => {
     grantRush(combat, actor);
     combat.buffOnField(
@@ -120,7 +113,7 @@ const exit: Action = {
       });
     },
   })),
-  onStart: (combat) => combat.gainMarks("light", 1),
+  grantsMarks: { light: 1 },
 };
 
 const actor: Actor = {

@@ -19,11 +19,11 @@ const policies = {
   },
   maintainBuff: {
     label: "バフ維持",
-    description: "担当するバフやデバフが切れたら、かけ直せるタイミングで出場します。",
+    description: "切れたバフやデバフをかけ直すときや、主力が次の攻撃で使う刻印を補えるときに出場します。",
   },
   supplyMarks: {
     label: "刻印供給",
-    description: "主力に必要な刻印が足りないとき、刻印を補えるスキルが使えれば出場します。",
+    description: "主力の次の攻撃に必要な刻印が足りず、使えるスキルで補えるときに出場します。",
   },
 } satisfies Record<CharacterPolicy["kind"], { label: string; description: string }>;
 const { label, description } = policies[policy.kind];

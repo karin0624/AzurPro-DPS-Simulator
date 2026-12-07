@@ -81,9 +81,7 @@ const normalFifth = frameHits(
   0.336,
   0.15,
 ).map((hit, index) =>
-  index === 0
-    ? { ...hit, onHit: (combat: Combat) => combat.gainMarks(wind, 1) }
-    : hit,
+  index === 0 ? { ...hit, grantsMarks: { wind: 1 } } : hit,
 );
 const normalThirdAndFourthMultiplier =
   7.52 -
@@ -242,11 +240,5 @@ export const tushanXiaoyu: Character = {
     if (combat.countMarks(wind))
       return [bondedNormalAttack, enhancedSpecialChargedAttack];
     return [enhancedChargedAttack];
-  },
-  wantedMarks: (combat) => {
-    if (combat.ready(actor, ultimate)) return { wind: 3, light: 3 };
-    if (!combat.hasBuff(bond, actor.id)) return {};
-    if (combat.ready(actor, resonance)) return { light: 1, wind: 1 };
-    return { wind: 1 };
   },
 };
