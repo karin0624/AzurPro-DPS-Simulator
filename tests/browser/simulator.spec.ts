@@ -278,6 +278,15 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await expect(choose("寒悠悠")).toBeDisabled();
   await choose("ミィティ").click();
   await confirm.click();
+  for (const [label, summary] of [
+    ["主力", "無限弾薬"],
+    ["バフ維持", "花照る夜"],
+    ["刻印供給", "招雷の矢"],
+  ]) {
+    await page.getByRole("button", { name: `${label}の説明` }).click();
+    await expect(page.getByRole("tooltip")).toContainText(summary);
+    await page.keyboard.press("Escape");
+  }
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
   const defaults = [
@@ -373,19 +382,18 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
 
   await expect(page.getByText("行動指針", { exact: true })).toHaveCount(3);
   await expect(page.getByText("破竹の勢い", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "主力の説明" }).focus();
+  await expect(page.getByRole("tooltip")).toContainText("縁結び値");
+  await page.keyboard.press("Escape");
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "主力が次の攻撃で使う刻印を補えるときに出場します",
-  );
+  await expect(page.getByRole("tooltip")).toContainText("疾る若葉");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
   await info.focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.getByRole("button", { name: "刻印供給の説明" }).click();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "主力の次の攻撃に必要な刻印が足りず",
-  );
+  await expect(page.getByRole("tooltip")).toContainText("キラキラ旋風");
 
   const kibo = page.getByRole("button", { name: "モルフォーレ", exact: true });
   const anima = page.getByRole("button", { name: "花ノ舞", exact: true });

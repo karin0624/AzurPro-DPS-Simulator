@@ -131,7 +131,7 @@ export class Combat {
     );
     if (characterIds.size !== this.members.length)
       throw new Error("同じキャラクターを編成できません。");
-    const main = this.members.find((member) => member.policy.kind === "main");
+    const main = this.members.find((member) => member.isMain);
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
     for (const { kibo } of this.members) {

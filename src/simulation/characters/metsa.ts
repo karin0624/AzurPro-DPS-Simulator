@@ -7,8 +7,8 @@ import {
   partyTarget,
 } from "../types.ts";
 
-export const brambles = "茨";
-export const garden = "ガーデンの風";
+const brambles = "茨";
+const garden = "ガーデンの風";
 const seed = "霊木の種";
 const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
@@ -158,6 +158,10 @@ export const metsa: Character = {
         combat.healParty(actor, "星閃スキル"),
       ),
   },
+  wantsFieldTime: (combat, { anima }) =>
+    !combat.hasBuff(brambles) ||
+    !combat.hasBuff(garden) ||
+    (anima === "新生" && !combat.hasBuff(anima)),
   rotation: (combat) => {
     if (!combat.ready(actor, resonance)) return [];
     return combat.ready(actor, ultimate)

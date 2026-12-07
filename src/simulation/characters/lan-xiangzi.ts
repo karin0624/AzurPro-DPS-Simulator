@@ -8,7 +8,7 @@ import {
   partyTarget,
 } from "../types.ts";
 
-export const woodenCoffin = "木棺";
+const woodenCoffin = "木棺";
 const courage = "勇気を出す";
 const shockWave = "衝撃波";
 const coffinDuration = 18;
@@ -164,6 +164,8 @@ export const lanXiangzi: Character = {
     grantsMarks: { ice: 1 },
     onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
   },
+  wantsFieldTime: (combat, { character: { actor } }) =>
+    !combat.hasBuff(woodenCoffin, actor.id),
   rotation: (combat, member) =>
     combat.ready(member.character.actor, resonance)
       ? [

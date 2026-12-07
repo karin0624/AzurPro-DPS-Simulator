@@ -2,32 +2,17 @@
 import { ArrowLeftRight } from "@lucide/astro";
 import { animaOptions } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
-import type { CharacterPolicy, Member } from "../simulation/types.ts";
+import type { ConfiguredMember } from "../simulation/preset.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
 import TextTooltip from "./TextTooltip.astro";
 
 interface Props {
-  member: Member;
+  member: ConfiguredMember;
 }
 
-const { character, characterStage, policy, kibo, anima, animaStage, equipment } = Astro.props.member;
-const policies = {
-  main: {
-    label: "主力",
-    description: "キャラクター固有の行動順で攻撃し、交代できるタイミングでサポートに切り替わります。",
-  },
-  maintainBuff: {
-    label: "バフ維持",
-    description: "切れたバフやデバフをかけ直すときや、主力が次の攻撃で使う刻印を補えるときに出場します。",
-  },
-  supplyMarks: {
-    label: "刻印供給",
-    description: "主力の次の攻撃に必要な刻印が足りず、使えるスキルで補えるときに出場します。",
-  },
-} satisfies Record<CharacterPolicy["kind"], { label: string; description: string }>;
-const { label, description } = policies[policy.kind];
-const descriptionId = `policy-${character.actor.id}`;
+const { character, characterStage, actionGuide, kibo, anima, animaStage, equipment } = Astro.props.member;
+const descriptionId = `action-guide-${character.actor.id}`;
 const metaId = `member-${character.actor.id}-metadata`;
 const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
 const loadout = [
@@ -43,9 +28,9 @@ const loadout = [
     <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
   </button>
 </h3>
-<div class="action-template">
-  <TextTooltip id={descriptionId} label={label} description={description}>
-    <span slot="prefix" class="template-label">行動指針</span>
+<div class="action-guide">
+  <TextTooltip id={descriptionId} label={actionGuide.label} description={actionGuide.summary}>
+    <span slot="prefix" class="action-guide-label">行動指針</span>
   </TextTooltip>
 </div>
 <div class="card-actions">

@@ -120,6 +120,7 @@ export type Rotation = (
   member: Member,
   missingMarks?: Readonly<Marks>,
 ) => readonly PlannedAction[];
+
 export type Character = {
   actor: Actor;
   starBlessings?: StatSource;
@@ -136,12 +137,13 @@ export type Character = {
   wantsReentry?: (combat: Combat, member: Member) => boolean;
   kiboTrigger?: PlannedAction;
   rotation: Rotation;
+  wantsFieldTime?: (combat: Combat, member: Member) => boolean;
 };
 
-export type CharacterPolicy =
-  | { kind: "main" }
-  | { kind: "supplyMarks" }
-  | { kind: "maintainBuff"; effects: readonly string[] };
+type KiboSupportPlan = {
+  special?: "whenActive" | "requestFieldTime";
+  triggerSkill?: boolean;
+};
 
 export type Kibo = {
   actor: Actor;
@@ -149,24 +151,14 @@ export type Kibo = {
   skills: readonly Action[];
   onBattleStart?: Effect;
   onEntry?: Effect;
+  planSupport?: (combat: Combat, member: Member) => KiboSupportPlan;
 };
-
-export type KiboPolicy =
-  | { kind: "main" }
-  | { kind: "whileActive" }
-  | {
-      kind: "maintainBuff";
-      specialEffects?: readonly string[];
-      specialWhileActive?: boolean;
-      skillEffects?: readonly string[];
-    };
 
 export type Member = {
   character: Character;
   characterStage?: number;
-  policy: CharacterPolicy;
+  isMain: boolean;
   kibo: Kibo;
-  kiboPolicy: KiboPolicy;
   anima: AnimaName;
   animaStage: AnimaStage;
   equipment: EquipmentName;

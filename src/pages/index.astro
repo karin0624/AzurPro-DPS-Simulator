@@ -50,7 +50,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         <h2 id="party-heading">編成</h2>
         <ul class="party-list">
           {preset.members.map((member) => (
-            <li class="member" data-member={member.character.actor.id} data-main-slot={member.policy.kind === "main" ? "" : undefined}>
+            <li class="member" data-member={member.character.actor.id} data-main-slot={member.isMain ? "" : undefined}>
               <MemberDetails member={member} />
             </li>
           ))}

@@ -6,13 +6,12 @@ import {
   type Effect,
   type Element,
   type Kibo,
-  type KiboPolicy,
   partyTarget,
 } from "./types.ts";
 
-export const supportExpert = "応援上手・卓越";
-export const clearMind = "頭脳明晰";
-export const burstingSweetness = "弾ける甘さ";
+const supportExpert = "応援上手・卓越";
+const clearMind = "頭脳明晰";
+const burstingSweetness = "弾ける甘さ";
 const kiboSkillCooldown = { id: "kibo-skill", duration: 2 };
 const clearMindFactor = {
   name: clearMind,
@@ -52,8 +51,9 @@ const morphore: Actor = {
   },
 };
 
-export const morphoreKibo: Kibo = {
+const morphoreKibo: Kibo = {
   actor: morphore,
+  planSupport: () => ({ special: "whenActive" }),
   onEntry: (combat, actor) =>
     combat.buff({
       id: "利発でかわいい",
@@ -132,8 +132,12 @@ const froglemi: Actor = {
   onDamage: applyClearMind,
 };
 
-export const froglemiKibo: Kibo = {
+const froglemiKibo: Kibo = {
   actor: froglemi,
+  planSupport: (combat) => ({
+    special: combat.hasBuff(supportExpert) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
   special: {
     id: "special",
     name: "暴風の音域",
@@ -206,8 +210,13 @@ const mofline: Actor = {
 
 const chargedLight = "チャージ耀星";
 const impatience = 1.21;
-export const moflineKibo: Kibo = {
+const moflineKibo: Kibo = {
   actor: mofline,
+  planSupport: (combat, { kibo }) => ({
+    special: combat.hasBuff(burstingSweetness, kibo.actor.id)
+      ? undefined
+      : "whenActive",
+  }),
   special: {
     id: "special",
     name: "もふもふ爆弾",
@@ -279,6 +288,7 @@ const dragblazeKibo: Kibo = {
       defensePenetration: 0.21,
     },
   },
+  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: "竜炎降臨",
@@ -342,6 +352,9 @@ const dreamNineTailKibo: Kibo = {
     flatAttack: 450 + 16,
     bonuses: { criticalRate: 0.1781 + 0.08, exStrength: 300 },
   },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(connectedFate) ? undefined : "requestFieldTime",
+  }),
   onBattleStart: (combat) => {
     combat.buff({
       id: blazingSun,
@@ -431,6 +444,12 @@ const lulunefiKibo: Kibo = {
     bonuses: { criticalRate: 0.1543 },
     onDamage: applyClearMind,
   },
+  planSupport: (combat, { character }) => ({
+    special: combat.hasBuff(lulunefiMovement, character.actor.id)
+      ? undefined
+      : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
   onBattleStart: (combat, actor) =>
     combat.buff({
       id: `${actor.id}/${cheerful}`,
@@ -489,7 +508,6 @@ type KiboFactor = { name: string; description: string };
 
 type KiboOption = {
   kibo: Kibo;
-  supportPolicy: KiboPolicy;
   elements: readonly Element[];
   summary: string;
   innate: KiboFactor;
@@ -499,7 +517,6 @@ type KiboOption = {
 export const kiboOptions = {
   morphore: {
     kibo: morphoreKibo,
-    supportPolicy: { kind: "whileActive" },
     elements: ["wind", "light"],
     summary: "風の刻印・風属性のEX強度",
     innate: {
@@ -510,11 +527,6 @@ export const kiboOptions = {
   },
   froglemi: {
     kibo: froglemiKibo,
-    supportPolicy: {
-      kind: "maintainBuff",
-      specialEffects: [supportExpert],
-      skillEffects: [clearMind],
-    },
     elements: ["wind", "lightning"],
     summary: "風の刻印・味方のEX強化",
     innate: {
@@ -526,11 +538,6 @@ export const kiboOptions = {
   },
   mofline: {
     kibo: moflineKibo,
-    supportPolicy: {
-      kind: "maintainBuff",
-      specialEffects: [burstingSweetness],
-      specialWhileActive: true,
-    },
     elements: ["light", "fire"],
     summary: "光の刻印を2つ供給",
     innate: {
@@ -544,7 +551,6 @@ export const kiboOptions = {
   },
   dragblaze: {
     kibo: dragblazeKibo,
-    supportPolicy: { kind: "whileActive" },
     elements: ["fire"],
     summary: "火属性のパートナーの会心率・会心ダメージ",
     innate: {
@@ -555,7 +561,6 @@ export const kiboOptions = {
   },
   "dream-nine-tail": {
     kibo: dreamNineTailKibo,
-    supportPolicy: { kind: "maintainBuff", specialEffects: [connectedFate] },
     elements: ["fire", "wind"],
     summary: "火の刻印・味方の火属性ダメージ",
     innate: {
@@ -570,11 +575,6 @@ export const kiboOptions = {
   },
   lulunefi: {
     kibo: lulunefiKibo,
-    supportPolicy: {
-      kind: "maintainBuff",
-      specialEffects: [lulunefiMovement],
-      skillEffects: [clearMind],
-    },
     elements: ["lightning"],
     summary: "雷の刻印・味方の雷属性ダメージ",
     innate: {

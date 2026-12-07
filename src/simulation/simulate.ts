@@ -38,8 +38,7 @@ function mainMarkDemand(
   const planned =
     rotationForMarkDemand?.(combat, main, entering) ?? rotation(combat, main);
   const actions = plannedActions(combat, actor, planned);
-  if (main.kiboPolicy.kind === "main")
-    actions.unshift([main.kibo.actor, main.kibo.special, 0]);
+  actions.unshift([main.kibo.actor, main.kibo.special, 0]);
   if (entering) actions.unshift([actor, onEntry, 0]);
   if (combat.active && combat.active !== main) {
     const { actor, onExit } = combat.active.character;
@@ -54,33 +53,22 @@ function supportVisit(
   member: Member,
   demand: MarkDemand | undefined,
 ): Visit | undefined {
-  const { character, policy, kibo, kiboPolicy } = member;
+  const { character, kibo } = member;
   const { actor } = character;
-  const missing = (effects: readonly string[]) =>
-    effects.some(
-      (effect) =>
-        !combat.hasBuff(effect) &&
-        !combat.hasBuff(effect, actor.id) &&
-        !combat.hasBuff(effect, kibo.actor.id),
-    );
-  const wantsBuff = policy.kind === "maintainBuff" && missing(policy.effects);
+  const wantsFieldTime = character.wantsFieldTime?.(combat, member);
   const rotation =
-    wantsBuff || demand
+    wantsFieldTime || demand
       ? character.rotation(combat, member, demand?.missing)
       : [];
+  const requestsFieldTime = wantsFieldTime && rotation.length > 0;
+  const kiboPlan = kibo.planSupport?.(combat, member);
+  const kiboRequestsFieldTime = kiboPlan?.special === "requestFieldTime";
   const availableSpecial =
-    combat.ready(kibo.actor, kibo.special) &&
-    (kiboPolicy.kind === "whileActive" ||
-      (kiboPolicy.kind === "maintainBuff" &&
-        missing(kiboPolicy.specialEffects ?? [])))
+    kiboPlan?.special && combat.ready(kibo.actor, kibo.special)
       ? kibo.special
       : undefined;
-  const specialRequiresField =
-    kiboPolicy.kind === "whileActive" ||
-    (kiboPolicy.kind === "maintainBuff" && kiboPolicy.specialWhileActive);
   let visitsForMarks = false;
-  const wantsBuffRotation = wantsBuff && rotation.length > 0;
-  if (!wantsBuffRotation && demand) {
+  if (!requestsFieldTime && demand) {
     const actions = plannedActions(combat, actor, rotation);
     if (availableSpecial) actions.unshift([kibo.actor, availableSpecial, 0]);
     if (combat.active !== member) {
@@ -90,15 +78,13 @@ function supportVisit(
     visitsForMarks =
       actions.length > 0 && suppliesMissingMarks(combat, actions, demand);
   }
-  const hasRotation = wantsBuffRotation || visitsForMarks;
+  const hasRotation = requestsFieldTime || visitsForMarks;
   const special =
-    hasRotation || combat.active === member || !specialRequiresField
+    hasRotation || combat.active === member || kiboRequestsFieldTime
       ? availableSpecial
       : undefined;
   const wantsSkill =
-    kiboPolicy.kind === "maintainBuff" &&
-    missing(kiboPolicy.skillEffects ?? []) &&
-    combat.canTriggerKiboSkill(member);
+    !!kiboPlan?.triggerSkill && combat.canTriggerKiboSkill(member);
   const plannedRotation =
     hasRotation && rotation.length
       ? rotation
@@ -110,7 +96,7 @@ function supportVisit(
   return {
     member,
     priority:
-      wantsSkill || wantsBuffRotation || (special && !specialRequiresField)
+      wantsSkill || requestsFieldTime || (special && kiboRequestsFieldTime)
         ? 0
         : 1,
     special,
@@ -236,10 +222,7 @@ export function simulate(scenario: Scenario): Result {
     } else {
       const main = combat.main;
       combat.switchTo(main, { waitForEffects: false });
-      if (
-        main.kiboPolicy.kind === "main" &&
-        combat.ready(main.kibo.actor, main.kibo.special)
-      ) {
+      if (combat.ready(main.kibo.actor, main.kibo.special)) {
         combat.perform(main, main.kibo.actor, main.kibo.special);
       }
       performRotation(combat, main, () =>

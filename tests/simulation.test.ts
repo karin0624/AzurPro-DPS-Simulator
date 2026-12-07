@@ -252,7 +252,7 @@ test("初期編成の行動を60秒間再現する", () => {
   );
 });
 
-test("バフ維持と刻印供給は主力に足りない刻印を補い、他の効果を持つ技も使う", () => {
+test("支援は主力に足りない刻印を補い、他の効果を持つ技も使う", () => {
   const attack: Action = {
     id: "attack",
     name: "主力の攻撃",
@@ -273,8 +273,11 @@ test("バフ維持と刻印供給は主力に足りない刻印を補い、他�
   const [base, support] = preset.members;
   const main: Member = {
     ...base,
-    kiboPolicy: { kind: "whileActive" },
-    kibo: { ...base.kibo, skills: [] },
+    kibo: {
+      ...base.kibo,
+      special: { ...base.kibo.special, chargeCost: 100 },
+      skills: [],
+    },
     character: {
       actor,
       elements: ["wind"],
@@ -282,70 +285,62 @@ test("バフ維持と刻印供給は主力に足りない刻印を補い、他�
       rotation: () => [attack],
     },
   };
-  for (const policy of [
-    { kind: "supplyMarks" },
-    { kind: "maintainBuff", effects: [] },
-  ] as const) {
-    const supporter: Member = {
-      ...support,
-      policy,
-      kiboPolicy: { kind: "whileActive" },
-      kibo: {
-        ...support.kibo,
-        special: { ...support.kibo.special, chargeCost: 100 },
-        skills: [],
-      },
-      character: {
-        actor: { ...actor, id: "support" },
-        elements: ["wind"],
-        normalAttack: followUp,
-        rotation: () => [
-          supply,
-          { ...supply, id: "extra", name: "追加の補給" },
-          followUp,
-        ],
-      },
-    };
-    const { timeline } = simulate({
-      ...preset,
-      duration: second,
-      members: [main, supporter],
-    });
-    assert.deepEqual(
-      timeline.map(({ action }) => action),
-      ["出場", "補給", "支援の攻撃", "交代", "主力の攻撃"],
-    );
-    assert.equal(timeline.at(-1)?.marks.wind, -1);
+  const supporter: Member = {
+    ...support,
+    kibo: {
+      ...support.kibo,
+      special: { ...support.kibo.special, chargeCost: 100 },
+      skills: [],
+    },
+    character: {
+      actor: { ...actor, id: "support" },
+      elements: ["wind"],
+      normalAttack: followUp,
+      rotation: () => [
+        supply,
+        { ...supply, id: "extra", name: "追加の補給" },
+        followUp,
+      ],
+    },
+  };
+  const { timeline } = simulate({
+    ...preset,
+    duration: second,
+    members: [main, supporter],
+  });
+  assert.deepEqual(
+    timeline.map(({ action }) => action),
+    ["出場", "補給", "支援の攻撃", "交代", "主力の攻撃"],
+  );
+  assert.equal(timeline.at(-1)?.marks.wind, -1);
 
-    const provisionedMain: Member = {
-      ...main,
-      character: {
-        ...main.character,
-        onEntry: { ...attack, id: "entry", name: "主力の登場技" },
+  const provisionedMain: Member = {
+    ...main,
+    character: {
+      ...main.character,
+      onEntry: { ...attack, id: "entry", name: "主力の登場技" },
+    },
+    kibo: {
+      ...main.kibo,
+      special: {
+        ...supply,
+        name: "主力のキボ特殊",
+        grantsMarks: { wind: 2 },
+        cooldown: 10,
       },
-      kiboPolicy: { kind: "main" },
-      kibo: {
-        ...main.kibo,
-        special: {
-          ...supply,
-          name: "主力のキボ特殊",
-          grantsMarks: { wind: 2 },
-          cooldown: 10,
-        },
-      },
-    };
-    const { timeline: withKibo } = simulate({
-      ...preset,
-      duration: 2 * second,
-      members: [provisionedMain, supporter],
-    });
-    assert.deepEqual(
-      withKibo.map(({ action }) => action),
-      ["出場", "主力の登場技", "主力のキボ特殊", "主力の攻撃"],
-    );
-    assert.equal(withKibo[1]?.marks.wind, -1);
-    assert.equal(withKibo.at(-1)?.marks.wind, -1);
-  }
+    },
+  };
+  const { timeline: withKibo } = simulate({
+    ...preset,
+    duration: 2 * second,
+    members: [provisionedMain, supporter],
+  });
+  assert.deepEqual(
+    withKibo.map(({ action }) => action),
+    ["出場", "主力の登場技", "主力のキボ特殊", "主力の攻撃"],
+  );
+  assert.equal(withKibo[1]?.marks.wind, -1);
+  assert.equal(withKibo.at(-1)?.marks.wind, -1);
 });
 
 test("強化チャージは5つの判定時刻で命中し、風刻印は増えない", () => {
@@ -704,7 +699,7 @@ test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => 
   const [, metsa] = preset.members;
   const member: Member = {
     ...metsa,
-    policy: { kind: "main" },
+    isMain: true,
     character: {
       ...metsa.character,
       actor: { ...metsa.character.actor, chargePerSecond: undefined },
@@ -785,7 +780,7 @@ test("小玉の星極は終盤の判定を残して強化特殊チャージへ�
   const [main] = preset.members;
   const member: Member = {
     ...main,
-    kiboPolicy: { kind: "whileActive" },
+    kibo: { ...main.kibo, special: { ...main.kibo.special, chargeCost: 100 } },
     character: {
       ...main.character,
       onEntry: {
@@ -857,8 +852,11 @@ test("次の入力によって行動開始を早め、先に出した技の命�
         normalAttack: attack,
         rotation: () => [attack, followUp],
       },
-      kiboPolicy: { kind: "whileActive" },
-      kibo: { ...preset.members[0].kibo, skills: [] },
+      kibo: {
+        ...preset.members[0].kibo,
+        special: { ...preset.members[0].kibo.special, chargeCost: 100 },
+        skills: [],
+      },
     };
     const result = simulate({ ...preset, members: [member], duration: 2_000 });
     assert.equal(
@@ -908,8 +906,11 @@ test("再入力を待つ間に支援が可能になると先に交代し、直�
   const [base, support] = preset.members;
   const main: Member = {
     ...base,
-    kiboPolicy: { kind: "whileActive" },
-    kibo: { ...base.kibo, skills: [] },
+    kibo: {
+      ...base.kibo,
+      special: { ...base.kibo.special, chargeCost: 100 },
+      skills: [],
+    },
     character: {
       actor,
       elements: ["wind"],
@@ -919,15 +920,15 @@ test("再入力を待つ間に支援が可能になると先に交代し、直�
   };
   const supporter: Member = {
     ...support,
-    kiboPolicy: { kind: "whileActive" },
     kibo: {
       ...support.kibo,
       special: { ...support.kibo.special, chargeCost: 100 },
+      planSupport: undefined,
     },
     character: {
       ...support.character,
+      wantsFieldTime: (combat) => combat.resource("支援要求") > 0,
       rotation: (combat, member) =>
-        combat.resource("支援要求") &&
         combat.ready(member.character.actor, supportAction)
           ? [supportAction]
           : [],

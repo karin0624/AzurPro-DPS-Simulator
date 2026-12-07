@@ -5,16 +5,10 @@ import {
   animaStages,
   defaultAnimaStage,
 } from "./anima.ts";
-import {
-  fireworkDamageTaken,
-  hanYouyou,
-  scorchingFlames,
-  starRain,
-  treasureDebut,
-} from "./characters/han-youyou.ts";
-import { lanXiangzi, woodenCoffin } from "./characters/lan-xiangzi.ts";
+import { hanYouyou } from "./characters/han-youyou.ts";
+import { lanXiangzi } from "./characters/lan-xiangzi.ts";
 import { maple } from "./characters/maple.ts";
-import { brambles, garden, metsa } from "./characters/metsa.ts";
+import { metsa } from "./characters/metsa.ts";
 import { mitty } from "./characters/mitty.ts";
 import { rubina } from "./characters/rubina.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
@@ -40,14 +34,23 @@ export type Loadout = {
 
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
-type PresetMember = Pick<Member, "character" | "policy"> &
+export type ConfiguredMember = Member & {
+  actionGuide: { label: string; summary: string };
+};
+
+type PresetMember = Pick<
+  ConfiguredMember,
+  "character" | "isMain" | "actionGuide"
+> &
   Pick<Loadout, "kibo" | "anima" | "equipment"> & {
     rarity: 4 | 5;
-    tuningEffects?: (stage: number) => readonly string[];
   };
 
-function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
-  const { character, policy } = member;
+function equip(
+  member: PresetMember,
+  overrides?: Partial<Loadout>,
+): ConfiguredMember {
+  const { character, isMain } = member;
   const equipment = overrides?.equipment ?? member.equipment;
   const kiboId = overrides?.kibo ?? member.kibo;
   const characterStage =
@@ -55,10 +58,6 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
       ? (characterStages.find((stage) => stage === overrides?.characterStage) ??
         6)
       : undefined;
-  const tuningEffects =
-    characterStage === undefined
-      ? undefined
-      : member.tuningEffects?.(characterStage);
   const selectedAnima = overrides?.anima ?? member.anima;
   const anima = animaMatchesRole(selectedAnima, character.actor)
     ? selectedAnima
@@ -67,7 +66,7 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
     anima === selectedAnima
       ? animaStages.find((stage) => stage === overrides?.animaStage)
       : undefined;
-  const { kibo, supportPolicy } = kiboOptions[kiboId];
+  const { kibo } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
   const gear = fixedEquipment.get(character.actor.id);
   if (!gear)
@@ -96,18 +95,8 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
     equipmentAffixes: gear.affixes,
     character: { ...character, actor },
     characterStage,
-    policy:
-      policy.kind === "maintainBuff"
-        ? {
-            ...policy,
-            effects: [
-              ...policy.effects,
-              ...(tuningEffects ?? []),
-              ...(anima === "新生" ? [anima] : []),
-            ],
-          }
-        : policy,
-    kiboPolicy: policy.kind === "main" ? { kind: "main" } : supportPolicy,
+    isMain,
+    actionGuide: member.actionGuide,
     kibo: {
       ...kibo,
       actor: {
@@ -125,7 +114,12 @@ const memberPresets = [
   {
     character: tushanXiaoyu,
     rarity: 5,
-    policy: { kind: "main" },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "チャージ攻撃で縁結び値をため、星極でも縁結びに入ります。縁結び中は風・光の刻印を使い、星響や通常攻撃から特殊チャージへつなぎます。",
+    },
     kibo: "morphore",
     anima: "花ノ舞",
     equipment: "大空の調べ",
@@ -133,7 +127,12 @@ const memberPresets = [
   {
     character: metsa,
     rarity: 5,
-    policy: { kind: "maintainBuff", effects: [brambles, garden] },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "疾る若葉で風の刻印を付与します。チャージ攻撃で敵の防御力を下げ、種を回収して味方の木・風属性ダメージを強化します。",
+    },
     kibo: "froglemi",
     anima: "新生",
     equipment: "慈悲の光",
@@ -141,7 +140,12 @@ const memberPresets = [
   {
     character: maple,
     rarity: 4,
-    policy: { kind: "supplyMarks" },
+    isMain: false,
+    actionGuide: {
+      label: "刻印供給",
+      summary:
+        "光の刻印が必要なときに、チャージ攻撃か星極からキラキラ旋風の2段につなぎます。退場時も星閃で光の刻印を補います。",
+    },
     kibo: "dream-nine-tail",
     anima: "未来のスター",
     equipment: "破陣の勇志",
@@ -149,7 +153,12 @@ const memberPresets = [
   {
     character: lanXiangzi,
     rarity: 5,
-    policy: { kind: "maintainBuff", effects: [woodenCoffin] },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "幽寒柩で木棺を召喚し、星極や通常攻撃4段目、退場星閃で強化します。木棺が切れたら出場し直して味方の属性ダメージを強化します。",
+    },
     kibo: "mofline",
     anima: "千朔の夢",
     equipment: "破陣の勇志",
@@ -157,7 +166,12 @@ const memberPresets = [
   {
     character: rubina,
     rarity: 5,
-    policy: { kind: "main" },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "刻印を消費して弾薬を補充し、強化通常攻撃を12段目までつなぎます。星極では消費した火・雷の刻印1つにつき5秒間、最大10秒間無限弾薬になります。弾切れで星響・星極が使えないときは、登場星閃で補給を狙います。",
+    },
     kibo: "dragblaze",
     anima: "月下の秘儀",
     equipment: "秘刃の破勢",
@@ -165,11 +179,12 @@ const memberPresets = [
   {
     character: hanYouyou,
     rarity: 4,
-    tuningEffects: (stage) => [
-      ...(stage >= 1 ? [fireworkDamageTaken] : []),
-      ...(stage >= 6 ? [treasureDebut] : []),
-    ],
-    policy: { kind: "maintainBuff", effects: [scorchingFlames, starRain] },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "花照る夜からチャージ攻撃を2段つないで焔火を起爆します。沐星雨で味方のEX強度を上げ、退場時も風縛の煙で火の刻印を補います。",
+    },
     kibo: "dream-nine-tail",
     anima: "暴走機関鳶",
     equipment: "破陣の勇志",
@@ -177,7 +192,12 @@ const memberPresets = [
   {
     character: mitty,
     rarity: 4,
-    policy: { kind: "supplyMarks" },
+    isMain: false,
+    actionGuide: {
+      label: "刻印供給",
+      summary:
+        "迅風の矢と退場時の招雷の矢で雷の刻印を補います。不足する場合は雷電の強撃や蓄電中のフルチャージを使います。",
+    },
     kibo: "lulunefi",
     anima: "飛行訓練",
     equipment: "破陣の勇志",
@@ -204,8 +224,8 @@ export function scenarioWithParty(
     members: ids.map((id, index) => {
       const isMain = index === 0;
       const member = memberPresets.find(
-        ({ character, policy }) =>
-          character.actor.id === id && (policy.kind === "main") === isMain,
+        (candidate) =>
+          candidate.character.actor.id === id && candidate.isMain === isMain,
       );
       if (!member)
         throw new Error(

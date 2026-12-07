@@ -26,12 +26,12 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         <section class="picker-section">
           <h3><img src={partyImage(role)} alt="" width="24" height="24" />{name}</h3>
           <div class="character-grid">
-            {members.map(({ character, characterStage, policy }) => (
+            {members.map(({ character, characterStage, isMain }) => (
               <button
                 type="button"
                 class="picker-character"
                 value={character.actor.id}
-                data-main={policy.kind === "main" ? "" : undefined}
+                data-main={isMain ? "" : undefined}
                 data-default-stage={characterStage}
                 aria-label={character.actor.name}
                 aria-describedby={`choice-${character.actor.id}-elements`}

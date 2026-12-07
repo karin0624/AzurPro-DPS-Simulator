@@ -12,10 +12,10 @@ const resonanceCharges = "寒悠悠/花照る夜";
 const resonanceCooldown = 24;
 const resonanceChargeLimit = 2;
 const ultimateCharge = 100;
-export const scorchingFlames = "灼炎";
-export const starRain = "沐星雨";
-export const fireworkDamageTaken = "秘宝の道標";
-export const treasureDebut = "宝物発見！";
+const scorchingFlames = "灼炎";
+const starRain = "沐星雨";
+const fireworkDamageTaken = "秘宝の道標";
+const treasureDebut = "宝物発見！";
 
 function grantScorchingFlames(combat: Combat, count = 1): void {
   combat.buff(
@@ -239,6 +239,15 @@ export const hanYouyou: Character = {
       ...frameHits("wood", [33, 37, 41], 0.525, 0.93),
       ...frameHits("wood", [57], 0.63, 0.93),
     ],
+  },
+  wantsFieldTime: (combat, member) => {
+    const stage = combat.characterStageFor(member.character.actor);
+    return (
+      !combat.hasBuff(scorchingFlames) ||
+      !combat.hasBuff(starRain) ||
+      (stage >= 1 && !combat.hasBuff(fireworkDamageTaken)) ||
+      (stage >= 6 && !combat.hasBuff(treasureDebut))
+    );
   },
   rotation: (combat, { character: { actor } }, missingMarks) => {
     const stage = combat.characterStageFor(actor);
