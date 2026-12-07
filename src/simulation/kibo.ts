@@ -769,10 +769,9 @@ const trangoKibo: Kibo = {
     cooldown: 24,
     hits: frameHits("light", [27, 32, 38], 1.048, 0, 0.539),
     grantsMarks: { light: 1 },
-    onStart: (combat, actor) => {
-      combat.buff({
+    partyBuffsOnStart: (_combat, actor) => [
+      {
         id: groundEcho,
-        target: partyTarget,
         duration: 8,
         bonuses: {
           attackRate: Math.min(
@@ -780,9 +779,9 @@ const trangoKibo: Kibo = {
             0.009 + 0.00231 * ((actor.baseHp ?? 0) / 1_000),
           ),
         },
-      });
-      combat.healParty(actor, "特殊スキル");
-    },
+      },
+    ],
+    onStart: (combat, actor) => combat.healParty(actor, "特殊スキル"),
   },
   skills: [
     {
@@ -844,10 +843,9 @@ const blackWhiteWuanKibo: Kibo = {
     cooldown: 24,
     hits: evenHits("dark", 0.5, 4, 8, 1.77 / 8, 0, 0.323),
     grantsMarks: { dark: 1 },
-    onStart: (combat, actor) => {
-      combat.buff({
+    partyBuffsOnStart: (_combat, actor) => [
+      {
         id: soulField,
-        target: partyTarget,
         duration: 16,
         bonuses: {
           criticalDamageBonus: Math.min(
@@ -855,8 +853,8 @@ const blackWhiteWuanKibo: Kibo = {
             0.015 + 0.01929 * ((actor.bonuses?.criticalRate ?? 0) / 0.1),
           ),
         },
-      });
-    },
+      },
+    ],
   },
   skills: [
     {
@@ -1086,13 +1084,11 @@ const radivaKibo: Kibo = {
       ...frameHits("lightning", [168, 170, 172], 3.837, 0, 0.269),
     ],
     grantsMarks: { lightning: 1 },
-    onEnd: (combat) =>
-      combat.buff({
-        id: majorDamageTaken,
-        target: partyTarget,
-        duration: 16,
-        bonuses: { damageTaken: 0.04 },
-      }),
+    partyBuffOnEnd: {
+      id: majorDamageTaken,
+      duration: 16,
+      bonuses: { damageTaken: 0.04 },
+    },
   },
   skills: [
     {

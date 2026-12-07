@@ -195,6 +195,8 @@ export const shalle: Character = {
     onStart: (combat) => combat.setResource(fifthNormal, 1),
   },
   normalAttack: normals[0],
+  protectsFollowUp: (previous, next) =>
+    next === skillSpear && (previous === resonance || previous === ultimate),
   rotation: (combat, { character: { actor } }) => {
     if (combat.readyDuringBreak(actor, ultimate)) return [ultimate, skillSpear];
     if (

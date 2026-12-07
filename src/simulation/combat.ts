@@ -342,18 +342,20 @@ export class Combat {
   }
 
   hasPartyBuffAt({ id, maxStacks = 1 }: PartyBuff, at: number): boolean {
-    const active = this.hasBuff(id, partyTarget, at)
-      ? this.buffStacks(id, partyTarget)
-      : 0;
-    if (active >= maxStacks) return true;
-    let stacks = active;
+    const active = this.buffs.get(`${partyTarget}:${id}`);
+    let expires = active?.expiresAt ?? 0;
+    let stacks = active?.stacks ?? 0;
     for (const event of this.events) {
       if (event.at >= at) break;
       const buff = event.partyBuff;
-      if (buff?.id === id && event.at + buff.duration * second > at) stacks++;
-      if (stacks >= maxStacks) return true;
+      if (buff?.id !== id) continue;
+      stacks = Math.min(
+        (event.at < expires ? stacks : 0) + 1,
+        buff.maxStacks ?? 1,
+      );
+      expires = event.at + buff.duration * second;
     }
-    return false;
+    return at < expires && stacks >= maxStacks;
   }
 
   buffOnField(effect: Omit<Buff, "target">, linger = 0): void {
@@ -588,6 +590,10 @@ export class Combat {
         breakEnd,
       );
     return !fitsAfter(0) || fitsAfter(second);
+  }
+
+  projectBattleClock() {
+    return this.battleClock.projectPauses();
   }
 
   private deadlineAfterAction(at: number, action: Action): number {
@@ -1315,8 +1321,14 @@ export class Combat {
     }
   }
 
-  private finalJointPlan(stance: Stance, reachedAt: number, point: number) {
-    const immediateAt = this.heldFinalJoint?.immediateAt ?? this.time;
+  private finalJointPlan(
+    stance: Stance,
+    reachedAt: number,
+    point: number,
+    activeReadyAt: number,
+  ) {
+    const immediateAt =
+      this.heldFinalJoint?.immediateAt ?? Math.max(this.time, activeReadyAt);
     const main = this.main;
     if (!this.hasBreakBonus || !main.kibo.jointAttack) return;
     const { actor, onEntry } = main.character;
@@ -1422,7 +1434,7 @@ export class Combat {
       pressAt <= expires &&
       this.recoveredStance(stance, pressAt) <= point * stance.max &&
       pressAt < this.actionDeadline &&
-      at + last >= immediateAt + duration &&
+      (pressAt < immediateAt || at + last >= immediateAt + duration) &&
       delayedAt + first >= pressAt &&
       Number.isFinite(first) &&
       delayedAt + last < pressAt + duration &&
@@ -1478,11 +1490,13 @@ export class Combat {
     if (!jointAttack) return;
     const cooldown = { id: `${actor.id}/${jointAttackCategory}`, duration: 5 };
     const readyAt = this.jointCooldownEnd(actor);
-    if (
-      this.finalPointAt !== undefined &&
-      (this.heldFinalJoint || readyAt <= this.time)
-    ) {
-      const plan = this.finalJointPlan(stance, this.finalPointAt, point);
+    if (this.finalPointAt !== undefined) {
+      const plan = this.finalJointPlan(
+        stance,
+        this.finalPointAt,
+        point,
+        readyAt,
+      );
       if (plan && (plan.pressAt > this.time || member !== this.main)) {
         this.heldFinalJoint = {
           immediateAt: plan.immediateAt,

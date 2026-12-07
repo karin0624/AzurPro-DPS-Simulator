@@ -307,6 +307,11 @@ export const tushanXiaoyu: Character = {
   normalAttack: (combat) =>
     combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack,
   onEntry: entry,
+  protectsFollowUp: (previous, next) =>
+    (next === specialChargedAttack || next === enhancedSpecialChargedAttack) &&
+    (previous === ultimate ||
+      previous === resonance ||
+      previous === bondedNormalAttack),
   rotation: (combat, { character: { actor } }) => {
     if (
       combat.ready(actor, ultimate) &&

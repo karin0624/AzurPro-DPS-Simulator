@@ -229,6 +229,11 @@ export const peipei: Character = {
       });
     },
   },
+  protectsFollowUp: (previous, next) =>
+    chargedStages.includes(next) &&
+    (previous === ultimate ||
+      previous === resonance ||
+      chargedStages.includes(previous)),
   rotation: (combat, { character: { actor } }) => {
     if (combat.readyDuringBreak(actor, ultimate))
       return [ultimate, ...chargedCombo];

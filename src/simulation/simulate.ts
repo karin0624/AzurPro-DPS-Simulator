@@ -106,6 +106,7 @@ function supportVisit(
     wantsSkill,
   };
   const suppliesMarks = !!(
+    !requestsFieldTime &&
     demand &&
     missing &&
     (candidate.rotation ||
@@ -113,7 +114,7 @@ function supportVisit(
       (combat.active !== member && (character.onEntry || character.onExit))) &&
     improvesConsumption(combat, candidate, demand)
   );
-  const visitsForMarks = !requestsFieldTime && suppliesMarks;
+  const visitsForMarks = suppliesMarks;
   const hasRotation = requestsFieldTime || visitsForMarks;
   const special =
     hasRotation || combat.active === member || kiboRequestsFieldTime
@@ -144,7 +145,6 @@ function projectSupportOrder(
   combat: Combat,
   visits: readonly Visit[],
   main: Pick<MarkDemand, "recipient" | "actions">,
-  omitGrantsFrom?: Member,
 ) {
   const actions: MarkDemand["actions"][number][] = [];
   const recipient = main.recipient;
@@ -157,6 +157,7 @@ function projectSupportOrder(
     !(action.cooldown && alreadyUsed(actor, action));
   let active = combat.active;
   let time = combat.time;
+  const clock = combat.projectBattleClock();
   let skill = combat.inputReadyAt();
   let attack = combat.inputReadyAt({ category: "通常攻撃" });
   let resonance = combat.inputReadyAt({ category: "星響スキル" });
@@ -177,6 +178,8 @@ function projectSupportOrder(
           : attack;
     time = Math.max(time, resonance, inputAt);
     actions.push([actor, action, offset(time), mainAction, withExit]);
+    if (action.battleClockPause)
+      clock.pause(time, Math.round(action.battleClockPause * second));
     const hits = actionHits(combat, actor, action);
     const delays = actionInputDelays(
       action,
@@ -212,6 +215,8 @@ function projectSupportOrder(
     mainAction = false,
   ) {
     actions.push([member.kibo.actor, special, offset(time), mainAction]);
+    if (special.battleClockPause)
+      clock.pause(time, Math.round(special.battleClockPause * second));
     const timing = kiboSpecialInput(member, next, time, skill, attack);
     time = timing.resumeAt;
     skill = timing.skill;
@@ -267,18 +272,20 @@ function projectSupportOrder(
   const pursuitThrough = Number.isFinite(firstManualAttack)
     ? firstManualAttack
     : firstAttack;
+  const markContext = {
+    pursuitThrough: offset(Math.min(pursuitThrough, clock.deadline)),
+    deadline: clock.deadline,
+    recipient,
+  };
   const { consumption, nextConsumption, pursuitGain } = projectMarks(
     combat,
     actions,
-    {
-      pursuitThrough: offset(Math.min(pursuitThrough, combat.actionDeadline)),
-      recipient,
-      omitGrantsFrom,
-    },
+    markContext,
   );
   return {
     pursuit: Math.min(breakPursuitLimit, combat.pursuitStacks + pursuitGain),
-    canAttack: firstAttack < combat.actionDeadline,
+    canAttack: firstAttack < clock.deadline,
+    markContext,
     ultimateAt,
     consumption,
     nextConsumption,
@@ -292,20 +299,19 @@ function improvesConsumption(
   combat: Combat,
   supplier: Visit,
   demand: MarkDemand,
+  projection = projectSupportOrder(combat, [supplier], demand),
 ) {
-  const next = projectSupportOrder(combat, [supplier], demand).nextConsumption;
+  const { nextConsumption: next } = projection;
   if (
     !next ||
     next.attack !== demand.attack ||
     next.consumed <= demand.consumed
   )
     return false;
-  const withoutSupply = projectSupportOrder(
-    combat,
-    [supplier],
-    demand,
-    supplier.member,
-  );
+  const withoutSupply = projectMarks(combat, projection.actions, {
+    ...projection.markContext,
+    omitGrantsFrom: supplier.member,
+  });
   return next.consumed > (withoutSupply.nextConsumption?.consumed ?? 0);
 }
 
@@ -347,11 +353,9 @@ function orderSupportEffects(
   const recipients = [main.recipient, first.member, second.member].map(
     ({ character: { actor } }) => actor,
   );
-  const effects = (actions: MarkDemand["actions"]) =>
-    supportEffectsBeforeHit(combat, actions, recipients);
-  return effects(prepared.actions) > effects(original.actions)
-    ? reversed
-    : visits;
+  const effects = ({ actions, markContext }: typeof original) =>
+    supportEffectsBeforeHit(combat, actions, recipients, markContext.deadline);
+  return effects(prepared) > effects(original) ? reversed : visits;
 }
 
 function preparePursuit(
@@ -422,9 +426,10 @@ function nextSupport(
 ): Visit | undefined {
   const main = combat.main;
   const { character } = main;
+  const duringBreak = prioritizeMainDuringBreak(combat);
   if (
-    prioritizeMainDuringBreak(combat) ||
-    (combat.active === combat.main && character.blocksSwitch?.(combat))
+    combat.active === main &&
+    (duringBreak || character.blocksSwitch?.(combat))
   )
     return;
   const reenter = Boolean(
@@ -442,6 +447,11 @@ function nextSupport(
     .map((member) => supportVisit(combat, member, demand))
     .filter((visit) => visit !== undefined)
     .sort((a, b) => a.priority - b.priority);
+  if (duringBreak)
+    return (
+      demand &&
+      available.find((visit) => preparesMainForBreak(combat, visit, demand))
+    );
   const visits = demand
     ? orderSupportEffects(combat, available, demand)
     : available;
@@ -547,41 +557,40 @@ function useSupportAction(
 
 function preparesMainForBreak(
   combat: Combat,
-  member: Member,
-  action: Action,
+  visit: Visit,
+  demand = markDemand(combat, combat.main),
 ): boolean {
-  const { actor } = member.character;
-  const hits = [
-    ...actionHits(combat, actor, action),
-    ...(action.hitsAfterEnd ?? []),
-  ];
-  const demand = markDemand(combat, combat.main);
   if (!demand) return false;
-  const visit = { member, rotation: [action], priority: 0, wantsSkill: false };
   const prepared = projectSupportOrder(combat, [visit], demand);
-  const { actor: mainActor, ultimate } = combat.main.character;
+  const { actor, ultimate } = combat.main.character;
+  const nextHit = Number.isFinite(prepared.firstManualAttack)
+    ? prepared.firstManualAttack
+    : prepared.firstAttack;
   const inTime =
     prepared.canAttack &&
     (prepared.ultimateAt !== undefined && ultimate
       ? combat.readyDuringBreak(
-          mainActor,
+          actor,
           ultimate,
           prepared.ultimateAt - combat.time,
         )
-      : prepared.firstAttack < combat.time + combat.breakTimeRemaining);
+      : nextHit < combat.time + combat.breakTimeRemaining);
   if (!inTime) return false;
-  if (supportEffectsBeforeHit(combat, prepared.actions, [mainActor]))
-    return true;
-  if (demand.attack && improvesConsumption(combat, visit, demand)) return true;
-  if (
-    combat.pursuitStacks >= breakPursuitLimit ||
-    !hits.some((hit) => hit.consumes && buildsBreakPursuit(hit))
-  )
-    return false;
   const original = projectSupportOrder(combat, [], demand);
+  if (!keepsMainMarkConsumption(original.consumption, prepared.consumption))
+    return false;
+  const effects = ({ actions, markContext }: typeof prepared) =>
+    supportEffectsBeforeHit(
+      combat,
+      actions,
+      [actor],
+      Math.min(markContext.deadline, combat.time + combat.breakTimeRemaining),
+    );
   return (
-    prepared.pursuit > original.pursuit &&
-    keepsMainMarkConsumption(original.consumption, prepared.consumption)
+    effects(prepared) > effects(original) ||
+    (demand.attack !== undefined &&
+      improvesConsumption(combat, visit, demand, prepared)) ||
+    prepared.pursuit > original.pursuit
   );
 }
 
@@ -627,7 +636,15 @@ function performRotation(
     if (
       member !== combat.main &&
       prioritizeMainDuringBreak(combat) &&
-      !(action && preparesMainForBreak(combat, member, action))
+      !(
+        action &&
+        preparesMainForBreak(combat, {
+          member,
+          rotation: [action],
+          priority: 0,
+          wantsSkill: false,
+        })
+      )
     )
       return;
     const ready = action && combat.ready(actor, action);

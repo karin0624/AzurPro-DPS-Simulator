@@ -77,10 +77,12 @@ export function projectMarks(
   actions: readonly ActorAction[],
   preparation?: {
     pursuitThrough: number;
+    deadline?: number;
     recipient: Member;
     omitGrantsFrom?: Member;
   },
 ) {
+  const deadline = preparation?.deadline ?? combat.actionDeadline;
   const stock = Object.fromEntries(
     elements.map((element) => [element, combat.countMarks(element)]),
   ) as Required<Marks>;
@@ -136,7 +138,7 @@ export function projectMarks(
   }
   if (preparation) {
     events.unshift(
-      ...combat.pendingMarkEffects(combat.actionDeadline).map((effect) => ({
+      ...combat.pendingMarkEffects(deadline).map((effect) => ({
         ...effect,
         at: (effect.at - combat.time) / second,
         trackMissing:
@@ -153,10 +155,7 @@ export function projectMarks(
   const consumption: MarkConsumption[] = [];
   events.sort((a, b) => a.at - b.at);
   for (const event of events) {
-    if (
-      preparation &&
-      combat.time + Math.round(event.at * second) > combat.actionDeadline
-    )
+    if (preparation && combat.time + Math.round(event.at * second) > deadline)
       break;
     const held = event.heldMarkAlternatives;
     if (
@@ -256,6 +255,7 @@ export function onlyGrantsMarks(actor: Actor, action: Action): boolean {
       !action.hits &&
       !action.hitsAfterEnd &&
       !action.partyBuffOnEnd &&
+      !action.partyBuffsOnStart &&
       !action.onStart &&
       !action.onEnd &&
       !actor.onCast,

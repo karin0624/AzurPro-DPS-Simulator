@@ -33,11 +33,18 @@ export function supportEffectsBeforeHit(
   combat: Combat,
   actions: MarkDemand["actions"],
   recipients: readonly Actor[],
+  deadline = combat.actionDeadline,
 ): number {
   const affected = new Set(recipients);
-  const hits: { actor: Actor; action: Action; at: number; hit: Hit }[] = [];
+  const hits: {
+    cast: number;
+    actor: Actor;
+    action: Action;
+    at: number;
+    hit: Hit;
+  }[] = [];
   const buffs: { actor: Actor; at: number; effect: PartyBuff }[] = [];
-  for (const [actor, action, offset = 0] of actions) {
+  for (const [cast, [actor, action, offset = 0]] of actions.entries()) {
     const start = combat.time + Math.round(offset * second);
     const actionHitsAt = actionHits(combat, actor, action);
     const end =
@@ -52,28 +59,29 @@ export function supportEffectsBeforeHit(
     ] as const) {
       for (const hit of group) {
         const at = origin + Math.round(hit.at * second);
-        if (at >= combat.actionDeadline) continue;
+        if (at >= deadline) continue;
         if (hit.multiplier > 0 && affected.has(actor))
-          hits.push({ actor, action, at, hit });
+          hits.push({ cast, actor, action, at, hit });
         if (hit.partyBuff) buffs.push({ actor, at, effect: hit.partyBuff });
       }
     }
   }
 
+  hits.sort((a, b) => a.at - b.at);
   const applied = new Set<string>();
   for (const { actor: source, at: begins, effect } of buffs) {
     const ends = begins + effect.duration * second;
-    for (const { actor, action, at, hit } of hits) {
-      const key = `${actor.id}:${effect.id}`;
+    const firstHits = new Set<number>();
+    for (const { cast, actor, action, at, hit } of hits) {
       if (
-        source !== actor &&
-        begins < at &&
-        at < ends &&
-        !applied.has(key) &&
-        affectsHit(combat, effect, action, hit) &&
-        !combat.hasPartyBuffAt(effect, at)
+        source === actor ||
+        firstHits.has(cast) ||
+        !affectsHit(combat, effect, action, hit)
       )
-        applied.add(key);
+        continue;
+      firstHits.add(cast);
+      if (begins < at && at < ends && !combat.hasPartyBuffAt(effect, at))
+        applied.add(`${cast}:${effect.id}`);
     }
   }
   return applied.size;

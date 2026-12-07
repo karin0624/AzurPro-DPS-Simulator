@@ -13,6 +13,13 @@ export class BattleClock {
     return this.duration + this.paused;
   }
 
+  projectPauses(): Pick<BattleClock, "deadline" | "pause"> {
+    const projected = new BattleClock(this.deadline);
+    const last = this.pauses.at(-1);
+    if (last) projected.pauses.push({ ...last });
+    return projected;
+  }
+
   deadlineAfterPause(at: number, length: number): number {
     if (at >= this.deadline) return this.deadline;
     const previous = this.pauses.at(-1);
