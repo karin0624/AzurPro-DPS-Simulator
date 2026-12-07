@@ -10,7 +10,12 @@ import {
   Tooltip,
 } from "chart.js";
 import { second } from "../simulation/combat.ts";
-import type { Actor, DamageEvent, Scenario } from "../simulation/types.ts";
+import type {
+  Actor,
+  DamageEvent,
+  Result,
+  Scenario,
+} from "../simulation/types.ts";
 
 Chart.register(
   ArcElement,
@@ -42,13 +47,18 @@ const percent = new Intl.NumberFormat("ja", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+const time = new Intl.NumberFormat("ja", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
-type Slice = { name: string; damage: number };
+type Slice = { name: string; amount: number };
 
 function renderLine(
   canvas: HTMLCanvasElement,
   duration: number,
   events: readonly DamageEvent[],
+  breakWindows: Result["breakWindows"],
 ): void {
   const seconds = duration / second;
   let total = 0;
@@ -61,6 +71,9 @@ function renderLine(
     }
     return { x: at / second, y: total };
   });
+  const style = getComputedStyle(canvas);
+  const band = style.getPropertyValue("--break-band");
+  const edge = style.getPropertyValue("--break-color");
 
   new Chart(canvas, {
     type: "line",
@@ -77,6 +90,31 @@ function renderLine(
         },
       ],
     },
+    plugins: [
+      {
+        id: "break-windows",
+        beforeDatasetsDraw({
+          ctx,
+          chartArea: { top, bottom, right },
+          scales: { x },
+        }) {
+          ctx.save();
+          for (const { start, end } of breakWindows) {
+            const from = Math.min(
+              right - 1,
+              x.getPixelForValue(start / second),
+            );
+            const to = x.getPixelForValue(end / second);
+            const width = Math.max(1, to - from);
+            ctx.fillStyle = band;
+            ctx.fillRect(from, top, width, bottom - top);
+            ctx.fillStyle = edge;
+            ctx.fillRect(from, top, width, 3);
+          }
+          ctx.restore();
+        },
+      },
+    ],
     options: {
       animation: false,
       maintainAspectRatio: false,
@@ -120,26 +158,26 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
   if (!canvas || !legend || !empty) return;
 
   Chart.getChart(canvas)?.destroy();
-  const total = slices.reduce((sum, { damage }) => sum + damage, 0);
+  const total = slices.reduce((sum, { amount }) => sum + amount, 0);
   const sliceColors = slices.map((_, index) => colors[index % colors.length]);
   canvas.hidden = total === 0;
   empty.hidden = total !== 0;
 
-  const entries = slices.map(({ name, damage }, index) => {
+  const entries = slices.map(({ name, amount }, index) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.disabled = damage === 0;
+    button.disabled = amount === 0;
 
     const swatch = document.createElement("span");
     swatch.className = "damage-swatch";
     swatch.style.backgroundColor = sliceColors[index];
     const label = document.createElement("span");
     label.textContent = name;
-    const amount = document.createElement("small");
-    amount.textContent = number.format(damage);
+    const value = document.createElement("small");
+    value.textContent = number.format(amount);
     const share = document.createElement("strong");
-    share.textContent = percent.format(total ? damage / total : 0);
-    button.append(swatch, label, amount, share);
+    share.textContent = percent.format(total ? amount / total : 0);
+    button.append(swatch, label, value, share);
 
     const item = document.createElement("li");
     item.append(button);
@@ -160,7 +198,7 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
       labels: slices.map(({ name }) => name),
       datasets: [
         {
-          data: slices.map(({ damage }) => damage),
+          data: slices.map(({ amount }) => amount),
           backgroundColor: sliceColors,
           borderColor: "#fff",
           borderWidth: 2,
@@ -211,6 +249,75 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
   }
 }
 
+function partySlices(
+  scenario: Scenario,
+  totals: ReadonlyMap<Actor, number>,
+): Slice[] {
+  return scenario.members.flatMap(({ character, kibo }) => {
+    const duplicate = scenario.members.some(
+      (member) =>
+        member.character !== character &&
+        member.kibo.actor.name === kibo.actor.name,
+    );
+    return [
+      { name: character.actor.name, amount: totals.get(character.actor) ?? 0 },
+      {
+        name: duplicate
+          ? `${kibo.actor.name}（${character.actor.name}）`
+          : kibo.actor.name,
+        amount: totals.get(kibo.actor) ?? 0,
+      },
+    ];
+  });
+}
+
+function renderBreakSummary(
+  panel: HTMLElement,
+  { breakWindows, damageEvents }: Result,
+): void {
+  const details = panel.querySelector<HTMLDetailsElement>("#break-windows");
+  const count = panel.querySelector("#break-count");
+  const times = panel.querySelector("#break-times");
+  const empty = panel.querySelector<HTMLElement>("#no-break-windows");
+  const bar = panel.querySelector<HTMLElement>(".damage-phase-bar");
+  if (!details || !count || !times || !empty || !bar) return;
+  details.open = false;
+  details.hidden = breakWindows.length === 0;
+  empty.hidden = !details.hidden;
+  count.textContent = `${breakWindows.length}回`;
+  times.replaceChildren(
+    ...breakWindows.map(({ start, end }) => {
+      const item = document.createElement("li");
+      const from = time.format(start / second);
+      const to = time.format(end / second);
+      item.textContent = start === end ? `${from}秒` : `${from}〜${to}秒`;
+      return item;
+    }),
+  );
+
+  let unbroken = 0;
+  let broken = 0;
+  for (const { damage, duringBreak } of damageEvents) {
+    if (duringBreak) broken += damage;
+    else unbroken += damage;
+  }
+  const total = unbroken + broken;
+  for (const [id, amount] of [
+    ["damage-unbroken", unbroken],
+    ["damage-broken", broken],
+  ] as const) {
+    const share = panel.querySelector(`#${id} strong`);
+    const value = panel.querySelector(`#${id} small`);
+    if (share) share.textContent = percent.format(total ? amount / total : 0);
+    if (value) value.textContent = number.format(amount);
+  }
+  bar.toggleAttribute("data-empty", total === 0);
+  bar.style.setProperty(
+    "--break-share",
+    `${total ? (broken / total) * 100 : 0}%`,
+  );
+}
+
 export function createDamageCharts() {
   const panel = document.querySelector<HTMLElement>("#damage-charts");
   const line = panel?.querySelector<HTMLCanvasElement>(".damage-line canvas");
@@ -220,50 +327,71 @@ export function createDamageCharts() {
   const characterPie = panel?.querySelector<HTMLElement>(
     '[data-damage-pie="character"]',
   );
+  const partyMetric =
+    panel?.querySelector<HTMLFieldSetElement>("#party-metric");
+  const partyHeading = partyPie?.querySelector("h3");
+  const partyEmpty = partyPie?.querySelector(".damage-empty");
   const select = panel?.querySelector<HTMLSelectElement>("#damage-character");
-  if (!panel || !line || !partyPie || !characterPie || !select) return;
+  if (
+    !panel ||
+    !line ||
+    !partyPie ||
+    !characterPie ||
+    !partyMetric ||
+    !partyHeading ||
+    !partyEmpty ||
+    !select
+  )
+    return;
 
   const clear = (): void => {
     for (const canvas of panel.querySelectorAll("canvas")) {
       Chart.getChart(canvas)?.destroy();
       canvas.onpointerleave = null;
     }
+    partyMetric.onchange = null;
     select.onchange = null;
     panel.hidden = true;
   };
 
   return {
     clear,
-    render(scenario: Scenario, events: readonly DamageEvent[]): void {
+    render(scenario: Scenario, result: Result): void {
       const previous = select.value;
       clear();
       panel.hidden = false;
 
+      const {
+        damageEvents,
+        breakWindows,
+        stanceDamageByActor,
+        finalJointStanceDamage,
+      } = result;
       const totals = new Map<Actor, number>();
-      for (const { actor, damage } of events) {
+      for (const { actor, damage } of damageEvents) {
         totals.set(actor, (totals.get(actor) ?? 0) + damage);
       }
-      const partySlices = scenario.members.flatMap(({ character, kibo }) => {
-        const duplicate = scenario.members.some(
-          (member) =>
-            member.character !== character &&
-            member.kibo.actor.name === kibo.actor.name,
-        );
-        return [
-          {
-            name: character.actor.name,
-            damage: totals.get(character.actor) ?? 0,
-          },
-          {
-            name: duplicate
-              ? `${kibo.actor.name}（${character.actor.name}）`
-              : kibo.actor.name,
-            damage: totals.get(kibo.actor) ?? 0,
-          },
-        ];
-      });
-      renderLine(line, scenario.duration, events);
-      renderPie(partyPie, partySlices);
+      const damageSlices = partySlices(scenario, totals);
+      const stanceSlices = partySlices(scenario, stanceDamageByActor);
+      if (finalJointStanceDamage > 0)
+        stanceSlices.push({
+          name: "スターリンク攻撃の削り切り",
+          amount: finalJointStanceDamage,
+        });
+      const renderParty = () => {
+        const showStance =
+          partyMetric.querySelector<HTMLInputElement>("input:checked")
+            ?.value === "stance";
+        partyHeading.textContent = showStance
+          ? "編成の体勢削り割合"
+          : "編成のダメージ割合";
+        partyEmpty.textContent = showStance ? "体勢削りなし" : "ダメージなし";
+        renderPie(partyPie, showStance ? stanceSlices : damageSlices);
+      };
+      partyMetric.onchange = renderParty;
+      renderParty();
+      renderLine(line, scenario.duration, damageEvents, breakWindows);
+      renderBreakSummary(panel, result);
 
       const characters = scenario.members.map(
         ({ character }) => character.actor,
@@ -275,13 +403,13 @@ export function createDamageCharts() {
       const renderCharacter = () => {
         const character = characters[select.selectedIndex];
         const categories = new Map<string, number>();
-        for (const { actor, category, damage } of events) {
+        for (const { actor, category, damage } of damageEvents) {
           if (actor !== character) continue;
           categories.set(category, (categories.get(category) ?? 0) + damage);
         }
         const slices = [...categories]
           .sort(([, a], [, b]) => b - a)
-          .map(([name, damage]) => ({ name, damage }));
+          .map(([name, amount]) => ({ name, amount }));
         renderPie(characterPie, slices);
       };
       select.onchange = renderCharacter;

@@ -6,12 +6,52 @@ const breakdowns = [
 ---
 
 <div id="damage-charts" hidden>
+  <section class="damage-chart" aria-labelledby="damage-over-time-heading">
+    <div class="damage-chart-heading">
+      <h3 id="damage-over-time-heading">累積ダメージ</h3>
+      <p id="no-break-windows" class="no-break-windows" hidden>ブレイクなし</p>
+      <details id="break-windows" class="break-windows">
+        <summary class="break-windows-toggle">ブレイク区間 <strong id="break-count"></strong></summary>
+        <ul id="break-times"></ul>
+      </details>
+    </div>
+    <div class="damage-line">
+      <canvas role="img" aria-labelledby="damage-over-time-heading"></canvas>
+    </div>
+    <section class="damage-phases" aria-label="状態別ダメージ">
+      <dl>
+        <div>
+          <dt>通常時</dt>
+          <dd id="damage-unbroken"><strong></strong><small></small></dd>
+        </div>
+        <div>
+          <dt>ブレイク中</dt>
+          <dd id="damage-broken"><strong></strong><small></small></dd>
+        </div>
+      </dl>
+      <div class="damage-phase-bar" aria-hidden="true"></div>
+    </section>
+  </section>
   <div class="damage-breakdowns">
     {breakdowns.map(({ kind, title }) => (
       <section class="damage-chart" aria-labelledby={`${kind}-damage-heading`} data-damage-pie={kind}>
         <div class="damage-chart-heading">
           <h3 id={`${kind}-damage-heading`}>{title}</h3>
-          {kind === "character" && (
+          {kind === "party" ? (
+            <fieldset id="party-metric" class="segment-control">
+              <legend class="visually-hidden">表示する割合</legend>
+              <div class="segment-options">
+                <label>
+                  <input class="visually-hidden" type="radio" name="party-metric" value="damage" checked />
+                  <span class="segment-option">ダメージ</span>
+                </label>
+                <label>
+                  <input class="visually-hidden" type="radio" name="party-metric" value="stance" />
+                  <span class="segment-option">体勢削り</span>
+                </label>
+              </div>
+            </fieldset>
+          ) : (
             <select id="damage-character" aria-label="ダメージ割合を表示するキャラクター"></select>
           )}
         </div>
@@ -25,10 +65,4 @@ const breakdowns = [
       </section>
     ))}
   </div>
-  <section class="damage-chart" aria-labelledby="damage-over-time-heading">
-    <h3 id="damage-over-time-heading">累積ダメージ</h3>
-    <div class="damage-line">
-      <canvas role="img" aria-labelledby="damage-over-time-heading"></canvas>
-    </div>
-  </section>
 </div>

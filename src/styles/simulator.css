@@ -70,7 +70,7 @@ h3 {
   gap: 0.75rem;
 }
 
-#battle-duration {
+.segment-control {
   margin: 0;
   padding: 0;
   border: 0;
@@ -83,7 +83,7 @@ h3 {
   font-weight: 650;
 }
 
-.battle-duration-options {
+.segment-options {
   display: flex;
   padding: 0.15rem;
   border: 1px solid var(--line);
@@ -91,7 +91,7 @@ h3 {
   background: var(--surface);
 }
 
-.battle-duration-option {
+.segment-option {
   display: grid;
   place-items: center;
   min-width: 3.25rem;
@@ -103,14 +103,14 @@ h3 {
   cursor: pointer;
 }
 
-input:checked + .battle-duration-option {
+input:checked + .segment-option {
   border-color: currentColor;
   background: #f0edf9;
   color: var(--primary);
   font-weight: 750;
 }
 
-input:focus-visible + .battle-duration-option {
+input:focus-visible + .segment-option {
   outline: 3px solid #9374d9;
   outline-offset: 1px;
 }
@@ -593,6 +593,9 @@ a:focus-visible {
 }
 
 .damage-chart {
+  --break-color: #267566;
+  --break-band: #26756622;
+  --unbroken-color: #776899;
   min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
@@ -609,7 +612,7 @@ a:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  margin-top: 0.75rem;
 }
 
 .damage-chart-heading {
@@ -619,6 +622,127 @@ a:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+#party-metric .segment-option {
+  min-height: 2rem;
+  padding-inline: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.break-windows {
+  position: relative;
+  margin-inline-start: auto;
+  color: var(--break-color);
+  font-size: 0.8rem;
+}
+
+.break-windows-toggle {
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.break-windows-toggle:focus-visible {
+  outline: 3px solid #9374d9;
+  outline-offset: 2px;
+}
+
+.break-windows-toggle:hover,
+.break-windows[open] .break-windows-toggle {
+  background: var(--break-band);
+}
+
+.break-windows ul {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  display: grid;
+  gap: 0.35rem;
+  min-width: max-content;
+  margin: 0.25rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 0.35rem 0.9rem #24223716;
+  color: #242237;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.no-break-windows {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.damage-phases {
+  border-top: 1px solid var(--line);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.damage-phases dl {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.damage-phases dl > :last-child {
+  text-align: end;
+}
+
+.damage-phases dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.damage-phases dt::before {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-end: 0.3rem;
+  border-radius: 50%;
+  background: var(--unbroken-color);
+  content: "";
+}
+
+.damage-phases dl > :last-child dt::before {
+  background: var(--break-color);
+}
+
+.damage-phases dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.damage-phases small {
+  margin-inline-start: 0.4rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.damage-phase-bar {
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--unbroken-color);
+}
+
+.damage-phase-bar::after {
+  display: block;
+  width: var(--break-share, 0%);
+  height: 100%;
+  margin-inline-start: auto;
+  background: var(--break-color);
+  content: "";
+}
+
+.damage-phase-bar[data-empty] {
+  background: var(--line);
 }
 
 #damage-character {

@@ -30,13 +30,13 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           <h1>ダメージシミュレーター</h1>
         </div>
         <div class="simulation-controls">
-          <fieldset id="battle-duration">
+          <fieldset id="battle-duration" class="segment-control">
             <legend>戦闘時間</legend>
-            <div class="battle-duration-options">
+            <div class="segment-options">
               {battleDurations.map((duration) => (
                 <label>
                   <input class="visually-hidden" type="radio" name="battle-duration" value={duration} checked={duration === preset.duration} />
-                  <span class="battle-duration-option">{duration / (60 * second)}分</span>
+                  <span class="segment-option">{duration / (60 * second)}分</span>
                 </label>
               ))}
             </div>
@@ -76,10 +76,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         <p id="status" class="visually-hidden" role="status"></p>
         <DamageCharts />
         <div id="timeline" hidden>
-          <div class="result-heading">
-            <h3>タイムライン</h3>
-            <p id="break-summary"></p>
-          </div>
+          <h3>タイムライン</h3>
           <table aria-label="行動タイムライン">
             <thead>
               <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
@@ -116,7 +113,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const damageCharts = createDamageCharts();
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
-      const breakSummary = document.querySelector("#break-summary");
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
 
@@ -333,19 +329,18 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         });
         const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
         const scenario = { ...scenarioWithParty([main, firstSupport, secondSupport], loadouts), duration };
-        const { totalDamage, damagePerSecond, timeline, damageEvents } = simulate(scenario);
+        const result = simulate(scenario);
+        const { totalDamage, damagePerSecond, timeline, breakWindows } = result;
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
-        const breaks = timeline.filter(({ action }) => action === "ブレイク").length;
 
         if (resultHeading) resultHeading.textContent = `${duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
-        if (breakSummary) breakSummary.textContent = `ブレイク ${breaks}回`;
         actions?.replaceChildren(...timeline.map(timelineRow));
         if (timelinePanel) timelinePanel.hidden = false;
-        if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breaks}回。タイムライン ${timeline.length}件。`;
-        damageCharts?.render(scenario, damageEvents);
+        if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
+        damageCharts?.render(scenario, result);
       });
     </script>
   </body>

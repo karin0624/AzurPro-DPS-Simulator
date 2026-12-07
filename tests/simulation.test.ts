@@ -1086,6 +1086,7 @@ test("体勢を削り切った次の命中から11秒間、通常・EX・真ダ�
     name: "攻撃",
     grantsMarks: { light: 1 },
     hits: [
+      { at: 1, element: "wind", multiplier: 1, breakMultiplier: 2 },
       { at: 1, element: "wind", multiplier: 1, breakMultiplier: 1 },
       { at: 2, element: "wind", multiplier: 1, consumes: { light: 1 } },
       { at: 12, element: "wind", multiplier: 1, breakMultiplier: 1 },
@@ -1105,6 +1106,7 @@ test("体勢を削り切った次の命中から11秒間、通常・EX・真ダ�
   const fight = (withStance: boolean) => {
     const combat = new Combat({
       ...preset,
+      duration: 14 * second,
       members: [main],
       enemy: {
         ...preset.enemy,
@@ -1118,6 +1120,15 @@ test("体勢を削り切った次の命中から11秒間、通常・EX・真ダ�
   };
   const normal = fight(false);
   const broken = fight(true);
+  assert.deepEqual(normal.breakWindows, []);
+  assert.equal(normal.stanceDamageByActor.size, 0);
+  assert.ok(normal.damageEvents.every((hit) => !hit.duringBreak));
+  assert.deepEqual(broken.breakWindows, [
+    { start: 1_000, end: 12_000 },
+    { start: 13_000, end: 14_000 },
+  ]);
+  assert.deepEqual(broken.stanceDamageByActor, new Map([[attacker, 200]]));
+  assert.equal(broken.finalJointStanceDamage, 0);
   assert.deepEqual(
     broken.timeline
       .filter(({ action }) => action === "ブレイク")
@@ -1125,16 +1136,16 @@ test("体勢を削り切った次の命中から11秒間、通常・EX・真ダ�
     [1_000, 13_000],
   );
   assert.deepEqual(
-    broken.damageEvents.map(({ at, category, damage }) => [
+    broken.damageEvents.map(({ at, category, damage, duringBreak }) => [
       at,
       category,
       damage,
+      duringBreak,
     ]),
-    normal.damageEvents.map(({ at, category, damage }) => [
-      at,
-      category,
-      at === 2_000 || at === 14_000 ? damage * 1.5 : damage,
-    ]),
+    normal.damageEvents.map(({ at, category, damage }, index) => {
+      const duringBreak = index === 1 || at === 2_000 || at === 14_000;
+      return [at, category, duringBreak ? damage * 1.5 : damage, duringBreak];
+    }),
   );
 });
 
@@ -1149,7 +1160,7 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
     name: "攻撃",
     hits: [
       { at: 1, element: "wind", multiplier: 1, breakMultiplier: 0.3 },
-      { at: 2, element: "wind", multiplier: 1, breakMultiplier: 0.33 },
+      { at: 2, element: "wind", multiplier: 1, breakMultiplier: 0.17 },
       { at: 10, element: "wind", multiplier: 1 },
     ],
   };
@@ -1171,7 +1182,20 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
   });
   combat.perform(main, attacker, attack);
 
-  const { damageEvents, timeline } = combat.result();
+  const {
+    damageEvents,
+    timeline,
+    stanceDamageByActor,
+    finalJointStanceDamage,
+  } = combat.result();
+  assert.deepEqual(
+    stanceDamageByActor,
+    new Map([
+      [attacker, 67],
+      [main.kibo.actor, 32],
+    ]),
+  );
+  assert.equal(finalJointStanceDamage, 1);
   assert.ok(combat.hasBuff("頭脳明晰"));
   assert.deepEqual(
     damageEvents

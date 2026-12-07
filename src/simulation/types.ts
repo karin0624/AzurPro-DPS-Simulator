@@ -206,11 +206,17 @@ export type DamageEvent = {
   actor: Actor;
   category: string;
   damage: number;
+  duringBreak: boolean;
 };
+
+export type BreakWindow = { start: number; end: number };
 
 export type Result = {
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];
   damageEvents: readonly DamageEvent[];
+  breakWindows: readonly BreakWindow[];
+  stanceDamageByActor: ReadonlyMap<Actor, number>;
+  finalJointStanceDamage: number;
 };

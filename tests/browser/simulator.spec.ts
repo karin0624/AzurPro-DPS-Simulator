@@ -53,13 +53,13 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   const characterDamage = page.getByRole("region", {
     name: "キャラクター別ダメージ割合",
   });
-  const lineTop = await line.evaluate(
-    (chart) => chart.getBoundingClientRect().top,
-  );
-  const pieBottom = await characterDamage.evaluate(
+  const lineBottom = await line.evaluate(
     (chart) => chart.getBoundingClientRect().bottom,
   );
-  expect(lineTop).toBeGreaterThan(pieBottom);
+  const partyTop = await partyDamage.evaluate(
+    (chart) => chart.getBoundingClientRect().top,
+  );
+  expect(lineBottom).toBeLessThan(partyTop);
   await expect(
     characterDamage.getByText("風属性EXダメージ", { exact: true }),
   ).toBeVisible();
@@ -80,7 +80,21 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
 
   const firstTotal = await page.locator("#total").textContent();
   const firstRowCount = await table.locator("tbody tr").count();
+  const damageMetric = partyDamage.getByRole("radio", { name: "ダメージ" });
+  await damageMetric.focus();
+  await damageMetric.press("ArrowRight");
+  const stance = page.getByRole("region", { name: "編成の体勢削り割合" });
+  await expect(stance.getByRole("radio", { name: "体勢削り" })).toBeChecked();
+  await expect(stance.getByRole("img")).toBeVisible();
+  await expect(
+    stance.getByRole("button", { name: /モルフォーレ.*%/ }),
+  ).toBeVisible();
+  await expect(
+    stance.getByRole("button", { name: /スターリンク攻撃の削り切り.*%/ }),
+  ).toBeVisible();
+  await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await calculate.click();
+  await expect(stance.getByRole("radio", { name: "体勢削り" })).toBeChecked();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await expect(table.locator("tbody tr")).toHaveCount(firstRowCount);
   await expect(character).toHaveValue("maple");
@@ -132,9 +146,22 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
   });
   const breakCount = await breakRows.count();
   expect(breakCount).toBeGreaterThan(0);
-  await expect(
-    page.getByText(`ブレイク ${breakCount}回`, { exact: true }),
-  ).toBeVisible();
+  const breakDetails = page.locator("#break-windows");
+  const breakToggle = breakDetails.locator("summary");
+  await expect(breakToggle).toHaveText(`ブレイク区間 ${breakCount}回`);
+  await breakToggle.focus();
+  await breakToggle.press("Enter");
+  const breakTimes = breakDetails.getByRole("listitem");
+  await expect(breakTimes).toHaveCount(breakCount);
+  await expect(breakTimes.first()).toBeVisible();
+  for (const [index, cell] of (await breakRows.all()).entries()) {
+    const start = (
+      await cell.locator("..").locator("td").first().textContent()
+    )?.replace(/秒$/, "");
+    expect(start).toBeTruthy();
+    await expect(breakTimes.nth(index)).toContainText(`${start}〜`);
+  }
+  await expect(breakTimes.last()).toHaveText(/〜240\.00秒$/);
   const lastTime = Number.parseFloat(
     (await lastActionTime.textContent()) ?? "",
   );
@@ -146,6 +173,21 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
   const fourMinuteDps = Number(
     ((await dps.textContent()) ?? "").replaceAll(",", ""),
   );
+  const damagePhases = page.getByRole("region", { name: "状態別ダメージ" });
+  await expect(damagePhases.getByText("通常時", { exact: true })).toBeVisible();
+  await expect(
+    damagePhases.getByText("ブレイク中", { exact: true }),
+  ).toBeVisible();
+  const phaseAmounts = (
+    await damagePhases.locator("dd small").allTextContents()
+  ).map((amount) => Number(amount.replaceAll(",", "")));
+  expect(phaseAmounts.every((amount) => amount > 0)).toBe(true);
+  expect(
+    Math.abs(
+      phaseAmounts.reduce((before, amount) => before + amount, 0) -
+        fourMinuteTotal,
+    ),
+  ).toBeLessThanOrEqual(1);
   expect(fourMinuteTotal).toBeGreaterThan(
     Number(oneMinuteTotal.replaceAll(",", "")),
   );
