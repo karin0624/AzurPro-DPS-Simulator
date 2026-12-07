@@ -72,7 +72,7 @@ const charged: Action = {
           target: partyTarget,
           elements: ["light"],
           duration: 24,
-          bonuses: { damageTaken: 0.08 },
+          bonuses: { elementDamageTaken: 0.08 },
         });
       },
     },

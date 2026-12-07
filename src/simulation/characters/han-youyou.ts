@@ -42,7 +42,7 @@ function detonateFireworks(combat: Combat, actor: Actor): void {
       target: partyTarget,
       duration: 24,
       elements: ["fire"],
-      bonuses: { damageTaken: 0.12 },
+      bonuses: { elementDamageTaken: 0.12 },
     });
   }
 }

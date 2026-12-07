@@ -3,6 +3,7 @@ import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
 import { plannedActions, projectMarks } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { simulate } from "../src/simulation/simulate.ts";
 import type { Element } from "../src/simulation/types.ts";
 
 for (const [id, name, element] of [
@@ -63,4 +64,91 @@ test("修行中はEXを伴わない地・光属性の命中でも効果を発動
       .damageEvents.some(({ category }) => category.includes("EX")),
     false,
   );
+});
+
+test("ペイペイは戦闘終了までに最終撃が間に合うよう星極の順番を変える", () => {
+  const scenario = scenarioWithParty(["peipei", "maple", "mitty"]);
+  const [main] = scenario.members;
+  function opening(duration: number, charge: number) {
+    const result = simulate({
+      ...scenario,
+      duration,
+      enemy: { ...scenario.enemy, stance: undefined },
+      members: [
+        {
+          ...main,
+          character: {
+            ...main.character,
+            onEntry: undefined,
+            onBattleStart: (combat, actor) =>
+              combat.gainFixedCharge(actor, charge),
+          },
+        },
+      ],
+    });
+    assert.equal(
+      result.damageEvents
+        .filter(
+          ({ actor, category }) =>
+            actor === main.character.actor && category === "星極スキル",
+        )
+        .slice(0, 11).length,
+      11,
+    );
+    return result.timeline
+      .filter(
+        ({ actor, category }) => actor === main.character.actor && category,
+      )
+      .map(({ action }) => action);
+  }
+  assert.equal(opening(4_800, 100)[0], "ペイペイ大気弾");
+  for (const charge of [99, 100])
+    assert.deepEqual(opening(8_000, charge).slice(0, 3), [
+      "陰陽巡気",
+      "ペイペイ大気弾",
+      "強化チャージ攻撃 1段目",
+    ]);
+  assert.deepEqual(opening(60_000, 100).slice(0, 6), [
+    "陰陽巡気",
+    "強化チャージ攻撃 1段目",
+    "強化チャージ攻撃 2段目",
+    "強化チャージ攻撃 3段目",
+    "強化チャージ攻撃 4段目",
+    "ペイペイ大気弾",
+  ]);
+});
+
+test("ルビーナは火の刻印が待ち時間中でもリロードして強化通常攻撃を撃つ", () => {
+  const scenario = scenarioWithParty(["rubina", "maple", "mitty"]);
+  const [main] = scenario.members;
+  const { actor, rotation } = main.character;
+  const combat = new Combat(scenario);
+  const [, resonance] = rotation(combat, main);
+  combat.perform(main, actor, resonance);
+  function performNext() {
+    const [action] = rotation(combat, main);
+    const projected = projectMarks(
+      combat,
+      plannedActions(combat, actor, [action]),
+    );
+    combat.perform(main, actor, action);
+    assert.equal(combat.countMarks("fire"), projected.stock.fire);
+    const entry = combat.timeline.at(-1);
+    assert.ok(entry);
+    return entry;
+  }
+  const first = performNext();
+  assert.equal(first.marks.fire, 1);
+  assert.equal(performNext().action, "強化通常攻撃");
+  const stacks = combat.buffStacks("レッドホット", actor.id);
+  const reload = performNext();
+  assert.equal(reload.action, "チャージ攻撃");
+  assert.ok(reload.at - first.at < 10_000);
+  assert.equal(reload.marks.fire, undefined);
+  assert.equal(combat.buffStacks("レッドホット", actor.id), stacks + 1);
+  const shot = performNext();
+  assert.equal(shot.action, "強化通常攻撃");
+  assert.ok(shot.damage > 0);
+  while (combat.time < first.at + 10_000) combat.wait(first.at + 10_000);
+  assert.equal(performNext().marks.fire, 1);
 });

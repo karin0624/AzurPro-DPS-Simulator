@@ -161,7 +161,7 @@ const actor: Actor = {
       target: partyTarget,
       duration: 20,
       elements: [element],
-      bonuses: { damageTaken: 0.04 },
+      bonuses: { elementDamageTaken: 0.04 },
     });
   },
 };

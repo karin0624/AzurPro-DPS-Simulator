@@ -65,7 +65,11 @@ export function expectedDamage(
     ? Math.max(1, 1 + strength / 100)
     : 1 + strength / 4_000;
   const damageBonus =
-    (bonuses.damageBonus ?? 0) + (overlimit ? (bonuses.exDamageBonus ?? 0) : 0);
+    (bonuses.damageBonus ?? 0) +
+    (bonuses.damageTaken ?? 0) +
+    (overlimit ? (bonuses.exDamageBonus ?? 0) : 0);
+  const elementDamageBonus =
+    (bonuses.elementDamageBonus ?? 0) + (bonuses.elementDamageTaken ?? 0);
 
   return (
     power *
@@ -73,7 +77,7 @@ export function expectedDamage(
     defenseMultiplier *
     levelReduction(actor, enemy) *
     (enemy.affinity?.[element] ?? 1) *
-    (1 + (bonuses.elementDamageBonus ?? 0) + (bonuses.damageTaken ?? 0)) *
+    (1 + elementDamageBonus) *
     (1 + damageBonus) *
     strengthMultiplier *
     criticalMultiplier

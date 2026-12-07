@@ -118,18 +118,22 @@ const enhancedAttacks: Action[] = [
   },
 }));
 
-const fireMarkCharge = {
+const chargedAttack = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   effectDuration: 0.25,
-  sharedCooldown: { id: "チャージ攻撃の火の刻印", duration: 10 },
-  grantsMarksOnEnd: { fire: 1 },
   onEnd: (combat, actor) => {
     reload(combat, 1);
     startEnhancedCombo(combat, actor);
     gainRedHot(combat, actor);
   },
+} satisfies Action;
+
+const fireMarkCharge = {
+  ...chargedAttack,
+  sharedCooldown: { id: "チャージ攻撃の火の刻印", duration: 10 },
+  grantsMarksOnEnd: { fire: 1 },
 } satisfies Action;
 
 const resonance: Action = {
@@ -285,9 +289,9 @@ const rotation: Rotation = (combat, member) => {
       return [fireMarkCharge, skill];
     return [skill];
   }
-  return !hasAmmo(combat) && canGainFireMark
-    ? [fireMarkCharge]
-    : [normalAttack];
+  if (!hasAmmo(combat))
+    return [canGainFireMark ? fireMarkCharge : chargedAttack];
+  return [normalAttack];
 };
 
 export const rubina: Character = {

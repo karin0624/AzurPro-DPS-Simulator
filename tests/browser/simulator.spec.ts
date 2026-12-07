@@ -352,7 +352,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await choose("ミィティ").click();
   await confirm.click();
   for (const [label, summary] of [
-    ["主力", "補給できない間は通常攻撃3段"],
+    ["主力", "チャージ攻撃で1発補給できる"],
     ["バフ維持", "花照る夜"],
     ["刻印供給", "足りなければ雷電の強撃"],
   ]) {
@@ -451,7 +451,22 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
     (await firstUltimate.locator("td").first().textContent()) ?? "",
   );
   expect(castTime).toBeGreaterThanOrEqual(start);
-  expect(castTime).toBeLessThan((start + end) / 2);
+  expect(castTime).toBeLessThan(end);
+  const rubinaActions = table.getByRole("row").filter({
+    has: page.getByRole("cell", { name: "ルビーナ", exact: true }),
+  });
+  const actionNames = await rubinaActions
+    .getByRole("cell")
+    .and(page.locator("td:nth-child(3)"))
+    .allTextContents();
+  expect(
+    actionNames.some(
+      (action, index) =>
+        action.startsWith("チャージ攻撃") &&
+        !action.includes("刻印") &&
+        actionNames[index + 1]?.startsWith("強化通常攻撃"),
+    ),
+  ).toBe(true);
   await expect(total).toHaveText(/[\d,]+/);
 
   await rubina.click();

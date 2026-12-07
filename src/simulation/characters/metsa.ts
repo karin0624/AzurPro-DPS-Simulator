@@ -52,7 +52,7 @@ const charge: Action = {
       target: partyTarget,
       duration: 24,
       elements,
-      bonuses: { damageTaken: 0.15 },
+      bonuses: { elementDamageTaken: 0.15 },
     });
   },
   onEnd: (combat, actor) => {

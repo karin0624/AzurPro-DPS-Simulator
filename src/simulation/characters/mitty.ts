@@ -66,7 +66,7 @@ const charged: Action = {
         duration: 24,
         elements,
         maxStacks: 3,
-        bonuses: { damageTaken: 0.06 },
+        bonuses: { elementDamageTaken: 0.06 },
       },
     }));
   },
@@ -201,7 +201,7 @@ export const mitty: Character = {
             target: partyTarget,
             duration: 24,
             elements,
-            bonuses: { damageTaken: 0.15 },
+            bonuses: { elementDamageTaken: 0.15 },
           });
         },
       }),

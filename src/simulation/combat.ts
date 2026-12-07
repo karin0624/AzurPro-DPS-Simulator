@@ -119,6 +119,29 @@ function actionDuration(action: Action, hits: readonly Hit[]): number {
   return hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0);
 }
 
+function usesSkillInput(action?: Action): boolean {
+  return (
+    !action ||
+    action.category === "星響スキル" ||
+    action.category === "星極スキル"
+  );
+}
+
+function actionInputDelays(
+  action: Action,
+  hits: readonly Hit[],
+  duration: number,
+) {
+  const reference = Math.min(
+    duration,
+    action.transitionReference ?? (hits.length ? firstHitTime(hits) : duration),
+  );
+  return {
+    skill: Math.round(skillInputDelay(reference, duration) * second),
+    attack: Math.round(attackInputDelay(reference, duration) * second),
+  };
+}
+
 function actionHitWindow(combat: Combat, actor: Actor, action: Action) {
   const hits = actionHits(combat, actor, action);
   const end = Math.round(actionDuration(action, hits) * second);
@@ -417,6 +440,29 @@ export class Combat {
     );
   }
 
+  canFinishAction(
+    actor: Actor,
+    action: Action,
+    preceding: readonly Action[] = [],
+  ): boolean {
+    let at = this.time;
+    if (this.active?.character.actor === actor)
+      at = Math.max(at, this.inputReadyAt(preceding[0] ?? action));
+    for (const [index, before] of preceding.entries()) {
+      const hits = actionHits(this, actor, before);
+      const delays = actionInputDelays(
+        before,
+        hits,
+        actionDuration(before, hits),
+      );
+      at += usesSkillInput(preceding[index + 1] ?? action)
+        ? delays.skill
+        : delays.attack;
+    }
+    const { first, last } = actionHitWindow(this, actor, action);
+    return Number.isFinite(first) && at + last <= this.duration;
+  }
+
   shouldHoldForBreak(
     actor: Actor,
     action: Action,
@@ -484,11 +530,7 @@ export class Combat {
   }
 
   private inputReadyAt(action?: Action): number {
-    const quick =
-      !action ||
-      action.category === "星響スキル" ||
-      action.category === "星極スキル";
-    return quick ? this.skillInputAt : this.attackInputAt;
+    return usesSkillInput(action) ? this.skillInputAt : this.attackInputAt;
   }
 
   switchTo(member: Member, { waitForEffects = true } = {}): void {
@@ -675,15 +717,9 @@ export class Combat {
     const duration = actionDuration(action, hits);
     const durationMs = Math.round(duration * second);
     if (actor === this.active?.character.actor) {
-      const reference = Math.min(
-        duration,
-        action.transitionReference ??
-          (hits.length ? firstHitTime(hits) : duration),
-      );
-      this.skillInputAt =
-        this.time + Math.round(skillInputDelay(reference, duration) * second);
-      this.attackInputAt =
-        this.time + Math.round(attackInputDelay(reference, duration) * second);
+      const delays = actionInputDelays(action, hits, duration);
+      this.skillInputAt = this.time + delays.skill;
+      this.attackInputAt = this.time + delays.attack;
     }
     this.attribute(entry, () => {
       actor.onCast?.(this, actor, action);
@@ -861,11 +897,22 @@ export class Combat {
             bonuses: { defensePenetration: 0.003 * count },
           });
         }
-        if (element === "wind" && this.active) {
-          this.gainCharge(
-            this.active.character.actor,
-            count * this.scenario.windCharge.consumed,
-          );
+        if (element === "water" || element === "dark") {
+          const effect = element === "water" ? "浸没" : "崩壊";
+          const slot = this.resource(effect);
+          this.setResource(effect, (slot + 1) % 5);
+          this.buff({
+            id: `${effect}/${slot}`,
+            target: partyTarget,
+            duration: 15,
+            bonuses:
+              element === "water"
+                ? { defenseReduction: 0.005 * count }
+                : { elementDamageTaken: 0.004 * count },
+          });
+        }
+        if (element === "wind") {
+          this.gainCharge(actor, count * this.scenario.windCharge.consumed);
         }
         if (element === "light") {
           this.fixedDamage(actor, 0.3 * count, "真ダメージ");
@@ -1100,6 +1147,7 @@ export class Combat {
       ? {
           ...snapshot,
           damageTaken: currentBonuses.damageTaken,
+          elementDamageTaken: currentBonuses.elementDamageTaken,
           defenseReduction: currentBonuses.defenseReduction,
         }
       : currentBonuses;
@@ -1229,17 +1277,15 @@ export class Combat {
     } = {},
   ): DamageBonuses {
     const bonuses: DamageBonuses = { ...actor.bonuses };
-    if (this.marks.fire) {
-      bonuses.temporaryAttackRate = 0.005 * this.marks.fire;
-    }
-    if (this.marks.lightning) {
-      bonuses.criticalRate =
-        (bonuses.criticalRate ?? 0) + 0.002 * this.marks.lightning;
-      bonuses.criticalDamageBonus =
-        (bonuses.criticalDamageBonus ?? 0) + 0.004 * this.marks.lightning;
-    }
-    bonuses.exCriticalRate =
-      (bonuses.exCriticalRate ?? 0) + 0.002 * this.marks.wood;
+    addBonuses(bonuses, {
+      temporaryAttackRate: 0.005 * this.marks.fire,
+      damageBonus: 0.004 * this.marks.water,
+      elementDamageBonus: 0.004 * this.marks.dark,
+      defensePenetration: 0.003 * this.marks.ice,
+      criticalRate: 0.002 * this.marks.lightning,
+      criticalDamageBonus: 0.004 * this.marks.lightning,
+      exCriticalRate: 0.002 * this.marks.wood,
+    });
     if (element) {
       bonuses.elementDamageBonus =
         (bonuses.elementDamageBonus ?? 0) +

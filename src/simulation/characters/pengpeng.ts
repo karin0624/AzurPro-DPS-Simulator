@@ -34,7 +34,7 @@ function normalFourthHit(combat: Combat, actor: Actor): void {
       elements,
       duration: buffDuration,
       maxStacks: 8,
-      bonuses: { damageTaken: 0.02 },
+      bonuses: { elementDamageTaken: 0.02 },
     });
   }
 }

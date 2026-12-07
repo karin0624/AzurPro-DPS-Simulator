@@ -26,7 +26,7 @@ import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
 import { type EquipmentName, equipmentOptions } from "./equipment.ts";
 import { fixedEquipment } from "./equipment-stats.ts";
-import { type KiboId, kiboOptions, maxKiboBondStats } from "./kibo.ts";
+import { equipKibo, type KiboId, maxKiboBondStats } from "./kibo.ts";
 import {
   equipActor,
   fourStarTuningStats,
@@ -81,7 +81,6 @@ function equip(
     anima === selectedAnima
       ? animaStages.find((stage) => stage === overrides?.animaStage)
       : undefined;
-  const { kibo, elements } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
   const gear = fixedEquipment.get(character.actor.id);
   if (!gear)
@@ -114,17 +113,7 @@ function equip(
     characterStage,
     isMain,
     actionGuide: member.actionGuide,
-    kibo: {
-      ...kibo,
-      elements,
-      actor: {
-        ...kibo.actor,
-        id: `${actor.id}/${kiboId}`,
-        flatAttack:
-          (kibo.actor.flatAttack ?? 0) +
-          (actor.baseAttack + (actor.flatAttack ?? 0)) * 0.18,
-      },
-    },
+    kibo: equipKibo(kiboId, actor),
   };
 }
 
@@ -223,7 +212,7 @@ const memberPresets = [
     actionGuide: {
       label: "主力",
       summary:
-        "弾が続くうちは強化通常攻撃を12段目まで。1凸以降は刻印消費から15秒以内に始める連撃を7段目からつなぐ。弾切れで星響・星極も使えないなら、雷の刻印を用意し、登場星閃が使えるときに再登場して補給する。補給できない間は通常攻撃3段で星極チャージをためる。",
+        "弾が続くうちは強化通常攻撃を12段目まで。1凸以降は刻印消費から15秒以内に始める連撃を7段目からつなぐ。弾切れで星響・星極も使えないなら、雷の刻印を用意して登場星閃で補給する。再登場できない間はチャージ攻撃で1発補給できる。",
     },
     kibo: "dragblaze",
     anima: "月下の秘儀",
@@ -291,7 +280,7 @@ const memberPresets = [
     actionGuide: {
       label: "主力",
       summary:
-        "地か光の刻印が2つ以上ある状態で陰陽巡気を使い、強化チャージ攻撃4段へつなぐ。ペイペイ大気弾で陰陽合一を更新し、ブレイクに合わせて主力技を使う。",
+        "地か光の刻印が2つ以上ある状態で陰陽巡気を使い、強化チャージ攻撃4段へつなぐ。ブレイク中や、戦闘終了までにチャージ4段のあとから星極を当てきれない場合は、ペイペイ大気弾を先に使う。",
     },
     kibo: "giganshaura",
     anima: "修行中",

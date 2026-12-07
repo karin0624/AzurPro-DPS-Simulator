@@ -39,6 +39,7 @@ export type Bonuses = {
   defensePenetration?: number;
   defenseReduction?: number;
   damageTaken?: number;
+  elementDamageTaken?: number;
   chargeRecovery?: number;
   cooldownReduction?: number;
   resonanceCooldownReduction?: number;

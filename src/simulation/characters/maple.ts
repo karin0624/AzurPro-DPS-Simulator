@@ -99,7 +99,7 @@ const exit: Action = {
         target: partyTarget,
         duration: 24,
         elements: ["light"],
-        bonuses: { damageTaken: 0.08 },
+        bonuses: { elementDamageTaken: 0.08 },
       });
     },
   })),

@@ -10,7 +10,7 @@
 | キャラクターの育成         | Lv.100、臨階・星祝最大、好感度システム対象はLv.10、スキルLv.12。全員0〜6凸を選べ、星5は0凸、星4は6凸が既定。     | [レベル別の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[臨階と解放枠](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)                                                                         |
 | アニマの育成               | Lv.100。同じロールのアニマを装着し、ランクを選択できる。                                                         | [日本正式版のランク別効果](https://promilia.ennead.cc/ja/anima)・[正式版の効果値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skillsub_ele_value.json)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 装備の育成                 | 各キャラクターの推奨Lv.45装備を伝説品質・強化+15・重ね+6で計算する。選択したセットの2部位・4部位効果を適用する。 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果の段階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_skillEntry.json)・[追加効果の数値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果一覧](https://game8.jp/azurpromilia/847912) |
-| キボの育成                 | Lv.100、スキルLv.5、絆Lv.10、先天因子1つ・輝く因子1つ                                                            | [キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)                                                                                                                                                                                                                                                                                                 |
+| キボの育成                 | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身のキボ図鑑報酬を最大。先天因子1つ・輝く因子1つ。         | [キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json)                            |
 
 [キャラクターの調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)
 
@@ -205,7 +205,7 @@
 
 | キャラクター    | 既定のキボ                                   | 行動と調律の根拠                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ルビーナ（0凸） | ドラグブレイズ（オーバーヒート、抜け目ない） | 連撃の12段目か弾切れまで交代を待つ。弾切れで星響・星極が待ち時間中なら、雷の刻印で刹那の灼熱による12発の補給を狙う。火の刻印を得られないチャージ攻撃の代わりに通常3段で星極チャージをためる。 [日本版のスキルと運用](https://game8.jp/azurpromilia/846249)・[0凸の連撃と弾薬管理](https://tlnd.cc/blog/ja/azure-promilia/ruby)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)                                                                                 |
+| ルビーナ（0凸） | ドラグブレイズ（オーバーヒート、抜け目ない） | 連撃の12段目か弾切れまで交代を待つ。弾切れで星響・星極が待ち時間中なら、雷の刻印で刹那の灼熱による12発の補給を狙う。火の刻印獲得の待ち時間中もチャージ攻撃で1発補給できる。 [日本版のスキルと運用](https://game8.jp/azurpromilia/846249)・[0凸の連撃と弾薬管理](https://tlnd.cc/blog/ja/azure-promilia/ruby)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)                                                                                                   |
 | 寒悠悠（6凸）   | 夢華の九尾（烈日、非凡）                     | 花照る夜からチャージ攻撃を2段つなぎ、焔火を起爆して支援効果を更新する。2凸の星響2回分は順次回復し、6凸の宝物発見！を付与できるときに沐星雨を使う。 [日本版の運用](https://game8.jp/azurpromilia/846257)・[日本版の調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101003.json.gz)                                                            |
 | ミィティ（6凸） | ルルネフィ（明朗・卓越、頭脳明晰）           | 迅風の矢と招雷の矢で刻印が足りる場合は短時間で交代する。キボスキルの発動に出場した場合も、使える迅風の矢を優先して星極チャージを配る。4凸以降に雷電の強撃を使ったら短縮フルチャージでチームのEX強度を上げる。 [日本版の運用](https://game8.jp/azurpromilia/846259)・[日本版の調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) |
 
@@ -217,19 +217,19 @@
 - 装備の攻撃力割合を反映した戦闘前の攻撃力に、戦闘中の攻撃力割合を掛ける。直接EXの基礎倍率は刻印1枚につき40%、EX強度補正は100点につき100%。烈火は発動時の攻撃側の能力を保持し、敵側の防御・被ダメージ増加を周期判定時に参照する。烈火と光の刻印の周期追撃には、直接EX用の装備効果を適用しない。 [中国正式版の攻撃力・EX・継続ダメージ検証](https://www.bilibili.com/video/BV1cYCuz9EXR/)
 - ルビーナの推奨Lv.45装備に合わせて秘刃の破勢を適用する。会心による4セット効果は、通常ダメージと直接EXの命中時の会心率をスタックの期待増分とし、最大10スタック・15秒で近似する。 [日本版のセット効果](https://game8.jp/azurpromilia/847924)
 
-#### 同じ戦闘条件での再計算
+#### ルビーナ追加時の再計算
 
 全員の刻印・星極チャージを0から始め、Lv.100・防御力1,000の静止単体を対象とした。DPSはキボを含むチーム全体の平均。
 
-| 編成・設定                                                 | 1分の平均DPS | 4分の平均DPS |
-| ---------------------------------------------------------- | -----------: | -----------: |
-| ルビーナ・寒悠悠・ミィティ、修正前の実装と既定値           |       45,109 |       51,330 |
-| 同じ3人、現行の計算・行動と旧キボ・旧装備セット・0凸の支援 |       53,895 |       57,533 |
-| 同じ3人、現行の計算・行動と新しい既定値                    |       88,164 |       86,518 |
-| 主力を塗山小玉に変更し、寒悠悠・ミィティとキボを固定       |       52,050 |       58,398 |
-| 塗山小玉・メーツァ・メイプル、現行の既定値                 |      102,460 |      122,043 |
+| 編成・設定                                                           | 1分の平均DPS | 4分の平均DPS |
+| -------------------------------------------------------------------- | -----------: | -----------: |
+| ルビーナ・寒悠悠・ミィティ、修正前の実装と既定値                     |       45,109 |       51,330 |
+| 同じ3人、ルビーナ追加時の計算・行動と旧キボ・旧装備セット・0凸の支援 |       53,895 |       57,533 |
+| 同じ3人、ルビーナ追加時の計算・行動と既定値                          |       88,164 |       86,518 |
+| 主力を塗山小玉に変更し、寒悠悠・ミィティとキボを固定                 |       52,050 |       58,398 |
+| 塗山小玉・メーツァ・メイプル、ルビーナ追加時の既定値                 |      102,460 |      122,043 |
 
-新しい既定値では、ルビーナの初回星極は48.898秒で火・雷の刻印を両方消費する。修正前の同編成では63.679秒だった。
+ルビーナ追加時の既定値では、初回星極が48.898秒で火・雷の刻印を両方消費した。追加前の実装で同じ編成を計算すると63.679秒だった。
 
 #### 公開された実戦値との条件差
 

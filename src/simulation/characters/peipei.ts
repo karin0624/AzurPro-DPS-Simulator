@@ -126,7 +126,7 @@ function chargedStage(
   };
 }
 
-const chargedCombo = [
+const chargedStages = [
   chargedStage(
     1,
     [
@@ -165,11 +165,19 @@ const chargedCombo = [
     75,
     4.41,
   ),
-].map((action, index) =>
+];
+
+const chargedCombo = chargedStages.map((action, index) =>
   index === 0
     ? action
     : (combat: Combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
 );
+
+function canUseUltimate(combat: Combat, actor: Actor): boolean {
+  return (
+    combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
+  );
+}
 
 const normalAttack: Action = {
   id: "normal",
@@ -224,12 +232,30 @@ export const peipei: Character = {
   rotation: (combat, { character: { actor } }) => {
     if (combat.readyDuringBreak(actor, ultimate))
       return [ultimate, ...chargedCombo];
-    if (combat.ready(actor, resonance)) return [resonance, ...chargedCombo];
-    if (
-      combat.ready(actor, ultimate) &&
-      !combat.shouldHoldForBreak(actor, ultimate)
-    )
-      return [ultimate, ...chargedCombo];
+    if (combat.ready(actor, resonance)) {
+      if (
+        canUseUltimate(combat, actor) &&
+        !combat.canFinishAction(actor, ultimate, [resonance]) &&
+        combat.canFinishAction(actor, ultimate)
+      )
+        return [ultimate, ...chargedCombo];
+      return [
+        resonance,
+        (combat) => {
+          const firstCharge = chargedStages[0];
+          if (
+            combat.readyDuringBreak(actor, ultimate) ||
+            (canUseUltimate(combat, actor) &&
+              !combat.canFinishAction(actor, ultimate, chargedStages) &&
+              combat.canFinishAction(actor, ultimate))
+          )
+            return [ultimate, firstCharge];
+          return firstCharge;
+        },
+        ...chargedCombo.slice(1),
+      ];
+    }
+    if (canUseUltimate(combat, actor)) return [ultimate, ...chargedCombo];
     if (combat.hasBuff(yinYang, actor.id)) return chargedCombo;
     return [normalAttack];
   },
