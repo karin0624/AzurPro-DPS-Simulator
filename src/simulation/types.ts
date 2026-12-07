@@ -108,6 +108,7 @@ export type Action = {
   cooldown?: number;
   sharedCooldown?: Cooldown;
   chargeCost?: number;
+  holdForBreak?: boolean;
   hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks;
@@ -139,6 +140,7 @@ export type Rotation = (
 
 export type Character = {
   actor: Actor;
+  ultimate?: Action;
   starBlessings?: StatSource;
   elements: readonly Element[];
   normalAttack: PlannedAction;

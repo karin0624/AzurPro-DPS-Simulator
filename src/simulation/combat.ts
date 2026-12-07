@@ -59,6 +59,8 @@ type FieldBuff = {
 
 export const second = 1_000;
 export const markLimit = 5;
+const stanceLookback = 3 * second;
+const maxBreakWait = 4 * second;
 const fullCharge = 100;
 const lightOverlimitCooldown: Cooldown = {
   id: "light-overlimit",
@@ -87,6 +89,23 @@ function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   return cooldowns;
 }
 
+function actionDuration(action: Action, hits: readonly Hit[]): number {
+  return hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0);
+}
+
+function actionHitWindow(combat: Combat, actor: Actor, action: Action) {
+  const hits = actionHits(combat, actor, action);
+  const end = Math.round(actionDuration(action, hits) * second);
+  const afterEnd = action.hitsAfterEnd ?? [];
+  return {
+    first: Math.min(
+      Math.round(firstHitTime(hits) * second),
+      end + Math.round(firstHitTime(afterEnd) * second),
+    ),
+    last: end + Math.round(lastHitTime(afterEnd) * second),
+  };
+}
+
 export class Combat {
   readonly timeline: TimelineEntry[] = [];
   readonly members: readonly Member[];
@@ -97,6 +116,7 @@ export class Combat {
   time = 0;
 
   private readonly scenario: Scenario;
+  private readonly alignWithBreak: boolean;
   private readonly events: ScheduledEvent[] = [];
   private readonly damageEvents: DamageEvent[] = [];
   private readonly breakWindows: BreakWindow[] = [];
@@ -126,13 +146,16 @@ export class Combat {
   private entry?: TimelineEntry;
   private readonly characterMembers: Map<Actor, Member>;
   private stanceRemaining: number;
+  private readonly recentStanceHits: { at: number; damage: number }[] = [];
   private lastStanceHitAt = 0;
   private brokenUntil = 0;
+  private breaksOnEntry = 0;
   private nextJointAttackPoint = 0;
   private pendingJoint?: { readyAt: number; entry: TimelineEntry };
 
-  constructor(scenario: Scenario) {
+  constructor(scenario: Scenario, { alignWithBreak = true } = {}) {
     this.scenario = scenario;
+    this.alignWithBreak = alignWithBreak;
     this.stanceRemaining = scenario.enemy.stance?.max ?? 0;
     this.members = scenario.members;
     this.characterMembers = new Map(
@@ -280,6 +303,85 @@ export class Combat {
     );
   }
 
+  get breakTimeRemaining(): number {
+    return this.alignWithBreak &&
+      (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1
+      ? Math.max(0, Math.min(this.brokenUntil, this.duration) - this.time)
+      : 0;
+  }
+
+  get returnToMainForBreak(): boolean {
+    return (
+      this.breakTimeRemaining > second &&
+      this.active !== this.main &&
+      this.breaksOnEntry < this.breakWindows.length
+    );
+  }
+
+  readyDuringBreak(actor: Actor, action: Action, delay = 0): boolean {
+    const remaining = this.breakTimeRemaining;
+    if (!remaining || !this.ready(actor, action)) return false;
+    const inputDelay =
+      this.active?.character.actor === actor
+        ? this.inputReadyAt(action) - this.time
+        : 0;
+    const { first, last } = actionHitWindow(this, actor, action);
+    return (
+      Number.isFinite(first) && Math.max(delay, inputDelay) + last < remaining
+    );
+  }
+
+  shouldHoldForBreak(
+    actor: Actor,
+    action: Action,
+    maxWait = maxBreakWait,
+  ): boolean {
+    const stance = this.scenario.enemy.stance;
+    if (
+      !this.alignWithBreak ||
+      !stance ||
+      this.breakTimeRemaining ||
+      stance.damageMultiplier <= 1 ||
+      this.stanceRemaining === 0
+    )
+      return false;
+
+    const breakIn = this.estimateBreakTime(stance);
+    if (breakIn > maxWait) return false;
+    const { first, last } = actionHitWindow(this, actor, action);
+    return (
+      breakIn > first &&
+      last < stance.breakDuration &&
+      this.time + breakIn + last <= this.duration
+    );
+  }
+
+  private estimateBreakTime(stance: Stance): number {
+    const from = this.time - stanceLookback;
+    const stancePerMs =
+      this.recentStanceHits.reduce(
+        (total, hit) => total + (hit.at > from ? hit.damage : 0),
+        0,
+      ) / stanceLookback;
+    const remaining = this.recoveredStance(stance);
+    const nextPoint = this.nextJointAttackPoint;
+    const points = stance.jointAttackPoints ?? [];
+    const kibo = this.active?.kibo;
+    const timeToEmpty = remaining / stancePerMs;
+    if (!kibo?.jointAttack || nextPoint !== points.length - 1)
+      return timeToEmpty;
+    const jointReadyAt =
+      this.cooldowns.effect.get(`${kibo.actor.id}/${jointAttackCategory}`) ?? 0;
+    const untilPoint = Math.max(0, remaining - points[nextPoint] * stance.max);
+    return Math.min(
+      timeToEmpty,
+      Math.max(
+        untilPoint ? untilPoint / stancePerMs : 0,
+        jointReadyAt - this.time,
+      ),
+    );
+  }
+
   tryEffectCooldown(cooldown: Cooldown): boolean {
     if (!this.cooldownReady("effect", cooldown)) return false;
     this.startCooldown("effect", cooldown);
@@ -292,11 +394,15 @@ export class Combat {
   }
 
   inputReady(action?: Action): boolean {
+    return this.time >= this.inputReadyAt(action);
+  }
+
+  private inputReadyAt(action?: Action): number {
     const quick =
       !action ||
       action.category === "星響スキル" ||
       action.category === "星極スキル";
-    return this.time >= (quick ? this.skillInputAt : this.attackInputAt);
+    return quick ? this.skillInputAt : this.attackInputAt;
   }
 
   switchTo(member: Member, { waitForEffects = true } = {}): void {
@@ -304,6 +410,7 @@ export class Combat {
     if (previous === member) return;
 
     this.active = member;
+    this.breaksOnEntry = this.breakWindows.length;
     this.skillInputAt = this.time;
     this.attackInputAt = this.time;
     for (const { effect, expiresAt, linger } of this.fieldBuffs.values()) {
@@ -368,7 +475,7 @@ export class Combat {
     }
   }
 
-  wait(): void {
+  wait(until = this.duration): void {
     const nextCooldown = Math.min(
       ...[...this.cooldowns.action.values()].filter((time) => time > this.time),
     );
@@ -385,6 +492,7 @@ export class Combat {
           nextBuffExpiry,
           this.skillInputAt > this.time ? this.skillInputAt : Infinity,
           this.attackInputAt > this.time ? this.attackInputAt : Infinity,
+          until,
           this.duration,
         ),
       ),
@@ -469,9 +577,7 @@ export class Combat {
     }
     const hits = actionHits(this, actor, action);
     const { onEnd, hitsAfterEnd, grantsMarksOnEnd } = action;
-    const duration = hits.length
-      ? lastHitTime(hits)
-      : (action.effectDuration ?? 0);
+    const duration = actionDuration(action, hits);
     const durationMs = Math.round(duration * second);
     if (actor === this.active?.character.actor) {
       const reference = Math.min(
@@ -680,8 +786,20 @@ export class Combat {
 
     this.stanceRemaining =
       this.stanceRemaining === 0 ? stance.max : this.recoveredStance(stance);
-    if (this.stanceRemaining === stance.max) this.nextJointAttackPoint = 0;
+    if (this.stanceRemaining === stance.max) {
+      this.nextJointAttackPoint = 0;
+      this.recentStanceHits.length = 0;
+    }
     this.lastStanceHitAt = this.time;
+    if (this.alignWithBreak) {
+      const from = this.time - stanceLookback;
+      while (this.recentStanceHits[0]?.at <= from)
+        this.recentStanceHits.shift();
+      this.recentStanceHits.push({
+        at: this.time,
+        damage: Math.min(this.stanceRemaining, damage),
+      });
+    }
     this.removeStance(entry.actor, damage);
     this.resolveStance(entry, stance);
   }
@@ -710,6 +828,7 @@ export class Combat {
   private resolveStance(entry: TimelineEntry, stance: Stance): void {
     if (this.stanceRemaining === 0) {
       this.pendingJoint = undefined;
+      this.recentStanceHits.length = 0;
       this.brokenUntil = this.time + stance.breakDuration;
       this.breakWindows.push({
         start: this.time,

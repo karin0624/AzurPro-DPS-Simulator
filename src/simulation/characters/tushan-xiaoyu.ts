@@ -148,6 +148,7 @@ const specialChargedAttack: Action = {
   id: "special-charged",
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
+  holdForBreak: true,
   hits: evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37, 0.0927).map((hit, index) => ({
     ...hit,
     consumes: index === 0 ? { wind: 1 } : undefined,
@@ -159,6 +160,7 @@ const enhancedSpecialChargedAttack: Action = {
   id: "enhanced-special-charged",
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
+  holdForBreak: true,
   hits: evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416).map((hit, index) =>
     index === 0 ? { ...hit, consumes: { wind: 1 } } : hit,
   ),
@@ -237,6 +239,7 @@ const actor: Actor = {
 export const tushanXiaoyu: Character = {
   jointAttack: { element: "wind", multiplier: 0.84, breakMultiplier: 0.5 },
   actor,
+  ultimate,
   starBlessings: {
     baseAttack: 232,
     baseHp: 1780,
@@ -247,7 +250,10 @@ export const tushanXiaoyu: Character = {
     combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack,
   onEntry: entry,
   rotation: (combat) => {
-    if (combat.ready(actor, ultimate))
+    if (
+      combat.ready(actor, ultimate) &&
+      !combat.shouldHoldForBreak(actor, ultimate)
+    )
       return [ultimate, specialChargedFollowUp];
     if (!combat.hasBuff(bond, actor.id)) return [chargedAttack];
     if (combat.ready(actor, resonance))

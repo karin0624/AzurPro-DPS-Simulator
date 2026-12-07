@@ -176,9 +176,13 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
       await cell.locator("..").locator("td").first().textContent()
     )?.replace(/秒$/, "");
     expect(start).toBeTruthy();
-    await expect(breakTimes.nth(index)).toContainText(`${start}〜`);
+    const window = breakTimes.nth(index);
+    await expect(window).toContainText(`${start}〜`);
+    const end = Number.parseFloat(
+      ((await window.textContent()) ?? "").split("〜")[1],
+    );
+    expect(end).toBeCloseTo(Math.min(Number(start) + 11, 240), 1);
   }
-  await expect(breakTimes.last()).toHaveText(/〜240\.00秒$/);
   const lastTime = Number.parseFloat(
     (await lastActionTime.textContent()) ?? "",
   );
@@ -432,6 +436,22 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
       .filter({ hasText: /ルビーナ.*封印解除！.*火−1・雷−1/ })
       .first(),
   ).toBeVisible();
+  const firstUltimate = table
+    .getByRole("row")
+    .filter({ hasText: "封印解除！" })
+    .first();
+  const breakWindows = page.locator("#break-windows");
+  await breakWindows.locator("summary").click();
+  const [start, end] = (
+    (await breakWindows.getByRole("listitem").first().textContent()) ?? ""
+  )
+    .split("〜")
+    .map(Number.parseFloat);
+  const castTime = Number.parseFloat(
+    (await firstUltimate.locator("td").first().textContent()) ?? "",
+  );
+  expect(castTime).toBeGreaterThanOrEqual(start);
+  expect(castTime).toBeLessThan((start + end) / 2);
   await expect(total).toHaveText(/[\d,]+/);
 
   await rubina.click();

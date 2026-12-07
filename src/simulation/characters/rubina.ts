@@ -111,7 +111,7 @@ const enhancedAttacks: Action[] = [
   },
 }));
 
-const fireMarkCharge: Action = {
+const fireMarkCharge = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
@@ -123,7 +123,7 @@ const fireMarkCharge: Action = {
     startEnhancedCombo(combat, actor);
     gainRedHot(combat, actor);
   },
-};
+} satisfies Action;
 
 const resonance: Action = {
   id: "resonance",
@@ -220,23 +220,40 @@ function normalAttack(combat: Combat): Action | Action[] {
 }
 
 const rotation: Rotation = (combat, member) => {
-  const enhanced = enhancedAttackFor(combat);
-  if (enhanced) return [enhanced];
-
   const memberActor = member.character.actor;
   const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
-  const skill = [ultimate, resonance].find((action) =>
-    combat.ready(memberActor, action),
-  );
   const fireMarks = combat.countMarks(fire);
+  const prioritizeUltimate = combat.readyDuringBreak(memberActor, ultimate);
+  const enhanced = enhancedAttackFor(combat);
+  if (enhanced && !prioritizeUltimate) return [enhanced];
+
+  const skill = prioritizeUltimate
+    ? ultimate
+    : [ultimate, resonance].find(
+        (action) =>
+          combat.ready(memberActor, action) &&
+          (action !== ultimate ||
+            !combat.shouldHoldForBreak(memberActor, action)),
+      );
   if (
     skill === ultimate &&
+    !prioritizeUltimate &&
     fireMarks >= 2 &&
     combat.ready(memberActor, resonance)
   )
     return [resonance, ultimate];
   if (skill) {
-    if (canGainFireMark && fireMarks === 0) return [fireMarkCharge, skill];
+    if (
+      canGainFireMark &&
+      fireMarks === 0 &&
+      (!prioritizeUltimate ||
+        combat.readyDuringBreak(
+          memberActor,
+          ultimate,
+          fireMarkCharge.effectDuration * second,
+        ))
+    )
+      return [fireMarkCharge, skill];
     return [skill];
   }
   return !hasAmmo(combat) && canGainFireMark
@@ -247,6 +264,7 @@ const rotation: Rotation = (combat, member) => {
 export const rubina: Character = {
   jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.475 },
   actor,
+  ultimate,
   starBlessings: { baseAttack: 484, baseHp: 1860 },
   elements: [fire, lightning],
   normalAttack,

@@ -1,4 +1,4 @@
-import { Combat } from "./combat.ts";
+import { Combat, second } from "./combat.ts";
 import {
   type MarkDemand,
   onlyGrantsMarks,
@@ -24,6 +24,8 @@ type Visit = {
   visitsForMarks: boolean;
   wantsSkill: boolean;
 };
+
+const maxFollowUpWait = 0.8 * second;
 
 function mainMarkDemand(
   combat: Combat,
@@ -106,17 +108,25 @@ function supportVisit(
   };
 }
 
+function prioritizeMainDuringBreak(combat: Combat): boolean {
+  const { actor, ultimate } = combat.main.character;
+  return (
+    combat.returnToMainForBreak ||
+    Boolean(ultimate && combat.readyDuringBreak(actor, ultimate))
+  );
+}
+
 function nextSupport(
   combat: Combat,
   allowMarkSupply = true,
 ): Visit | undefined {
-  if (
-    combat.active === combat.main &&
-    combat.main.character.blocksSwitch?.(combat)
-  )
-    return;
   const main = combat.main;
   const { character } = main;
+  if (
+    prioritizeMainDuringBreak(combat) ||
+    (combat.active === combat.main && character.blocksSwitch?.(combat))
+  )
+    return;
   const reenter = Boolean(
     allowMarkSupply &&
       combat.active === main &&
@@ -164,20 +174,28 @@ function performRotation(
   combat: Combat,
   member: Member,
   rotation: () => readonly PlannedAction[],
-  visitsForMarks = false,
+  { visitsForMarks = false, prioritizeRotation = false } = {},
 ): void {
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
+  let followUpDeadline: number | undefined;
   while (combat.time < combat.duration && remaining?.length !== 0) {
     if (!combat.inputReady()) {
       combat.wait();
       continue;
     }
-    if (member === combat.main && nextSupport(combat, remaining === undefined))
-      return;
+    if (member !== combat.main && prioritizeMainDuringBreak(combat)) return;
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) return;
     const [action, ...followUps] = resolveActions(combat, planned);
+    if (
+      member === combat.main &&
+      !(prioritizeRotation && combat.breakTimeRemaining) &&
+      followUpDeadline === undefined &&
+      !(action?.holdForBreak && combat.readyDuringBreak(actor, action)) &&
+      nextSupport(combat, remaining === undefined)
+    )
+      return;
     if (
       action &&
       combat.ready(actor, action) &&
@@ -188,14 +206,26 @@ function performRotation(
         combat.wait();
         continue;
       }
+      if (member === combat.main && action.holdForBreak) {
+        const deadline = followUpDeadline ?? combat.time + maxFollowUpWait;
+        if (combat.shouldHoldForBreak(actor, action, deadline - combat.time)) {
+          followUpDeadline = deadline;
+          combat.wait(deadline);
+          continue;
+        }
+      }
       combat.startAction(member, action);
     }
+    followUpDeadline = undefined;
     remaining = [...followUps, ...rest];
   }
 }
 
-export function simulate(scenario: Scenario): Result {
-  const combat = new Combat(scenario);
+export function simulate(
+  scenario: Scenario,
+  { alignWithBreak = true } = {},
+): Result {
+  const combat = new Combat(scenario, { alignWithBreak });
   while (combat.time < scenario.duration) {
     if (!combat.inputReady()) {
       combat.wait();
@@ -218,15 +248,30 @@ export function simulate(scenario: Scenario): Result {
         (visit?.wantsSkill
           ? [member.character.kiboTrigger ?? member.character.normalAttack]
           : []);
-      performRotation(combat, member, () => rotation, visit?.visitsForMarks);
+      performRotation(combat, member, () => rotation, {
+        visitsForMarks: visit?.visitsForMarks,
+      });
     } else {
       const main = combat.main;
+      const prioritizeRotation =
+        combat.active !== main && prioritizeMainDuringBreak(combat);
       combat.switchTo(main, { waitForEffects: false });
-      if (combat.ready(main.kibo.actor, main.kibo.special)) {
+      const { actor, ultimate } = main.character;
+      const needsImmediateUltimate =
+        ultimate &&
+        combat.readyDuringBreak(actor, ultimate) &&
+        !combat.readyDuringBreak(actor, ultimate, second);
+      if (
+        !needsImmediateUltimate &&
+        combat.ready(main.kibo.actor, main.kibo.special)
+      ) {
         combat.perform(main, main.kibo.actor, main.kibo.special);
       }
-      performRotation(combat, main, () =>
-        main.character.rotation(combat, main),
+      performRotation(
+        combat,
+        main,
+        () => main.character.rotation(combat, main),
+        { prioritizeRotation },
       );
     }
     if (combat.time === before && combat.timeline.length === beforeActions)

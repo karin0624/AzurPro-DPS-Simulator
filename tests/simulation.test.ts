@@ -8,6 +8,7 @@ import type {
   Action,
   Actor,
   Member,
+  Result,
   Scenario,
 } from "../src/simulation/types.ts";
 
@@ -149,15 +150,7 @@ test("初期編成の行動を60秒間再現する", () => {
     ({ action, category }) =>
       action !== "ブレイク" && category !== "スターリンク攻撃",
   );
-  const withoutStance = simulate({
-    ...preset,
-    enemy: { ...preset.enemy, stance: undefined },
-  });
-  const actionTimes = (entries: typeof timeline) =>
-    entries.map(({ at, action, actor }) => [at, action, actor.id]);
-
   assert.deepEqual(simulate(preset), result);
-  assert.deepEqual(actionTimes(rotation), actionTimes(withoutStance.timeline));
   assert.equal(timeline[0].actor.name, "メーツァ");
   assert.equal(timeline[0].at, 0);
   assert.ok(
@@ -260,6 +253,137 @@ test("初期編成の行動を60秒間再現する", () => {
     mainActions.some(
       (entry) => entry.action === "千重の花影" && entry.marks.light === -1,
     ),
+  );
+});
+
+function mainUltimate(result: Result, scenario: Scenario) {
+  const main = scenario.members.find((member) => member.isMain);
+  const action = result.timeline.find(
+    (entry) =>
+      entry.actor === main?.character.actor && entry.category === "星極スキル",
+  );
+  assert.ok(action);
+  return action;
+}
+
+function damageDuringBreak(result: Result): number {
+  return result.damageEvents.reduce(
+    (total, event) => total + (event.duringBreak ? event.damage : 0),
+    0,
+  );
+}
+
+test("ブレイク間近のルビーナは星極を温存し、残り時間が短いときは先に使う", () => {
+  const scenario = scenarioWithParty(["rubina", "mitty", "maple"]);
+  const standard = simulate(scenario, { alignWithBreak: false });
+  const aligned = simulate(scenario);
+  const early = mainUltimate(standard, scenario);
+  const delayed = mainUltimate(aligned, scenario);
+  assert.ok(early.at < standard.breakWindows[0].start);
+  assert.ok(delayed.at > early.at);
+  assert.ok(delayed.at >= aligned.breakWindows[0].start);
+  assert.ok(delayed.at < aligned.breakWindows[0].end);
+
+  const short = { ...scenario, duration: 47 * second };
+  const lastChance = mainUltimate(simulate(short), short);
+  assert.equal(lastChance.at, early.at);
+  assert.ok(lastChance.damage > 0);
+  assert.equal(
+    mainUltimate(simulate(short, { alignWithBreak: false }), short).damage,
+    lastChance.damage,
+  );
+});
+
+test("体勢を削り切る見込みが薄い敵では星極を通常どおり使う", () => {
+  const scenario = scenarioWithParty(["rubina", "mitty", "maple"]);
+  const toughEnemy = {
+    ...scenario,
+    enemy: {
+      ...scenario.enemy,
+      stance: { ...preset.enemy.stance, max: 1_000_000 },
+    },
+  };
+  const result = simulate(toughEnemy);
+  assert.deepEqual(result.breakWindows, []);
+  assert.ok(mainUltimate(result, toughEnemy).damage > 0);
+  assert.deepEqual(result, simulate(toughEnemy, { alignWithBreak: false }));
+});
+
+test("メーツァがブレイクを取ると小玉に戻し、星極と強化特殊チャージを重ねる", () => {
+  const scenario = {
+    ...preset,
+    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 15_500 } },
+  };
+  const standard = simulate(scenario, { alignWithBreak: false });
+  const result = simulate(scenario);
+  const breakIndex = result.timeline.findIndex(
+    ({ action }) => action === "ブレイク",
+  );
+  const [{ start, end }] = result.breakWindows;
+  const ultimate = mainUltimate(result, scenario);
+
+  assert.equal(result.timeline[breakIndex]?.memberId, "metsa");
+  assert.equal(
+    result.timeline
+      .slice(breakIndex + 1)
+      .find(({ action }) => action === "交代")?.actor,
+    ultimate.actor,
+  );
+  assert.ok(ultimate.at >= start && ultimate.at < end);
+  assert.ok(
+    mainUltimate(standard, scenario).at < standard.breakWindows[0].start,
+  );
+  assert.ok(
+    result.damageEvents.some(
+      ({ actor, at, category, duringBreak }) =>
+        actor === ultimate.actor &&
+        at >= ultimate.at &&
+        duringBreak &&
+        category === "強化特殊チャージ攻撃",
+    ),
+  );
+  assert.ok(damageDuringBreak(result) > damageDuringBreak(standard));
+});
+
+test("4分戦でルビーナの星極をブレイク前半に優先し、総ダメージとブレイク中ダメージを伸ばす", () => {
+  const scenario = {
+    ...scenarioWithParty(["rubina", "han-youyou", "mitty"]),
+    duration: 240 * second,
+  };
+  const standard = simulate(scenario, { alignWithBreak: false });
+  const aligned = simulate(scenario);
+  const early = mainUltimate(aligned, scenario);
+  const regular = mainUltimate(standard, scenario);
+  const [{ start, end }] = aligned.breakWindows;
+  assert.ok(early.at >= start && early.at < (start + end) / 2);
+  assert.ok(early.at < regular.at);
+  assert.ok(aligned.totalDamage > standard.totalDamage);
+  assert.ok(damageDuringBreak(aligned) > damageDuringBreak(standard));
+});
+
+test("ブレイクで交代した小玉は星極が使えないときも再交代の前に攻撃する", () => {
+  const scenario = {
+    ...scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]),
+    duration: 240 * second,
+  };
+  const { breakWindows, timeline } = simulate(scenario);
+  const { start, end } = breakWindows[2];
+  const duringBreak = timeline.filter(({ at }) => at >= start && at < end);
+  const firstSwitch = duringBreak.findIndex(({ action }) => action === "交代");
+  const secondSwitch = duringBreak.findIndex(
+    ({ action }, index) => index > firstSwitch && action === "交代",
+  );
+  assert.equal(duringBreak[firstSwitch]?.memberId, "tushan-xiaoyu");
+  assert.ok(secondSwitch > firstSwitch);
+  assert.ok(
+    duringBreak
+      .slice(firstSwitch + 1, secondSwitch)
+      .some(
+        ({ category, damage, actor }) =>
+          actor === scenario.members[0].character.actor &&
+          category === "星響スキル" &&
+          damage > 0,
+      ),
   );
 });
 
@@ -832,6 +956,60 @@ const actor: Actor = {
   level: 100,
   baseAttack: 1_000,
 };
+
+test("先に出した技でブレイクが間に合うときは派生の命中をブレイクに重ねる", () => {
+  const attacker = { ...actor, breakValue: 100 };
+  const opener: Action = {
+    id: "opener",
+    name: "始動技",
+    cooldown: 10,
+    hits: [
+      { at: 0.1, element: "wind", multiplier: 1, breakMultiplier: 0.9 },
+      { at: 0.8, element: "wind", multiplier: 1, breakMultiplier: 0.1 },
+    ],
+  };
+  const followUp: Action = {
+    id: "charged-follow-up",
+    name: "特殊チャージ攻撃",
+    category: "チャージ攻撃",
+    holdForBreak: true,
+    hits: [{ at: 0.05, element: "wind", multiplier: 1 }],
+  };
+  const base = preset.members[0];
+  const scenario: Scenario = {
+    ...preset,
+    duration: 2 * second,
+    enemy: {
+      ...preset.enemy,
+      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
+    },
+    members: [
+      {
+        ...base,
+        character: {
+          actor: attacker,
+          elements: ["wind"],
+          normalAttack: opener,
+          rotation: (combat) =>
+            combat.ready(attacker, opener) ? [opener, followUp] : [],
+        },
+        kibo: {
+          ...base.kibo,
+          special: { ...base.kibo.special, chargeCost: 100 },
+          skills: [],
+        },
+      },
+    ],
+  };
+  const standard = simulate(scenario, { alignWithBreak: false });
+  const aligned = simulate(scenario);
+  const chargedHit = (result: Result) =>
+    result.damageEvents.find(({ category }) => category === followUp.name);
+  assert.deepEqual(aligned.breakWindows, standard.breakWindows);
+  assert.equal(chargedHit(standard)?.duringBreak, false);
+  assert.equal(chargedHit(aligned)?.duringBreak, true);
+  assert.ok(aligned.totalDamage > standard.totalDamage);
+});
 
 test("次の入力によって行動開始を早め、先に出した技の命中と終了効果を保つ", () => {
   const attack: Action = {
