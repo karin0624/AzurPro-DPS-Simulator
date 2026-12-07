@@ -1,4 +1,3 @@
-import { second } from "../combat.ts";
 import { frameHits } from "../hits.ts";
 import {
   type Action,
@@ -181,7 +180,7 @@ export const abby: Character = {
     combat.buff({
       id: "アビィがグルル",
       target: actor.id,
-      duration: combat.duration / second,
+      duration: Infinity,
       bonuses: { breakEfficiency: 0.2 },
     });
   },

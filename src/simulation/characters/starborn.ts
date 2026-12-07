@@ -1,6 +1,5 @@
-import { type Combat, second } from "../combat.ts";
+import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import { intervalTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
@@ -130,10 +129,7 @@ export const starborn: Character = {
   },
   onBattleStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
-      combat.schedule(
-        intervalTimes(5, 5, Math.floor(combat.duration / (5 * second))),
-        () => combat.gainFixedCharge(actor, 2),
-      );
+      combat.scheduleEvery(5, () => combat.gainFixedCharge(actor, 2));
   },
   onExit: {
     id: "exit",

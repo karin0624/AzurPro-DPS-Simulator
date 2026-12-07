@@ -601,7 +601,8 @@ test("4分戦でルビーナの星極をブレイク前半に優先し、総ダ�
   const early = mainUltimate(aligned, scenario);
   const regular = mainUltimate(standard, scenario);
   const [{ start, end }] = aligned.breakWindows;
-  assert.ok(early.at >= start && early.at < (start + end) / 2);
+  assert.ok(early.at >= start && early.at < end);
+  assert.ok(early.at - start < scenario.enemy.stance.breakDuration / 2);
   assert.ok(early.at < regular.at);
   assert.ok(aligned.totalDamage > standard.totalDamage);
   assert.ok(damageDuringBreak(aligned) > damageDuringBreak(standard));
@@ -995,6 +996,53 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   );
   const interval = skills[1].at - skills[0].at;
   assert.ok(interval >= 2 * second && interval < 2 * second + skills[0].at);
+});
+
+test("蘭香子とルルカのキボ特殊から星響への間隔を組み合わせごとに適用する", () => {
+  for (const [firstSupport, otherSupport, kibo, delay] of [
+    ["lan-xiangzi", "luruka", "dream-nine-tail", 333],
+    ["luruka", "lan-xiangzi", "dream-nine-tail", 200],
+    ["luruka", "lan-xiangzi", "dying-light-starmie", 1000],
+    ["lan-xiangzi", "luruka", "black-white-wuan", 1000],
+  ] as const) {
+    const scenario = scenarioWithParty(
+      ["rubina", firstSupport, otherSupport],
+      [{}, { kibo }],
+    );
+    const [, member] = scenario.members;
+    const result = simulate({ ...scenario, duration: 2 * second });
+    const special = result.timeline.find(
+      (entry) => entry.actor === member.kibo.actor,
+    );
+    const resonance = result.timeline.find(
+      (entry) =>
+        entry.actor === member.character.actor &&
+        entry.category === "星響スキル",
+    );
+    assert.ok(special && resonance);
+    assert.equal(resonance.at - special.at, delay);
+  }
+});
+
+test("夢華の九尾から星響を先行入力できる間も、他の入力は1秒まで待つ", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "lan-xiangzi", "luruka"],
+    [{}, { kibo: "dream-nine-tail" }],
+  );
+  const [, lan] = scenario.members;
+  const combat = new Combat(scenario);
+  combat.switchTo(lan);
+  combat.perform(lan, lan.kibo.actor, lan.kibo.special, {
+    id: "resonance",
+    name: "幽寒柩",
+    category: "星響スキル",
+  });
+  assert.equal(combat.inputReady({ category: "星響スキル" }), true);
+  for (const category of ["星極スキル", "通常攻撃", "チャージ攻撃"] as const)
+    assert.equal(combat.inputReady({ category }), false);
+  assert.equal(combat.inputReady(), false);
+  while (combat.time < second) combat.wait(second);
+  assert.equal(combat.inputReady(), true);
 });
 
 test("キボ特殊スキルの後に使用可能になった支援の星響を使う", () => {

@@ -214,8 +214,8 @@ function performRotation(
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
   let followUpDeadline: number | undefined;
-  while (combat.time < combat.duration && remaining?.length !== 0) {
-    if (!combat.inputReady()) {
+  while (combat.time < combat.actionDeadline && remaining?.length !== 0) {
+    if (!combat.inputReady({ category: "星響スキル" })) {
       combat.wait();
       continue;
     }
@@ -269,7 +269,7 @@ function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
   const combat = new Combat(scenario, {
     alignWithBreak: strategy !== "standard",
   });
-  while (combat.time < scenario.duration) {
+  while (combat.time < combat.actionDeadline) {
     if (!combat.inputReady()) {
       combat.wait();
       continue;
@@ -281,7 +281,13 @@ function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
     if (support) {
       const { member, special } = support;
       combat.switchTo(member, { waitForEffects: false });
-      if (special) combat.perform(member, member.kibo.actor, special);
+      if (special)
+        combat.perform(
+          member,
+          member.kibo.actor,
+          special,
+          support.rotation?.[0],
+        );
       const visit =
         special && !support.rotation
           ? supportVisit(combat, member, mainMarkDemand(combat))
@@ -309,7 +315,11 @@ function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
         !needsImmediateUltimate &&
         combat.ready(main.kibo.actor, main.kibo.special)
       ) {
-        combat.perform(main, main.kibo.actor, main.kibo.special);
+        const nextInput =
+          main.kibo.resonanceInputAfterSpecial?.[actor.id] !== undefined
+            ? main.character.rotation(combat, main)[0]
+            : undefined;
+        combat.perform(main, main.kibo.actor, main.kibo.special, nextInput);
       }
       performRotation(
         combat,

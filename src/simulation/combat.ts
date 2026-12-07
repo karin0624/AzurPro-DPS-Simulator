@@ -31,7 +31,12 @@ import {
 } from "./equipment.ts";
 import { actionHits, firstHitTime, lastHitTime } from "./hits.ts";
 import { addBonuses } from "./stats.ts";
-import { attackInputDelay, intervalTimes, skillInputDelay } from "./timing.ts";
+import {
+  attackInputDelay,
+  BattleClock,
+  intervalTimes,
+  skillInputDelay,
+} from "./timing.ts";
 import {
   type Action,
   type Actor,
@@ -55,7 +60,7 @@ import {
   type TimelineEntry,
 } from "./types.ts";
 
-type ScheduledEvent = { at: number; run: () => void };
+type ScheduledEvent = { at: number; order: number; run: () => void };
 type Stance = NonNullable<Scenario["enemy"]["stance"]>;
 type CooldownScope = "action" | "effect";
 type ActiveBuff = Buff & { expiresAt: number; stacks: number };
@@ -119,7 +124,7 @@ function actionDuration(action: Action, hits: readonly Hit[]): number {
   return hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0);
 }
 
-function usesSkillInput(action?: Action): boolean {
+function usesSkillInput(action?: Pick<Action, "category">): boolean {
   return (
     !action ||
     action.category === "星響スキル" ||
@@ -159,15 +164,16 @@ export class Combat {
   readonly timeline: TimelineEntry[] = [];
   readonly members: readonly Member[];
   readonly main: Member;
-  readonly duration: number;
 
   active?: Member;
   lastObtainedMark?: Element;
   time = 0;
 
   private readonly scenario: Scenario;
+  private readonly battleClock: BattleClock;
   private readonly alignWithBreak: boolean;
   private readonly events: ScheduledEvent[] = [];
+  private nextEventOrder = 0;
   private readonly damageEvents: DamageEvent[] = [];
   private readonly breakWindows: BreakWindow[] = [];
   private readonly stanceDamageByActor = new Map<Actor, number>();
@@ -194,6 +200,7 @@ export class Combat {
   private readonly charges = new Map<string, number>();
   private readonly resources = new Map<string, number>();
   private skillInputAt = 0;
+  private resonanceInputAt?: number;
   private attackInputAt = 0;
   private entry?: TimelineEntry;
   private readonly characterMembers: Map<Actor, Member>;
@@ -209,13 +216,13 @@ export class Combat {
 
   constructor(scenario: Scenario, { alignWithBreak = true } = {}) {
     this.scenario = scenario;
+    this.battleClock = new BattleClock(scenario.duration);
     this.alignWithBreak = alignWithBreak;
     this.stanceRemaining = scenario.enemy.stance?.max ?? 0;
     this.members = scenario.members;
     this.characterMembers = new Map(
       this.members.map((member) => [member.character.actor, member]),
     );
-    this.duration = scenario.duration;
     const characterIds = new Set(
       this.members.map(({ character }) => character.actor.id),
     );
@@ -229,20 +236,21 @@ export class Combat {
       kibo.onBattleStart?.(this, kibo.actor);
     }
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
-      this.schedule(
-        intervalTimes(1, 1, Math.floor(this.duration / second)),
-        () => {
-          for (const member of this.members) {
-            const { actor } = member.character;
-            const recovery =
-              this.active === member
-                ? actor.chargePerSecond?.active
-                : actor.chargePerSecond?.reserve;
-            if (recovery) this.gainCharge(actor, recovery);
-          }
-        },
-      );
+      this.scheduleEvery(1, () => {
+        for (const member of this.members) {
+          const { actor } = member.character;
+          const recovery =
+            this.active === member
+              ? actor.chargePerSecond?.active
+              : actor.chargePerSecond?.reserve;
+          if (recovery) this.gainCharge(actor, recovery);
+        }
+      });
     }
+  }
+
+  get actionDeadline(): number {
+    return this.battleClock.deadline;
   }
 
   buff(effect: Buff, count = 1): number {
@@ -415,7 +423,7 @@ export class Combat {
   get breakTimeRemaining(): number {
     return this.alignWithBreak &&
       (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1
-      ? Math.max(0, Math.min(this.brokenUntil, this.duration) - this.time)
+      ? Math.max(0, Math.min(this.brokenUntil, this.actionDeadline) - this.time)
       : 0;
   }
 
@@ -428,15 +436,24 @@ export class Combat {
   }
 
   readyDuringBreak(actor: Actor, action: Action, delay = 0): boolean {
-    const remaining = this.breakTimeRemaining;
-    if (!remaining || !this.ready(actor, action)) return false;
+    if (!this.breakTimeRemaining || !this.ready(actor, action)) return false;
     const inputDelay =
       this.active?.character.actor === actor
         ? this.inputReadyAt(action) - this.time
         : 0;
     const { first, last } = actionHitWindow(this, actor, action);
+    const at = this.time + Math.max(delay, inputDelay);
     return (
-      Number.isFinite(first) && Math.max(delay, inputDelay) + last < remaining
+      Number.isFinite(first) &&
+      at + last <
+        Math.min(this.brokenUntil, this.deadlineAfterAction(at, action))
+    );
+  }
+
+  private deadlineAfterAction(at: number, action: Action): number {
+    return this.battleClock.deadlineAfterPause(
+      at,
+      Math.round((action.battleClockPause ?? 0) * second),
     );
   }
 
@@ -460,7 +477,10 @@ export class Combat {
         : delays.attack;
     }
     const { first, last } = actionHitWindow(this, actor, action);
-    return Number.isFinite(first) && at + last <= this.duration;
+    return (
+      Number.isFinite(first) &&
+      at + last <= this.deadlineAfterAction(at, action)
+    );
   }
 
   shouldHoldForBreak(
@@ -484,7 +504,8 @@ export class Combat {
     return (
       breakIn > first &&
       last < stance.breakDuration &&
-      this.time + breakIn + last <= this.duration
+      this.time + breakIn + last <=
+        this.deadlineAfterAction(this.time + breakIn, action)
     );
   }
 
@@ -525,11 +546,16 @@ export class Combat {
     return skills.some((skill) => this.ready(actor, skill));
   }
 
-  inputReady(action?: Action): boolean {
+  inputReady(action?: Pick<Action, "category">): boolean {
     return this.time >= this.inputReadyAt(action);
   }
 
-  private inputReadyAt(action?: Action): number {
+  private inputReadyAt(action?: Pick<Action, "category">): number {
+    if (
+      action?.category === "星響スキル" &&
+      this.resonanceInputAt !== undefined
+    )
+      return this.resonanceInputAt;
     return usesSkillInput(action) ? this.skillInputAt : this.attackInputAt;
   }
 
@@ -538,6 +564,7 @@ export class Combat {
     if (previous === member) return;
 
     this.active = member;
+    this.resonanceInputAt = undefined;
     this.breaksOnEntry = this.breakWindows.length;
     this.skillInputAt = this.time;
     this.attackInputAt = this.time;
@@ -587,23 +614,44 @@ export class Combat {
     this.advanceTo(this.time);
   }
 
-  perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
-    if (this.time >= this.duration) return;
+  perform(
+    member: Member,
+    actor: Actor,
+    plannedAction: PlannedAction,
+    nextInput?: PlannedAction,
+  ): void {
+    if (this.time >= this.actionDeadline) return;
     const planned =
       typeof plannedAction === "function" ? plannedAction(this) : plannedAction;
     const isCharacter = actor === member.character.actor;
     for (const action of Array.isArray(planned) ? planned : [planned]) {
-      if (this.time >= this.duration) return;
+      if (this.time >= this.actionDeadline) return;
       if (!this.ready(actor, action)) continue;
       const durationMs = this.cast(member, actor, action, isCharacter);
-      const kiboSpecialWaitMs = action === member.kibo.special ? second : 0;
-      this.advanceTo(
-        this.time + (isCharacter ? durationMs : kiboSpecialWaitMs),
-      );
+      if (action !== member.kibo.special) {
+        this.advanceTo(this.time + (isCharacter ? durationMs : 0));
+        continue;
+      }
+      const defaultInputAt = this.time + second;
+      const delay =
+        member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id];
+      if (
+        delay !== undefined &&
+        typeof nextInput === "object" &&
+        nextInput.category === "星響スキル"
+      ) {
+        this.resonanceInputAt = Math.max(
+          this.skillInputAt,
+          this.time + Math.round(delay * second),
+        );
+        this.skillInputAt = Math.max(this.skillInputAt, defaultInputAt);
+        this.attackInputAt = Math.max(this.attackInputAt, defaultInputAt);
+        this.advanceTo(Math.min(defaultInputAt, this.resonanceInputAt));
+      } else this.advanceTo(defaultInputAt);
     }
   }
 
-  wait(until = this.duration): void {
+  wait(until = this.actionDeadline): void {
     const nextCooldown = Math.min(
       ...[...this.cooldowns.action.values()].filter((time) => time > this.time),
     );
@@ -621,7 +669,7 @@ export class Combat {
           this.skillInputAt > this.time ? this.skillInputAt : Infinity,
           this.attackInputAt > this.time ? this.attackInputAt : Infinity,
           until,
-          this.duration,
+          this.actionDeadline,
         ),
       ),
     );
@@ -634,10 +682,19 @@ export class Combat {
     );
     return {
       totalDamage,
-      damagePerSecond: totalDamage / (this.duration / second),
-      timeline: this.timeline,
-      damageEvents: this.damageEvents,
-      breakWindows: this.breakWindows,
+      damagePerSecond: totalDamage / (this.scenario.duration / second),
+      timeline: this.timeline.map((entry) => ({
+        ...entry,
+        at: this.battleClock.elapsedAt(entry.at),
+      })),
+      damageEvents: this.damageEvents.map((event) => ({
+        ...event,
+        at: this.battleClock.elapsedAt(event.at),
+      })),
+      breakWindows: this.breakWindows.map(({ start, end }) => ({
+        start: this.battleClock.elapsedAt(start),
+        end: this.battleClock.elapsedAt(Math.min(end, this.actionDeadline)),
+      })),
       stanceDamageByActor: this.stanceDamageByActor,
       jointAttackStanceDamageByKibo: this.jointAttackStanceDamageByKibo,
     };
@@ -664,22 +721,39 @@ export class Combat {
     times: number | readonly number[],
     effect: (combat: Combat) => void,
   ): void {
+    const order = this.nextEventOrder++;
     const entry = this.entry;
     const run = () => effect(this);
     const runEvent = entry ? () => this.attribute(entry, run) : run;
     for (const offset of typeof times === "number" ? [times] : times) {
       const at = this.time + Math.round(offset * second);
-      if (at > this.duration) continue;
-      const next = this.events.findIndex((event) => event.at > at);
-      this.events.splice(next === -1 ? this.events.length : next, 0, {
-        at,
-        run: runEvent,
-      });
+      this.queueEvent({ at, order, run: runEvent });
     }
   }
 
+  scheduleEvery(interval: number, effect: (combat: Combat) => void): void {
+    const order = this.nextEventOrder++;
+    const step = Math.round(interval * second);
+    const entry = this.entry;
+    const run = () => {
+      if (entry) this.attribute(entry, () => effect(this));
+      else effect(this);
+      this.queueEvent({ at: this.time + step, order, run });
+    };
+    this.queueEvent({ at: this.time + step, order, run });
+  }
+
+  private queueEvent(event: ScheduledEvent): void {
+    const next = this.events.findIndex(
+      (pending) =>
+        pending.at > event.at ||
+        (pending.at === event.at && pending.order > event.order),
+    );
+    this.events.splice(next === -1 ? this.events.length : next, 0, event);
+  }
+
   private advanceTo(time: number): void {
-    const end = Math.min(Math.round(time), this.duration);
+    const end = Math.min(Math.round(time), this.actionDeadline);
     while (this.events[0] && this.events[0].at <= end) {
       const event = this.events.shift();
       if (!event) break;
@@ -695,6 +769,11 @@ export class Combat {
     action: Action,
     triggerKibo = false,
   ): number {
+    if (action.battleClockPause)
+      this.battleClock.pause(
+        this.time,
+        Math.round(action.battleClockPause * second),
+      );
     const entry = this.log(
       actor,
       member.character.actor.id,
@@ -717,6 +796,7 @@ export class Combat {
     const duration = actionDuration(action, hits);
     const durationMs = Math.round(duration * second);
     if (actor === this.active?.character.actor) {
+      this.resonanceInputAt = undefined;
       const delays = actionInputDelays(action, hits, duration);
       this.skillInputAt = this.time + delays.skill;
       this.attackInputAt = this.time + delays.attack;
@@ -1038,7 +1118,7 @@ export class Combat {
         this.brokenUntil + (stance.breakEndDuration ?? 0);
       this.breakWindows.push({
         start: this.time,
-        end: Math.min(this.brokenUntil, this.duration),
+        end: this.brokenUntil,
       });
       this.log(entry.actor, entry.memberId, "ブレイク");
       breakAnima(this, entry.actor);

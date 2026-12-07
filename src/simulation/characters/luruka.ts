@@ -94,6 +94,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: oath,
   category: "星極スキル",
+  battleClockPause: 1.76,
   chargeCost: 100,
   hits: withFirstHit(frameHits("water", [192], 3.15, 0, 1.9416), {
     consumes: (marks) => (marks.water ? { water: 1 } : { ice: 1 }),

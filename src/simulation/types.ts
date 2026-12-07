@@ -123,6 +123,7 @@ export type Action = {
     | "特殊スキル";
   effectDuration?: number;
   transitionReference?: number;
+  battleClockPause?: number;
   cooldown?: number;
   maxCharges?: number;
   sharedCooldown?: Cooldown;
@@ -191,6 +192,7 @@ export type Kibo = {
   actor: Actor;
   elements?: readonly Element[];
   special: Action;
+  resonanceInputAfterSpecial?: Readonly<Partial<Record<string, number>>>;
   skills: readonly Action[];
   jointAttack?: {
     name: string;

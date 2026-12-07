@@ -177,6 +177,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "深窟の幽蘭",
   category: "星極スキル",
+  battleClockPause: 2.2,
   chargeCost: 100,
   hits: [
     ...frameHits(

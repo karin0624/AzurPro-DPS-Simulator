@@ -186,6 +186,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "封印解除！",
   category: "星極スキル",
+  battleClockPause: 1.5,
   chargeCost: 100,
   transitionReference: lastHitTime(ultimateHits),
   hits: ultimateHits,

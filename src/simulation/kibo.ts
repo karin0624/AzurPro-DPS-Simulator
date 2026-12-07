@@ -434,6 +434,7 @@ const fate = "縁";
 const connectedFate = "繋がる縁";
 const blazingSun = "烈日";
 const dreamNineTailKibo: Kibo = {
+  resonanceInputAfterSpecial: { "lan-xiangzi": 1 / 3, luruka: 0.2 },
   jointAttack: {
     name: "夢華の九尾の打撃",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -1215,9 +1216,8 @@ const dyingLightStarmieKibo: Kibo = {
   },
   onBattleStart: (combat, actor) => {
     const id = `${actor.id}/${starlight}`;
-    combat.schedule(
-      intervalTimes(20, 20, Math.floor(combat.duration / 20_000)),
-      () => combat.setResource(id, Math.min(2, combat.resource(id) + 1)),
+    combat.scheduleEvery(20, () =>
+      combat.setResource(id, Math.min(2, combat.resource(id) + 1)),
     );
   },
   planSupport: (combat) => ({
