@@ -460,6 +460,22 @@ const dreamNineTailKibo: Kibo = {
 
 const lulunefiMovement = "ルルネフィの楽章";
 const cheerful = "明朗・卓越";
+const cheerfulFactor = {
+  name: cheerful,
+  description:
+    "味方全員の攻撃力が2%上昇し、会心率が2%上昇し、会心ダメージが3%増加する。",
+};
+const addCheerful: Effect = (combat, actor) =>
+  combat.buff({
+    id: `${actor.id}/${cheerful}`,
+    target: partyTarget,
+    duration: Infinity,
+    bonuses: {
+      attackRate: 0.02,
+      criticalRate: 0.02,
+      criticalDamageBonus: 0.03,
+    },
+  });
 const lulunefiKibo: Kibo = {
   jointAttack: {
     name: "ルルネフィの突撃",
@@ -482,17 +498,7 @@ const lulunefiKibo: Kibo = {
       : "requestFieldTime",
     triggerSkill: !combat.hasBuff(clearMind),
   }),
-  onBattleStart: (combat, actor) =>
-    combat.buff({
-      id: `${actor.id}/${cheerful}`,
-      target: partyTarget,
-      duration: Infinity,
-      bonuses: {
-        attackRate: 0.02,
-        criticalRate: 0.02,
-        criticalDamageBonus: 0.03,
-      },
-    }),
+  onBattleStart: addCheerful,
   special: {
     id: "special",
     name: lulunefiMovement,
@@ -538,6 +544,708 @@ const lulunefiKibo: Kibo = {
       category: "スキル",
       cooldown: 1,
       hits: evenHits("lightning", 0.15, 0.6, 4, 0.109, 0, 0.004),
+    },
+  ],
+};
+
+const nonordinaryFactor = {
+  name: "非凡",
+  description: "自身のHPが3%増加し、会心率が8%、EX強度が300上昇する。",
+};
+const simpleFactor = {
+  name: "質素・卓越",
+  description:
+    "キボスキルを発動した後、自身のエネルギーをエネルギー上限の1.2%回復する。",
+};
+const fierceFactor = {
+  name: "猛烈・卓越",
+  description:
+    "自身がキボ特殊スキルを発動した時、攻撃力が20%上昇する（効果時間：8秒）。",
+};
+
+const shiningSpring = "輝光の甘露";
+const waterLight: readonly Element[] = ["water", "light"];
+const amaltheiaKibo: Kibo = {
+  actor: {
+    id: "amaltheia",
+    name: "アマルテイア",
+    level: 100,
+    baseAttack: 346.17,
+    baseHp: 13_080.3369,
+    baseExStrength: 244.728,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1454, exStrength: 336, exCriticalRate: 0.36 },
+    onDamage: (combat, actor) => {
+      applyClearMind(combat, actor);
+      for (const { character, kibo } of combat.members) {
+        const allies = [
+          { actor: character.actor, elements: character.elements },
+          { actor: kibo.actor, elements: kibo.elements ?? [] },
+        ];
+        for (const ally of allies) {
+          if (waterLight.some((element) => ally.elements.includes(element))) {
+            combat.buff({
+              id: "重波",
+              target: ally.actor.id,
+              duration: 5,
+              maxStacks: 10,
+              bonuses: { damageBonus: 0.007 },
+            });
+          }
+        }
+      }
+    },
+  },
+  jointAttack: {
+    name: "輝光の奔流",
+    hit: { element: "water", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(shiningSpring) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: shiningSpring,
+    category: "特殊スキル",
+    cooldown: 18,
+    onStart: (combat, actor) => {
+      combat.buff({
+        id: shiningSpring,
+        target: partyTarget,
+        duration: 16,
+        elements: waterLight,
+        bonuses: {
+          elementDamageBonus: Math.min(
+            0.27,
+            0.027 + 0.007 * ((actor.baseHp ?? 0) / 1_000),
+          ),
+        },
+      });
+      combat.healParty(actor, "特殊スキル");
+    },
+  },
+  skills: [
+    {
+      id: "water-column",
+      name: "水柱連環",
+      category: "スキル",
+      cooldown: 26,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("water", 1, 3, 3, 0.816, 0, 0.023),
+    },
+    {
+      id: "water-jet",
+      name: "水流激射",
+      category: "スキル",
+      cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
+      hits: frameHits("water", [55], 0.437, 0, 0.017),
+    },
+  ],
+};
+
+const groundEcho = "地揺れの残響";
+const trangoKibo: Kibo = {
+  actor: {
+    id: "trango",
+    name: "トランゴ",
+    level: 100,
+    baseAttack: 464.42,
+    baseHp: 9_243.2814,
+    baseExStrength: 203.8988,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1606 + 0.3375 + 0.08, exStrength: 300 },
+  },
+  jointAttack: {
+    name: "トランゴの重圧",
+    hit: { element: "light", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: (combat) => {
+    combat.buff({
+      id: "偏光表皮",
+      target: partyTarget,
+      duration: Infinity,
+      elements: ["light"],
+      bonuses: { exDamageBonus: 0.22 },
+    });
+  },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(groundEcho) ? undefined : "requestFieldTime",
+  }),
+  special: {
+    id: "special",
+    name: groundEcho,
+    category: "特殊スキル",
+    cooldown: 24,
+    hits: frameHits("light", [27, 32, 38], 1.048, 0, 0.539),
+    grantsMarks: { light: 1 },
+    onStart: (combat, actor) => {
+      combat.buff({
+        id: groundEcho,
+        target: partyTarget,
+        duration: 8,
+        bonuses: {
+          attackRate: Math.min(
+            0.09,
+            0.009 + 0.002 * ((actor.baseHp ?? 0) / 1_000),
+          ),
+        },
+      });
+      combat.healParty(actor, "特殊スキル");
+    },
+  },
+  skills: [
+    {
+      id: "light-barrage",
+      name: "光体連射",
+      category: "スキル",
+      cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("light", 0.1, 0.6, 3, 0.35, 0, 0.012),
+    },
+    {
+      id: "piercing-laser",
+      name: "貫通レーザー",
+      category: "スキル",
+      cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
+      hits: frameHits("light", [41], 0.437, 0, 0.017),
+    },
+  ],
+};
+
+const soulField = "吸魂結界";
+const blackWhiteWuanKibo: Kibo = {
+  actor: {
+    id: "black-white-wuan",
+    name: "黒白無安",
+    level: 100,
+    baseAttack: 482.515,
+    baseExStrength: 215.2288,
+    breakValue: 265,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1668 + 0.3375 },
+    onDamage: applyClearMind,
+  },
+  jointAttack: {
+    name: "黒白無安の力",
+    hit: { element: "dark", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: (combat) => {
+    combat.buff({
+      id: "幽火",
+      target: partyTarget,
+      duration: Infinity,
+      bonuses: { criticalRate: 0.095 },
+    });
+  },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(soulField) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: soulField,
+    category: "特殊スキル",
+    cooldown: 24,
+    hits: evenHits("dark", 0.5, 4, 8, 1.77 / 8, 0, 0.323),
+    grantsMarks: { dark: 1 },
+    onStart: (combat) => {
+      combat.buff({
+        id: soulField,
+        target: partyTarget,
+        duration: 16,
+        bonuses: {
+          criticalDamageBonus: Math.min(0.15, 0.015 + 0.019 * (0.1668 / 0.1)),
+        },
+      });
+    },
+  },
+  skills: [
+    {
+      id: "shadow-burst",
+      name: "暗影爆破",
+      category: "スキル",
+      cooldown: 16,
+      sharedCooldown: kiboSkillCooldown,
+      hits: [
+        ...evenHits("dark", 0.6, 0.6, 1, 0.682, 0, 0.021),
+        ...evenHits("dark", 1.4, 1.4, 1, 1.023, 0, 0.031),
+      ],
+    },
+    {
+      id: "shadow-force",
+      name: "暗影の巨力",
+      category: "スキル",
+      cooldown: 8,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("dark", 0.6, 0.6, 1, 1.049, 0, 0.035),
+    },
+  ],
+};
+
+const gigandSmash = "ギガンドスマッシュ";
+const giganshauraKibo: Kibo = {
+  actor: {
+    id: "giganshaura",
+    name: "ギガンシャウラ",
+    level: 100,
+    baseAttack: 806.63,
+    baseExStrength: 575.8112,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.3479 + 0.3375, defensePenetration: 0.21 },
+  },
+  jointAttack: {
+    name: "ギガンシャウラの猛刺",
+    hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: (combat, actor) => {
+    combat.buff({
+      id: "剣闘士",
+      target: actor.id,
+      duration: Infinity,
+      bonuses: { attackRate: 0.1 },
+    });
+    combat.buff({
+      id: "熟練ハンター",
+      target: actor.id,
+      duration: Infinity,
+      duringBreak: true,
+      bonuses: { attackRate: 0.15 },
+    });
+  },
+  planSupport: () => ({ special: "whenActive" }),
+  special: {
+    id: "special",
+    name: gigandSmash,
+    category: "特殊スキル",
+    cooldown: 24,
+    hits: frameHits("earth", [80, 90, 105], 13.302, 0, 0.539),
+    onStart: (combat, actor) => {
+      const partner = combat.members.find(
+        ({ kibo }) => kibo.actor === actor,
+      )?.character;
+      const targets = partner?.elements.includes("earth")
+        ? [actor, partner.actor]
+        : [actor];
+      for (const target of targets) {
+        combat.buff({
+          id: gigandSmash,
+          target: target.id,
+          duration: 16,
+          bonuses: {
+            attackRate: Math.min(
+              0.15,
+              0.015 + 0.005 * (actor.baseAttack / 100),
+            ),
+          },
+        });
+      }
+    },
+  },
+  skills: [
+    {
+      id: "rock-columns",
+      name: "岩柱陣列",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("earth", 0.6, 2.1, 11, 0.155, 0, 0.005),
+    },
+    {
+      id: "rock-shot",
+      name: "岩錐の散弾",
+      category: "スキル",
+      cooldown: 8,
+      sharedCooldown: kiboSkillCooldown,
+      hits: frameHits("earth", [45], 0.699, 0, 0.028),
+    },
+  ],
+};
+
+const greenBreath = "万緑の息吹";
+const cloneckKibo: Kibo = {
+  actor: {
+    id: "cloneck",
+    name: "クローネック",
+    level: 100,
+    baseAttack: 698.775,
+    baseExStrength: 226.5588,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.3156 + 0.3375 },
+    onDamage: applyClearMind,
+  },
+  jointAttack: {
+    name: "クローネックの尻尾なぎ払い",
+    hit: { element: "wood", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: addCheerful,
+  planSupport: (combat) => ({
+    special: combat.hasBuff(greenBreath) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: greenBreath,
+    category: "特殊スキル",
+    cooldown: 24,
+    hits: evenHits("wood", 0.5, 1.2, 3, 0.486, 0, 1.616),
+    grantsMarks: { wood: 1 },
+    onStart: (combat) => {
+      combat.buff({
+        id: greenBreath,
+        target: partyTarget,
+        duration: 16,
+        bonuses: {
+          criticalRate: Math.min(0.09, 0.009 + 0.012 * (0.3156 / 0.1)),
+        },
+      });
+      combat.buff({
+        id: "豪奢な毛皮",
+        target: partyTarget,
+        duration: 15,
+        bonuses: { criticalDamageBonus: 0.065, exCriticalRate: 0.065 },
+      });
+    },
+  },
+  skills: [
+    {
+      id: "solar-laser",
+      name: "烈日レーザー",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("wood", 1, 2.5, 4, 0.341, 0, 0.01),
+    },
+    {
+      id: "seed-burst",
+      name: "種バースト",
+      category: "スキル",
+      cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits(
+        "wood",
+        43 / framesPerSecond,
+        133 / framesPerSecond,
+        12,
+        0.087,
+        0,
+        0.003,
+      ),
+    },
+  ],
+};
+
+const thunderFlash = "雷霆の閃撃";
+const majorDamageTaken = "被ダメージ増加・大";
+const radivaKibo: Kibo = {
+  actor: {
+    id: "radiva",
+    name: "ラディーバ",
+    level: 100,
+    baseAttack: 698.775,
+    baseExStrength: 226.5588,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.3156 + 0.3375, damageBonus: 0.07 },
+    onDamage: applyClearMind,
+  },
+  jointAttack: {
+    name: "ラディーバの突撃",
+    hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: addCheerful,
+  planSupport: (combat) => ({
+    special: combat.hasBuff(majorDamageTaken) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: thunderFlash,
+    category: "特殊スキル",
+    cooldown: 24,
+    hits: [
+      ...frameHits("lightning", [28, 41, 54], 230.2 / 100, 0, 0.162),
+      ...frameHits("lightning", [161], 4.604, 0, 0.323),
+      ...frameHits("lightning", [168, 170, 172], 3.837, 0, 0.269),
+    ],
+    grantsMarks: { lightning: 1 },
+    onEnd: (combat) =>
+      combat.buff({
+        id: majorDamageTaken,
+        target: partyTarget,
+        duration: 16,
+        bonuses: { damageTaken: 0.04 },
+      }),
+  },
+  skills: [
+    {
+      id: "thunderstorm",
+      name: "サンダーストーム",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("lightning", 0.6, 1.4, 4, 0.852, 0, 0.026),
+    },
+    {
+      id: "call-lightning",
+      name: "召雷",
+      category: "スキル",
+      cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219, 0, 0.009),
+    },
+  ],
+};
+
+const guardianField = "守護の領域";
+const gayakuKibo: Kibo = {
+  actor: {
+    id: "gayaku",
+    name: "ガヤック",
+    level: 100,
+    baseAttack: 303.6,
+    baseDefense: 360.4714,
+    baseExStrength: 203.8988,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1275 + 0.3375 },
+    onDamage: applyClearMind,
+  },
+  jointAttack: {
+    name: "ガヤックの突進",
+    hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: addCheerful,
+  planSupport: (combat) => ({
+    special: "whenActive",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: guardianField,
+    category: "特殊スキル",
+    cooldown: 24,
+    grantsMarks: { earth: 1 },
+    onStart: (combat, actor) =>
+      combat.buffOnField({
+        id: guardianField,
+        duration: 15,
+        bonuses: {
+          defenseRate: Math.min(
+            0.36,
+            0.036 + 0.041 * ((actor.baseDefense ?? 0) / 100),
+          ),
+        },
+      }),
+  },
+  skills: [
+    {
+      id: "tremor",
+      name: "多重地揺らし",
+      category: "スキル",
+      cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("earth", 0.6, 2.1, 6, 0.175, 0, 0.006),
+    },
+    {
+      id: "stone-throw",
+      name: "連続投石",
+      category: "スキル",
+      cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("earth", 0.4, 0.8, 3, 0.21, 0, 0.007),
+    },
+  ],
+};
+
+const fadingLight = "滅びゆく光";
+const starlight = "星灯り";
+const burnout = "全焼";
+const goodFierceFactor = {
+  name: "猛烈・優良",
+  description:
+    "自身がキボ特殊スキルを発動した時、攻撃力が15%上昇する（効果時間：8秒）。",
+};
+const applyBurnout: Effect = (combat) =>
+  combat.buff({
+    id: burnout,
+    target: partyTarget,
+    duration: 16,
+    maxStacks: 10,
+    bonuses: { defenseReduction: 0.016 },
+  });
+const dyingLightStarmieKibo: Kibo = {
+  actor: {
+    id: "dying-light-starmie",
+    name: "滅びゆく光のスターミィ",
+    level: 100,
+    baseAttack: 673.53,
+    baseExStrength: 215.2288,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.3042 + 0.3375 },
+    onDamage: applyClearMind,
+  },
+  jointAttack: {
+    name: "滅びゆく光のスターミィ",
+    hit: { element: "dark", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  onBattleStart: (combat, actor) => {
+    const id = `${actor.id}/${starlight}`;
+    combat.schedule(
+      intervalTimes(20, 20, Math.floor(combat.duration / 20_000)),
+      () => combat.setResource(id, Math.min(2, combat.resource(id) + 1)),
+    );
+  },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(burnout) ? undefined : "requestFieldTime",
+    triggerSkill: !combat.hasBuff(clearMind),
+  }),
+  special: {
+    id: "special",
+    name: fadingLight,
+    category: "特殊スキル",
+    cooldown: 18,
+    hits: (combat, actor) => {
+      const count = 6 * (combat.resource(`${actor.id}/${starlight}`) + 1);
+      return [
+        ...intervalHits("dark", 0.5, 0.15, count, 0.892, 0, 0.057).map(
+          (hit) => ({
+            ...hit,
+            onHit: applyBurnout,
+          }),
+        ),
+        {
+          at: 0.5 + 0.15 * count,
+          element: "dark",
+          multiplier: 2.833,
+          breakMultiplier: 0.182,
+        },
+      ];
+    },
+    onStart: (combat, actor) => {
+      combat.setResource(`${actor.id}/${starlight}`, 0);
+      combat.buff({
+        id: goodFierceFactor.name,
+        target: actor.id,
+        duration: 8,
+        bonuses: { attackRate: 0.15 },
+      });
+    },
+  },
+  skills: [
+    {
+      id: "ghostfire-barrage",
+      name: "幽火連射",
+      category: "スキル",
+      cooldown: 5,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("dark", 0.4, 1.4, 6, 0.07, 0, 0.002),
+      onEnd: (combat, actor) => {
+        const curse = `${actor.id}/鬼火`;
+        const application = combat.resource(curse) + 1;
+        combat.setResource(curse, application);
+        combat.schedule(intervalTimes(1, 1, 6), () => {
+          if (combat.resource(curse) === application)
+            combat.hit({
+              element: "dark",
+              multiplier: 0.07,
+              breakMultiplier: 0.002,
+            });
+        });
+        combat.schedule(6, () => {
+          if (combat.resource(curse) === application)
+            combat.hit({
+              element: "dark",
+              multiplier: 0.21,
+              breakMultiplier: 0.007,
+            });
+        });
+      },
+    },
+    {
+      id: "shadow-barrage",
+      name: "暗影連射",
+      category: "スキル",
+      cooldown: 3,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("dark", 0.3, 0.7, 3, 0.146, 0, 0.006),
+    },
+  ],
+};
+
+const burnedOut = "燃え尽きた";
+const karabirdKibo: Kibo = {
+  actor: {
+    id: "karabird",
+    name: "カラバード",
+    level: 100,
+    baseAttack: 648.23,
+    baseExStrength: 203.8988,
+    breakValue: 185,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.2928 + 0.3375 + 0.08, exStrength: 300 },
+  },
+  jointAttack: {
+    name: "カラバードの突進",
+    hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
+  planSupport: (combat) => ({
+    special: combat.hasBuff(burnedOut) ? undefined : "requestFieldTime",
+  }),
+  special: {
+    id: "special",
+    name: burnedOut,
+    category: "特殊スキル",
+    cooldown: 18,
+    hits: frameHits("fire", [120], 19.731, 0, 1.212),
+    onStart: (combat, actor) =>
+      combat.buff({
+        id: fierceFactor.name,
+        target: actor.id,
+        duration: 8,
+        bonuses: { attackRate: 0.2 },
+      }),
+    onEnd: (combat, actor) =>
+      combat.buff({
+        id: burnedOut,
+        target: partyTarget,
+        duration: 16,
+        elements: ["fire"],
+        bonuses: {
+          damageTaken: Math.min(
+            0.15,
+            0.015 + 0.009 * ((actor.baseExStrength ?? 0) / 100),
+          ),
+        },
+      }),
+  },
+  skills: [
+    {
+      id: "explosive-fireball",
+      name: "爆裂火球",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: [
+        ...frameHits("fire", [40, 41], 0.341, 0, 0.01),
+        ...frameHits("fire", [65], 0.426, 0, 0.013),
+        ...frameHits("fire", [85], 0.298, 0, 0.009),
+      ],
+    },
+    {
+      id: "fire-burst",
+      name: "火炎爆発",
+      category: "スキル",
+      cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
+      hits: frameHits("fire", [41, 61, 81], 0.146, 0, 0.006),
     },
   ],
 };
@@ -615,12 +1323,81 @@ export const kiboOptions = {
     kibo: lulunefiKibo,
     elements: ["lightning"],
     summary: "雷の刻印・味方の雷属性ダメージ",
+    innate: cheerfulFactor,
+    shiny: clearMindFactor,
+  },
+  amaltheia: {
+    kibo: amaltheiaKibo,
+    elements: waterLight,
+    summary: "味方の水・光属性ダメージ",
     innate: {
-      name: cheerful,
-      description:
-        "味方全員の攻撃力が2%上昇し、会心率が2%上昇し、会心ダメージが3%増加する。",
+      name: "自然の友",
+      description: "自身の防御力が10%上昇する。",
     },
     shiny: clearMindFactor,
+  },
+  trango: {
+    kibo: trangoKibo,
+    elements: ["light"],
+    summary: "光の刻印・味方の攻撃力と光属性EXダメージ",
+    innate: {
+      name: "博愛・卓越",
+      description:
+        "自身がキボ特殊スキルを発動した時、味方全員のHPをそれぞれのHP上限の2%回復する。",
+    },
+    shiny: nonordinaryFactor,
+  },
+  "black-white-wuan": {
+    kibo: blackWhiteWuanKibo,
+    elements: ["dark"],
+    summary: "闇の刻印・味方の会心率と会心ダメージ",
+    innate: simpleFactor,
+    shiny: clearMindFactor,
+  },
+  giganshaura: {
+    kibo: giganshauraKibo,
+    elements: ["earth"],
+    summary: "地属性のパートナーの攻撃力",
+    innate: {
+      name: "鋼の魂",
+      description: "自身のHPが50%未満の時、攻撃力が28.5%上昇する。",
+    },
+    shiny: shrewdFactor,
+  },
+  cloneck: {
+    kibo: cloneckKibo,
+    elements: ["wood"],
+    summary: "木の刻印・味方の会心率と会心ダメージ",
+    innate: cheerfulFactor,
+    shiny: clearMindFactor,
+  },
+  radiva: {
+    kibo: radivaKibo,
+    elements: ["lightning"],
+    summary: "雷の刻印・敵の被ダメージ増加",
+    innate: cheerfulFactor,
+    shiny: clearMindFactor,
+  },
+  gayaku: {
+    kibo: gayakuKibo,
+    elements: ["earth"],
+    summary: "地の刻印・味方の会心率と会心ダメージ",
+    innate: cheerfulFactor,
+    shiny: clearMindFactor,
+  },
+  "dying-light-starmie": {
+    kibo: dyingLightStarmieKibo,
+    elements: ["dark", "fire"],
+    summary: "敵の防御力低下",
+    innate: goodFierceFactor,
+    shiny: clearMindFactor,
+  },
+  karabird: {
+    kibo: karabirdKibo,
+    elements: ["fire"],
+    summary: "敵の火属性被ダメージ増加",
+    innate: fierceFactor,
+    shiny: nonordinaryFactor,
   },
 } satisfies Record<string, KiboOption>;
 

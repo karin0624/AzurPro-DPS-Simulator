@@ -3,7 +3,7 @@ import type { Combat } from "./combat.ts";
 import type { EquipmentName } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
 
-export const elementNames = {
+const markElementNames = {
   fire: "火",
   wind: "風",
   earth: "地",
@@ -14,15 +14,20 @@ export const elementNames = {
   light: "光",
   dark: "闇",
 };
-export type Element = keyof typeof elementNames;
-export const elements = Object.keys(elementNames) as Element[];
+export const elementNames = { ...markElementNames, neutral: "無" };
+export type Element = keyof typeof markElementNames;
+export type DamageElement = keyof typeof elementNames;
+export const elements = Object.keys(markElementNames) as Element[];
 export type Marks = Partial<Record<Element, number>>;
+
+export type MarkGrant = Marks | "repeatLast";
 
 export type Bonuses = {
   attackRate?: number;
   flatAttack?: number;
   criticalRate?: number;
   criticalDamageBonus?: number;
+  defenseRate?: number;
   exStrength?: number;
   exStrengthRate?: number;
   exCriticalRate?: number;
@@ -30,6 +35,7 @@ export type Bonuses = {
   elementDamageBonus?: number;
   exDamageBonus?: number;
   breakEfficiency?: number;
+  breakTaken?: number;
   defensePenetration?: number;
   defenseReduction?: number;
   damageTaken?: number;
@@ -43,25 +49,28 @@ export type Actor = {
   name: string;
   level: number;
   baseAttack: number;
+  baseDefense?: number;
+  defense?: number;
   baseHp?: number;
   maxHp?: number;
   baseExStrength?: number;
   breakValue?: number;
   flatAttack?: number;
   chargePerSecond?: { active: number; reserve: number };
-  elementBonuses?: Partial<Record<Element, number>>;
+  elementBonuses?: Partial<Record<DamageElement, number>>;
   actionBonuses?: Partial<Record<NonNullable<Action["category"]>, number>>;
   bonuses?: Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
-  onOverlimitDamage?: Effect;
+  onOverlimitDamage?: (combat: Combat, actor: Actor, element: Element) => void;
   onConsumeMarks?: Effect;
+  onBreak?: Effect;
 };
 
 export type Enemy = {
   level: number;
   defense: number;
-  affinity?: Partial<Record<Element, number>>;
+  affinity?: Partial<Record<DamageElement, number>>;
   stance?: {
     max: number;
     breakDuration: number;
@@ -76,17 +85,22 @@ export type Enemy = {
 
 export type Effect = (combat: Combat, actor: Actor) => void;
 
-export type Cooldown = { id: string; duration: number };
+export type Cooldown = { id: string; duration: number; maxCharges?: number };
 
 export type Hit = {
   at: number;
-  element: Element;
+  element: DamageElement;
   multiplier: number;
+  scalesWithDefense?: boolean;
   breakMultiplier?: number;
+  breakMultiplierPerMark?: number;
+  breakMultiplierOnConsume?: number;
+  minimumMarks?: number;
+  overlimitHitsPerMark?: boolean;
   charge?: number;
   consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
   refundsMarks?: Marks;
-  grantsMarks?: Marks;
+  grantsMarks?: MarkGrant;
   partyBuff?: Omit<Buff, "target">;
   onConsumeMarks?: Effect;
   onHit?: Effect;
@@ -109,13 +123,15 @@ export type Action = {
   effectDuration?: number;
   transitionReference?: number;
   cooldown?: number;
+  maxCharges?: number;
   sharedCooldown?: Cooldown;
   chargeCost?: number;
   holdForBreak?: boolean;
+  heldMarkAlternatives?: Marks;
   hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
-  grantsMarksOnEnd?: Marks;
+  grantsMarksOnEnd?: MarkGrant;
   partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;
   onEnd?: Effect;
@@ -127,8 +143,9 @@ export type Buff = {
   id: string;
   target: string;
   duration: number;
+  duringBreak?: boolean;
   bonuses?: Bonuses;
-  elements?: readonly Element[];
+  elements?: readonly DamageElement[];
   category?: Action["category"];
   directOnly?: boolean;
   maxStacks?: number;
@@ -146,7 +163,8 @@ export type Character = {
   actor: Actor;
   ultimate?: Action;
   starBlessings?: StatSource;
-  elements: readonly Element[];
+  elements: readonly DamageElement[];
+  onBattleStart?: Effect;
   normalAttack: PlannedAction;
   jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
@@ -170,6 +188,7 @@ type KiboSupportPlan = {
 
 export type Kibo = {
   actor: Actor;
+  elements?: readonly Element[];
   special: Action;
   skills: readonly Action[];
   jointAttack?: {

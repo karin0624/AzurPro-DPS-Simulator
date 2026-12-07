@@ -1,8 +1,9 @@
-import { type Combat, markLimit } from "./combat.ts";
+import { type Combat, markLimit, resolveMarkGrant, second } from "./combat.ts";
 import { actionHits, lastHitTime } from "./hits.ts";
 import {
   type Action,
   type Actor,
+  type Element,
   elements,
   type Hit,
   type Marks,
@@ -18,14 +19,27 @@ export function resolveActions(
 }
 
 type ActorAction = readonly [Actor, Action, startsAt?: number];
-type MarkEvent = Pick<Hit, "grantsMarks" | "consumes" | "refundsMarks"> & {
+type MarkEvent = Pick<
+  Hit,
+  "grantsMarks" | "consumes" | "refundsMarks" | "minimumMarks"
+> & {
   at: number;
+  heldMarkAlternatives?: Marks;
 };
 
 export type MarkDemand = {
   actions: readonly ActorAction[];
   missing: Marks;
 };
+
+export function holdsAnyMarks(
+  alternatives: Readonly<Marks>,
+  count: (element: Element) => number,
+): boolean {
+  return elements.some(
+    (element) => count(element) >= (alternatives[element] ?? Infinity),
+  );
+}
 
 export function plannedActions(
   combat: Combat,
@@ -43,6 +57,7 @@ export function projectMarks(
   initialStock = Object.fromEntries(
     elements.map((element) => [element, combat.countMarks(element)]),
   ) as Required<Marks>,
+  lastMark = combat.lastObtainedMark,
 ) {
   const stock = { ...initialStock };
   const missing: Marks = {};
@@ -55,7 +70,12 @@ export function projectMarks(
     const end =
       at + (hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0));
     const grantsMarks = combat.marksGrantedBy(actor, action);
-    if (grantsMarks) events.push({ at, grantsMarks });
+    if (grantsMarks || action.heldMarkAlternatives)
+      events.push({
+        at,
+        grantsMarks,
+        heldMarkAlternatives: action.heldMarkAlternatives,
+      });
     for (const hit of hits) {
       if (hit.consumes || hit.grantsMarks)
         events.push({ ...hit, at: at + hit.at });
@@ -71,26 +91,46 @@ export function projectMarks(
 
   events.sort((a, b) => a.at - b.at);
   for (const event of events) {
+    const held = event.heldMarkAlternatives;
+    if (held && !holdsAnyMarks(held, (element) => stock[element])) {
+      for (const element of elements) {
+        const required = held[element];
+        if (required)
+          missing[element] = Math.max(
+            missing[element] ?? 0,
+            required - stock[element],
+          );
+      }
+    }
     const consumes =
       typeof event.consumes === "function"
         ? event.consumes(stock)
         : event.consumes;
     for (const element of elements) {
       const requested = consumes?.[element] ?? 0;
-      const difference = stock[element] - requested;
-      if (difference < 0)
-        missing[element] = (missing[element] ?? 0) - difference;
+      const count = Math.min(requested, stock[element]);
+      if (count < requested)
+        missing[element] = (missing[element] ?? 0) + requested - count;
+      if (count < (event.minimumMarks ?? 1)) continue;
+      stock[element] -= count;
       const refund =
-        requested > 0 && difference >= 0
-          ? (event.refundsMarks?.[element] ?? 0)
-          : 0;
-      stock[element] = Math.min(
-        markLimit,
-        Math.max(0, difference) + refund + (event.grantsMarks?.[element] ?? 0),
-      );
+        count === requested ? (event.refundsMarks?.[element] ?? 0) : 0;
+      if (refund && stock[element] < markLimit) lastMark = element;
+      stock[element] = Math.min(markLimit, stock[element] + refund);
+    }
+    const grants = resolveMarkGrant(
+      event.grantsMarks,
+      stock,
+      lastMark,
+      combat.time + Math.round(event.at * second),
+    );
+    for (const element of elements) {
+      const granted = grants?.[element] ?? 0;
+      if (granted && stock[element] < markLimit) lastMark = element;
+      stock[element] = Math.min(markLimit, stock[element] + granted);
     }
   }
-  return { stock, missing };
+  return { stock, missing, lastMark };
 }
 
 export function suppliesMissingMarks(
@@ -98,8 +138,13 @@ export function suppliesMissingMarks(
   actions: readonly ActorAction[],
   demand: MarkDemand,
 ): boolean {
-  const { stock } = projectMarks(combat, actions);
-  const remaining = projectMarks(combat, demand.actions, stock).missing;
+  const { stock, lastMark } = projectMarks(combat, actions);
+  const remaining = projectMarks(
+    combat,
+    demand.actions,
+    stock,
+    lastMark,
+  ).missing;
   return elements.some(
     (element) => (remaining[element] ?? 0) < (demand.missing[element] ?? 0),
   );

@@ -8,9 +8,7 @@ import {
 } from "../types.ts";
 
 const fireworks = "焔火";
-const resonanceCharges = "寒悠悠/花照る夜";
 const resonanceCooldown = 24;
-const resonanceChargeLimit = 2;
 const ultimateCharge = 100;
 const scorchingFlames = "灼炎";
 const starRain = "沐星雨";
@@ -75,26 +73,13 @@ const resonance: Action = {
 
 const tunedResonance: Action = {
   ...resonance,
-  cooldown: undefined,
+  maxCharges: 2,
   hits: resonanceHits.map((hit) => ({
     ...hit,
     multiplier: hit.multiplier * 1.08,
   })),
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 4) grantScorchingFlames(combat);
-    const spent = combat.resource(resonanceCharges);
-    combat.setResource(resonanceCharges, spent + 1);
-    if (spent > 0) return;
-    const reduction =
-      (actor.bonuses?.cooldownReduction ?? 0) +
-      (actor.bonuses?.resonanceCooldownReduction ?? 0);
-    const recharge = resonanceCooldown * Math.max(0, 1 - reduction);
-    const restoreCharge = (): void => {
-      const spent = combat.resource(resonanceCharges);
-      combat.setResource(resonanceCharges, spent - 1);
-      if (spent > 1) combat.schedule(recharge, restoreCharge);
-    };
-    combat.schedule(recharge, restoreCharge);
   },
 };
 
@@ -282,10 +267,8 @@ export const hanYouyou: Character = {
         ? ultimate
         : undefined;
 
-    const canUseResonance =
-      stage < 2
-        ? combat.ready(actor, resonance)
-        : combat.resource(resonanceCharges) < resonanceChargeLimit;
+    const selectedResonance = stage >= 2 ? tunedResonance : resonance;
+    const canUseResonance = combat.ready(actor, selectedResonance);
     const resonanceNeeded =
       stage < 2 ||
       !combat.hasBuff(scorchingFlames) ||
@@ -294,7 +277,7 @@ export const hanYouyou: Character = {
       (stage >= 6 && combat.ready(actor, ultimate) && !canHitFireworks(combat));
     if (canUseResonance && resonanceNeeded) {
       return [
-        stage >= 2 ? tunedResonance : resonance,
+        selectedResonance,
         ...chargedAttacks,
         (combat) =>
           stage >= 4 &&

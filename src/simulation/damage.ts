@@ -1,4 +1,4 @@
-import type { Actor, Bonuses, Element, Enemy } from "./types.ts";
+import type { Actor, Bonuses, DamageElement, Enemy } from "./types.ts";
 
 export type DamageBonuses = Bonuses & {
   temporaryAttackRate?: number;
@@ -41,9 +41,10 @@ export function expectedDamage(
   actor: Actor,
   enemy: Enemy,
   bonuses: DamageBonuses,
-  element: Element,
+  element: DamageElement,
   multiplier: number,
   overlimit = false,
+  power = attackPower(actor, bonuses),
 ): number {
   const defense =
     enemy.defense *
@@ -67,7 +68,7 @@ export function expectedDamage(
     (bonuses.damageBonus ?? 0) + (overlimit ? (bonuses.exDamageBonus ?? 0) : 0);
 
   return (
-    attackPower(actor, bonuses) *
+    power *
     multiplier *
     defenseMultiplier *
     levelReduction(actor, enemy) *

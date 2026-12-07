@@ -1,0 +1,147 @@
+import { frameHits } from "../hits.ts";
+import {
+  type Action,
+  type Actor,
+  type Character,
+  partyTarget,
+} from "../types.ts";
+
+const charged: Action = {
+  id: "charged",
+  name: "チャージ攻撃 3段階目",
+  category: "チャージ攻撃",
+  hits: (combat, actor) => {
+    const factor = combat.characterStageFor(actor) >= 1 ? 1.2 : 1;
+    return [
+      ...frameHits("earth", [28], 0.63 * factor, 1.35, 0.3366),
+      {
+        ...frameHits("earth", [80], 1.26 * factor, 1.35, 0.3366)[0],
+        consumes: { earth: 1 },
+        breakMultiplierOnConsume: 0.627,
+        partyBuff: {
+          id: "カンカンカン！",
+          duration: 24,
+          bonuses: { attackRate: 0.15 },
+        },
+      },
+      ...frameHits("earth", [85, 90, 95], 0.735 * factor, 1.35, 0.3366),
+    ];
+  },
+  onStart: (combat, actor) => {
+    if (combat.characterStageFor(actor) < 4) return;
+    combat.reduceActionCooldown(actor, resonance, 1);
+    combat.buff({
+      id: "キラキラ",
+      target: actor.id,
+      category: "チャージ攻撃",
+      duration: 15,
+      bonuses: { damageBonus: 0.15 },
+    });
+  },
+};
+
+const resonance: Action = {
+  id: "resonance",
+  name: "ヘビースマッシュ",
+  category: "星響スキル",
+  cooldown: 16,
+  grantsMarks: { earth: 1 },
+  hits: [
+    ...frameHits("earth", [34, 62, 77, 92], 0.84, 0.8299, 0.2083),
+    ...frameHits("earth", [122], 1.05, 0.8299, 0.2083),
+  ],
+};
+
+const ultimate: Action = {
+  id: "ultimate",
+  name: "ドンドンハンマー",
+  category: "星極スキル",
+  chargeCost: 100,
+  hits: [
+    {
+      ...frameHits("earth", [94], 1.575, 0, 0.2145)[0],
+      consumes: { earth: 3 },
+      breakMultiplierOnConsume: 2.8786,
+    },
+    ...frameHits("earth", [104, 113, 143, 156, 162], 1.575, 0, 0.2145),
+    ...frameHits("earth", [127], 2.1, 0, 0.2145),
+    ...frameHits("earth", [203], 3.15, 0, 0.2145),
+  ],
+};
+
+const entry: Action = {
+  id: "entry",
+  name: "ドッカンハンマー",
+  category: "星閃スキル",
+  cooldown: 24,
+  grantsMarks: (combat, actor) => ({
+    earth: combat.characterStageFor(actor) >= 2 ? 2 : 0,
+  }),
+  hits: [
+    ...frameHits("earth", [33], 0.525, 0.79, 0.1966),
+    ...frameHits("earth", [88], 0.945, 0.79, 0.1966),
+    ...frameHits("earth", [93, 98, 103], 0.315, 0.79, 0.1966),
+  ],
+  onStart: (combat, actor) => {
+    if (combat.characterStageFor(actor) < 2) return;
+    combat.buff({
+      id: "ずっしり",
+      target: actor.id,
+      duration: 15,
+      bonuses: { breakEfficiency: 0.2 },
+    });
+  },
+};
+
+const actor: Actor = {
+  id: "nono",
+  name: "ノノ",
+  level: 100,
+  baseAttack: 655,
+  baseHp: 3655,
+  baseExStrength: 194,
+  breakValue: 770,
+  bonuses: { criticalRate: 0.05 },
+  chargePerSecond: { active: 0.417, reserve: 0.2084 },
+  onOverlimitDamage: (combat, actor) => {
+    if (combat.characterStageFor(actor) < 6) return;
+    combat.buff({
+      id: "キラキラの黄金",
+      target: partyTarget,
+      duration: 24,
+      maxStacks: 3,
+      bonuses: { attackRate: 0.05 },
+    });
+  },
+};
+
+const normalAttack: Action = {
+  id: "normal",
+  name: "シュッシュッ！",
+  category: "通常攻撃",
+  hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
+};
+
+export const nono: Character = {
+  actor,
+  ultimate,
+  elements: ["earth"],
+  normalAttack,
+  onEntry: entry,
+  jointAttack: { element: "earth", multiplier: 12.6, breakMultiplier: 0.5416 },
+  starBlessings: { baseAttack: 484, baseHp: 1860 },
+  wantsFieldTime: (combat, member) => {
+    const { actor } = member.character;
+    return combat.ready(actor, resonance) || combat.ready(actor, ultimate);
+  },
+  rotation: (combat, member) => {
+    const { actor } = member.character;
+    if (combat.ready(actor, ultimate)) {
+      if (combat.ready(actor, resonance) && combat.countMarks("earth") < 3)
+        return [resonance, ultimate, charged];
+      return [ultimate, charged];
+    }
+    if (combat.ready(actor, resonance)) return [resonance, charged];
+    return [];
+  },
+};

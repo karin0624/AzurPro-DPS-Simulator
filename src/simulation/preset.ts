@@ -5,12 +5,23 @@ import {
   animaStages,
   defaultAnimaStage,
 } from "./anima.ts";
+import { abby } from "./characters/abby.ts";
+import { anais } from "./characters/anais.ts";
+import { cathbelle } from "./characters/cathbelle.ts";
+import { faridah } from "./characters/faridah.ts";
 import { hanYouyou } from "./characters/han-youyou.ts";
+import { katalua } from "./characters/katalua.ts";
 import { lanXiangzi } from "./characters/lan-xiangzi.ts";
+import { luruka } from "./characters/luruka.ts";
 import { maple } from "./characters/maple.ts";
 import { metsa } from "./characters/metsa.ts";
 import { mitty } from "./characters/mitty.ts";
+import { nono } from "./characters/nono.ts";
+import { peipei } from "./characters/peipei.ts";
+import { pengpeng } from "./characters/pengpeng.ts";
 import { rubina } from "./characters/rubina.ts";
+import { shalle } from "./characters/shalle.ts";
+import { starborn } from "./characters/starborn.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
 import { type EquipmentName, equipmentOptions } from "./equipment.ts";
@@ -44,8 +55,12 @@ type PresetMember = Pick<
   ConfiguredMember,
   "character" | "isMain" | "actionGuide"
 > &
-  Pick<Loadout, "kibo" | "anima" | "equipment"> &
-  ({ rarity: 4 } | { rarity: 5; tuningStats: TuningStats });
+  Pick<Loadout, "kibo" | "anima" | "equipment"> & {
+    hasFavorability?: false;
+  } & (
+    | { rarity: 4; tuningStats?: TuningStats }
+    | { rarity: 5; tuningStats: TuningStats }
+  );
 
 function equip(
   member: PresetMember,
@@ -57,8 +72,7 @@ function equip(
   const characterStage =
     characterStages.find((stage) => stage === overrides?.characterStage) ??
     (member.rarity === 4 ? 6 : 0);
-  const tuningStats =
-    member.rarity === 4 ? fourStarTuningStats : member.tuningStats;
+  const tuningStats = member.tuningStats ?? fourStarTuningStats;
   const selectedAnima = overrides?.anima ?? member.anima;
   const anima = animaMatchesRole(selectedAnima, character.actor)
     ? selectedAnima
@@ -67,7 +81,7 @@ function equip(
     anima === selectedAnima
       ? animaStages.find((stage) => stage === overrides?.animaStage)
       : undefined;
-  const { kibo } = kiboOptions[kiboId];
+  const { kibo, elements } = kiboOptions[kiboId];
   const animaStats = animaOptions[anima];
   const gear = fixedEquipment.get(character.actor.id);
   if (!gear)
@@ -77,12 +91,15 @@ function equip(
     ...(character.starBlessings ? [character.starBlessings] : []),
     ...(characterStage >= 3 ? [tuningStats[3]] : []),
     ...(characterStage >= 5 ? [tuningStats[5]] : []),
-    maxFavorabilityStats,
+    ...(member.hasFavorability === false ? [] : [maxFavorabilityStats]),
     ...gear.stats,
     { bonuses: equipmentOptions[equipment].bonus },
     {
       baseAttack: animaStats.attack,
+      baseDefense: animaStats.defense,
       baseHp: animaStats.hp,
+      breakValue: animaStats.breakValue,
+      defenseRate: animaStats.defenseRate,
       hpRate: animaStats.hpRate,
       bonuses: animaStats.bonus,
     },
@@ -99,6 +116,7 @@ function equip(
     actionGuide: member.actionGuide,
     kibo: {
       ...kibo,
+      elements,
       actor: {
         ...kibo.actor,
         id: `${actor.id}/${kiboId}`,
@@ -235,6 +253,210 @@ const memberPresets = [
     },
     kibo: "lulunefi",
     anima: "飛行訓練",
+    equipment: "破陣の勇志",
+  },
+  {
+    character: shalle,
+    rarity: 5,
+    tuningStats: {
+      3: {
+        baseAttack: 50,
+        bonuses: { criticalRate: 0.04 },
+        elementBonuses: { light: 0.08 },
+      },
+      5: { baseAttack: 50, bonuses: { criticalDamageBonus: 0.08 } },
+    },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "水か光の刻印が2つ以上ある状態で、旋光や永世の槍からチャージ攻撃の第二形態へ。合間は通常攻撃5・6段目で勇毅と水の刻印を補う。ブレイクが近ければ永世の槍を温存する。",
+    },
+    kibo: "amaltheia",
+    anima: "夜に羽ばたく想い",
+    equipment: "秘刃の破勢",
+  },
+  {
+    character: peipei,
+    rarity: 5,
+    tuningStats: {
+      3: { baseAttack: 50, elementBonuses: { earth: 0.08 } },
+      5: {
+        baseAttack: 50,
+        bonuses: { criticalRate: 0.04 },
+        elementBonuses: { light: 0.08 },
+      },
+    },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "地か光の刻印が2つ以上ある状態で陰陽巡気を使い、強化チャージ攻撃4段へつなぐ。ペイペイ大気弾で陰陽合一を更新し、ブレイクに合わせて主力技を使う。",
+    },
+    kibo: "giganshaura",
+    anima: "修行中",
+    equipment: "反復の楽章",
+  },
+  {
+    character: cathbelle,
+    rarity: 5,
+    tuningStats: {
+      3: { baseAttack: 50, breakValue: 50, bonuses: { breakEfficiency: 0.08 } },
+      5: { baseAttack: 50, elementBonuses: { lightning: 0.08 } },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "体勢削り",
+      summary:
+        "星響とチャージ攻撃をつなぎ、刻印消費の追い打ちをためる。星極が使えるときは体勢削りとチームの強化に使う。",
+    },
+    kibo: "trango",
+    anima: "徹底掃除！",
+    equipment: "鋒砕き",
+  },
+  {
+    character: faridah,
+    rarity: 5,
+    tuningStats: {
+      3: { baseAttack: 50, breakValue: 50, bonuses: { breakEfficiency: 0.08 } },
+      5: {
+        baseAttack: 50,
+        bonuses: { defensePenetration: 0.04 },
+        elementBonuses: { wind: 0.08 },
+      },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "体勢削り",
+      summary:
+        "星響から追撃をつなぎ、風・雷の刻印を消費して追い打ちをためる。ブレイク中は主力に交代する。",
+    },
+    kibo: "cloneck",
+    anima: "碧き空の下で",
+    equipment: "鋒砕き",
+  },
+  {
+    character: abby,
+    rarity: 5,
+    tuningStats: {
+      3: { baseAttack: 50, breakValue: 50, bonuses: { breakEfficiency: 0.08 } },
+      5: {
+        baseAttack: 50,
+        bonuses: { chargeRecovery: 0.05 },
+        elementBonuses: { water: 0.08 },
+      },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "体勢削り",
+      summary:
+        "星響とチャージ攻撃をつないで体勢を削る。星極が使えるときはブレイク前に使い、敵の被ダメージを増やす。",
+    },
+    kibo: "black-white-wuan",
+    anima: "破壊大王",
+    equipment: "隙をつく影",
+  },
+  {
+    character: nono,
+    rarity: 4,
+    tuningStats: {
+      3: { breakValue: 40, bonuses: { breakEfficiency: 0.06 } },
+      5: { baseAttack: 40, bonuses: { chargeRecovery: 0.04 } },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "体勢削り",
+      summary:
+        "星響・星極からチャージ攻撃の3段階目につなぎ、地の刻印を消費して体勢を削りながらチームの攻撃力を上げる。",
+    },
+    kibo: "dream-nine-tail",
+    anima: "破壊大王",
+    equipment: "鋒砕き",
+  },
+  {
+    character: starborn,
+    rarity: 4,
+    hasFavorability: false,
+    tuningStats: {
+      3: { baseAttack: 50, baseDefense: 60, baseHp: 800 },
+      5: { baseAttack: 50, baseDefense: 60, baseHp: 800 },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "刻印供給",
+      summary:
+        "チームが直前に獲得した刻印を星響で補う。主力に必要な刻印を獲得してから交代し、星極が使えるときはあわせて使う。",
+    },
+    kibo: "radiva",
+    anima: "星の意志",
+    equipment: "破陣の勇志",
+  },
+  {
+    character: luruka,
+    rarity: 5,
+    tuningStats: {
+      3: { baseHp: 800, bonuses: { chargeRecovery: 0.05 } },
+      5: { baseDefense: 60, baseHp: 800 },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "秘流の源からチャージ攻撃につなぎ、水の刻印を獲得して敵の防御力を下げる。万霊の誓約で勇気のアウラを召喚し、退場後は幽浪の囁きで味方を回復する。",
+    },
+    kibo: "cloneck",
+    anima: "霊の呼び声",
+    equipment: "旅路の錬磨",
+  },
+  {
+    character: anais,
+    rarity: 4,
+    tuningStats: {
+      3: { bonuses: { chargeRecovery: 0.04 } },
+      5: { baseHp: 600 },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "星響と星極で味方を回復し、回復を条件とする装備の効果を維持する。交代時にも味方を支援する。",
+    },
+    kibo: "gayaku",
+    anima: "痛くな～い♪",
+    equipment: "慈悲の光",
+  },
+  {
+    character: katalua,
+    rarity: 4,
+    tuningStats: {
+      3: { baseDefense: 50, bonuses: { chargeRecovery: 0.04 } },
+      5: { baseDefense: 50, baseHp: 600 },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "チャージ攻撃か角曲がりの意志でシールドを張り、隠れ身の猛攻で敵の被ダメージを増やす。退場時の不屈の信念で操作キャラクターの攻撃力を補う。",
+    },
+    kibo: "karabird",
+    anima: "かわいい木登り",
+    equipment: "旅路の錬磨",
+  },
+  {
+    character: pengpeng,
+    rarity: 4,
+    tuningStats: {
+      3: fourStarTuningStats[3],
+      5: { ...fourStarTuningStats[5], baseDefense: 50 },
+    },
+    isMain: false,
+    actionGuide: {
+      label: "バフ維持",
+      summary:
+        "通常攻撃4段目でチャージ攻撃の強化を重ね、派生チャージ攻撃から蛟龍戯珠へ。星極がたまっていれば猛虎撲食を使い、星閃で地の刻印を補う。",
+    },
+    kibo: "black-white-wuan",
+    anima: "カンフーの極意",
     equipment: "破陣の勇志",
   },
 ] satisfies PresetMember[];

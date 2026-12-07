@@ -1,0 +1,39 @@
+category	rank	seconds	main	firstSupport	secondSupport	mainKibo	firstKibo	secondKibo	firstOverride	secondOverride	damageWithFactors	damageWithoutFactors
+break	1	24.55	shalle	cathbelle	lan-xiangzi	amaltheia	trango	black-white-wuan			7847000	7434000
+break	2	29.07	rubina	cathbelle	lan-xiangzi	dragblaze	dream-nine-tail	cloneck			7772000	6558000
+break	3	27.68	peipei	cathbelle	lan-xiangzi	giganshaura	cloneck	black-white-wuan			7270000	6612000
+break	4	31.03	rubina	faridah	starborn	dragblaze	dream-nine-tail	radiva			6923000	5725000
+break	5	22.87	shalle	abby	luruka	amaltheia	trango	cloneck	破壊大王		6872000	6231000
+break	6	29.70	rubina	cathbelle	starborn	dragblaze	dream-nine-tail	radiva			6774000	5685000
+break	7	25.18	shalle	cathbelle	starborn	amaltheia	trango	black-white-wuan			6730000	6380000
+break	8	22.15	shalle	abby	starborn	amaltheia	black-white-wuan	cloneck	破壊大王		6613000	6024000
+break	9	26.92	shalle	faridah	starborn	trango	cloneck	radiva			6546000	5687000
+break	10	28.98	rubina	nono	starborn	dragblaze	dream-nine-tail	gayaku	破壊大王		6497000	5447000
+break	11	26.25	rubina	abby	starborn	dragblaze	dream-nine-tail	cloneck	破壊大王		6376000	5323000
+break	12	26.98	rubina	abby	luruka	dragblaze	dream-nine-tail	radiva	破壊大王		6374000	5538000
+break	13	26.00	peipei	abby	luruka	giganshaura	black-white-wuan	cloneck	破壊大王		6283000	5659000
+break	14	28.32	peipei	cathbelle	starborn	giganshaura	cloneck	black-white-wuan			6084000	5535000
+break	15	24.87	shalle	nono	starborn	amaltheia	trango	gayaku	破壊大王		5942000	5414000
+break	16	28.22	rubina	nono	starborn	dragblaze	dream-nine-tail	gayaku	チシキは力なり		5859000	4893000
+break	17	30.50	peipei	faridah	starborn	giganshaura	cloneck	radiva			5816000	5046000
+break	18	32.80	peipei	nono	pengpeng	giganshaura	cloneck	black-white-wuan	破壊大王		5536000	5048000
+break	19	25.27	peipei	abby	starborn	giganshaura	black-white-wuan	cloneck	破壊大王		5268000	4775000
+break	20	29.10	peipei	nono	anais	giganshaura	cloneck	gayaku	破壊大王		5040000	4373000
+direct	1	23.27	rubina	luruka	lan-xiangzi	radiva	dying-light-starmie	dream-nine-tail			4786000	4123000
+direct	2	23.08	rubina	katalua	luruka	dragblaze	karabird	dream-nine-tail			4713000	4305000
+direct	3	23.12	shalle	lan-xiangzi	luruka	amaltheia	black-white-wuan	trango			4622000	4367000
+direct	4	25.73	shalle	luruka	anais	amaltheia	black-white-wuan	trango	旅路の錬磨		4532000	4275000
+direct	5	21.18	peipei	lan-xiangzi	luruka	giganshaura	black-white-wuan	cloneck			4526000	4187000
+direct	6	24.70	peipei	luruka	anais	giganshaura	black-white-wuan	cloneck	旅路の錬磨		4499000	4140000
+direct	7	22.93	shalle	luruka	katalua	amaltheia	black-white-wuan	trango			4495000	4231000
+direct	8	21.00	peipei	luruka	katalua	giganshaura	cloneck	black-white-wuan			4364000	4025000
+direct	9	20.82	rubina	katalua	lan-xiangzi	dragblaze	cloneck	dream-nine-tail		破陣の勇志	4342000	3691000
+direct	10	21.45	rubina	katalua	starborn	dragblaze	dream-nine-tail	cloneck		破陣の勇志	4182000	3554000
+direct	11	23.47	shalle	lan-xiangzi	anais	trango	black-white-wuan	cloneck			3834000	3483000
+direct	12	21.53	peipei	lan-xiangzi	anais	giganshaura	black-white-wuan	cloneck			3790000	3486000
+direct	13	24.57	rubina	katalua	han-youyou	dragblaze	cloneck	dream-nine-tail		破陣の勇志	3728000	3162000
+direct	14	23.28	shalle	katalua	anais	amaltheia	trango	black-white-wuan			3634000	3428000
+direct	15	22.25	peipei	katalua	anais	giganshaura	black-white-wuan	cloneck			3579000	3280000
+direct	16	20.67	shalle	lan-xiangzi	katalua	trango	black-white-wuan	cloneck	破陣の勇志		3383000	3061000
+direct	17	18.73	peipei	lan-xiangzi	katalua	giganshaura	cloneck	black-white-wuan	破陣の勇志		3323000	3036000
+overlimit	1	28.02	tushan-xiaoyu	maple	starborn							2702000

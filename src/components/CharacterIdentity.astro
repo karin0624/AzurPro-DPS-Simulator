@@ -22,13 +22,13 @@ const role = characterRoles[id];
       {character.elements.map((element, index) => (
         <Fragment>
           {index > 0 && <span aria-hidden="true">/</span>}
-          <span
+          {element === "neutral" ? <span>無属性</span> : <span
             class="element-glyph"
             role="img"
             aria-label={`${elementNames[element]}属性`}
             style={elementGlyphStyle(element)}
-          ></span>
-          {!showRole && <span aria-hidden="true">{elementNames[element]}</span>}
+          ></span>}
+          {!showRole && element !== "neutral" && <span aria-hidden="true">{elementNames[element]}</span>}
         </Fragment>
       ))}
     </span>

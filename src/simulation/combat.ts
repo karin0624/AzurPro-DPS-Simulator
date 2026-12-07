@@ -2,10 +2,16 @@ import {
   type AnimaName,
   type AnimaStage,
   animaMatchesRole,
+  breakAnima,
   castAnima,
+  chargedAnimaBonuses,
+  consumeAnimaMark,
+  criticalHitAnima,
+  gainAnimaCharge,
   healAnima,
   hitAnima,
   overlimitAnima,
+  shieldAnima,
   trackAnimaMarks,
 } from "./anima.ts";
 import {
@@ -32,12 +38,14 @@ import {
   type BreakWindow,
   type Buff,
   type Cooldown,
+  type DamageElement,
   type DamageEvent,
   type Element,
   elementNames,
   elements,
   type Hit,
   jointAttackCategory,
+  type MarkGrant,
   type Marks,
   type Member,
   type PlannedAction,
@@ -59,6 +67,23 @@ type FieldBuff = {
 
 export const second = 1_000;
 export const markLimit = 5;
+export function resolveMarkGrant(
+  grant: MarkGrant | undefined,
+  stock: Readonly<Marks>,
+  lastMark: Element | undefined,
+  time: number,
+): Marks | undefined {
+  if (grant !== "repeatLast") return grant;
+  if (!lastMark) return;
+  if ((stock[lastMark] ?? 0) < markLimit) return { [lastMark]: 1 };
+  const candidates = elements.filter(
+    (element) => (stock[element] ?? 0) < markLimit,
+  );
+  if (!candidates.length) return;
+  const roll = Math.imul(time, 2654435761) >>> 0;
+  return { [candidates[Math.floor((roll / 2 ** 32) * candidates.length)]]: 1 };
+}
+
 const stanceLookback = 3 * second;
 const maxBreakWait = 4 * second;
 const fullCharge = 100;
@@ -78,6 +103,7 @@ function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
     cooldowns.push({
       id: JSON.stringify(["action", actor.id, action.id]),
       duration: action.cooldown * Math.max(0, 1 - reduction),
+      maxCharges: action.maxCharges,
     });
   }
   if (action.sharedCooldown) {
@@ -113,6 +139,7 @@ export class Combat {
   readonly duration: number;
 
   active?: Member;
+  lastObtainedMark?: Element;
   time = 0;
 
   private readonly scenario: Scenario;
@@ -128,6 +155,8 @@ export class Combat {
     action: new Map<string, number>(),
     effect: new Map<string, number>(),
   };
+  private readonly fullRechargeAt = new Map<string, number>();
+  private readonly resonanceCooldowns = new Set<string>();
   private readonly marks: Record<Element, number> = {
     fire: 0,
     wind: 0,
@@ -149,6 +178,8 @@ export class Combat {
   private readonly recentStanceHits: { at: number; damage: number }[] = [];
   private lastStanceHitAt = 0;
   private brokenUntil = 0;
+  private breakPursuit = 0;
+  private breakPursuitExpiresAt?: number;
   private breaksOnEntry = 0;
   private nextJointAttackPoint = 0;
   private pendingJoint?: { readyAt: number; entry: TimelineEntry };
@@ -170,7 +201,8 @@ export class Combat {
     const main = this.members.find((member) => member.isMain);
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
-    for (const { kibo } of this.members) {
+    for (const { character, kibo } of this.members) {
+      character.onBattleStart?.(this, character.actor);
       kibo.onBattleStart?.(this, kibo.actor);
     }
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
@@ -192,10 +224,7 @@ export class Combat {
 
   buff(effect: Buff, count = 1): number {
     const key = `${effect.target}:${effect.id}`;
-    const stacks =
-      (this.buffs.get(key)?.expiresAt ?? 0) > this.time
-        ? (this.buffs.get(key)?.stacks ?? 0)
-        : 0;
+    const stacks = this.buffStacks(effect.id, effect.target);
     if (count === 0) return stacks;
     const activeStacks = Math.min(stacks + count, effect.maxStacks ?? 1);
     this.buffs.set(key, {
@@ -204,6 +233,15 @@ export class Combat {
       expiresAt: this.time + effect.duration * second,
     });
     return activeStacks;
+  }
+
+  buffStacks(id: string, target: string): number {
+    const buff = this.buffs.get(`${target}:${id}`);
+    return buff && buff.expiresAt > this.time ? buff.stacks : 0;
+  }
+
+  removeBuff(id: string, target: string): void {
+    this.buffs.delete(`${target}:${id}`);
   }
 
   hasBuff(id: string, target = partyTarget, at = this.time): boolean {
@@ -240,11 +278,20 @@ export class Combat {
   gainMarks(element: Element, amount: number): number {
     const granted = Math.min(amount, markLimit - this.marks[element]);
     this.changeMarks(element, granted);
+    if (granted > 0) this.lastObtainedMark = element;
     if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
+    if (granted && this.active)
+      gainAnimaCharge(this, this.active.character.actor);
     return granted;
   }
 
-  private grantMarks(marks: Marks | undefined): void {
+  private grantMarks(grant: MarkGrant | undefined): void {
+    const marks = resolveMarkGrant(
+      grant,
+      this.marks,
+      this.lastObtainedMark,
+      this.time,
+    );
     if (!marks) return;
     for (const element of elements) {
       const amount = marks[element];
@@ -281,6 +328,10 @@ export class Combat {
     }
   }
 
+  shieldParty(): void {
+    if (this.active) shieldAnima(this, this.active.character.actor);
+  }
+
   resource(id: string): number {
     return this.resources.get(id) ?? 0;
   }
@@ -308,6 +359,34 @@ export class Combat {
         this.cooldownReady("action", cooldown),
       ) && (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
     );
+  }
+
+  reduceActionCooldown(actor: Actor, action: Action, duration: number): void {
+    for (const { id } of actionCooldowns(actor, action))
+      this.reduceCooldown(id, duration);
+  }
+
+  reduceResonanceCooldowns(duration: number): void {
+    for (const id of this.resonanceCooldowns) this.reduceCooldown(id, duration);
+  }
+
+  private reduceCooldown(id: string, duration: number): void {
+    const full = this.fullRechargeAt.get(id);
+    if (full !== undefined)
+      this.fullRechargeAt.set(
+        id,
+        Math.max(this.time, full - duration * second),
+      );
+    const readyAt = this.cooldowns.action.get(id);
+    if (readyAt !== undefined && readyAt > this.time)
+      this.cooldowns.action.set(
+        id,
+        Math.max(this.time, readyAt - duration * second),
+      );
+  }
+
+  get isEnemyBroken(): boolean {
+    return this.time < this.brokenUntil;
   }
 
   get breakTimeRemaining(): number {
@@ -527,10 +606,16 @@ export class Combat {
   }
 
   private startCooldown(scope: CooldownScope, cooldown: Cooldown): void {
-    this.cooldowns[scope].set(
-      cooldown.id,
-      this.time + Math.round(cooldown.duration * second),
-    );
+    const recharge = Math.round(cooldown.duration * second);
+    let readyAt = this.time + recharge;
+    if (cooldown.maxCharges) {
+      const full =
+        Math.max(this.time, this.fullRechargeAt.get(cooldown.id) ?? 0) +
+        recharge;
+      this.fullRechargeAt.set(cooldown.id, full);
+      readyAt = full - (cooldown.maxCharges - 1) * recharge;
+    }
+    this.cooldowns[scope].set(cooldown.id, readyAt);
   }
 
   schedule(
@@ -574,8 +659,11 @@ export class Combat {
       action.name,
       action.category,
     );
-    for (const cooldown of actionCooldowns(actor, action))
+    for (const cooldown of actionCooldowns(actor, action)) {
       this.startCooldown("action", cooldown);
+      if (actor === member.character.actor && action.category === "星響スキル")
+        this.resonanceCooldowns.add(cooldown.id);
+    }
     if (action.chargeCost) {
       this.charges.set(
         actor.id,
@@ -600,10 +688,18 @@ export class Combat {
     this.attribute(entry, () => {
       actor.onCast?.(this, actor, action);
       if (actor === member.character.actor) {
-        castAnima(this, actor, action);
         castEquipment(this, actor, action.category);
       }
       this.grantMarks(this.marksGrantedBy(actor, action));
+      if (actor === member.character.actor) {
+        const starflash =
+          action === member.character.onEntry
+            ? "entry"
+            : action === member.character.onExit
+              ? "exit"
+              : undefined;
+        castAnima(this, actor, action, starflash);
+      }
       action.onStart?.(this, actor);
 
       let firstHit = true;
@@ -668,14 +764,30 @@ export class Combat {
   private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
+    if (
+      this.breakPursuitExpiresAt !== undefined &&
+      this.time >= this.breakPursuitExpiresAt
+    ) {
+      this.breakPursuit = 0;
+      this.breakPursuitExpiresAt = undefined;
+    }
+    if (
+      enemy.stance &&
+      this.stanceRemaining > 0 &&
+      this.stanceRemaining < enemy.stance.max &&
+      this.recoveredStance(enemy.stance) === enemy.stance.max
+    )
+      this.breakPursuit = 0;
     const bonuses = this.bonuses(actor, {
       element: hit.element,
       category: entry.category,
     });
+    if (entry.category === "チャージ攻撃")
+      addBonuses(bonuses, chargedAnimaBonuses(this, actor));
     const actionBonus =
       actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
     bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
-    const breakDamage = this.breakDamage(actor, hit, bonuses);
+    let breakDamage = this.breakDamage(actor, hit, bonuses);
     const category =
       entry.category === "チャージ攻撃"
         ? entry.action
@@ -684,7 +796,15 @@ export class Combat {
       entry,
       actor,
       category,
-      expectedDamage(actor, enemy, bonuses, hit.element, hit.multiplier),
+      expectedDamage(
+        actor,
+        enemy,
+        bonuses,
+        hit.element,
+        hit.multiplier,
+        false,
+        hit.scalesWithDefense ? this.defensePower(actor) : undefined,
+      ),
     );
 
     if (
@@ -700,11 +820,33 @@ export class Combat {
         ? hit.consumes(this.marks)
         : hit.consumes;
     if (consumes) {
+      let breakMultiplierOnConsume = hit.breakMultiplierOnConsume ?? 0;
       for (const element of elements) {
         const count = Math.min(consumes[element] ?? 0, this.marks[element]);
-        if (count === 0) continue;
+        if (count < (hit.minimumMarks ?? 1)) continue;
+        if (
+          hit.breakMultiplierPerMark !== undefined ||
+          hit.breakMultiplierOnConsume !== undefined
+        ) {
+          this.breakPursuit = Math.min(6, this.breakPursuit + count);
+          breakDamage += this.breakDamage(
+            actor,
+            {
+              breakMultiplier:
+                (hit.breakMultiplierPerMark ?? 0) * count +
+                breakMultiplierOnConsume,
+            },
+            bonuses,
+          );
+          breakMultiplierOnConsume = 0;
+        }
         this.changeMarks(element, -count);
-        this.dealOverlimit(entry, element, 0.4 * count);
+        if (hit.overlimitHitsPerMark) {
+          for (let mark = 0; mark < count; mark++)
+            this.dealOverlimit(entry, element, 0.4);
+        } else {
+          this.dealOverlimit(entry, element, 0.4 * count);
+        }
         if (element === "fire") {
           const snapshot = this.bonuses(actor, { element, periodic: true });
           this.schedule(intervalTimes(1, 1, 6), () =>
@@ -738,6 +880,7 @@ export class Combat {
           });
         }
         actor.onConsumeMarks?.(this, actor);
+        consumeAnimaMark(this, actor, element, entry.category);
         if (this.equipmentFor(actor) === "大空の調べ") {
           this.buff({
             id: "大空の調べ",
@@ -759,8 +902,8 @@ export class Combat {
     hit.onHit?.(this, actor);
     if (hit.partyBuff) this.buff({ ...hit.partyBuff, target: partyTarget });
     actor.onDamage?.(this, actor);
-    criticalHitWithEquipment(this, actor, bonuses.criticalRate ?? 0);
-    hitWithEquipment(this, actor);
+    this.criticalHit(actor, bonuses.criticalRate ?? 0);
+    hitWithEquipment(this, actor, entry.category);
     for (const buff of this.buffs.values()) {
       if (buff.target === actor.id && buff.expiresAt > this.time)
         buff.onDamage?.(this, actor);
@@ -782,6 +925,7 @@ export class Combat {
       breakMultiplier *
       (actor.breakValue ?? 0) *
       (1 + (bonuses.breakEfficiency ?? 0) + markBonus) *
+      (1 + (bonuses.breakTaken ?? 0)) *
       (enemy.stance?.breakToughness ?? 1) *
       levelReduction(actor, enemy)
     );
@@ -843,11 +987,18 @@ export class Combat {
       this.pendingJoint = undefined;
       this.recentStanceHits.length = 0;
       this.brokenUntil = this.time + stance.breakDuration;
+      this.breakPursuitExpiresAt =
+        this.brokenUntil + (stance.breakEndDuration ?? 0);
       this.breakWindows.push({
         start: this.time,
         end: Math.min(this.brokenUntil, this.duration),
       });
       this.log(entry.actor, entry.memberId, "ブレイク");
+      breakAnima(this, entry.actor);
+      for (const {
+        character: { actor },
+      } of this.members)
+        actor.onBreak?.(this, actor);
       return;
     }
     const points = stance.jointAttackPoints ?? [];
@@ -964,10 +1115,16 @@ export class Combat {
         multiplier,
         true,
       ),
+      true,
     );
-    if (!snapshot)
-      criticalHitWithEquipment(this, actor, bonuses.exCriticalRate ?? 0);
-    actor.onOverlimitDamage?.(this, actor);
+    if (!snapshot) this.criticalHit(actor, bonuses.exCriticalRate ?? 0);
+    hitAnima(this, actor, element, undefined);
+    actor.onOverlimitDamage?.(this, actor, element);
+  }
+
+  private criticalHit(actor: Actor, criticalRate: number): void {
+    criticalHitWithEquipment(this, actor, criticalRate);
+    criticalHitAnima(this, actor, criticalRate);
   }
 
   private dealOverlimit(
@@ -1008,12 +1165,15 @@ export class Combat {
     actor: Actor,
     category: string,
     damage: number,
+    overlimit = false,
   ): void {
-    const duringBreak = this.time < this.brokenUntil;
+    const duringBreak = this.isEnemyBroken;
     const multiplier = duringBreak
       ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
       : 1;
-    const dealt = damage * multiplier;
+    const pursuitMultiplier =
+      duringBreak && !overlimit ? 1 + 0.1 * this.breakPursuit : 1;
+    const dealt = damage * multiplier * pursuitMultiplier;
     entry.damage += dealt;
     if (dealt !== 0) {
       this.damageEvents.push({
@@ -1028,6 +1188,13 @@ export class Combat {
 
   attackPower(actor: Actor, excludeBuff?: string): number {
     return attackPower(actor, this.bonuses(actor, { excludeBuff }));
+  }
+
+  defensePower(actor: Actor): number {
+    return (
+      (actor.defense ?? actor.baseDefense ?? 0) *
+      (1 + (this.bonuses(actor).defenseRate ?? 0))
+    );
   }
 
   private changeMarks(element: Element, amount: number): void {
@@ -1055,7 +1222,7 @@ export class Combat {
       category,
       periodic,
     }: {
-      element?: Element;
+      element?: DamageElement;
       excludeBuff?: string;
       category?: Action["category"];
       periodic?: boolean;
@@ -1082,6 +1249,7 @@ export class Combat {
       const forActor = buff.target === partyTarget || buff.target === actor.id;
       if (!forActor || buff.expiresAt <= this.time || buff.id === excludeBuff)
         continue;
+      if (buff.duringBreak && !this.isEnemyBroken) continue;
       if (periodic && buff.directOnly) continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;

@@ -15,7 +15,7 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     affixes: { 1004: 6, 1007: 4 },
   },
   1460211: {
-    main: {},
+    main: { flatDefense: 148 },
     affixes: { 1005: 3, 1008: 3, 1015: 4 },
   },
   1460511: {
@@ -35,7 +35,7 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     affixes: { 1003: 3, 1005: 3, 1016: 2 },
   },
   1466011: {
-    main: {},
+    main: { flatDefense: 148 },
     affixes: { 1001: 1, 1003: 2, 1006: 3, 1013: 3, 1016: 2 },
   },
   1466211: {
@@ -58,7 +58,7 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     affixes: { 1001: 2, 1003: 2, 1004: 2, 1006: 5 },
   },
   1465011: {
-    main: {},
+    main: { flatDefense: 148 },
     affixes: { 1001: 1, 1002: 3, 1003: 3, 1004: 2, 1006: 2 },
   },
   1465311: {
@@ -90,7 +90,7 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     affixes: { 1002: 3, 1004: 2, 1017: 3 },
   },
   1461811: {
-    main: {},
+    main: { flatDefense: 148 },
     affixes: { 1002: 3, 1006: 2, 1017: 3 },
   },
   1462111: {
@@ -130,6 +130,160 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     },
     affixes: { 1001: 3, 1004: 3, 1013: 4 },
   },
+  1468711: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1002: 6, 1004: 2, 1007: 3, 1012: 1, 1015: 1 },
+  },
+  1468211: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { earth: 0.36 } },
+    affixes: { 1002: 4, 1019: 3, 1020: 3 },
+  },
+  1462511: {
+    main: { flatHp: 3150 },
+    affixes: { 1002: 3, 1004: 3, 1019: 3 },
+  },
+  1462611: {
+    main: { flatDefense: 148 },
+    affixes: { 1002: 3, 1006: 3, 1019: 3 },
+  },
+  1462711: {
+    main: {
+      bonuses: { criticalDamageBonus: 0.29 },
+      elementBonuses: { earth: 0.36 },
+    },
+    affixes: { 1004: 3, 1010: 5, 1019: 1 },
+  },
+  1463011: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { earth: 0.36 } },
+    affixes: { 1006: 3, 1010: 5, 1020: 3 },
+  },
+  1468311: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { water: 0.36 } },
+    affixes: { 1005: 4, 1019: 3, 1020: 3 },
+  },
+  1464111: {
+    main: { flatHp: 3150 },
+    affixes: { 1001: 3, 1005: 3, 1009: 3 },
+  },
+  1464211: {
+    main: { flatDefense: 148 },
+    affixes: { 1005: 3, 1006: 3, 1009: 3 },
+  },
+  1464311: {
+    main: { breakValue: 180, elementBonuses: { water: 0.36 } },
+    affixes: { 1001: 4, 1002: 2, 1009: 2 },
+  },
+  1464611: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { water: 0.36 } },
+    affixes: { 1002: 4, 1006: 3, 1022: 3 },
+  },
+  1469211: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { water: 0.36 } },
+    affixes: { 1001: 3, 1004: 3, 1006: 2, 1016: 4 },
+  },
+  1466111: {
+    main: { elementBonuses: { water: 0.36 } },
+    affixes: { 1003: 1, 1004: 3, 1006: 5, 1013: 3 },
+  },
+  1466411: {
+    main: {
+      bonuses: { cooldownReduction: 0.1 },
+      elementBonuses: { water: 0.36 },
+    },
+    affixes: { 1001: 2, 1005: 3, 1012: 3, 1016: 2 },
+  },
+  1467311: {
+    main: { flatHp: 3150 },
+    affixes: { 1003: 3, 1006: 2, 1016: 3 },
+  },
+  1467411: {
+    main: { flatDefense: 148 },
+    affixes: { 1001: 3, 1002: 2, 1006: 1, 1016: 3 },
+  },
+  1467611: {
+    main: { defenseRate: 0.37, elementBonuses: { earth: 0.36 } },
+    affixes: { 1001: 3, 1002: 4, 1012: 3, 1013: 2 },
+  },
+  1467811: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { earth: 0.36 } },
+    affixes: { 1003: 3, 1005: 3, 1006: 3, 1013: 4 },
+  },
+  1467911: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { light: 0.36 } },
+    affixes: { 1009: 4, 1017: 2, 1022: 3 },
+  },
+  1461911: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { light: 0.36 } },
+    affixes: { 1004: 2, 1010: 6, 1017: 2 },
+  },
+  1462211: {
+    main: {
+      bonuses: { criticalDamageBonus: 0.29 },
+      elementBonuses: { light: 0.36 },
+    },
+    affixes: { 1006: 2, 1009: 6, 1022: 3 },
+  },
+  1463311: {
+    main: { flatHp: 3150 },
+    affixes: { 1001: 3, 1005: 4, 1009: 3 },
+  },
+  1463411: {
+    main: { flatDefense: 148 },
+    affixes: { 1005: 2, 1006: 4, 1009: 3 },
+  },
+  1463511: {
+    main: { breakValue: 180, elementBonuses: { wind: 0.36 } },
+    affixes: { 1001: 3, 1002: 2, 1009: 2, 1014: 2 },
+  },
+  1463811: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1002: 4, 1014: 4 },
+  },
+  1463711: {
+    main: { breakValue: 180, elementBonuses: { lightning: 0.36 } },
+    affixes: { 1002: 2, 1009: 2, 1016: 5 },
+  },
+  1463911: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { lightning: 0.36 } },
+    affixes: { 1001: 2, 1002: 4, 1016: 5 },
+  },
+  1466311: {
+    main: { elementBonuses: { light: 0.36 } },
+    affixes: { 1003: 5, 1005: 4, 1006: 2 },
+  },
+  1466611: {
+    main: {
+      bonuses: { cooldownReduction: 0.1 },
+      elementBonuses: { light: 0.36 },
+    },
+    affixes: { 1005: 3, 1006: 5, 1016: 4 },
+  },
+  1469311: {
+    main: {
+      bonuses: { chargeRecovery: 0.3 },
+      elementBonuses: { neutral: 0.36 },
+    },
+    affixes: { 1002: 6, 1004: 2, 1007: 3, 1012: 1, 1015: 1 },
+  },
+  1469411: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { neutral: 0.36 } },
+    affixes: { 1002: 2, 1003: 2, 1004: 4, 1006: 2 },
+  },
+  1469511: {
+    main: {
+      bonuses: { chargeRecovery: 0.3 },
+      elementBonuses: { neutral: 0.36 },
+    },
+    affixes: { 1001: 4, 1002: 2, 1004: 2, 1013: 3 },
+  },
+  1464411: {
+    main: { breakValue: 180, elementBonuses: { earth: 0.36 } },
+    affixes: { 1002: 2, 1006: 5, 1009: 2 },
+  },
+  1464711: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { earth: 0.36 } },
+    affixes: { 1002: 4, 1003: 3, 1022: 3 },
+  },
 };
 
 const recommendedEquipment: Record<string, readonly number[]> = {
@@ -140,29 +294,63 @@ const recommendedEquipment: Record<string, readonly number[]> = {
   rubina: [1468111, 1461711, 1461811, 1462111, 1462411],
   "han-youyou": [1468111, 1464911, 1465011, 1465211, 1465611],
   mitty: [1468411, 1464911, 1465011, 1460311, 1460611],
+  pengpeng: [1468711, 1464911, 1465011, 1465211, 1465611],
+  peipei: [1468211, 1462511, 1462611, 1462711, 1463011],
+  abby: [1468311, 1464111, 1464211, 1464311, 1464611],
+  luruka: [1469211, 1465911, 1466011, 1466111, 1466411],
+  katalua: [1468211, 1467311, 1467411, 1467611, 1467811],
+  shalle: [1467911, 1461711, 1461811, 1461911, 1462211],
+  faridah: [1468611, 1463311, 1463411, 1463511, 1463811],
+  cathbelle: [1468411, 1463311, 1463411, 1463711, 1463911],
+  anais: [1469111, 1465911, 1466011, 1466311, 1466611],
+  starborn: [1469311, 1464911, 1465011, 1469411, 1469511],
+  nono: [1468211, 1464111, 1464211, 1464411, 1464711],
 };
 
 const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   1001: {
     3: { flatAttack: 70 },
+    4: { flatAttack: 100 },
     6: { flatAttack: 190 },
     7: { flatAttack: 240 },
+    8: { flatAttack: 300 },
     9: { flatAttack: 350 },
     10: { flatAttack: 390 },
   },
   1002: {
+    3: { bonuses: { attackRate: 0.058 } },
     6: { bonuses: { attackRate: 0.15 } },
     7: { bonuses: { attackRate: 0.2 } },
+    9: { bonuses: { attackRate: 0.29 } },
     10: { bonuses: { attackRate: 0.33 } },
+    13: { bonuses: { attackRate: 0.38 } },
   },
-  1005: { 6: { flatHp: 1500 }, 10: { flatHp: 3050 } },
+  1003: {
+    3: { flatDefense: 55 },
+    6: { flatDefense: 150 },
+    7: { flatDefense: 195 },
+    10: { flatDefense: 305 },
+  },
+  1004: {
+    4: { defenseRate: 0.17 },
+    6: { defenseRate: 0.33 },
+    12: { defenseRate: 0.75 },
+  },
+  1005: {
+    3: { flatHp: 550 },
+    6: { flatHp: 1500 },
+    10: { flatHp: 3050 },
+  },
   1006: {
     4: { hpRate: 0.085 },
+    6: { hpRate: 0.165 },
     7: { hpRate: 0.215 },
+    8: { hpRate: 0.265 },
     9: { hpRate: 0.305 },
     10: { hpRate: 0.34 },
   },
   1007: {
+    3: { bonuses: { exStrength: 50 } },
     4: { bonuses: { exStrength: 70 } },
     10: { bonuses: { exStrength: 270 } },
   },
@@ -174,21 +362,45 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   1009: {
     2: { bonuses: { criticalRate: 0.025 } },
     8: { bonuses: { criticalRate: 0.16 } },
+    10: { bonuses: { criticalRate: 0.205 } },
   },
-  1010: { 6: { bonuses: { criticalDamageBonus: 0.2 } } },
-  1012: { 6: { bonuses: { resonanceCooldownReduction: 0.06 } } },
+  1010: {
+    6: { bonuses: { criticalDamageBonus: 0.2 } },
+    10: { bonuses: { criticalDamageBonus: 0.41 } },
+  },
+  1012: {
+    1: { bonuses: { resonanceCooldownReduction: 0.015 } },
+    3: { bonuses: { resonanceCooldownReduction: 0.025 } },
+    6: { bonuses: { resonanceCooldownReduction: 0.06 } },
+  },
   1013: {
     3: { bonuses: { chargeRecovery: 0.05 } },
     6: { bonuses: { chargeRecovery: 0.12 } },
   },
   1014: {
+    2: { actionBonuses: { 通常攻撃: 0.045, チャージ攻撃: 0.045 } },
     4: { actionBonuses: { 通常攻撃: 0.08, チャージ攻撃: 0.08 } },
     6: { actionBonuses: { 通常攻撃: 0.13, チャージ攻撃: 0.13 } },
     10: { actionBonuses: { 通常攻撃: 0.22, チャージ攻撃: 0.22 } },
   },
-  1015: { 6: { actionBonuses: { 星響スキル: 0.13, 星極スキル: 0.13 } } },
-  1016: { 6: { hpRate: 0.09, bonuses: { attackRate: 0.175 } } },
-  1017: { 6: { bonuses: { criticalDamageBonus: 0.22 } } },
+  1015: {
+    1: { actionBonuses: { 星響スキル: 0.035, 星極スキル: 0.035 } },
+    2: { actionBonuses: { 星響スキル: 0.045, 星極スキル: 0.045 } },
+    6: { actionBonuses: { 星響スキル: 0.13, 星極スキル: 0.13 } },
+  },
+  1016: {
+    6: { hpRate: 0.09, bonuses: { attackRate: 0.175 } },
+    8: { hpRate: 0.125, bonuses: { attackRate: 0.25 } },
+    10: { hpRate: 0.15, bonuses: { attackRate: 0.3 } },
+  },
+  1017: {
+    6: { flatDefense: 24, bonuses: { criticalDamageBonus: 0.22 } },
+    10: { flatDefense: 40, bonuses: { criticalDamageBonus: 0.35 } },
+  },
+  1019: {
+    3: { defenseRate: -0.02, bonuses: { criticalRate: 0.04 } },
+    10: { defenseRate: -0.055, bonuses: { criticalRate: 0.22 } },
+  },
 };
 
 export const fixedEquipment = new Map(

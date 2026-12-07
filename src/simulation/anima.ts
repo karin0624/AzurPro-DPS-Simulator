@@ -4,6 +4,7 @@ import {
   type Action,
   type Actor,
   type Bonuses,
+  type DamageElement,
   type Element,
   partyTarget,
 } from "./types.ts";
@@ -14,7 +15,10 @@ type Anima = {
   rarity: 4 | 5;
   attack: number;
   hp: number;
+  defense?: number;
   hpRate?: number;
+  defenseRate?: number;
+  breakValue?: number;
   bonus?: Bonuses;
   summary: string;
 };
@@ -101,6 +105,147 @@ const definitions = {
     hpRate: 0.225,
     summary: "星極スキルの回復で味方の攻撃力アップ",
   },
+  夜に羽ばたく想い: {
+    image: "wishes-take-wing-at-night",
+    role: "burst",
+    rarity: 5,
+    attack: 650,
+    hp: 3600,
+    defense: 148,
+    bonus: { attackRate: 0.24 },
+    summary: "水・光の刻印でチャージ攻撃の会心率・ダメージアップ",
+  },
+  修行中: {
+    image: "in-training",
+    role: "burst",
+    rarity: 5,
+    attack: 650,
+    hp: 3492,
+    defense: 160,
+    bonus: { criticalDamageBonus: 0.5 },
+    summary: "地属性の命中で光属性、光属性の命中でチャージ攻撃を強化",
+  },
+  碧水の激浪: {
+    image: "jade-torrent",
+    role: "burst",
+    rarity: 5,
+    attack: 604,
+    hp: 3420,
+    defense: 152,
+    bonus: { criticalDamageBonus: 0.475 },
+    summary: "会心ダメージを与えるたびに自身の与ダメージアップ",
+  },
+  "徹底掃除！": {
+    image: "clean-every-corner",
+    role: "destruction",
+    rarity: 5,
+    attack: 635,
+    hp: 3708,
+    defense: 148,
+    breakValue: 180,
+    summary: "雷・闇の刻印消費でブレイク効率・味方の会心率アップ",
+  },
+  碧き空の下で: {
+    image: "under-blue-skies",
+    role: "destruction",
+    rarity: 5,
+    attack: 635,
+    hp: 3708,
+    defense: 148,
+    breakValue: 180,
+    summary: "通常攻撃でブレイク効率、風の刻印消費で味方の攻撃力アップ",
+  },
+  破壊大王: {
+    image: "king-of-destruction",
+    role: "destruction",
+    rarity: 5,
+    attack: 604,
+    hp: 3420,
+    defense: 152,
+    breakValue: 171,
+    summary: "ブレイクした後に味方の攻撃力アップ",
+  },
+  エネルギー補給: {
+    image: "energy-refill",
+    role: "destruction",
+    rarity: 5,
+    attack: 635,
+    hp: 3600,
+    defense: 160,
+    breakValue: 180,
+    summary:
+      "登場型の星閃スキルでブレイク効率、水・木の刻印消費で味方のチャージ攻撃を強化",
+  },
+  チシキは力なり: {
+    image: "knowledge-is-power",
+    role: "destruction",
+    rarity: 4,
+    attack: 477,
+    hp: 2592,
+    defense: 133,
+    breakValue: 135,
+    summary: "チャージ攻撃でブレイク効率アップ",
+  },
+  はむはむするの: {
+    image: "time-for-a-nibble",
+    role: "destruction",
+    rarity: 4,
+    attack: 477,
+    hp: 2808,
+    defense: 108,
+    breakValue: 135,
+    summary: "チャージ攻撃で水・木の刻印を消費するとブレイク効率アップ",
+  },
+  霊の呼び声: {
+    image: "call-of-the-spirits",
+    role: "support",
+    rarity: 5,
+    attack: 635,
+    hp: 3708,
+    defense: 148,
+    hpRate: 0.3,
+    summary: "持続型の星閃スキルで味方を回復・攻撃力アップ",
+  },
+  籠いっぱいの薬草: {
+    image: "a-basketful-of-herbs",
+    role: "support",
+    rarity: 4,
+    attack: 477,
+    hp: 2808,
+    defense: 108,
+    hpRate: 0.225,
+    summary: "星響スキルで味方を回復・会心ダメージアップ",
+  },
+  星の意志: {
+    image: "will-of-the-stars",
+    role: "amplification",
+    rarity: 4,
+    attack: 475,
+    hp: 2412,
+    defense: 100,
+    bonus: { attackRate: 0.168 },
+    summary: "出場中の刻印獲得で星極チャージ回復",
+  },
+  カンフーの極意: {
+    image: "secrets-of-kung-fu",
+    role: "amplification",
+    rarity: 4,
+    attack: 492,
+    hp: 2700,
+    defense: 108,
+    hpRate: 0.225,
+    summary: "地の刻印と星響スキルで味方の攻撃力アップ",
+  },
+  かわいい木登り: {
+    image: "cute-tree-climber",
+    role: "support",
+    rarity: 4,
+    attack: 492,
+    hp: 2700,
+    defense: 108,
+    defenseRate: 0.18,
+    summary: "出場中のシールド獲得で味方の攻撃力アップ",
+  },
 } satisfies Record<string, Anima>;
 
 export type AnimaName = keyof typeof definitions;
@@ -120,6 +265,11 @@ export function animaMatchesRole(name: AnimaName, actor: Actor): boolean {
 }
 
 const markForRebirth = "風または木の刻印獲得";
+const imposingPresence = "威勢";
+
+function animaRankBonus(base: number, stage: AnimaStage): number {
+  return base * (1 + stage / 4);
+}
 
 export function gainFlowerDance(
   combat: Combat,
@@ -166,7 +316,18 @@ export function trackAnimaMarks(
   }
 }
 
-export function castAnima(combat: Combat, actor: Actor, action: Action): void {
+export function gainAnimaCharge(combat: Combat, actor: Actor): void {
+  const anima = combat.animaFor(actor);
+  if (anima?.name === "星の意志")
+    combat.gainFixedCharge(actor, animaRankBonus(1.6, anima.stage));
+}
+
+export function castAnima(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+  starflash?: "entry" | "exit",
+): void {
   const anima = combat.animaFor(actor);
   switch (anima?.name) {
     case "花ノ舞":
@@ -215,16 +376,116 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
         });
       }
       break;
+    case "碧き空の下で":
+      if (action.category === "通常攻撃") {
+        combat.buff({
+          id: imposingPresence,
+          target: actor.id,
+          duration: 3,
+          maxStacks: 2,
+          bonuses: { breakEfficiency: animaRankBonus(0.1, anima.stage) },
+        });
+      }
+      break;
+    case "エネルギー補給":
+      if (starflash === "entry") {
+        combat.buff({
+          id: anima.name,
+          target: actor.id,
+          duration: 6,
+          category: "チャージ攻撃",
+          bonuses: { breakEfficiency: animaRankBonus(0.18, anima.stage) },
+        });
+      }
+      break;
+    case "チシキは力なり":
+      if (action.category === "チャージ攻撃") {
+        combat.buff({
+          id: anima.name,
+          target: actor.id,
+          duration: 10,
+          bonuses: { breakEfficiency: animaRankBonus(0.12, anima.stage) },
+        });
+      }
+      break;
+    case "霊の呼び声":
+      if (starflash === "exit") {
+        combat.healParty(actor, action.category);
+        combat.buff({
+          id: anima.name,
+          target: partyTarget,
+          duration: 24,
+          bonuses: { attackRate: animaRankBonus(0.13, anima.stage) },
+        });
+      }
+      break;
+    case "籠いっぱいの薬草":
+      if (action.category === "星響スキル") {
+        combat.healParty(actor, action.category);
+        combat.buff({
+          id: anima.name,
+          target: partyTarget,
+          duration: 15,
+          bonuses: { criticalDamageBonus: animaRankBonus(0.12, anima.stage) },
+        });
+      }
+      break;
+    case "カンフーの極意":
+      if (action.category === "星響スキル" && combat.countMarks("earth") >= 2) {
+        combat.buff({
+          id: anima.name,
+          target: partyTarget,
+          duration: 12,
+          bonuses: { attackRate: animaRankBonus(0.09, anima.stage) },
+        });
+      }
+      break;
+  }
+}
+
+export function chargedAnimaBonuses(
+  combat: Combat,
+  actor: Actor,
+): Bonuses | undefined {
+  const anima = combat.animaFor(actor);
+  if (
+    anima?.name === "夜に羽ばたく想い" &&
+    (combat.countMarks("water") >= 2 || combat.countMarks("light") >= 2)
+  ) {
+    return {
+      criticalRate: animaRankBonus(0.1, anima.stage),
+      damageBonus: animaRankBonus(0.2, anima.stage),
+    };
   }
 }
 
 export function hitAnima(
   combat: Combat,
   actor: Actor,
-  element: Element,
+  element: DamageElement,
   category: Action["category"],
 ): void {
   const anima = combat.animaFor(actor);
+  if (anima?.name === "修行中") {
+    if (element === "earth") {
+      combat.buff({
+        id: `${anima.name}/光`,
+        target: actor.id,
+        duration: 5,
+        elements: ["light"],
+        bonuses: { elementDamageBonus: animaRankBonus(0.25, anima.stage) },
+      });
+    }
+    if (element === "light") {
+      combat.buff({
+        id: `${anima.name}/チャージ攻撃`,
+        target: actor.id,
+        duration: 5,
+        category: "チャージ攻撃",
+        bonuses: { damageBonus: animaRankBonus(0.2, anima.stage) },
+      });
+    }
+  }
   if (
     element === "dark" &&
     anima?.name === "千朔の夢" &&
@@ -259,7 +520,7 @@ export function hitAnima(
 export function overlimitAnima(
   combat: Combat,
   actor: Actor,
-  element: Element,
+  element: DamageElement,
 ): void {
   const anima = combat.animaFor(actor);
   switch (anima?.name) {
@@ -297,6 +558,111 @@ export function overlimitAnima(
         });
       }
       break;
+  }
+}
+
+export function criticalHitAnima(
+  combat: Combat,
+  actor: Actor,
+  criticalRate: number,
+): void {
+  const anima = combat.animaFor(actor);
+  if (anima?.name === "碧水の激浪" && criticalRate > 0) {
+    combat.buff(
+      {
+        id: anima.name,
+        target: actor.id,
+        duration: 15,
+        maxStacks: 3,
+        bonuses: { damageBonus: animaRankBonus(0.05, anima.stage) },
+      },
+      Math.min(1, criticalRate),
+    );
+  }
+}
+
+export function consumeAnimaMark(
+  combat: Combat,
+  actor: Actor,
+  element: Element,
+  category: Action["category"],
+): void {
+  const anima = combat.animaFor(actor);
+  if (
+    anima?.name === "徹底掃除！" &&
+    (element === "lightning" || element === "dark")
+  ) {
+    if (category === "チャージ攻撃") {
+      combat.buff({
+        id: anima.name,
+        target: actor.id,
+        duration: 24,
+        bonuses: { breakEfficiency: animaRankBonus(0.09, anima.stage) },
+      });
+    }
+    if (category === "星極スキル") {
+      combat.buff({
+        id: anima.name,
+        target: partyTarget,
+        duration: 24,
+        bonuses: { criticalRate: animaRankBonus(0.12, anima.stage) },
+      });
+    }
+  }
+  if (
+    anima?.name === "碧き空の下で" &&
+    element === "wind" &&
+    combat.buffStacks(imposingPresence, actor.id) === 2
+  ) {
+    combat.removeBuff(imposingPresence, actor.id);
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 24,
+      bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
+    });
+  }
+  if (element !== "water" && element !== "wood") return;
+  if (anima?.name === "エネルギー補給") {
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 24,
+      category: "チャージ攻撃",
+      bonuses: { damageBonus: animaRankBonus(0.14, anima.stage) },
+    });
+  }
+  if (anima?.name === "はむはむするの" && category === "チャージ攻撃") {
+    combat.buff({
+      id: anima.name,
+      target: actor.id,
+      duration: 12,
+      bonuses: { breakEfficiency: animaRankBonus(0.15, anima.stage) },
+    });
+  }
+}
+
+export function breakAnima(combat: Combat, actor: Actor): void {
+  const anima = combat.animaFor(actor);
+  if (anima?.name === "破壊大王") {
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 24,
+      bonuses: { attackRate: animaRankBonus(0.15, anima.stage) },
+    });
+  }
+}
+
+export function shieldAnima(combat: Combat, actor: Actor): void {
+  const anima = combat.animaFor(actor);
+  if (anima?.name === "かわいい木登り") {
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 20,
+      bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
+    });
   }
 }
 

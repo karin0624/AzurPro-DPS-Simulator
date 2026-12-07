@@ -1,6 +1,6 @@
 import type { Combat } from "./combat.ts";
 import { frameTimes, intervalTimes } from "./timing.ts";
-import type { Action, Actor, Element, Hit } from "./types.ts";
+import type { Action, Actor, DamageElement, Hit } from "./types.ts";
 
 export function actionHits(
   combat: Combat,
@@ -31,7 +31,7 @@ export function withFirstHit(
 }
 
 function hitsAt(
-  element: Element,
+  element: DamageElement,
   times: readonly number[],
   multiplier: number,
   charge = 0,
@@ -47,7 +47,7 @@ function hitsAt(
 }
 
 export function frameHits(
-  element: Element,
+  element: DamageElement,
   frames: readonly number[],
   multiplier: number,
   charge = 0,
@@ -63,7 +63,7 @@ export function frameHits(
 }
 
 export function intervalHits(
-  element: Element,
+  element: DamageElement,
   first: number,
   interval: number,
   count: number,
@@ -81,7 +81,7 @@ export function intervalHits(
 }
 
 export function evenHits(
-  element: Element,
+  element: DamageElement,
   first: number,
   last: number,
   count: number,

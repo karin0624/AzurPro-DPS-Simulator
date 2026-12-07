@@ -21,7 +21,7 @@ const definitions = {
   },
   反復の楽章: {
     image: "hanpuku-no-gakusho",
-    summary: "登場時に自身の攻撃力アップ",
+    summary: "登場時とブレイク中の命中で自身の攻撃力アップ",
     bonus: { attackRate: 0.1 },
   },
   旅路の錬磨: {
@@ -37,6 +37,12 @@ const definitions = {
   鋒砕き: {
     image: "hokosudaki",
     summary: "通常・チャージ攻撃で味方の与ダメージアップ",
+    bonus: { breakEfficiency: 0.15 },
+  },
+  隙をつく影: {
+    image: "suki-o-tsuku-kage",
+    summary: "星響スキル・チャージ攻撃の命中で敵の体勢破壊効率アップ",
+    bonus: { breakEfficiency: 0.15 },
   },
   慈悲の光: {
     image: "jihi-no-hikari",
@@ -57,6 +63,20 @@ export function enterWithEquipment(
   actor: Actor,
   equipment: EquipmentName,
 ): void {
+  const entryCriticalRate = [0, 0.035, 0.05, 0.07, 0.09, 0.1, 0.11][
+    combat.equipmentAffixRank(actor, 1022) ?? 0
+  ];
+  if (entryCriticalRate) {
+    combat.buff({
+      id: "1022",
+      target: actor.id,
+      duration: 15,
+      bonuses: {
+        criticalRate: entryCriticalRate,
+        criticalDamageBonus: entryCriticalRate * 2,
+      },
+    });
+  }
   if (equipment === "星月の和音") {
     combat.buff({
       id: equipment,
@@ -159,15 +179,40 @@ export function criticalHitWithEquipment(
   }
 }
 
-export function hitWithEquipment(combat: Combat, actor: Actor): void {
-  if (combat.equipmentAffixRank(actor, 1001) !== 10) return;
-  combat.buff({
-    id: "累勢",
-    target: actor.id,
-    duration: 15,
-    maxStacks: 10,
-    bonuses: { damageBonus: 0.012 },
-  });
+export function hitWithEquipment(
+  combat: Combat,
+  actor: Actor,
+  category: Action["category"],
+): void {
+  if ((combat.equipmentAffixRank(actor, 1001) ?? 0) >= 10) {
+    combat.buff({
+      id: "累勢",
+      target: actor.id,
+      duration: 15,
+      maxStacks: 10,
+      bonuses: { damageBonus: 0.012 },
+    });
+  }
+  const equipment = combat.equipmentFor(actor);
+  if (equipment === "反復の楽章" && combat.isEnemyBroken) {
+    combat.buff({
+      id: "反復の楽章 ブレイク",
+      target: actor.id,
+      duration: 15,
+      bonuses: { attackRate: 0.08 },
+    });
+  }
+  if (
+    equipment === "隙をつく影" &&
+    (category === "星響スキル" || category === "チャージ攻撃")
+  ) {
+    combat.buff({
+      id: equipment,
+      target: partyTarget,
+      duration: 30,
+      bonuses: { breakTaken: 0.35 },
+    });
+  }
 }
 
 export function overlimitWithEquipment(combat: Combat, actor: Actor): void {

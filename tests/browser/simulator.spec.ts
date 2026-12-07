@@ -681,10 +681,60 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
     ).toBeVisible();
     await expect(anima.getByRole("button", { name: "花ノ舞" })).toHaveCount(0);
     await expect(anima.getByRole("button")).toHaveCount(
-      member === "メイプル" ? 6 : 4,
+      member === "メイプル" ? 8 : 7,
     );
     await page.keyboard.press("Escape");
   }
+});
+
+test("シャルのブレイク編成を選び、星臨者の凸段階を変えて計算できる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto("./");
+  const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
+  const confirm = picker.getByRole("button", {
+    name: "このキャラクターを選択",
+  });
+  const stages = picker.getByRole("combobox", { name: "凸段階" });
+
+  for (const [previous, next, stage] of [
+    ["塗山小玉", "シャル", "0"],
+    ["メーツァ", "キャスベル", "0"],
+    ["メイプル", "星臨者", "6"],
+  ]) {
+    await page.getByRole("button", { name: previous, exact: true }).click();
+    await picker.getByRole("button", { name: next, exact: true }).click();
+    await expect(stages).toHaveValue(stage);
+    await confirm.click();
+  }
+  await expect(
+    page.getByRole("button", { name: "アマルテイア", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "徹底掃除！", exact: true }),
+  ).toBeVisible();
+  const starborn = page.getByRole("button", { name: "星臨者", exact: true });
+  await expect(starborn).toHaveAccessibleDescription(/無属性/);
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+  await calculate.click();
+  await expect(total).toHaveText(/\d/);
+  const maxTuningDamage = await total.textContent();
+  await starborn.click();
+  await stages.selectOption("0");
+  await confirm.click();
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  await expect(total).toHaveText(/\d/);
+  await expect(total).not.toHaveText(maxTuningDamage ?? "");
+  const timeline = page.getByRole("table", { name: "行動タイムライン" });
+  await expect(
+    timeline.getByRole("cell", { name: "旋光 星響スキル" }).first(),
+  ).toBeVisible();
+  await expect(
+    timeline.getByText("ブレイク", { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test("キャラとアニマの選択画面で凸段階を確定して再計算できる", async ({

@@ -1,0 +1,236 @@
+import type { Combat } from "../combat.ts";
+import { frameHits, withFirstHit } from "../hits.ts";
+import { holdsAnyMarks } from "../marks.ts";
+import { framesPerSecond } from "../timing.ts";
+import {
+  type Action,
+  type Actor,
+  type Character,
+  type Hit,
+  partyTarget,
+} from "../types.ts";
+
+const yinYang = "陰陽合一";
+const heldMarks = { earth: 2, light: 2 };
+
+function holdsMarks(combat: Combat): boolean {
+  return holdsAnyMarks(heldMarks, (element) => combat.countMarks(element));
+}
+
+function grantYinYang(combat: Combat, actor: Actor): void {
+  combat.buff({
+    id: yinYang,
+    target: actor.id,
+    duration: 15,
+    bonuses:
+      combat.characterStageFor(actor) >= 4
+        ? { criticalDamageBonus: 0.5, defenseRate: 0.3 }
+        : undefined,
+  });
+}
+
+function gainPenetration(combat: Combat, actor: Actor): void {
+  combat.buff({
+    id: "侠気充溢",
+    target: actor.id,
+    duration: 15,
+    maxStacks: 3,
+    bonuses: { defensePenetration: 0.08 },
+  });
+}
+
+const resonance: Action = {
+  id: "resonance",
+  name: "陰陽巡気",
+  category: "星響スキル",
+  cooldown: 12,
+  onStart: grantYinYang,
+  hits: withFirstHit(
+    [
+      ...frameHits("earth", [11, 25, 39, 46], 0.42, 0.3, 0.0757),
+      ...frameHits("light", [18, 32, 53], 0.42, 0.3, 0.0757),
+      ...frameHits("earth", [70], 2.1, 0.3, 0.0757),
+      ...frameHits("light", [75, 81, 87], 0.84, 0.3, 0.0757),
+    ].map((hit) => ({
+      ...hit,
+      onHit: (combat: Combat, actor: Actor) => {
+        if (combat.characterStageFor(actor) < 1) return;
+        combat.buff({
+          id: "竹の呼吸",
+          target: partyTarget,
+          duration: 10,
+          bonuses: { defenseReduction: 0.2 },
+        });
+        combat.buff({
+          id: "竹の呼吸",
+          target: actor.id,
+          duration: 10,
+          bonuses: { attackRate: 0.2 },
+        });
+      },
+    })),
+    { grantsMarks: { earth: 1 } },
+  ),
+};
+
+const ultimate: Action = {
+  id: "ultimate",
+  name: "ペイペイ大気弾",
+  category: "星極スキル",
+  chargeCost: 100,
+  heldMarkAlternatives: heldMarks,
+  onStart: grantYinYang,
+  hits: (combat) => [
+    ...frameHits(
+      "earth",
+      [138, 148, 158, 168, 178, 188, 198],
+      1.575,
+      0,
+      0.2447,
+    ),
+    ...frameHits("light", [208], 5.25, 0, 0.2447),
+    ...frameHits("earth", [214], holdsMarks(combat) ? 12.285 : 6.3, 0, 0.2447),
+    ...frameHits("light", [220], 2.625, 0, 0.2447),
+    ...frameHits("earth", [226], 2.625, 0, 0.2447),
+  ],
+  grantsMarksOnEnd: { earth: 1 },
+};
+
+function chargedStage(
+  stage: number,
+  hits: Hit[],
+  markedHitFrame: number,
+  markedMultiplier: number,
+): Action {
+  const holdFrames = 60;
+  return {
+    id: `enhanced-charged-${stage}`,
+    name: `強化チャージ攻撃 ${stage}段目`,
+    category: "チャージ攻撃",
+    holdForBreak: true,
+    heldMarkAlternatives: heldMarks,
+    hits: (combat, actor) => {
+      const enhanced = holdsMarks(combat);
+      const tuning = combat.characterStageFor(actor) >= 6 ? 1.35 : 1;
+      return hits.map((hit) => ({
+        ...hit,
+        at: hit.at + holdFrames / framesPerSecond,
+        multiplier:
+          tuning *
+          (enhanced && hit.at === markedHitFrame / framesPerSecond
+            ? markedMultiplier
+            : hit.multiplier),
+        onHit: gainPenetration,
+      }));
+    },
+  };
+}
+
+const chargedCombo = [
+  chargedStage(
+    1,
+    [
+      ...frameHits("earth", [17], 2.835, 0.92, 0.2291),
+      ...frameHits("light", [23], 2.1, 0.92, 0.2291),
+    ],
+    17,
+    3.402,
+  ),
+  chargedStage(
+    2,
+    [
+      ...frameHits("earth", [16], 4.2, 0.92, 0.2291),
+      ...frameHits("light", [22], 2.1, 0.92, 0.2291),
+    ],
+    16,
+    5.04,
+  ),
+  chargedStage(
+    3,
+    [
+      ...frameHits("earth", [13, 25], 1.26, 0.6, 0.15),
+      ...frameHits("earth", [48], 2.52, 0.6, 0.15),
+      ...frameHits("light", [54, 58], 1.26, 0.6, 0.15),
+    ],
+    48,
+    3.528,
+  ),
+  chargedStage(
+    4,
+    [
+      ...frameHits("earth", [24, 41, 53], 1.05, 0.4399, 0.1111),
+      ...frameHits("light", [35, 47, 59, 81, 85], 1.05, 0.4399, 0.1111),
+      ...frameHits("earth", [75], 3.15, 0.4399, 0.1111),
+    ],
+    75,
+    4.41,
+  ),
+].map((action, index) =>
+  index === 0
+    ? action
+    : (combat: Combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
+);
+
+const normalAttack: Action = {
+  id: "normal",
+  name: "ペイ式拳掌 1段目",
+  category: "通常攻撃",
+  hits: frameHits("earth", [11], 0.525, 0.5, 0.125),
+};
+
+const actor: Actor = {
+  id: "peipei",
+  name: "ペイペイ",
+  level: 100,
+  baseAttack: 731,
+  baseHp: 3585,
+  baseDefense: 157,
+  baseExStrength: 200,
+  breakValue: 560,
+  chargePerSecond: { active: 0.417, reserve: 0.2084 },
+  bonuses: { criticalRate: 0.05 },
+};
+
+export const peipei: Character = {
+  actor,
+  elements: ["earth", "light"],
+  starBlessings: { baseAttack: 480, baseDefense: 87, baseHp: 1880 },
+  jointAttack: { element: "earth", multiplier: 0.84, breakMultiplier: 0.5 },
+  ultimate,
+  normalAttack,
+  onEntry: {
+    id: "entry",
+    name: "侠佩掌",
+    category: "星閃スキル",
+    cooldown: 24,
+    hits: withFirstHit(
+      [
+        ...frameHits("earth", [60], 2.1, 0.8799, 0.2187),
+        ...frameHits("earth", [63, 66, 69], 1.05, 0.8799, 0.2187),
+      ],
+      { grantsMarks: { earth: 1 } },
+    ),
+    onStart: (combat, actor) => {
+      if (combat.characterStageFor(actor) < 2) return;
+      grantYinYang(combat, actor);
+      combat.buff({
+        id: "気よ、巡れ！",
+        target: actor.id,
+        duration: 10,
+        bonuses: { criticalRate: 0.2 },
+      });
+    },
+  },
+  rotation: (combat, { character: { actor } }) => {
+    if (combat.readyDuringBreak(actor, ultimate))
+      return [ultimate, ...chargedCombo];
+    if (combat.ready(actor, resonance)) return [resonance, ...chargedCombo];
+    if (
+      combat.ready(actor, ultimate) &&
+      !combat.shouldHoldForBreak(actor, ultimate)
+    )
+      return [ultimate, ...chargedCombo];
+    if (combat.hasBuff(yinYang, actor.id)) return chargedCombo;
+    return [normalAttack];
+  },
+};
