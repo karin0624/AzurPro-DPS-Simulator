@@ -253,31 +253,54 @@ function normalAttack(combat: Combat): Action | Action[] {
   return enhancedAttackFor(combat) ?? normalAttacks;
 }
 
+function enhancedComboInProgress(combat: Combat): boolean {
+  const stage = combat.resource(enhancedComboStage);
+  return stage > 0 && stage < enhancedAttacks.length;
+}
+
+function canUseUltimate(combat: Combat, actor: Actor): boolean {
+  return (
+    combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
+  );
+}
+
+function canReloadWithResonance(combat: Combat, actor: Actor): boolean {
+  return (
+    combat.ready(actor, resonance) &&
+    (combat.countMarks(fire) > 0 || combat.ready(actor, fireMarkCharge))
+  );
+}
+
+function resumeEnhancedAttack(combat: Combat): Action | [] {
+  return enhancedAttackFor(combat) ?? [];
+}
+
 const rotation: Rotation = (combat, member) => {
   const memberActor = member.character.actor;
+  const enhanced = enhancedAttackFor(combat);
+  const useUltimate = canUseUltimate(combat, memberActor);
+  if (enhanced && (enhancedComboInProgress(combat) || !useUltimate))
+    return [enhanced];
+
   const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
   const fireMarks = combat.countMarks(fire);
   const prioritizeUltimate = combat.readyDuringBreak(memberActor, ultimate);
-  const enhanced = enhancedAttackFor(combat);
-  if (enhanced && !prioritizeUltimate) return [enhanced];
-
-  const skill = prioritizeUltimate
+  const useQueuedUltimate = (combat: Combat) =>
+    canUseUltimate(combat, memberActor) ? ultimate : [];
+  const skill = useUltimate
     ? ultimate
-    : [ultimate, resonance].find(
-        (action) =>
-          combat.ready(memberActor, action) &&
-          (action !== ultimate ||
-            !combat.shouldHoldForBreak(memberActor, action)),
-      );
+    : combat.ready(memberActor, resonance)
+      ? resonance
+      : undefined;
   if (
     skill === ultimate &&
     !prioritizeUltimate &&
     fireMarks >= 2 &&
     combat.ready(memberActor, resonance)
   )
-    return [resonance, ultimate];
+    return [resonance, useQueuedUltimate];
   if (skill) {
-    if (
+    const chargeFirst =
       canGainFireMark &&
       fireMarks === 0 &&
       (!prioritizeUltimate ||
@@ -285,9 +308,17 @@ const rotation: Rotation = (combat, member) => {
           memberActor,
           ultimate,
           fireMarkCharge.effectDuration * second,
-        ))
-    )
-      return [fireMarkCharge, skill];
+        ));
+    if (skill === resonance && canReloadWithResonance(combat, memberActor)) {
+      return chargeFirst
+        ? [fireMarkCharge, resonance, resumeEnhancedAttack]
+        : [resonance, resumeEnhancedAttack];
+    }
+    if (chargeFirst)
+      return [
+        fireMarkCharge,
+        skill === ultimate ? useQueuedUltimate : resonance,
+      ];
     return [skill];
   }
   if (!hasAmmo(combat))
@@ -310,12 +341,22 @@ export const rubina: Character = {
     !combat.ready(actor, resonance) &&
     !combat.ready(actor, ultimate),
   blocksSwitch: (combat) => {
-    const stage = combat.resource(enhancedComboStage);
+    if (
+      combat.resource(enhancedComboStage) === 0 ||
+      !combat.hasBuff(enhancedAttack, actor.id)
+    )
+      return false;
+    if (enhancedAttackFor(combat)) return enhancedComboInProgress(combat);
+    const memberActor = combat.main.character.actor;
     return (
-      stage > 0 &&
-      stage < enhancedAttacks.length &&
-      enhancedAttackFor(combat) !== undefined
+      canReloadWithResonance(combat, memberActor) &&
+      !canUseUltimate(combat, memberActor)
     );
   },
+  protectsFollowUp: (previous, next) =>
+    (previous === fireMarkCharge &&
+      (next === resonance || next === ultimate)) ||
+    (previous === resonance &&
+      (next === ultimate || enhancedAttacks.includes(next))),
   rotation,
 };

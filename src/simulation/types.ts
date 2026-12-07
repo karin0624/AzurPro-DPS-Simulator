@@ -182,6 +182,7 @@ export type Character = {
   ) => readonly PlannedAction[];
   rotationForBreakPreparation?: Rotation;
   blocksSwitch?: (combat: Combat) => boolean;
+  protectsFollowUp?: (previous: Action, next: Action) => boolean;
   wantsReentry?: (combat: Combat, member: Member) => boolean;
   kiboTrigger?: PlannedAction;
   rotation: Rotation;

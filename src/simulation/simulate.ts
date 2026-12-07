@@ -481,6 +481,7 @@ function performRotation(
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
   let followUpDeadline: number | undefined;
+  let previous: Action | undefined;
   while (combat.time < combat.actionDeadline && remaining?.length !== 0) {
     if (holdFinalJointForMain && combat.hasMissedFinalJoint) return;
     if (!combat.inputReady({ category: "星響スキル" })) {
@@ -501,6 +502,7 @@ function performRotation(
     ) {
       remaining = undefined;
       followUpDeadline = undefined;
+      previous = undefined;
     }
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) return;
@@ -515,33 +517,49 @@ function performRotation(
       )
     )
       return;
+    const ready = action && combat.ready(actor, action);
+    const main = member === combat.main;
+    const isFollowUp =
+      main &&
+      action &&
+      previous &&
+      member.character.protectsFollowUp?.(previous, action);
+    const deadline =
+      main && action?.holdForBreak
+        ? (followUpDeadline ?? combat.time + maxFollowUpWait)
+        : undefined;
+    const holdForBreak =
+      action &&
+      ready &&
+      deadline !== undefined &&
+      combat.shouldHoldForBreak(actor, action, deadline - combat.time);
     if (
-      member === combat.main &&
+      main &&
       !(prioritizeRotation && combat.breakTimeRemaining) &&
-      followUpDeadline === undefined &&
+      (followUpDeadline === undefined || isFollowUp) &&
+      !(isFollowUp && ready && !holdForBreak) &&
       !(action?.holdForBreak && combat.readyDuringBreak(actor, action)) &&
       nextSupport(combat, remaining === undefined)
     )
       return;
     if (
       action &&
-      combat.ready(actor, action) &&
-      (member === combat.main ||
-        useSupportAction(combat, member, action, markRecipient))
+      ready &&
+      (main || useSupportAction(combat, member, action, markRecipient))
     ) {
       if (!combat.inputReady(action)) {
         combat.wait();
         continue;
       }
-      if (member === combat.main && action.holdForBreak) {
-        const deadline = followUpDeadline ?? combat.time + maxFollowUpWait;
-        if (combat.shouldHoldForBreak(actor, action, deadline - combat.time)) {
-          followUpDeadline = deadline;
-          combat.wait(deadline);
-          continue;
-        }
+      if (holdForBreak) {
+        followUpDeadline = deadline;
+        combat.wait(deadline);
+        continue;
       }
       combat.startAction(member, action);
+      previous = action;
+    } else {
+      previous = undefined;
     }
     followUpDeadline = undefined;
     remaining = [...followUps, ...rest];
