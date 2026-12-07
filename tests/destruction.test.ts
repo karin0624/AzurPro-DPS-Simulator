@@ -5,7 +5,7 @@ import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Action, Actor, Member } from "../src/simulation/types.ts";
 
-test("追い打ちは6スタックまで通常ダメージを増やし、体勢の回復で消える", () => {
+test("追い打ちは起き上がりまで6スタック分の通常ダメージを増やし、体勢の回復で消える", () => {
   const actor: Actor = {
     id: "test",
     name: "テスト",
@@ -57,7 +57,12 @@ test("追い打ちは6スタックまで通常ダメージを増やし、体勢�
     enemy: {
       level: 100,
       defense: 0,
-      stance: { max: 100, breakDuration: second, damageMultiplier: 1.5 },
+      stance: {
+        max: 100,
+        breakDuration: second,
+        breakEndDuration: second / 2,
+        damageMultiplier: 1.5,
+      },
     },
   });
   combat.switchTo(member);
@@ -82,10 +87,31 @@ test("追い打ちは6スタックまで通常ダメージを増やし、体勢�
   combat.perform(member, actor, normalAttack);
   combat.wait(second);
   combat.perform(member, actor, normalAttack);
+  combat.gainMarks("ice", 5);
+  combat.perform(member, actor, consumesMarks);
+  combat.wait(1.5 * second);
+  combat.perform(member, actor, normalAttack);
+  const { breakWindows, damageEvents } = combat.result();
   assert.deepEqual(
-    combat.result().damageEvents.map(({ damage }) => Math.round(damage)),
-    [200, 300, 240, 40, 165],
+    damageEvents.map(({ at, category, damage }) => [
+      at,
+      category,
+      Math.round(damage),
+    ]),
+    [
+      [0, "氷属性EXダメージ", 200],
+      [0, "氷属性EXダメージ", 300],
+      [0, "通常攻撃", 240],
+      [second, "氷属性EXダメージ", 60],
+      [second, "通常攻撃", 240],
+      [second, "氷属性EXダメージ", 300],
+      [1.5 * second, "通常攻撃", 100],
+    ],
   );
+  assert.deepEqual(breakWindows, [
+    { start: 0, end: second },
+    { start: 1.5 * second, end: 2.5 * second },
+  ]);
 });
 
 test("ノノは既定の6凸で登場時に地の刻印を補い、3凸でブレイク値が増える", () => {

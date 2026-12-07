@@ -3,6 +3,77 @@ import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
 import { projectMarks } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import type { Action } from "../src/simulation/types.ts";
+
+test("出場中の命中チャージは出場者の回復効率を反映して控え2人に半分ずつ入る", () => {
+  const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);
+  const members = scenario.members.map((member, index) => ({
+    ...member,
+    kibo: { ...member.kibo, skills: [] },
+    character: {
+      ...member.character,
+      onEntry: undefined,
+      onExit: undefined,
+      actor: {
+        ...member.character.actor,
+        chargePerSecond: undefined,
+        bonuses: { chargeRecovery: index === 0 ? 0.5 : 1 },
+      },
+    },
+  }));
+  const [main, next] = members;
+  const combat = new Combat({ ...scenario, members });
+  const attack: Action = {
+    id: "attack",
+    name: "攻撃",
+    hits: [{ at: 0.1, element: "water", multiplier: 1, charge: 10 }],
+  };
+  const canSpend = (index: number, chargeCost: number) =>
+    combat.ready(members[index].character.actor, {
+      id: "ultimate",
+      name: "星極スキル",
+      chargeCost,
+    });
+
+  combat.switchTo(main);
+  combat.perform(main, main.character.actor, attack);
+  for (const [index, charge] of [15, 7.5, 7.5].entries()) {
+    assert.equal(canSpend(index, charge), true);
+    assert.equal(canSpend(index, charge + 0.01), false);
+  }
+
+  combat.switchTo(next);
+  combat.gainFixedCharge(next.character.actor, 87.5);
+  combat.perform(next, next.character.actor, attack);
+  for (const [index, charge] of [25, 100, 17.5].entries()) {
+    assert.equal(canSpend(index, charge), true);
+    assert.equal(canSpend(index, charge + 0.01), false);
+  }
+});
+
+test("控えに回った攻撃者の遅れて当たる判定と、効果によるチャージは共有しない", () => {
+  const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);
+  const [main, next, reserve] = scenario.members;
+  const combat = new Combat(scenario);
+  const attack: Action = {
+    id: "delayed",
+    name: "遅れて当たる攻撃",
+    hits: [{ at: 0.5, element: "water", multiplier: 1, charge: 20 }],
+    onStart: (battle, actor) => battle.gainCharge(actor, 10),
+  };
+  const ultimate: Action = { id: "ult", name: "星極スキル", chargeCost: 5 };
+
+  combat.switchTo(main);
+  const impactAt = combat.time + 500;
+  combat.startAction(main, attack);
+  combat.switchTo(next, { waitForEffects: false });
+  while (combat.time < impactAt) combat.wait(impactAt);
+  assert.ok(
+    combat.ready(main.character.actor, { ...ultimate, chargeCost: 20 }),
+  );
+  assert.equal(combat.ready(next.character.actor, ultimate), false);
+  assert.equal(combat.ready(reserve.character.actor, ultimate), false);
+});
 
 test("星臨者は上限まで直近の属性の刻印を補い、上限に達したら別の属性を得る", () => {
   const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);

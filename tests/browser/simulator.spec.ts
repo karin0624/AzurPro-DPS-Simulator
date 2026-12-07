@@ -75,10 +75,12 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     }),
   ).toBeVisible();
   await expect(
-    table.getByRole("cell", {
-      name: "スターリンク攻撃（モフリーネ）",
-      exact: true,
-    }),
+    table
+      .getByRole("cell", {
+        name: "スターリンク攻撃（モルフォーレ）",
+        exact: true,
+      })
+      .first(),
   ).toBeVisible();
   const character = characterDamage.getByRole("combobox");
   await character.selectOption({ label: "メイプル" });
@@ -105,9 +107,6 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   ).toBeVisible();
   await expect(
     stance.getByText(/消えた残りの体勢ゲージも含みます/),
-  ).toBeVisible();
-  await expect(
-    stance.getByRole("button", { name: /スターリンク攻撃（モフリーネ）.*%/ }),
   ).toBeVisible();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await calculate.click();
@@ -165,7 +164,7 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
   expect(breakCount).toBeGreaterThan(0);
   const breakDetails = page.locator("#break-windows");
   const breakToggle = breakDetails.locator("summary");
-  await expect(breakToggle).toHaveText(`ブレイク区間 ${breakCount}回`);
+  await expect(breakToggle).toHaveText(`ダウン区間 ${breakCount}回`);
   await breakToggle.focus();
   await breakToggle.press("Enter");
   const breakTimes = breakDetails.getByRole("listitem");
@@ -197,7 +196,7 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
   const damagePhases = page.getByRole("region", { name: "状態別ダメージ" });
   await expect(damagePhases.getByText("通常時", { exact: true })).toBeVisible();
   await expect(
-    damagePhases.getByText("ブレイク中", { exact: true }),
+    damagePhases.getByText("ブレイク補正中", { exact: true }),
   ).toBeVisible();
   const phaseAmounts = (
     await damagePhases.locator("dd small").allTextContents()

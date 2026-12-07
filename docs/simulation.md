@@ -36,11 +36,15 @@
 
 命中時刻には正式版の判定フレームを60 fpsで換算して使う。資料に判定時刻がない技は映像や前後の判定をもとに推定する。弾の飛翔時間は0秒とし、交代や次の入力で消える途中の判定も、技ごとの確認がない箇所では元の時刻に残す。 [中国正式版の判定データの例][native-evidence]
 
+出場中のキャラクターが命中で星極チャージを得たときは、出場者の回復効率を反映した量の半分が控えの各キャラクターに入る。受け取る側の回復効率は重ねず、チャージ上限は各キャラクターに適用する。出場者のチャージが満タンでも控えは受け取れる。刻印の消費やキボの特殊スキルなどが直接与えるチャージは、それぞれの効果に従う。 [命中とチャージ共有の検証][charge-sharing]・[出場者が満タンのときの挙動][charge-cap]
+
 ## ダメージと結果の見方
 
 通常ダメージとEXダメージの会心は期待値で計算する。戦闘前の攻撃力に戦闘中の攻撃力補正を掛け、防御力低下と防御貫通、汎用の増減と属性ごとの増減をそれぞれ適用する。継続ダメージの烈火は、発動時の攻撃側の能力を保持し、各命中時の敵の効果を参照する。刻印の時間経過による減衰は未反映。 [ダメージの参照式][damage-formula]・[正式版のダメージ、刻印、継続効果の検証][damage-study]・[日本語版の刻印の説明][marks]
 
-ブレイクは行動時間で11秒続き、通常・EX・真ダメージに共通の被ダメージ倍率1.5倍を適用する。追い打ちはEXダメージを除く命中に反映する。最後の協力攻撃ポイントでのスターリンク攻撃は、残った体勢ゲージを削り切る。キボの体勢削りには、正式版と対応を確認できた中国CBT3の判定値も使う。 [通常・EX・真ダメージの検証][break-damage]・[ブレイクと追い打ちの検証][break-study]・[スターリンク攻撃のチュートリアル][joint-tutorial]・[CBT3のキボデータ][cbt-pets]
+ブレイクでボスは行動時間で11秒ダウンし、その後1秒で起き上がる。被ダメージ倍率1.5倍は、体勢を削り切った次の命中から起き上がりが終わるまで、通常・EX・真ダメージに適用する。同じ期間、追い打ちはEXダメージを除く命中に反映する。累積ダメージの「ダウン区間」はボスが倒れている時間を示し、「ブレイク補正中」のダメージには起き上がり中の命中も含む。 [敵の体勢パラメータ][base-values]・[起き上がりまでのダメージ補正の検証][break-recovery]・[ブレイクと追い打ちの検証][break-study]
+
+最後の協力攻撃ポイントでのスターリンク攻撃は、残った体勢ゲージを削り切る。キボの体勢削りには、正式版と対応を確認できた中国CBT3の判定値も使う。 [スターリンク攻撃のチュートリアル][joint-tutorial]・[CBT3のキボデータ][cbt-pets]
 
 総ダメージは、計測時間内に成立したキャラクターとキボの命中の合計。平均DPSは総ダメージを計測時間で割る。タイムラインの時刻は行動開始を表し、各行のダメージにはその行動から発生した計測時間内の命中を含む。
 
@@ -93,10 +97,12 @@
 [lan-clock]: https://www.bilibili.com/video/BV1H9kizcE1x/?t=26
 [lan-kibo]: https://www.bilibili.com/video/BV1H9kizcE1x/?t=58
 [native-evidence]: https://promilia.wiki/content/v2/details/hero/109002.json.gz
+[charge-sharing]: https://www.bilibili.com/video/BV1xmCgzAE7y/?t=533
+[charge-cap]: https://www.bilibili.com/video/BV1P5CAzkEuD/?t=111
 [damage-formula]: https://promilia.wiki/damage
 [damage-study]: https://www.bilibili.com/video/BV1cYCuz9EXR/
 [marks]: https://game8.jp/azurpromilia/847950
-[break-damage]: https://www.bilibili.com/video/BV1KH1HzqECe/?t=132
+[break-recovery]: https://www.bilibili.com/video/BV1cYCuz9EXR/?t=470
 [break-study]: https://www.bilibili.com/video/BV1xmCgzAE7y/?t=290
 [joint-tutorial]: https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/guide_pic.json
 [joint-input]: https://www.bilibili.com/video/BV1H9kizcE1x/?t=24

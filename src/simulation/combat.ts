@@ -209,8 +209,8 @@ export class Combat {
   private readonly recentStanceHits: { at: number; damage: number }[] = [];
   private lastStanceHitAt = 0;
   private brokenUntil = 0;
+  private stanceRecoveryAt?: number;
   private breakPursuit = 0;
-  private breakPursuitExpiresAt?: number;
   private breaksOnEntry = 0;
   private nextJointAttackPoint = 0;
   private heldFinalJoint?: { at: number; entry: TimelineEntry };
@@ -378,12 +378,23 @@ export class Combat {
     this.resources.set(id, amount);
   }
 
-  gainCharge(actor: Actor, amount: number): void {
-    const recovery =
-      1 +
-      (this.bonuses(actor).chargeRecovery ?? 0) +
-      this.marks.wind * this.scenario.windCharge.held;
-    this.gainFixedCharge(actor, amount * recovery);
+  gainCharge(actor: Actor, amount: number): number {
+    const recovered =
+      amount *
+      (1 +
+        (this.bonuses(actor).chargeRecovery ?? 0) +
+        this.marks.wind * this.scenario.windCharge.held);
+    this.gainFixedCharge(actor, recovered);
+    return recovered;
+  }
+
+  private gainHitCharge(actor: Actor, amount: number): void {
+    const recovered = this.gainCharge(actor, amount);
+    if (actor !== this.active?.character.actor) return;
+    for (const member of this.members) {
+      if (member !== this.active)
+        this.gainFixedCharge(member.character.actor, recovered / 2);
+    }
   }
 
   gainFixedCharge(actor: Actor, amount: number): void {
@@ -896,11 +907,11 @@ export class Combat {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
     if (
-      this.breakPursuitExpiresAt !== undefined &&
-      this.time >= this.breakPursuitExpiresAt
+      this.stanceRecoveryAt !== undefined &&
+      this.time >= this.stanceRecoveryAt
     ) {
       this.breakPursuit = 0;
-      this.breakPursuitExpiresAt = undefined;
+      this.stanceRecoveryAt = undefined;
     }
     if (
       enemy.stance &&
@@ -1039,7 +1050,7 @@ export class Combat {
           this.gainMarks(element, refund);
       }
     }
-    if (hit.charge) this.gainCharge(actor, hit.charge);
+    if (hit.charge) this.gainHitCharge(actor, hit.charge);
     this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
     if (hit.partyBuff) this.buff({ ...hit.partyBuff, target: partyTarget });
@@ -1075,12 +1086,7 @@ export class Combat {
 
   private damageStance(entry: TimelineEntry, damage: number): void {
     const { stance } = this.scenario.enemy;
-    if (
-      !stance ||
-      damage <= 0 ||
-      (this.stanceRemaining === 0 &&
-        this.time < this.brokenUntil + (stance.breakEndDuration ?? 0))
-    )
+    if (!stance || damage <= 0 || this.time < (this.stanceRecoveryAt ?? 0))
       return;
 
     this.stanceRemaining =
@@ -1178,8 +1184,7 @@ export class Combat {
       this.clearHeldFinalJoint();
       this.recentStanceHits.length = 0;
       this.brokenUntil = this.time + stance.breakDuration;
-      this.breakPursuitExpiresAt =
-        this.brokenUntil + (stance.breakEndDuration ?? 0);
+      this.stanceRecoveryAt = this.brokenUntil + (stance.breakEndDuration ?? 0);
       this.breakWindows.push({
         start: this.time,
         end: this.brokenUntil,
@@ -1370,7 +1375,7 @@ export class Combat {
     damage: number,
     overlimit = false,
   ): void {
-    const duringBreak = this.isEnemyBroken;
+    const duringBreak = this.time < (this.stanceRecoveryAt ?? 0);
     const multiplier = duringBreak
       ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
       : 1;
