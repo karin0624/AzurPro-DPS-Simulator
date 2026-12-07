@@ -31,6 +31,7 @@ type ActorAction = readonly [
   Action,
   startsAt?: number,
   trackMissing?: boolean,
+  withExit?: boolean,
 ];
 type MarkEvent = MarkEffect & {
   at: number;
@@ -38,11 +39,18 @@ type MarkEvent = MarkEffect & {
   trackMissing?: boolean;
 };
 
+export type MarkConsumption = {
+  attack?: Action;
+  count: number;
+  byElement: Marks;
+};
+
 export type MarkDemand = {
   recipient: Member;
   actions: readonly ActorAction[];
   missing: Marks;
-  departure?: ActorAction;
+  consumed: number;
+  attack?: Action;
 };
 
 export function holdsAnyMarks(
@@ -67,65 +75,93 @@ export function plannedActions(
 export function projectMarks(
   combat: Combat,
   actions: readonly ActorAction[],
-  initialStock = Object.fromEntries(
-    elements.map((element) => [element, combat.countMarks(element)]),
-  ) as Required<Marks>,
-  lastMark = combat.lastObtainedMark,
-  preparation?: { pursuitThrough: number; trackHeldMarks?: boolean },
+  preparation?: {
+    pursuitThrough: number;
+    recipient: Member;
+    omitGrantsFrom?: Member;
+  },
 ) {
-  const stock = { ...initialStock };
+  const stock = Object.fromEntries(
+    elements.map((element) => [element, combat.countMarks(element)]),
+  ) as Required<Marks>;
+  let lastMark = combat.lastObtainedMark;
   const missing: Marks = {};
   const events: MarkEvent[] = [];
   let nextActionAt = 0;
-  for (const [actor, action, startsAt, trackMissing] of actions) {
+  let previousStart = 0;
+  for (const [actor, action, startsAt, trackMissing, withExit] of actions) {
     if (!combat.ready(actor, action)) continue;
     const at = startsAt ?? nextActionAt;
     const hits = actionHits(combat, actor, action);
     const effectAt = (offset: number) =>
-      preparation
-        ? (Math.round(at * second) + Math.round(offset * second)) / second
-        : at + offset;
+      (Math.round(at * second) + Math.round(offset * second)) / second;
     const end = effectAt(actionDuration(action, hits));
-    const grantsMarks = combat.marksGrantedBy(actor, action);
+    const omitted = preparation?.omitGrantsFrom;
+    const grants =
+      actor !== omitted?.character.actor && actor !== omitted?.kibo.actor;
+    const grantsMarks = grants
+      ? combat.marksGrantedBy(actor, action)
+      : undefined;
     if (grantsMarks || action.heldMarkAlternatives)
-      events.push({
+      events.splice(withExit ? previousStart : events.length, 0, {
         at,
         grantsMarks,
         heldMarkAlternatives: action.heldMarkAlternatives,
         trackMissing,
       });
+    previousStart = events.length;
     for (const hit of hits) {
       if (hit.consumes || hit.grantsMarks)
-        events.push({ ...hit, at: effectAt(hit.at), trackMissing });
+        events.push({
+          ...hit,
+          action,
+          grantsMarks: grants ? hit.grantsMarks : undefined,
+          at: effectAt(hit.at),
+          trackMissing,
+        });
     }
-    if (action.grantsMarksOnEnd)
+    if (grants && action.grantsMarksOnEnd)
       events.push({ at: end, grantsMarks: action.grantsMarksOnEnd });
     for (const hit of action.hitsAfterEnd ?? []) {
       if (hit.consumes || hit.grantsMarks)
-        events.push({ ...hit, at: end + hit.at, trackMissing });
+        events.push({
+          ...hit,
+          action,
+          grantsMarks: grants ? hit.grantsMarks : undefined,
+          at: (Math.round(end * second) + Math.round(hit.at * second)) / second,
+          trackMissing,
+        });
     }
     nextActionAt = Math.max(nextActionAt, end);
   }
   if (preparation) {
-    const through = Math.max(nextActionAt, ...events.map(({ at }) => at));
     events.unshift(
-      ...combat
-        .pendingMarkEffects(combat.time + Math.round(through * second))
-        .map((effect) => ({
-          ...effect,
-          at: (effect.at - combat.time) / second,
-          trackMissing: false,
-        })),
+      ...combat.pendingMarkEffects(combat.actionDeadline).map((effect) => ({
+        ...effect,
+        at: (effect.at - combat.time) / second,
+        trackMissing:
+          effect.actor === preparation.recipient.character.actor ||
+          effect.actor === preparation.recipient.kibo.actor,
+      })),
     );
   }
 
   let pursuitGain = 0;
+  let nextConsumption:
+    | { missing: Marks; consumed: number; attack?: Action }
+    | undefined;
+  const consumption: MarkConsumption[] = [];
   events.sort((a, b) => a.at - b.at);
   for (const event of events) {
+    if (
+      preparation &&
+      combat.time + Math.round(event.at * second) > combat.actionDeadline
+    )
+      break;
     const held = event.heldMarkAlternatives;
     if (
       event.trackMissing !== false &&
-      preparation?.trackHeldMarks !== false &&
+      !preparation &&
       held &&
       !holdsAnyMarks(held, (element) => stock[element])
     ) {
@@ -142,6 +178,22 @@ export function projectMarks(
       typeof event.consumes === "function"
         ? event.consumes(stock)
         : event.consumes;
+    const tracked = consumes && event.trackMissing !== false;
+    const nearest = tracked && !nextConsumption && preparation;
+    if (nearest) {
+      const missing: Marks = {};
+      for (const element of elements) {
+        const requested =
+          typeof event.consumes === "function"
+            ? event.consumes({ ...stock, [element]: markLimit })[element]
+            : consumes[element];
+        if (requested && requested > stock[element])
+          missing[element] = requested - stock[element];
+      }
+      nextConsumption = { missing, consumed: 0, attack: event.action };
+    }
+    let consumed = 0;
+    const byElement: Marks = {};
     const buildsPursuit = buildsBreakPursuit(event);
     for (const element of elements) {
       const requested = consumes?.[element] ?? 0;
@@ -156,11 +208,24 @@ export function projectMarks(
       ) {
         pursuitGain += count;
       }
+      consumed += count;
+      if (tracked && typeof event.consumes !== "function")
+        byElement[element] = count;
       stock[element] -= count;
       const refund =
         count === requested ? (event.refundsMarks?.[element] ?? 0) : 0;
       if (refund && stock[element] < markLimit) lastMark = element;
       stock[element] = Math.min(markLimit, stock[element] + refund);
+    }
+    if (tracked)
+      consumption.push({ attack: event.action, count: consumed, byElement });
+    if (nearest && nextConsumption) {
+      nextConsumption.consumed = consumed;
+      const maximum = Object.values(consumes).reduce(
+        (sum, count) => sum + count,
+        0,
+      );
+      if (consumed >= maximum) nextConsumption.missing = {};
     }
     const grants = resolveMarkGrant(
       event.grantsMarks,
@@ -174,41 +239,14 @@ export function projectMarks(
       stock[element] = Math.min(markLimit, stock[element] + granted);
     }
   }
-  return { stock, missing, lastMark, pursuitGain };
-}
-
-export function suppliesMissingMarks(
-  combat: Combat,
-  actions: readonly ActorAction[],
-  demand: MarkDemand,
-  supplier?: Member,
-): boolean {
-  const destruction = demand.recipient !== combat.main;
-  const active = combat.active?.character;
-  const departure =
-    destruction && supplier && combat.active !== supplier && active?.onExit
-      ? ([active.actor, active.onExit, 0] as const)
-      : undefined;
-  const { stock, lastMark } = projectMarks(
-    combat,
-    departure ? [departure, ...actions] : actions,
-  );
-  const missingAfterSupply = ({ departure: exit, actions }: MarkDemand) =>
-    projectMarks(
-      combat,
-      exit && !departure ? [exit, ...actions] : actions,
-      stock,
-      lastMark,
-    ).missing;
-  const remaining = missingAfterSupply(demand);
-  if (destruction) {
-    const total = (marks: Marks) =>
-      Object.values(marks).reduce((sum, count) => sum + count, 0);
-    return total(remaining) < total(demand.missing);
-  }
-  return elements.some(
-    (element) => (remaining[element] ?? 0) < (demand.missing[element] ?? 0),
-  );
+  return {
+    stock,
+    missing,
+    lastMark,
+    pursuitGain,
+    nextConsumption,
+    consumption,
+  };
 }
 
 export function onlyGrantsMarks(actor: Actor, action: Action): boolean {

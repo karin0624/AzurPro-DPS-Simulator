@@ -70,7 +70,7 @@ export type MarkEffect = Pick<
   | "minimumMarks"
   | "breakMultiplierPerMark"
   | "breakMultiplierOnConsume"
->;
+> & { actor?: Actor; action?: Action };
 
 type ScheduledEvent = {
   at: number;
@@ -950,7 +950,9 @@ export class Combat {
               this.triggerKiboSkills(member);
             firstHit = false;
           },
-          hit.consumes || hit.grantsMarks ? hit : undefined,
+          hit.consumes || hit.grantsMarks
+            ? { ...hit, actor, action }
+            : undefined,
           hit.partyBuff,
         );
       }
@@ -972,7 +974,9 @@ export class Combat {
         this.schedule(
           at,
           () => this.hit(hit),
-          hit.consumes || hit.grantsMarks ? hit : undefined,
+          hit.consumes || hit.grantsMarks
+            ? { ...hit, actor, action }
+            : undefined,
           hit.partyBuff,
         );
       }
