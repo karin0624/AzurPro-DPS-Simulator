@@ -93,9 +93,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { jointAttackLabel } from "../components/party.ts";
+      import { jointAttackLabel, partyImage } from "../components/party.ts";
       import { second } from "../simulation/combat.ts";
-      import { type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
+      import { kiboOptions } from "../simulation/kibo.ts";
+      import { defaultKiboFor, type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
@@ -118,6 +119,29 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const status = document.querySelector("#status");
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
+      const chosenKibos = new WeakSet<HTMLButtonElement>();
+
+      function updateLoadout(trigger: HTMLButtonElement, id: string, name: string, image: string): void {
+        const label = trigger.querySelector("[data-loadout-name]");
+        const portrait = trigger.querySelector("img");
+        if (label) label.textContent = name;
+        if (portrait) portrait.src = image;
+        trigger.value = id;
+      }
+
+      function updateDefaultKibos(): void {
+        const mainId = members[0]?.dataset.member;
+        if (!mainId) return;
+        for (const member of members) {
+          const trigger = member.querySelector<HTMLButtonElement>('[data-loadout="kibo"]');
+          const memberId = member.dataset.member;
+          if (!trigger || !memberId || chosenKibos.has(trigger)) continue;
+          const id = defaultKiboFor(memberId, mainId);
+          if (id && id !== trigger.value) {
+            updateLoadout(trigger, id, kiboOptions[id].kibo.actor.name, partyImage(id));
+          }
+        }
+      }
 
       function resetResult(message = "編成が変わりました。"): void {
         if (resultHeading) resultHeading.textContent = "結果";
@@ -210,6 +234,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           if (!template) return;
           member.replaceChildren(template.content.cloneNode(true));
           member.dataset.member = id;
+          updateDefaultKibos();
           const replacement = member.querySelector<HTMLButtonElement>(".character-action");
           if (replacement) {
             applyStage(replacement, characterStagePicker?.stage);
@@ -262,6 +287,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           animaStagePicker?.prepare(trigger);
         }, (trigger, id) => {
           if (trigger.value === id) {
+            if (confirm) chosenKibos.add(trigger);
             if (applyStage(trigger, animaStagePicker?.stage)) resetResult();
             return;
           }
@@ -269,13 +295,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           const card = option instanceof HTMLInputElement ? option.closest("label") : option;
           const name = card?.querySelector(".loadout-option-name")?.textContent;
           const image = card?.querySelector("img");
-          const triggerName = trigger.querySelector("[data-loadout-name]");
-          const triggerImage = trigger.querySelector("img");
-          if (!name || !image || !triggerName || !triggerImage) return;
+          if (!name || !image) return;
 
-          triggerName.textContent = name;
-          triggerImage.src = image.src;
-          trigger.value = id;
+          if (confirm) chosenKibos.add(trigger);
+          updateLoadout(trigger, id, name, image.src);
           applyStage(trigger, animaStagePicker?.stage);
           resetResult();
         });

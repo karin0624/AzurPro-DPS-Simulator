@@ -76,7 +76,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   ).toBeVisible();
   await expect(
     table.getByRole("cell", {
-      name: "スターリンク攻撃（フログレーミ）",
+      name: "スターリンク攻撃（モフリーネ）",
       exact: true,
     }),
   ).toBeVisible();
@@ -107,7 +107,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     stance.getByText(/消えた残りの体勢ゲージも含みます/),
   ).toBeVisible();
   await expect(
-    stance.getByRole("button", { name: /スターリンク攻撃（フログレーミ）.*%/ }),
+    stance.getByRole("button", { name: /スターリンク攻撃（モフリーネ）.*%/ }),
   ).toBeVisible();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await calculate.click();
@@ -294,9 +294,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await choice("蘭香子").click();
   await confirm.click();
   const lanCard = page.getByRole("listitem").filter({ has: lan });
-  await lanCard
-    .getByRole("button", { name: "モフリーネ", exact: true })
-    .click();
+  await lanCard.getByRole("button", { name: "黒白無安", exact: true }).click();
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   await kiboPicker.getByText("フログレーミ", { exact: true }).click();
   await kiboPicker.getByRole("button", { name: "このキボを選択" }).click();
@@ -673,8 +671,32 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   await expect(equipment.getByText(/伝説品質・強化\+15・重ね\+6/)).toHaveCount(
     0,
   );
-  await equipment.getByRole("button", { name: "星月の和音" }).click();
-  await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
+  const optionImages = equipment.getByRole("button").locator("img");
+  await expect(optionImages).not.toHaveCount(0);
+  await expect
+    .poll(() =>
+      optionImages.evaluateAll((images) =>
+        images.every(
+          (img) =>
+            img instanceof HTMLImageElement &&
+            img.naturalWidth > 0 &&
+            img.naturalWidth === img.naturalHeight,
+        ),
+      ),
+    )
+    .toBe(true);
+  const harmony = equipment.getByRole("button", { name: "星月の和音" });
+  const harmonyImage = await harmony
+    .locator("img")
+    .evaluate((img: HTMLImageElement) => img.src);
+  await harmony.focus();
+  await page.keyboard.press("Enter");
+  const equippedHarmony = main.getByRole("button", { name: "星月の和音" });
+  await expect(equippedHarmony).toBeVisible();
+  await expect(equippedHarmony.locator("img")).toHaveAttribute(
+    "src",
+    harmonyImage,
+  );
   await expect(total).toHaveText("—");
   await calculate.click();
   await expect(total).not.toHaveText(afterAnima ?? "");
@@ -700,6 +722,52 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
     );
     await page.keyboard.press("Escape");
   }
+});
+
+test("メイプルは光の刻印を補い、キャスベルの既定キボは主力に合わせる", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("./");
+  const chooseCharacter = async (previous: string, next: string) => {
+    const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
+    await page.getByRole("button", { name: previous, exact: true }).click();
+    await picker.getByRole("button", { name: next, exact: true }).click();
+    await picker
+      .getByRole("button", { name: "このキャラクターを選択" })
+      .click();
+  };
+  const kiboFor = (character: string, kibo: string) =>
+    page
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("button", { name: character, exact: true }),
+      })
+      .getByRole("button", { name: kibo, exact: true });
+
+  await expect(kiboFor("メイプル", "モフリーネ")).toBeVisible();
+  await chooseCharacter("メーツァ", "キャスベル");
+  await expect(kiboFor("キャスベル", "ルルネフィ")).toBeVisible();
+  for (const [previous, main, kibo] of [
+    ["塗山小玉", "シャル", "トランゴ"],
+    ["シャル", "ルビーナ", "夢華の九尾"],
+    ["ルビーナ", "ペイペイ", "クローネック"],
+  ]) {
+    await chooseCharacter(previous, main);
+    await expect(kiboFor("キャスベル", kibo)).toBeVisible();
+  }
+
+  const cloneck = kiboFor("キャスベル", "クローネック");
+  await cloneck.click();
+  const picker = page.getByRole("dialog", { name: "キボを選択" });
+  await expect(
+    picker.getByRole("radio", { name: "クローネック", exact: true }),
+  ).toBeChecked();
+  await picker.getByRole("button", { name: "このキボを選択" }).click();
+  await chooseCharacter("ペイペイ", "シャル");
+  await expect(cloneck).toBeVisible();
+  await page.getByRole("button", { name: "計算する" }).click();
+  await expect(page.locator("#total")).toHaveText(/[\d,]+/);
 });
 
 test("シャルのブレイク編成を選び、星臨者の凸段階を変えて計算できる", async ({

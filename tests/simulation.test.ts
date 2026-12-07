@@ -306,9 +306,11 @@ test("初期編成の行動を60秒間再現する", () => {
   assert.ok(earlySpecial.damage < firstKiboSpecial.damage);
   const firstEntry = mainActions.find((entry) => entry.action === "仙風御さん");
   const firstExit = timeline.find((entry) => entry.action === "元気鼓舞");
-  assert.ok(firstEntry && firstExit);
-  assert.equal(firstEntry.at, firstExit.at);
-  assert.ok(firstCharge.at < firstExit.at + Math.round((98 * second) / 60));
+  const lightSupply = timeline.find((entry) => entry.action === "もふもふ爆弾");
+  assert.ok(firstEntry && firstExit && lightSupply);
+  assert.equal(firstEntry.at, firstKiboSpecial.at);
+  assert.equal(lightSupply.marks.light, 2);
+  assert.ok(firstCharge.at < lightSupply.at && lightSupply.at < firstExit.at);
   assert.deepEqual(
     mainActions
       .filter((entry) => entry.action === "チャージ攻撃")
@@ -340,6 +342,27 @@ test("初期編成の行動を60秒間再現する", () => {
   );
 });
 
+test("シナリオは主力に合うキボを既定にし、明示したキボを優先する", () => {
+  const supports = ["cathbelle", "lan-xiangzi"] as const;
+  for (const [main, cathbelleKibo] of [
+    ["tushan-xiaoyu", "ルルネフィ"],
+    ["shalle", "トランゴ"],
+    ["rubina", "夢華の九尾"],
+    ["peipei", "クローネック"],
+  ]) {
+    const { members } = scenarioWithParty([main, ...supports]);
+    assert.deepEqual(
+      members.slice(1).map(({ kibo }) => kibo.actor.name),
+      [cathbelleKibo, "黒白無安"],
+    );
+  }
+  const { members } = scenarioWithParty(
+    ["shalle", ...supports],
+    [{}, { kibo: "lulunefi" }],
+  );
+  assert.equal(members[1].kibo.actor.name, "ルルネフィ");
+});
+
 function mainUltimate(result: Result, scenario: Scenario) {
   const main = scenario.members.find((member) => member.isMain);
   const action = result.timeline.find(
@@ -357,9 +380,14 @@ function damageDuringBreak(result: Result): number {
   );
 }
 
-test("初期編成の4分戦では刻印とバフを補い、小玉のブレイク中の主力技を伸ばす", () => {
+const xiaoyuWithKyubi = scenarioWithParty(
+  ["tushan-xiaoyu", "metsa", "maple"],
+  [{}, {}, { kibo: "dream-nine-tail" }],
+);
+
+test("4分戦でメイプルが刻印とバフを補い、小玉のブレイク中の主力技を伸ばす", () => {
   const scenario = {
-    ...preset,
+    ...xiaoyuWithKyubi,
     duration: 240 * second,
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 19_000 } },
   };
@@ -443,7 +471,10 @@ test("主力に必要な準備が残っていなければサポートの途中�
 
 test("ブレイク間近のルビーナは星極を温存し、残り時間が短いときは先に使う", () => {
   const scenario = {
-    ...scenarioWithParty(["rubina", "mitty", "maple"]),
+    ...scenarioWithParty(
+      ["rubina", "mitty", "maple"],
+      [{}, {}, { kibo: "dream-nine-tail" }],
+    ),
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 21_500 } },
   };
   const standard = simulate(scenario, "standard");
@@ -485,7 +516,7 @@ test("体勢を削り切る見込みが薄い敵では星極を通常どおり�
 
 test("メーツァがブレイクを取ると小玉に戻し、星極と強化特殊チャージを重ねる", () => {
   const scenario = {
-    ...preset,
+    ...xiaoyuWithKyubi,
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 17_075 } },
   };
   const standard = simulate(scenario, "standard");
@@ -538,7 +569,10 @@ test("4分戦でルビーナの星極をブレイク前半に優先し、総ダ�
 
 test("ブレイクで交代した小玉は星極が使えないときも再交代の前に攻撃する", () => {
   const scenario = {
-    ...scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]),
+    ...scenarioWithParty(
+      ["tushan-xiaoyu", "metsa", "lan-xiangzi"],
+      [{}, {}, { kibo: "mofline" }],
+    ),
     duration: 240 * second,
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 10_500 } },
   };

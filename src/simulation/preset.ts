@@ -57,6 +57,7 @@ type PresetMember = Pick<
 > &
   Pick<Loadout, "kibo" | "anima" | "equipment"> & {
     hasFavorability?: false;
+    kiboByMain?: Readonly<Partial<Record<string, KiboId>>>;
   } & (
     | { rarity: 4; tuningStats?: TuningStats }
     | { rarity: 5; tuningStats: TuningStats }
@@ -65,10 +66,11 @@ type PresetMember = Pick<
 function equip(
   member: PresetMember,
   overrides?: Partial<Loadout>,
+  mainId?: string,
 ): ConfiguredMember {
   const { character, isMain } = member;
   const equipment = overrides?.equipment ?? member.equipment;
-  const kiboId = overrides?.kibo ?? member.kibo;
+  const kiboId = overrides?.kibo ?? kiboForMain(member, mainId);
   const characterStage =
     characterStages.find((stage) => stage === overrides?.characterStage) ??
     (member.rarity === 4 ? 6 : 0);
@@ -117,7 +119,7 @@ function equip(
   };
 }
 
-const memberPresets = [
+const memberPresets: readonly PresetMember[] = [
   {
     character: tushanXiaoyu,
     rarity: 5,
@@ -169,7 +171,7 @@ const memberPresets = [
       summary:
         "光の刻印を補うなら、キラキラ旋風が使えるときに出場する。星極からキラキラ旋風の2段目までつなぎ、星極が使えなければチャージ攻撃から始める。",
     },
-    kibo: "dream-nine-tail",
+    kibo: "mofline",
     anima: "未来のスター",
     equipment: "破陣の勇志",
   },
@@ -190,7 +192,7 @@ const memberPresets = [
       summary:
         "木棺が切れたら幽寒柩で召喚し、星極で第三形態まで強化する。星極が使えないとき、4凸以降で護影の札が使えるなら退場星閃で第三形態にする。通常攻撃4段目でも形態を進められる。",
     },
-    kibo: "mofline",
+    kibo: "black-white-wuan",
     anima: "千朔の夢",
     equipment: "破陣の勇志",
   },
@@ -299,7 +301,12 @@ const memberPresets = [
       summary:
         "星響とチャージ攻撃をつなぎ、刻印消費の追い打ちをためる。星極が使えるときは体勢削りとチームの強化に使う。",
     },
-    kibo: "trango",
+    kibo: "lulunefi",
+    kiboByMain: {
+      shalle: "trango",
+      rubina: "dream-nine-tail",
+      peipei: "cloneck",
+    },
     anima: "徹底掃除！",
     equipment: "鋒砕き",
   },
@@ -448,9 +455,25 @@ const memberPresets = [
     anima: "カンフーの極意",
     equipment: "破陣の勇志",
   },
-] satisfies PresetMember[];
+];
 
-export const availableMembers = memberPresets.map((member) => equip(member));
+function kiboForMain(member: PresetMember, mainId = ""): KiboId {
+  return member.kiboByMain?.[mainId] ?? member.kibo;
+}
+
+export function defaultKiboFor(
+  memberId: string,
+  mainId: string,
+): KiboId | undefined {
+  const member = memberPresets.find(
+    ({ character }) => character.actor.id === memberId,
+  );
+  return member && kiboForMain(member, mainId);
+}
+
+export const availableMembers = memberPresets.map((member) =>
+  equip(member, undefined, memberPresets[0].character.actor.id),
+);
 
 export const battleDurations = [60 * second, 240 * second] as const;
 
@@ -489,7 +512,7 @@ export function scenarioWithParty(
         throw new Error(
           `${isMain ? "主力" : "サポート"}キャラクターを選んでください。`,
         );
-      return equip(member, loadouts[index]);
+      return equip(member, loadouts[index], ids[0]);
     }),
   };
 }
