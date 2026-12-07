@@ -514,24 +514,33 @@ function useSupportAction(
   member: Member,
   action: Action,
   markRecipient: Member | undefined,
+  remaining: readonly PlannedAction[],
 ): boolean {
   const { actor } = member.character;
   if (!onlyGrantsMarks(actor, action)) return true;
   const actions = [[actor, action]] as const;
   if (markRecipient) {
     const demand = markDemand(combat, markRecipient);
-    return (
-      !!demand &&
-      improvesConsumption(
+    if (!demand?.attack) return false;
+    const supplier = {
+      member,
+      rotation: [action],
+      priority: 0,
+      wantsSkill: false,
+    };
+    if (improvesConsumption(combat, supplier, demand)) return true;
+    if (!remaining.length) return false;
+    const consumedWith = (rotation: readonly PlannedAction[]) => {
+      const next = projectSupportOrder(
         combat,
-        {
-          member,
-          rotation: [action],
-          priority: 0,
-          wantsSkill: false,
-        },
+        [{ ...supplier, rotation }],
         demand,
-      )
+      ).nextConsumption;
+      return next && next.attack === demand.attack ? next.consumed : 0;
+    };
+    return (
+      consumedWith([action, ...remaining]) >
+      Math.max(demand.consumed, consumedWith(remaining))
     );
   }
   const { stock } = projectMarks(combat, actions);
@@ -654,7 +663,7 @@ function performRotation(
     if (
       action &&
       ready &&
-      (main || useSupportAction(combat, member, action, markRecipient))
+      (main || useSupportAction(combat, member, action, markRecipient, nextInputs))
     ) {
       if (!combat.inputReady(action)) {
         combat.wait();
