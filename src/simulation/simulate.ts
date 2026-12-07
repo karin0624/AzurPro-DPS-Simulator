@@ -28,6 +28,7 @@ type Visit = {
 };
 
 const maxFollowUpWait = 0.8 * second;
+const finalJointHoldMs = second;
 const breakStrategies = [
   "prepareMainForBreak",
   "interruptSupportRotation",
@@ -209,15 +210,32 @@ function performRotation(
     visitsForMarks = false,
     prioritizeRotation = false,
     prepareMainForBreak = false,
+    holdFinalJointForMain = false,
   } = {},
 ): void {
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
   let followUpDeadline: number | undefined;
   while (combat.time < combat.actionDeadline && remaining?.length !== 0) {
+    if (holdFinalJointForMain && combat.hasMissedFinalJoint) return;
     if (!combat.inputReady({ category: "星響スキル" })) {
       combat.wait();
       continue;
+    }
+    if (
+      member !== combat.main &&
+      holdFinalJointForMain &&
+      combat.canHoldFinalJoint &&
+      combat.inputReady()
+    )
+      return;
+    if (
+      member === combat.main &&
+      holdFinalJointForMain &&
+      combat.tryFinalJointAttack()
+    ) {
+      remaining = undefined;
+      followUpDeadline = undefined;
     }
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) return;
@@ -265,18 +283,27 @@ function performRotation(
   }
 }
 
-function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
+function simulateRotation(
+  scenario: Scenario,
+  strategy: BreakStrategy,
+  holdFinalJointForMain = false,
+): Combat {
   const combat = new Combat(scenario, {
     alignWithBreak: strategy !== "standard",
+    finalJointHoldMs: holdFinalJointForMain ? finalJointHoldMs : undefined,
   });
   while (combat.time < combat.actionDeadline) {
+    if (holdFinalJointForMain && combat.hasMissedFinalJoint) break;
     if (!combat.inputReady()) {
       combat.wait();
       continue;
     }
     const before = combat.time;
     const beforeActions = combat.timeline.length;
-    const support = nextSupport(combat);
+    const support =
+      holdFinalJointForMain && combat.canHoldFinalJoint
+        ? undefined
+        : nextSupport(combat);
 
     if (support) {
       const { member, special } = support;
@@ -300,12 +327,14 @@ function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
       performRotation(combat, member, () => rotation, {
         visitsForMarks: visit?.visitsForMarks,
         prepareMainForBreak: strategy === "prepareMainForBreak",
+        holdFinalJointForMain,
       });
     } else {
       const main = combat.main;
       const prioritizeRotation =
         combat.active !== main && prioritizeMainDuringBreak(combat);
       combat.switchTo(main, { waitForEffects: false });
+      if (holdFinalJointForMain) combat.tryFinalJointAttack();
       const { actor, ultimate } = main.character;
       const needsImmediateUltimate =
         ultimate &&
@@ -325,24 +354,34 @@ function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
         combat,
         main,
         () => main.character.rotation(combat, main),
-        { prioritizeRotation },
+        { prioritizeRotation, holdFinalJointForMain },
       );
     }
     if (combat.time === before && combat.timeline.length === beforeActions)
       combat.wait();
   }
-  return combat.result();
+  return combat;
 }
 
 export function simulate(scenario: Scenario, strategy?: BreakStrategy): Result {
-  if (strategy) return simulateRotation(scenario, strategy);
+  if (strategy) return simulateRotation(scenario, strategy).result();
 
-  let best = simulateRotation(scenario, "standard");
+  let best = simulateRotation(scenario, "standard").result();
   if ((scenario.enemy.stance?.damageMultiplier ?? 1) <= 1) return best;
 
   for (const candidate of breakStrategies) {
-    const result = simulateRotation(scenario, candidate);
+    const result = simulateRotation(scenario, candidate).result();
     if (result.totalDamage > best.totalDamage) best = result;
+  }
+  if (
+    scenario.enemy.stance?.jointAttackPoints?.length &&
+    scenario.members.find((member) => member.isMain)?.kibo.jointAttack
+  ) {
+    const combat = simulateRotation(scenario, "interruptSupportRotation", true);
+    if (!combat.hasMissedFinalJoint && !combat.canHoldFinalJoint) {
+      const result = combat.result();
+      if (result.totalDamage > best.totalDamage) best = result;
+    }
   }
   return best;
 }

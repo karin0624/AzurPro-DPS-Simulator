@@ -131,3 +131,130 @@ test("破壊キャラは通常の編成から体勢を削る", () => {
     );
   }
 });
+
+function heldJointBattle(recoveryPerSecond = 0) {
+  const scenario = scenarioWithParty(["rubina", "nono", "mitty"]);
+  const attack: Action = {
+    id: "attack",
+    name: "攻撃",
+    hits: [{ at: 0, element: "ice", multiplier: 1, breakMultiplier: 0.3 }],
+  };
+  const members = scenario.members.slice(0, 2).map(
+    (member): Member => ({
+      ...member,
+      character: {
+        actor: {
+          id: member.character.actor.id,
+          name: member.character.actor.name,
+          level: 100,
+          baseAttack: 100,
+          breakValue: 100,
+        },
+        elements: ["ice"],
+        normalAttack: attack,
+        rotation: () => [attack],
+      },
+      kibo: {
+        actor: member.kibo.actor,
+        special: member.kibo.special,
+        skills: [],
+        jointAttack: {
+          name: "スターリンク攻撃",
+          hit: { element: "ice", multiplier: 1 },
+        },
+      },
+    }),
+  );
+  const combat = new Combat(
+    {
+      ...scenario,
+      members,
+      enemy: {
+        level: 100,
+        defense: 0,
+        stance: {
+          max: 100,
+          jointAttackPoints: [0.8, 0.5],
+          breakDuration: second,
+          damageMultiplier: 1.5,
+          recoveryPerSecond,
+        },
+      },
+    },
+    { finalJointHoldMs: second },
+  );
+  const [main, support] = members;
+  combat.switchTo(support);
+  const hit = () => combat.startAction(support, attack);
+  return { combat, main, support, hit };
+}
+
+test("最終ポイントは交代しても保持し、クールタイムの明けた出場者が一度だけ発動する", () => {
+  const { combat, main, support, hit } = heldJointBattle();
+  assert.equal(combat.tryFinalJointAttack(), false);
+  hit();
+  assert.equal(combat.canHoldFinalJoint, false);
+  hit();
+  assert.equal(combat.canHoldFinalJoint, true);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  combat.wait(second / 2);
+  combat.switchTo(main);
+  assert.equal(combat.canHoldFinalJoint, true);
+  assert.equal(combat.tryFinalJointAttack(), true);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  assert.equal(combat.canHoldFinalJoint, false);
+  while (combat.time < 5 * second) combat.wait(5 * second);
+  assert.deepEqual(
+    combat.timeline
+      .filter(({ category }) => category === "スターリンク攻撃")
+      .map(({ at, actor }) => [at, actor]),
+    [
+      [0, support.kibo.actor],
+      [second / 2, main.kibo.actor],
+    ],
+  );
+});
+
+test("保留の上限は自動発動を起こさず、上限を過ぎれば交代しても押せない", () => {
+  const { combat, main, hit } = heldJointBattle();
+  hit();
+  hit();
+  combat.wait(second + 1);
+  combat.switchTo(main);
+  assert.equal(combat.hasMissedFinalJoint, true);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  assert.deepEqual(combat.result().breakWindows, []);
+});
+
+test("保留中も次の入力を受け付けるまで出場者は発動できない", () => {
+  const { combat, main, hit } = heldJointBattle();
+  hit();
+  hit();
+  combat.switchTo(main);
+  combat.startAction(main, {
+    id: "warm-up",
+    name: "準備",
+    hits: [{ at: 1.5, element: "ice", multiplier: 1 }],
+  });
+  assert.equal(combat.canHoldFinalJoint, true);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  assert.equal(combat.result().breakWindows.length, 0);
+});
+
+test("体勢が回復してから最終ポイントに戻ると入力時刻を更新し、自力で削り切れば保留を解く", () => {
+  const { combat, hit } = heldJointBattle(20);
+  hit();
+  hit();
+  assert.equal(combat.canHoldFinalJoint, true);
+  combat.wait(second);
+  assert.equal(combat.canHoldFinalJoint, false);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  hit();
+  assert.equal(combat.canHoldFinalJoint, true);
+  hit();
+  assert.equal(combat.canHoldFinalJoint, false);
+  assert.equal(combat.tryFinalJointAttack(), false);
+  assert.deepEqual(combat.result().breakWindows, [
+    { start: second, end: 2 * second },
+  ]);
+});

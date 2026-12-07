@@ -608,6 +608,22 @@ test("4分戦でルビーナの星極をブレイク前半に優先し、総ダ�
   assert.ok(damageDuringBreak(aligned) > damageDuringBreak(standard));
 });
 
+test("最後のスターリンク攻撃を主力の登場後に使う方針も比較する", () => {
+  const scenario = scenarioWithParty(["tushan-xiaoyu", "han-youyou", "abby"]);
+  const standard = simulate(scenario, "standard");
+  const selected = simulate(scenario);
+  const firstBreak = (result: Result) =>
+    result.timeline.find(({ action }) => action === "ブレイク");
+  const standardBreak = firstBreak(standard);
+  const selectedBreak = firstBreak(selected);
+  assert.ok(standardBreak && selectedBreak);
+  assert.equal(standardBreak.memberId, "han-youyou");
+  assert.equal(selectedBreak.memberId, "tushan-xiaoyu");
+  assert.ok(selectedBreak.at > standardBreak.at);
+  assert.ok(selectedBreak.at <= standardBreak.at + second);
+  assert.ok(selected.totalDamage > standard.totalDamage);
+});
+
 test("ブレイクで交代した小玉は星極が使えないときも再交代の前に攻撃する", () => {
   const scenario = {
     ...scenarioWithParty(
