@@ -135,14 +135,11 @@ const ultimate: Action = {
     ...frameHits("dark", [246, 251, 256], 0.42, 0, 0.1654),
   ],
   grantsMarksOnEnd: { dark: 2 },
-  onEnd: (combat, actor) => {
-    upgradeWoodenCoffin(combat, actor, 2);
-    combat.buff({
-      id: ultimate.name,
-      target: partyTarget,
-      duration: 24,
-      bonuses: { damageBonus: 0.32 },
-    });
+  onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 2),
+  partyBuffOnEnd: {
+    id: "深窟の幽蘭",
+    duration: 24,
+    bonuses: { damageBonus: 0.32 },
   },
 };
 

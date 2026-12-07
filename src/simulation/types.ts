@@ -85,6 +85,7 @@ export type Hit = {
   charge?: number;
   consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
   grantsMarks?: Marks;
+  partyBuff?: Omit<Buff, "target">;
   onConsumeMarks?: Effect;
   onHit?: Effect;
 };
@@ -113,6 +114,7 @@ export type Action = {
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks;
   grantsMarksOnEnd?: Marks;
+  partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;
   onEnd?: Effect;
 };

@@ -45,13 +45,10 @@ const resonance: Action = {
   transitionReference: 0,
   cooldown: 24,
   grantsMarks: { light: 1 },
-  onEnd: (combat) => {
-    combat.buff({
-      id: "キラキラ旋風 1段目",
-      target: partyTarget,
-      duration: 24,
-      bonuses: { attackRate: 0.05 },
-    });
+  partyBuffOnEnd: {
+    id: "キラキラ旋風 1段目",
+    duration: 24,
+    bonuses: { attackRate: 0.05 },
   },
 };
 
@@ -61,13 +58,10 @@ const secondResonance: Action = {
   category: "星響スキル",
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599, 0.1904),
   grantsMarks: { light: 1 },
-  onEnd: (combat) => {
-    combat.buff({
-      id: "キラキラ旋風 2段目",
-      target: partyTarget,
-      duration: 24,
-      bonuses: { damageBonus: 0.05 },
-    });
+  partyBuffOnEnd: {
+    id: "キラキラ旋風 2段目",
+    duration: 24,
+    bonuses: { damageBonus: 0.05 },
   },
 };
 

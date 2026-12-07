@@ -30,13 +30,11 @@ const charge: Action = {
     index === 0
       ? {
           ...hit,
-          onHit: (combat) =>
-            combat.buff({
-              id: brambles,
-              target: partyTarget,
-              duration: 24,
-              bonuses: { defenseReduction: 0.21 },
-            }),
+          partyBuff: {
+            id: brambles,
+            duration: 24,
+            bonuses: { defenseReduction: 0.21 },
+          },
         }
       : hit,
   ),

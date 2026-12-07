@@ -104,6 +104,7 @@ export function onlyGrantsMarks(actor: Actor, action: Action): boolean {
       !action.category &&
       !action.hits &&
       !action.hitsAfterEnd &&
+      !action.partyBuffOnEnd &&
       !action.onStart &&
       !action.onEnd &&
       !actor.onCast,

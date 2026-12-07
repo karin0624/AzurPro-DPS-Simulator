@@ -273,9 +273,73 @@ function damageDuringBreak(result: Result): number {
   );
 }
 
+test("初期編成の4分戦では刻印とバフを補い、小玉のブレイク中の主力技を伸ばす", () => {
+  const scenario = { ...preset, duration: 240 * second };
+  const standard = simulate(scenario, "standard");
+  const interrupted = simulate(scenario, "interruptSupportRotation");
+  const result = simulate(scenario);
+  assert.ok(interrupted.totalDamage < standard.totalDamage);
+  assert.ok(result.totalDamage > standard.totalDamage);
+  assert.deepEqual(result, simulate(scenario, "prepareMainForBreak"));
+
+  const main = scenario.members[0].character.actor;
+  const burstDamageDuringBreak = ({ damageEvents }: Result) =>
+    damageEvents
+      .filter(
+        ({ actor, category, duringBreak }) =>
+          actor === main &&
+          duringBreak &&
+          (category === "星極スキル" || category === "強化特殊チャージ攻撃"),
+      )
+      .reduce((total, event) => total + event.damage, 0);
+  assert.ok(burstDamageDuringBreak(result) > burstDamageDuringBreak(standard));
+  assert.ok(
+    burstDamageDuringBreak(result) > burstDamageDuringBreak(interrupted),
+  );
+
+  const { start, end } = result.breakWindows[1];
+  const afterBreak = result.timeline.filter(
+    ({ at }) => at >= start && at < end,
+  );
+  const followUp = afterBreak.findIndex(
+    ({ memberId, action }) =>
+      memberId === "maple" && action === "キラキラ旋風 2段目",
+  );
+  const switchToMain = afterBreak.findIndex(
+    ({ memberId, action }) => memberId === "tushan-xiaoyu" && action === "交代",
+  );
+  assert.ok(followUp >= 0 && followUp < switchToMain);
+  assert.equal(afterBreak[followUp].marks.light, 1);
+});
+
+test("ブレイク中のダメージが増えても総ダメージが下がる行動順は使わない", () => {
+  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
+  const standard = simulate(scenario, "standard");
+  for (const strategy of [
+    "interruptSupportRotation",
+    "prepareMainForBreak",
+  ] as const) {
+    const aligned = simulate(scenario, strategy);
+    assert.ok(damageDuringBreak(aligned) > damageDuringBreak(standard));
+    assert.ok(aligned.totalDamage < standard.totalDamage);
+  }
+  assert.deepEqual(simulate(scenario), standard);
+});
+
+test("主力に必要な準備が残っていなければサポートの途中でも交代する", () => {
+  const scenario = {
+    ...scenarioWithParty(["tushan-xiaoyu", "metsa", "han-youyou"]),
+    duration: 240 * second,
+  };
+  const result = simulate(scenario);
+  assert.ok(result.totalDamage > simulate(scenario, "standard").totalDamage);
+  assert.deepEqual(result, simulate(scenario, "prepareMainForBreak"));
+  assert.deepEqual(result, simulate(scenario, "interruptSupportRotation"));
+});
+
 test("ブレイク間近のルビーナは星極を温存し、残り時間が短いときは先に使う", () => {
   const scenario = scenarioWithParty(["rubina", "mitty", "maple"]);
-  const standard = simulate(scenario, { alignWithBreak: false });
+  const standard = simulate(scenario, "standard");
   const aligned = simulate(scenario);
   const early = mainUltimate(standard, scenario);
   const delayed = mainUltimate(aligned, scenario);
@@ -289,7 +353,7 @@ test("ブレイク間近のルビーナは星極を温存し、残り時間が�
   assert.equal(lastChance.at, early.at);
   assert.ok(lastChance.damage > 0);
   assert.equal(
-    mainUltimate(simulate(short, { alignWithBreak: false }), short).damage,
+    mainUltimate(simulate(short, "standard"), short).damage,
     lastChance.damage,
   );
 });
@@ -306,7 +370,7 @@ test("体勢を削り切る見込みが薄い敵では星極を通常どおり�
   const result = simulate(toughEnemy);
   assert.deepEqual(result.breakWindows, []);
   assert.ok(mainUltimate(result, toughEnemy).damage > 0);
-  assert.deepEqual(result, simulate(toughEnemy, { alignWithBreak: false }));
+  assert.deepEqual(result, simulate(toughEnemy, "standard"));
 });
 
 test("メーツァがブレイクを取ると小玉に戻し、星極と強化特殊チャージを重ねる", () => {
@@ -314,8 +378,8 @@ test("メーツァがブレイクを取ると小玉に戻し、星極と強化�
     ...preset,
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 15_500 } },
   };
-  const standard = simulate(scenario, { alignWithBreak: false });
-  const result = simulate(scenario);
+  const standard = simulate(scenario, "standard");
+  const result = simulate(scenario, "interruptSupportRotation");
   const breakIndex = result.timeline.findIndex(
     ({ action }) => action === "ブレイク",
   );
@@ -350,7 +414,7 @@ test("4分戦でルビーナの星極をブレイク前半に優先し、総ダ�
     ...scenarioWithParty(["rubina", "han-youyou", "mitty"]),
     duration: 240 * second,
   };
-  const standard = simulate(scenario, { alignWithBreak: false });
+  const standard = simulate(scenario, "standard");
   const aligned = simulate(scenario);
   const early = mainUltimate(aligned, scenario);
   const regular = mainUltimate(standard, scenario);
@@ -366,7 +430,10 @@ test("ブレイクで交代した小玉は星極が使えないときも再交�
     ...scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]),
     duration: 240 * second,
   };
-  const { breakWindows, timeline } = simulate(scenario);
+  const { breakWindows, timeline } = simulate(
+    scenario,
+    "interruptSupportRotation",
+  );
   const { start, end } = breakWindows[2];
   const duringBreak = timeline.filter(({ at }) => at >= start && at < end);
   const firstSwitch = duringBreak.findIndex(({ action }) => action === "交代");
@@ -1001,7 +1068,7 @@ test("先に出した技でブレイクが間に合うときは派生の命中�
       },
     ],
   };
-  const standard = simulate(scenario, { alignWithBreak: false });
+  const standard = simulate(scenario, "standard");
   const aligned = simulate(scenario);
   const chargedHit = (result: Result) =>
     result.damageEvents.find(({ category }) => category === followUp.name);

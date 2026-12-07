@@ -60,14 +60,13 @@ const charged: Action = {
           combat.hasBuff(chargedPower, actor.id)
         )
           combat.gainFixedCharge(actor, 2);
-        combat.buff({
-          id: "追猟",
-          target: partyTarget,
-          duration: 24,
-          elements,
-          maxStacks: 3,
-          bonuses: { damageTaken: 0.06 },
-        });
+      },
+      partyBuff: {
+        id: "追猟",
+        duration: 24,
+        elements,
+        maxStacks: 3,
+        bonuses: { damageTaken: 0.06 },
       },
     }));
   },

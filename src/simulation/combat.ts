@@ -576,7 +576,7 @@ export class Combat {
       );
     }
     const hits = actionHits(this, actor, action);
-    const { onEnd, hitsAfterEnd, grantsMarksOnEnd } = action;
+    const { onEnd, hitsAfterEnd, grantsMarksOnEnd, partyBuffOnEnd } = action;
     const duration = actionDuration(action, hits);
     const durationMs = Math.round(duration * second);
     if (actor === this.active?.character.actor) {
@@ -608,10 +608,12 @@ export class Combat {
           firstHit = false;
         });
       }
-      if (onEnd || grantsMarksOnEnd) {
+      if (onEnd || grantsMarksOnEnd || partyBuffOnEnd) {
         this.schedule(duration, () => {
           this.grantMarks(grantsMarksOnEnd);
           onEnd?.(this, actor);
+          if (partyBuffOnEnd)
+            this.buff({ ...partyBuffOnEnd, target: partyTarget });
         });
       }
       for (const hit of hitsAfterEnd ?? []) {
@@ -745,6 +747,7 @@ export class Combat {
     if (hit.charge) this.gainCharge(actor, hit.charge);
     this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
+    if (hit.partyBuff) this.buff({ ...hit.partyBuff, target: partyTarget });
     actor.onDamage?.(this, actor);
     criticalHitWithEquipment(this, actor, bonuses.criticalRate ?? 0);
     hitWithEquipment(this, actor);

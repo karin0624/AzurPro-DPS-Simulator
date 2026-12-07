@@ -188,14 +188,11 @@ const ultimate: Action = {
       },
     }));
   },
-  onEnd: (combat) => {
-    grantScorchingFlames(combat, 2);
-    combat.buff({
-      id: starRain,
-      target: partyTarget,
-      duration: 15,
-      bonuses: { exStrengthRate: 0.24 },
-    });
+  onEnd: (combat) => grantScorchingFlames(combat, 2),
+  partyBuffOnEnd: {
+    id: starRain,
+    duration: 15,
+    bonuses: { exStrengthRate: 0.24 },
   },
 };
 

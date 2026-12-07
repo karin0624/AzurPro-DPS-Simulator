@@ -1,4 +1,5 @@
 import { Combat, second } from "./combat.ts";
+import { actionHits } from "./hits.ts";
 import {
   type MarkDemand,
   onlyGrantsMarks,
@@ -9,6 +10,7 @@ import {
 } from "./marks.ts";
 import {
   type Action,
+  type Actor,
   elements,
   type Member,
   type PlannedAction,
@@ -26,6 +28,11 @@ type Visit = {
 };
 
 const maxFollowUpWait = 0.8 * second;
+const breakStrategies = [
+  "prepareMainForBreak",
+  "interruptSupportRotation",
+] as const;
+type BreakStrategy = "standard" | (typeof breakStrategies)[number];
 
 function mainMarkDemand(
   combat: Combat,
@@ -170,11 +177,39 @@ function useSupportAction(
   );
 }
 
+function preparesMainForBreak(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+): boolean {
+  const hits = [
+    ...actionHits(combat, actor, action),
+    ...(action.hitsAfterEnd ?? []),
+  ];
+  const buffs = [action.partyBuffOnEnd, ...hits.map((hit) => hit.partyBuff)];
+  const mainElements = combat.main.character.elements;
+  if (
+    buffs.some(
+      (buff) =>
+        buff &&
+        (!buff.elements ||
+          buff.elements.some((element) => mainElements.includes(element))),
+    )
+  )
+    return true;
+  const demand = mainMarkDemand(combat);
+  return !!demand && suppliesMissingMarks(combat, [[actor, action]], demand);
+}
+
 function performRotation(
   combat: Combat,
   member: Member,
   rotation: () => readonly PlannedAction[],
-  { visitsForMarks = false, prioritizeRotation = false } = {},
+  {
+    visitsForMarks = false,
+    prioritizeRotation = false,
+    prepareMainForBreak = false,
+  } = {},
 ): void {
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
@@ -184,10 +219,19 @@ function performRotation(
       combat.wait();
       continue;
     }
-    if (member !== combat.main && prioritizeMainDuringBreak(combat)) return;
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) return;
     const [action, ...followUps] = resolveActions(combat, planned);
+    if (
+      member !== combat.main &&
+      prioritizeMainDuringBreak(combat) &&
+      !(
+        prepareMainForBreak &&
+        action &&
+        preparesMainForBreak(combat, actor, action)
+      )
+    )
+      return;
     if (
       member === combat.main &&
       !(prioritizeRotation && combat.breakTimeRemaining) &&
@@ -221,11 +265,10 @@ function performRotation(
   }
 }
 
-export function simulate(
-  scenario: Scenario,
-  { alignWithBreak = true } = {},
-): Result {
-  const combat = new Combat(scenario, { alignWithBreak });
+function simulateRotation(scenario: Scenario, strategy: BreakStrategy): Result {
+  const combat = new Combat(scenario, {
+    alignWithBreak: strategy !== "standard",
+  });
   while (combat.time < scenario.duration) {
     if (!combat.inputReady()) {
       combat.wait();
@@ -250,6 +293,7 @@ export function simulate(
           : []);
       performRotation(combat, member, () => rotation, {
         visitsForMarks: visit?.visitsForMarks,
+        prepareMainForBreak: strategy === "prepareMainForBreak",
       });
     } else {
       const main = combat.main;
@@ -278,4 +322,17 @@ export function simulate(
       combat.wait();
   }
   return combat.result();
+}
+
+export function simulate(scenario: Scenario, strategy?: BreakStrategy): Result {
+  if (strategy) return simulateRotation(scenario, strategy);
+
+  let best = simulateRotation(scenario, "standard");
+  if ((scenario.enemy.stance?.damageMultiplier ?? 1) <= 1) return best;
+
+  for (const candidate of breakStrategies) {
+    const result = simulateRotation(scenario, candidate);
+    if (result.totalDamage > best.totalDamage) best = result;
+  }
+  return best;
 }
