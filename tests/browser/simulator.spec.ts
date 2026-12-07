@@ -281,7 +281,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   for (const [label, summary] of [
     ["主力", "登場星閃で補給する"],
     ["バフ維持", "花照る夜"],
-    ["刻印供給", "招雷の矢"],
+    ["刻印供給", "足りなければ雷電の強撃"],
   ]) {
     await page.getByRole("button", { name: `${label}の説明` }).click();
     await expect(page.getByRole("tooltip")).toContainText(summary);
@@ -383,7 +383,9 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   await expect(page.getByText("行動指針", { exact: true })).toHaveCount(3);
   await expect(page.getByText("破竹の勢い", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "主力の説明" }).focus();
-  await expect(page.getByRole("tooltip")).toContainText("縁結び値");
+  await expect(page.getByRole("tooltip")).toContainText(
+    "風の刻印がなければ強化チャージ攻撃",
+  );
   await page.keyboard.press("Escape");
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
