@@ -429,7 +429,17 @@ test("ポンポンが先に地の刻印を供給し、ノノが主力の出場�
 
 test("最後のスターリンク攻撃は主力の攻撃が収まるときだけ交代まで待つ", () => {
   const scenario = scenarioWithParty(["rubina", "nono", "mitty"]);
-  const run = (supportUnlock: number, breakEndDuration = 0) => {
+  const run = (
+    supportUnlock: number,
+    { breakEndDuration = 0, earlierJoint = false } = {},
+  ) => {
+    const iceHit = { element: "ice", multiplier: 1 } as const;
+    const supportHits = [
+      { ...iceHit, at: 0.1, breakMultiplier: earlierJoint ? 0.25 : 0.6 },
+      { ...iceHit, at: supportUnlock, breakMultiplier: 0 },
+    ];
+    if (earlierJoint)
+      supportHits.push({ ...iceHit, at: 0.3, breakMultiplier: 0.3 });
     const members = scenario.members.slice(0, 2).map((member): Member => {
       const actor: Actor = {
         id: member.character.actor.id,
@@ -443,20 +453,22 @@ test("最後のスターリンク攻撃は主力の攻撃が収まるときだ�
         name: "攻撃",
         cooldown: 10,
         transitionReference: supportUnlock,
-        hits: member.isMain
-          ? [{ at: 0.8, element: "ice", multiplier: 1 }]
-          : [
-              { at: 0.1, element: "ice", multiplier: 1, breakMultiplier: 0.6 },
-              { at: supportUnlock, element: "ice", multiplier: 1 },
-            ],
+        hits: member.isMain ? [{ ...iceHit, at: 0.8 }] : supportHits,
       };
+      const rotation = [attack];
+      if (earlierJoint && !member.isMain)
+        rotation.push({
+          id: "follow-up",
+          name: "追加攻撃",
+          hits: [{ ...iceHit, at: 1.4 }],
+        });
       return {
         ...member,
         character: {
           actor,
           elements: ["ice"],
           normalAttack: attack,
-          rotation: (combat) => (combat.ready(actor, attack) ? [attack] : []),
+          rotation: (combat) => (combat.ready(actor, attack) ? rotation : []),
           wantsFieldTime: (combat) => combat.ready(actor, attack),
         },
         kibo: {
@@ -479,7 +491,7 @@ test("最後のスターリンク攻撃は主力の攻撃が収まるときだ�
         defense: 0,
         stance: {
           max: 100,
-          jointAttackPoints: [0.5],
+          jointAttackPoints: earlierJoint ? [0.8, 0.5] : [0.5],
           breakDuration: second,
           breakEndDuration,
           damageMultiplier: 1.5,
@@ -487,9 +499,11 @@ test("最後のスターリンク攻撃は主力の攻撃が収まるときだ�
       },
     };
     const result = simulate(input);
-    const [joint] = result.timeline.filter(
+    const joints = result.timeline.filter(
       ({ category }) => category === "スターリンク攻撃",
     );
+    assert.equal(joints.length, earlierJoint ? 2 : 1);
+    const joint = joints.at(-1);
     const mainHit = result.damageEvents.find(
       ({ actor }) => actor === members[0].character.actor,
     );
@@ -497,7 +511,7 @@ test("最後のスターリンク攻撃は主力の攻撃が収まるときだ�
     assert.deepEqual(result.breakWindows, [
       { start: joint.at, end: joint.at + second },
     ]);
-    return { joint, mainHit };
+    return { joint, joints, mainHit };
   };
 
   const held = run(0.5);
@@ -505,11 +519,21 @@ test("最後のスターリンク攻撃は主力の攻撃が収まるときだ�
   assert.equal(held.joint.at, 0.5 * second);
   assert.equal(held.mainHit.duringBreak, true);
 
-  const immediately = run(0.5, 0.25 * second);
+  const immediately = run(0.5, { breakEndDuration: 0.25 * second });
   assert.equal(immediately.joint.memberId, "nono");
   assert.equal(immediately.joint.at, 0.1 * second);
 
   const tooLate = run(1.2);
   assert.equal(tooLate.joint.memberId, "nono");
   assert.equal(tooLate.joint.at, 0.1 * second);
+
+  const coolingDown = run(0.5, { earlierJoint: true });
+  assert.deepEqual(
+    coolingDown.joints.map(({ at, memberId }) => [at, memberId]),
+    [
+      [0.1 * second, "nono"],
+      [0.5 * second, "rubina"],
+    ],
+  );
+  assert.equal(coolingDown.mainHit.duringBreak, true);
 });

@@ -82,6 +82,25 @@ test("ルビーナは寒悠悠とミィティから供給された火・雷の�
   );
 });
 
+function supportWithKiboSkillAfter(member: Member, trigger: string): Member {
+  return {
+    ...member,
+    character: {
+      ...member.character,
+      onEntry: undefined,
+      onExit: undefined,
+      wantsFieldTime: undefined,
+    },
+    kibo: {
+      ...member.kibo,
+      skills: [{ id: "skill", name: "キボスキル", cooldown: 30 }],
+      planSupport: (combat) => ({
+        triggerSkill: combat.timeline.some(({ action }) => action === trigger),
+      }),
+    },
+  };
+}
+
 test("ルビーナは星響から星極までつなぎ、そのあと星臨者がキボスキルを発動する", () => {
   const scenario = scenarioWithParty(["rubina", "starborn", "han-youyou"]);
   const [rubina, starborn] = scenario.members;
@@ -102,24 +121,7 @@ test("ルビーナは星響から星極までつなぎ、そのあと星臨者�
       skills: [],
     },
   };
-  const support: Member = {
-    ...starborn,
-    character: {
-      ...starborn.character,
-      onEntry: undefined,
-      onExit: undefined,
-      wantsFieldTime: undefined,
-    },
-    kibo: {
-      ...starborn.kibo,
-      skills: [{ id: "skill", name: "キボスキル", cooldown: 30 }],
-      planSupport: (combat) => ({
-        triggerSkill: combat.timeline.some(
-          ({ action }) => action === "芸術の舞曲",
-        ),
-      }),
-    },
-  };
+  const support = supportWithKiboSkillAfter(starborn, "芸術の舞曲");
   const { timeline } = simulate({
     ...scenario,
     members: [main, support],
@@ -136,6 +138,38 @@ test("ルビーナは星響から星極までつなぎ、そのあと星臨者�
     resonance >= 0 && resonance < ultimate && ultimate < swap && swap < skill,
   );
   assert.deepEqual(timeline[ultimate].marks, { fire: -1, lightning: -1 });
+});
+
+test("ペイペイは強化チャージ攻撃の4段目までつなぎ、そのあと星臨者がキボスキルを発動する", () => {
+  const scenario = scenarioWithParty(["peipei", "starborn", "han-youyou"]);
+  const [peipei, starborn] = scenario.members;
+  const main = {
+    ...peipei,
+    kibo: {
+      ...peipei.kibo,
+      special: { ...peipei.kibo.special, chargeCost: 100 },
+      skills: [],
+    },
+  };
+  const support = supportWithKiboSkillAfter(starborn, "強化チャージ攻撃 1段目");
+  const { timeline } = simulate({
+    ...scenario,
+    members: [main, support],
+    duration: 9 * second,
+    enemy: { ...scenario.enemy, stance: undefined },
+  });
+  const swap = timeline.findIndex(({ action }) => action === "交代");
+  assert.ok(swap > 0);
+  assert.deepEqual(
+    timeline
+      .slice(0, swap)
+      .filter(({ category }) => category === "チャージ攻撃")
+      .map(({ action }) => action),
+    [1, 2, 3, 4].map((stage) => `強化チャージ攻撃 ${stage}段目`),
+  );
+  assert.ok(
+    timeline.slice(swap + 1).some(({ actor }) => actor === support.kibo.actor),
+  );
 });
 
 test("ルビーナは強化通常攻撃の12段目から火の刻印を補い、次の強化通常攻撃までつなぐ", () => {
