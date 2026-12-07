@@ -729,15 +729,8 @@ export function simulate(scenario: Scenario): Result {
       const prioritizeRotation =
         combat.active !== main && prioritizeMainDuringBreak(combat);
       combat.switchTo(main, { waitForEffects: false });
-      const { actor, ultimate } = main.character;
-      const needsImmediateUltimate =
-        ultimate &&
-        combat.readyDuringBreak(actor, ultimate) &&
-        !combat.readyDuringBreak(actor, ultimate, second);
-      if (
-        !needsImmediateUltimate &&
-        combat.ready(main.kibo.actor, main.kibo.special)
-      ) {
+      const { actor } = main.character;
+      if (combat.canUseMainSpecial()) {
         const nextInput =
           main.kibo.resonanceInputAfterSpecial?.[actor.id] !== undefined
             ? main.character.rotation(combat, main)[0]

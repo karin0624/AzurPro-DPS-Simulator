@@ -546,13 +546,48 @@ export class Combat {
       this.active?.character.actor === actor
         ? this.inputReadyAt(action) - this.time
         : 0;
-    const { first, last } = actionHitWindow(this, actor, action);
     const at = this.time + Math.max(delay, inputDelay);
+    return this.actionFitsDuringBreak(actor, action, at, this.brokenUntil);
+  }
+
+  private actionFitsDuringBreak(
+    actor: Actor,
+    action: Action,
+    at: number,
+    end: number,
+  ): boolean {
+    const { first, last } = actionHitWindow(this, actor, action);
     return (
       Number.isFinite(first) &&
-      at + last <
-        Math.min(this.brokenUntil, this.deadlineAfterAction(at, action))
+      at + last < Math.min(end, this.deadlineAfterAction(at, action))
     );
+  }
+
+  canUseMainSpecial(
+    at = this.time,
+    skillInput = this.inputReadyAt(),
+    breakEnd = this.brokenUntil,
+  ): boolean {
+    const {
+      character: { actor, ultimate },
+      kibo,
+    } = this.main;
+    if (!this.ready(kibo.actor, kibo.special)) return false;
+    if (
+      !ultimate ||
+      !this.hasBreakBonus ||
+      at >= breakEnd ||
+      !this.ready(actor, ultimate)
+    )
+      return true;
+    const fitsAfter = (delay: number) =>
+      this.actionFitsDuringBreak(
+        actor,
+        ultimate,
+        Math.max(at + delay, skillInput),
+        breakEnd,
+      );
+    return !fitsAfter(0) || fitsAfter(second);
   }
 
   private deadlineAfterAction(at: number, action: Action): number {
@@ -749,6 +784,7 @@ export class Combat {
       this.attackInputAt = timing.attack;
       this.resonanceInputAt = timing.resonance ?? this.resonanceInputAt;
       this.resumeAfterSpecial = timing.resumeAt;
+      this.waitingForFinalJoint();
       this.advanceTo(timing.resumeAt);
       this.resumeAfterSpecial = 0;
     }
@@ -1321,41 +1357,67 @@ export class Combat {
     )
       return;
 
-    let resume = Math.max(fieldAt, this.resumeAfterSpecial);
-    if (
-      !this.mainFollowUps.length &&
-      !this.resumeAfterSpecial &&
-      this.ready(main.kibo.actor, main.kibo.special)
-    ) {
-      const specialAt = fieldAt;
-      const special = kiboSpecialInput(
-        main,
-        main.kibo.resonanceInputAfterSpecial?.[actor.id] === undefined
-          ? undefined
-          : main.character.rotation(this, main)[0],
-        specialAt,
-        skill,
-        attack,
-      );
-      resume = special.resumeAt;
-      skill = special.skill;
-      attack = special.attack;
-      resonance = special.resonance ?? resonance;
-      if (pressAt > specialAt) pressAt = Math.max(pressAt, resume, skill);
-    }
     const { action } = selected;
-    const at = Math.max(
-      resume,
+    const actionInput = (
+      resume: number,
+      skill: number,
+      attack: number,
+      resonance: number,
+    ) =>
+      Math.max(
+        resume,
+        resonance,
+        action.category === "星響スキル"
+          ? resonance
+          : usesSkillInput(action)
+            ? skill
+            : attack,
+      );
+    let at = actionInput(
+      Math.max(fieldAt, this.resumeAfterSpecial),
+      skill,
+      attack,
       resonance,
-      action.category === "星響スキル"
-        ? resonance
-        : usesSkillInput(action)
-          ? skill
-          : attack,
     );
+    let delayedAt = at;
+    if (!this.mainFollowUps.length && !this.resumeAfterSpecial) {
+      const immediateSpecial = this.canUseMainSpecial(
+        fieldAt,
+        skill,
+        immediateAt + stance.breakDuration,
+      );
+      const delayedSpecial = this.canUseMainSpecial(
+        fieldAt,
+        skill,
+        pressAt > fieldAt ? 0 : pressAt + stance.breakDuration,
+      );
+      if (immediateSpecial || delayedSpecial) {
+        const special = kiboSpecialInput(
+          main,
+          main.kibo.resonanceInputAfterSpecial?.[actor.id] === undefined
+            ? undefined
+            : main.character.rotation(this, main)[0],
+          fieldAt,
+          skill,
+          attack,
+        );
+        const afterSpecial = actionInput(
+          special.resumeAt,
+          special.skill,
+          special.attack,
+          special.resonance ?? resonance,
+        );
+        if (immediateSpecial) at = afterSpecial;
+        if (delayedSpecial) {
+          delayedAt = afterSpecial;
+          if (pressAt > fieldAt)
+            pressAt = Math.max(pressAt, special.resumeAt, special.skill);
+        }
+      }
+    }
+    delayedAt = Math.max(delayedAt, pressAt);
     const { first, last } = actionHitWindow(this, actor, action);
     const duration = stance.breakDuration + (stance.breakEndDuration ?? 0);
-    const delayedAt = Math.max(at, pressAt);
     if (
       pressAt <= expires &&
       this.recoveredStance(stance, pressAt) <= point * stance.max &&
