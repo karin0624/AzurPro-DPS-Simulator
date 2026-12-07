@@ -56,8 +56,8 @@ test("修行中はEXを伴わない地・光属性の命中でも効果を発動
   const { actor, rotation } = main.character;
   const combat = new Combat(scenario);
   combat.perform(main, actor, rotation(combat, main)[0]);
-  assert.ok(combat.hasBuff("修行中/光", actor.id));
-  assert.ok(combat.hasBuff("修行中/チャージ攻撃", actor.id));
+  assert.ok(combat.hasBuff("in-training/光", actor.id));
+  assert.ok(combat.hasBuff("in-training/チャージ攻撃", actor.id));
   assert.equal(
     combat
       .result()

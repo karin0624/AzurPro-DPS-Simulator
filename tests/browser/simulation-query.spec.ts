@@ -73,6 +73,8 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const calculatedUrl = page.url();
   const url = new URL(calculatedUrl);
   expect(url.searchParams.get("ref")).toBe("test");
+  expect(url.searchParams.get("main.anima")).toBe("in-training");
+  expect(url.searchParams.get("main.equipment")).toBe("seigetsu-no-waon");
   expect(url.hash).toBe("#party-heading");
 
   await page.goBack();
@@ -132,6 +134,47 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   ).toBeVisible();
 });
 
+test("日本語名を使う旧URLを固定IDに更新して編成と結果を復元する", async ({
+  page,
+}) => {
+  const query = new URLSearchParams({
+    main: "shalle",
+    "main.anima": "修行中",
+    "main.animaStage": "2",
+    "main.equipment": "星月の和音",
+    "support1.anima": "痛くな～い♪",
+    "support2.equipment": "旅路の錬磨",
+    result: "1",
+    ref: "shared",
+  });
+  await page.goto(`./?${query}#party-heading`);
+  const cards = page
+    .getByRole("region", { name: "編成" })
+    .getByRole("listitem");
+  const main = cards.first();
+  await expect(main.getByRole("button", { name: "修行中" })).toContainText(
+    "(2凸)",
+  );
+  await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "痛くな～い♪" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "旅路の錬磨" }),
+  ).toBeVisible();
+  await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
+
+  query.set("main.anima", "in-training");
+  query.set("main.equipment", "seigetsu-no-waon");
+  query.set("support1.anima", "itakunai");
+  query.set("support2.equipment", "tabiji-no-renma");
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.toString() === query.toString() &&
+      url.hash === "#party-heading",
+  );
+});
+
 test("無効なURL条件には選択可能な既定値を使う", async ({ page }) => {
   const query = new URLSearchParams({
     duration: "0",
@@ -140,7 +183,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
     support2: "maple",
     "main.characterStage": "7",
     "main.kibo": "constructor",
-    "main.anima": "新生",
+    "main.anima": "rebirth",
     "main.animaStage": "5",
     "main.equipment": "unknown",
     result: "1",

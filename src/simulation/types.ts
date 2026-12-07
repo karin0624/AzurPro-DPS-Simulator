@@ -1,6 +1,6 @@
-import type { AnimaName, AnimaStage } from "./anima.ts";
+import type { AnimaId, AnimaStage } from "./anima.ts";
 import type { Combat } from "./combat.ts";
-import type { EquipmentName } from "./equipment.ts";
+import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
 
 const markElementNames = {
@@ -208,9 +208,9 @@ export type Member = {
   characterStage?: number;
   isMain: boolean;
   kibo: Kibo;
-  anima: AnimaName;
+  anima: AnimaId;
   animaStage: AnimaStage;
-  equipment: EquipmentName;
+  equipment: EquipmentId;
   equipmentAffixes?: Readonly<Partial<Record<number, number>>>;
 };
 

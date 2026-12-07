@@ -1,6 +1,6 @@
 ---
 import { Check, ChevronDown, X } from "@lucide/astro";
-import { type AnimaName, animaOptions, animaStages, defaultAnimaStage } from "../simulation/anima.ts";
+import { type AnimaId, animaOptions, animaStages, defaultAnimaStage } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import { kiboOptions } from "../simulation/kibo.ts";
 import type { Role } from "../simulation/roles.ts";
@@ -10,8 +10,8 @@ import StagePickerFooter from "./StagePickerFooter.astro";
 
 const kibos = Object.entries(kiboOptions);
 type CatalogOption = {
+  id: string;
   name: string;
-  image: string;
   summary: string;
   rarity?: 4 | 5;
   role?: Role;
@@ -22,12 +22,12 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
   {
     kind: "anima",
     title: "アニマを選択",
-    options: (Object.keys(animaOptions) as AnimaName[]).map((name) => ({ ...animaOptions[name], name, defaultStage: defaultAnimaStage(name) })),
+    options: (Object.keys(animaOptions) as AnimaId[]).map((id) => ({ ...animaOptions[id], id, defaultStage: defaultAnimaStage(id) })),
   },
   {
     kind: "equipment",
     title: "装備セットを選択",
-    options: Object.entries(equipmentOptions).map(([name, option]) => ({ ...option, name })),
+    options: Object.entries(equipmentOptions).map(([id, option]) => ({ ...option, id })),
   },
 ];
 ---
@@ -87,12 +87,12 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
         </button>
       </header>
       <div class="picker-content loadout-picker-content loadout-option-grid">
-        {options.map(({ name, image, rarity, role, summary, defaultStage }) => (
-          <button type="button" value={name} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${image}`}>
-            <img class="loadout-option-image" src={partyImage(image)} alt="" width="44" height="44" />
+        {options.map(({ id, name, rarity, role, summary, defaultStage }) => (
+          <button type="button" value={id} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${id}`}>
+            <img class="loadout-option-image" src={partyImage(id)} alt="" width="44" height="44" />
             <span class="loadout-option-copy">
               <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
-              <span id={`effect-${image}`} class="loadout-option-effect">{rarity && <span class="visually-hidden">星{rarity}。 </span>}{summary}</span>
+              <span id={`effect-${id}`} class="loadout-option-effect">{rarity && <span class="visually-hidden">星{rarity}。 </span>}{summary}</span>
             </span>
             <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
           </button>

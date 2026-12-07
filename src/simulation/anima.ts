@@ -10,7 +10,7 @@ import {
 } from "./types.ts";
 
 type Anima = {
-  image: string;
+  name: string;
   role: Role;
   rarity: 4 | 5;
   attack: number;
@@ -24,8 +24,8 @@ type Anima = {
 };
 
 const definitions = {
-  花ノ舞: {
-    image: "hana-no-mai",
+  "hana-no-mai": {
+    name: "花ノ舞",
     role: "onslaught",
     rarity: 5,
     attack: 650,
@@ -33,8 +33,8 @@ const definitions = {
     bonus: { exStrength: 270 },
     summary: "EX会心率・EX強度",
   },
-  桃花の御札: {
-    image: "momohana-no-ofuda",
+  "momohana-no-ofuda": {
+    name: "桃花の御札",
     role: "onslaught",
     rarity: 4,
     attack: 445,
@@ -42,8 +42,8 @@ const definitions = {
     bonus: { attackRate: 0.168 },
     summary: "風属性ダメージ",
   },
-  月下の秘儀: {
-    image: "gekka-no-higi",
+  "gekka-no-higi": {
+    name: "月下の秘儀",
     role: "onslaught",
     rarity: 5,
     attack: 650,
@@ -51,8 +51,8 @@ const definitions = {
     bonus: { criticalDamageBonus: 0.5 },
     summary: "通常攻撃の会心率・会心ダメージ",
   },
-  千朔の夢: {
-    image: "dream",
+  dream: {
+    name: "千朔の夢",
     role: "amplification",
     rarity: 5,
     attack: 635,
@@ -60,8 +60,8 @@ const definitions = {
     bonus: { exStrength: 270 },
     summary: "闇属性の命中で味方の攻撃力アップ",
   },
-  未来のスター: {
-    image: "future-star",
+  "future-star": {
+    name: "未来のスター",
     role: "amplification",
     rarity: 4,
     attack: 477,
@@ -69,8 +69,8 @@ const definitions = {
     hpRate: 0.225,
     summary: "星響スキルで味方の攻撃力アップ",
   },
-  暴走機関鳶: {
-    image: "bousou-kikanchou",
+  "bousou-kikanchou": {
+    name: "暴走機関鳶",
     role: "amplification",
     rarity: 4,
     attack: 492,
@@ -78,8 +78,8 @@ const definitions = {
     bonus: { exStrength: 205 },
     summary: "火の刻印獲得で味方のEX強度アップ",
   },
-  飛行訓練: {
-    image: "hikou-kunren",
+  "hikou-kunren": {
+    name: "飛行訓練",
     role: "amplification",
     rarity: 4,
     attack: 492,
@@ -87,8 +87,8 @@ const definitions = {
     bonus: { exStrength: 205 },
     summary: "チャージ攻撃で味方の雷属性ダメージアップ",
   },
-  新生: {
-    image: "rebirth",
+  rebirth: {
+    name: "新生",
     role: "support",
     rarity: 5,
     attack: 620,
@@ -96,8 +96,8 @@ const definitions = {
     hpRate: 0.3,
     summary: "風・木の刻印とチャージ攻撃で味方の攻撃力アップ",
   },
-  "痛くな～い♪": {
-    image: "itakunai",
+  itakunai: {
+    name: "痛くな～い♪",
     role: "support",
     rarity: 4,
     attack: 477,
@@ -105,8 +105,8 @@ const definitions = {
     hpRate: 0.225,
     summary: "星極スキルの回復で味方の攻撃力アップ",
   },
-  夜に羽ばたく想い: {
-    image: "wishes-take-wing-at-night",
+  "wishes-take-wing-at-night": {
+    name: "夜に羽ばたく想い",
     role: "burst",
     rarity: 5,
     attack: 650,
@@ -115,8 +115,8 @@ const definitions = {
     bonus: { attackRate: 0.24 },
     summary: "水・光の刻印でチャージ攻撃の会心率・ダメージアップ",
   },
-  修行中: {
-    image: "in-training",
+  "in-training": {
+    name: "修行中",
     role: "burst",
     rarity: 5,
     attack: 650,
@@ -125,8 +125,8 @@ const definitions = {
     bonus: { criticalDamageBonus: 0.5 },
     summary: "地属性の命中で光属性、光属性の命中でチャージ攻撃を強化",
   },
-  碧水の激浪: {
-    image: "jade-torrent",
+  "jade-torrent": {
+    name: "碧水の激浪",
     role: "burst",
     rarity: 5,
     attack: 604,
@@ -135,8 +135,8 @@ const definitions = {
     bonus: { criticalDamageBonus: 0.475 },
     summary: "会心ダメージを与えるたびに自身の与ダメージアップ",
   },
-  "徹底掃除！": {
-    image: "clean-every-corner",
+  "clean-every-corner": {
+    name: "徹底掃除！",
     role: "destruction",
     rarity: 5,
     attack: 635,
@@ -145,8 +145,8 @@ const definitions = {
     breakValue: 180,
     summary: "雷・闇の刻印消費でブレイク効率・味方の会心率アップ",
   },
-  碧き空の下で: {
-    image: "under-blue-skies",
+  "under-blue-skies": {
+    name: "碧き空の下で",
     role: "destruction",
     rarity: 5,
     attack: 635,
@@ -155,8 +155,8 @@ const definitions = {
     breakValue: 180,
     summary: "通常攻撃でブレイク効率、風の刻印消費で味方の攻撃力アップ",
   },
-  破壊大王: {
-    image: "king-of-destruction",
+  "king-of-destruction": {
+    name: "破壊大王",
     role: "destruction",
     rarity: 5,
     attack: 604,
@@ -165,8 +165,8 @@ const definitions = {
     breakValue: 171,
     summary: "ブレイクした後に味方の攻撃力アップ",
   },
-  エネルギー補給: {
-    image: "energy-refill",
+  "energy-refill": {
+    name: "エネルギー補給",
     role: "destruction",
     rarity: 5,
     attack: 635,
@@ -176,8 +176,8 @@ const definitions = {
     summary:
       "登場型の星閃スキルでブレイク効率、水・木の刻印消費で味方のチャージ攻撃を強化",
   },
-  チシキは力なり: {
-    image: "knowledge-is-power",
+  "knowledge-is-power": {
+    name: "チシキは力なり",
     role: "destruction",
     rarity: 4,
     attack: 477,
@@ -186,8 +186,8 @@ const definitions = {
     breakValue: 135,
     summary: "チャージ攻撃でブレイク効率アップ",
   },
-  はむはむするの: {
-    image: "time-for-a-nibble",
+  "time-for-a-nibble": {
+    name: "はむはむするの",
     role: "destruction",
     rarity: 4,
     attack: 477,
@@ -196,8 +196,8 @@ const definitions = {
     breakValue: 135,
     summary: "チャージ攻撃で水・木の刻印を消費するとブレイク効率アップ",
   },
-  霊の呼び声: {
-    image: "call-of-the-spirits",
+  "call-of-the-spirits": {
+    name: "霊の呼び声",
     role: "support",
     rarity: 5,
     attack: 635,
@@ -206,8 +206,8 @@ const definitions = {
     hpRate: 0.3,
     summary: "持続型の星閃スキルで味方を回復・攻撃力アップ",
   },
-  籠いっぱいの薬草: {
-    image: "a-basketful-of-herbs",
+  "a-basketful-of-herbs": {
+    name: "籠いっぱいの薬草",
     role: "support",
     rarity: 4,
     attack: 477,
@@ -216,8 +216,8 @@ const definitions = {
     hpRate: 0.225,
     summary: "星響スキルで味方を回復・会心ダメージアップ",
   },
-  星の意志: {
-    image: "will-of-the-stars",
+  "will-of-the-stars": {
+    name: "星の意志",
     role: "amplification",
     rarity: 4,
     attack: 475,
@@ -226,8 +226,8 @@ const definitions = {
     bonus: { attackRate: 0.168 },
     summary: "出場中の刻印獲得で星極チャージ回復",
   },
-  カンフーの極意: {
-    image: "secrets-of-kung-fu",
+  "secrets-of-kung-fu": {
+    name: "カンフーの極意",
     role: "amplification",
     rarity: 4,
     attack: 492,
@@ -236,8 +236,8 @@ const definitions = {
     hpRate: 0.225,
     summary: "地の刻印と星響スキルで味方の攻撃力アップ",
   },
-  かわいい木登り: {
-    image: "cute-tree-climber",
+  "cute-tree-climber": {
+    name: "かわいい木登り",
     role: "support",
     rarity: 4,
     attack: 492,
@@ -248,19 +248,19 @@ const definitions = {
   },
 } satisfies Record<string, Anima>;
 
-export type AnimaName = keyof typeof definitions;
-export const animaOptions: Record<AnimaName, Anima> = definitions;
+export type AnimaId = keyof typeof definitions;
+export const animaOptions: Record<AnimaId, Anima> = definitions;
 export const animaStages = [0, 1, 2, 3, 4] as const;
 export type AnimaStage = (typeof animaStages)[number];
 
-export function defaultAnimaStage(name: AnimaName): AnimaStage {
-  return animaOptions[name].rarity === 4 ? 4 : 0;
+export function defaultAnimaStage(id: AnimaId): AnimaStage {
+  return animaOptions[id].rarity === 4 ? 4 : 0;
 }
 
-export function animaMatchesRole(name: AnimaName, actor: Actor): boolean {
+export function animaMatchesRole(id: AnimaId, actor: Actor): boolean {
   return (
-    Object.hasOwn(animaOptions, name) &&
-    animaOptions[name].role === characterRoles[actor.id]
+    Object.hasOwn(animaOptions, id) &&
+    animaOptions[id].role === characterRoles[actor.id]
   );
 }
 
@@ -277,7 +277,7 @@ export function gainFlowerDance(
   stacks = 1,
 ): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name !== "花ノ舞") return;
+  if (anima?.id !== "hana-no-mai") return;
   const exCriticalRate = [0.065, 0.0813, 0.0975, 0.1138, 0.13][anima.stage];
   combat.buff(
     {
@@ -297,16 +297,16 @@ export function trackAnimaMarks(
   element: Element,
 ): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "新生" && (element === "wind" || element === "wood")) {
+  if (anima?.id === "rebirth" && (element === "wind" || element === "wood")) {
     combat.buff({ id: markForRebirth, target: actor.id, duration: 6 });
   }
   if (
-    anima?.name === "暴走機関鳶" &&
+    anima?.id === "bousou-kikanchou" &&
     element === "fire" &&
     combat.active?.character.actor === actor
   ) {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 24,
       bonuses: {
@@ -318,7 +318,7 @@ export function trackAnimaMarks(
 
 export function gainAnimaCharge(combat: Combat, actor: Actor): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "星の意志")
+  if (anima?.id === "will-of-the-stars")
     combat.gainFixedCharge(actor, animaRankBonus(1.6, anima.stage));
 }
 
@@ -329,15 +329,15 @@ export function castAnima(
   starflash?: "entry" | "exit",
 ): void {
   const anima = combat.animaFor(actor);
-  switch (anima?.name) {
-    case "花ノ舞":
+  switch (anima?.id) {
+    case "hana-no-mai":
       if (action.category === "星響スキル" || action.category === "星極スキル")
         gainFlowerDance(combat, actor, 3);
       break;
-    case "月下の秘儀":
+    case "gekka-no-higi":
       if (action.category === "通常攻撃") {
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: actor.id,
           duration: 5,
           maxStacks: 5,
@@ -348,10 +348,10 @@ export function castAnima(
         });
       }
       break;
-    case "未来のスター":
+    case "future-star":
       if (action.category === "星響スキル") {
         combat.buff({
-          id: "未来のスター",
+          id: anima.id,
           target: partyTarget,
           duration: 15,
           maxStacks: 2,
@@ -361,13 +361,13 @@ export function castAnima(
         });
       }
       break;
-    case "新生":
+    case "rebirth":
       if (
         action.category === "チャージ攻撃" &&
         combat.hasBuff(markForRebirth, actor.id)
       ) {
         combat.buff({
-          id: "新生",
+          id: anima.id,
           target: partyTarget,
           duration: 20,
           bonuses: {
@@ -376,7 +376,7 @@ export function castAnima(
         });
       }
       break;
-    case "碧き空の下で":
+    case "under-blue-skies":
       if (action.category === "通常攻撃") {
         combat.buff({
           id: imposingPresence,
@@ -387,10 +387,10 @@ export function castAnima(
         });
       }
       break;
-    case "エネルギー補給":
+    case "energy-refill":
       if (starflash === "entry") {
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: actor.id,
           duration: 6,
           category: "チャージ攻撃",
@@ -398,42 +398,42 @@ export function castAnima(
         });
       }
       break;
-    case "チシキは力なり":
+    case "knowledge-is-power":
       if (action.category === "チャージ攻撃") {
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: actor.id,
           duration: 10,
           bonuses: { breakEfficiency: animaRankBonus(0.12, anima.stage) },
         });
       }
       break;
-    case "霊の呼び声":
+    case "call-of-the-spirits":
       if (starflash === "exit") {
         combat.healParty(actor, action.category);
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: partyTarget,
           duration: 24,
           bonuses: { attackRate: animaRankBonus(0.13, anima.stage) },
         });
       }
       break;
-    case "籠いっぱいの薬草":
+    case "a-basketful-of-herbs":
       if (action.category === "星響スキル") {
         combat.healParty(actor, action.category);
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: partyTarget,
           duration: 15,
           bonuses: { criticalDamageBonus: animaRankBonus(0.12, anima.stage) },
         });
       }
       break;
-    case "カンフーの極意":
+    case "secrets-of-kung-fu":
       if (action.category === "星響スキル" && combat.countMarks("earth") >= 2) {
         combat.buff({
-          id: anima.name,
+          id: anima.id,
           target: partyTarget,
           duration: 12,
           bonuses: { attackRate: animaRankBonus(0.09, anima.stage) },
@@ -449,7 +449,7 @@ export function chargedAnimaBonuses(
 ): Bonuses | undefined {
   const anima = combat.animaFor(actor);
   if (
-    anima?.name === "夜に羽ばたく想い" &&
+    anima?.id === "wishes-take-wing-at-night" &&
     (combat.countMarks("water") >= 2 || combat.countMarks("light") >= 2)
   ) {
     return {
@@ -466,10 +466,10 @@ export function hitAnima(
   category: Action["category"],
 ): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "修行中") {
+  if (anima?.id === "in-training") {
     if (element === "earth") {
       combat.buff({
-        id: `${anima.name}/光`,
+        id: `${anima.id}/光`,
         target: actor.id,
         duration: 5,
         elements: ["light"],
@@ -478,7 +478,7 @@ export function hitAnima(
     }
     if (element === "light") {
       combat.buff({
-        id: `${anima.name}/チャージ攻撃`,
+        id: `${anima.id}/チャージ攻撃`,
         target: actor.id,
         duration: 5,
         category: "チャージ攻撃",
@@ -488,11 +488,11 @@ export function hitAnima(
   }
   if (
     element === "dark" &&
-    anima?.name === "千朔の夢" &&
-    combat.tryEffectCooldown({ id: `${actor.id}/千朔の夢`, duration: 2.8 })
+    anima?.id === "dream" &&
+    combat.tryEffectCooldown({ id: `${actor.id}/${anima.id}`, duration: 2.8 })
   ) {
     combat.buff({
-      id: "千朔の夢",
+      id: anima.id,
       target: partyTarget,
       duration: 20,
       maxStacks: 5,
@@ -500,12 +500,12 @@ export function hitAnima(
     });
   }
   if (
-    anima?.name === "飛行訓練" &&
+    anima?.id === "hikou-kunren" &&
     category === "チャージ攻撃" &&
     combat.countMarks("lightning") >= 2
   ) {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 12,
       maxStacks: 5,
@@ -523,19 +523,19 @@ export function overlimitAnima(
   element: DamageElement,
 ): void {
   const anima = combat.animaFor(actor);
-  switch (anima?.name) {
-    case "花ノ舞":
+  switch (anima?.id) {
+    case "hana-no-mai":
       combat.buff({
-        id: "花ノ舞",
+        id: anima.id,
         target: actor.id,
         duration: 8,
         bonuses: { exStrengthRate: [0.2, 0.25, 0.3, 0.35, 0.4][anima.stage] },
       });
       break;
-    case "月下の秘儀":
+    case "gekka-no-higi":
       if (element === "fire") {
         combat.buff({
-          id: "月下の秘儀 会心率",
+          id: `${anima.id} 会心率`,
           target: actor.id,
           duration: 20,
           category: "通常攻撃",
@@ -545,10 +545,10 @@ export function overlimitAnima(
         });
       }
       break;
-    case "桃花の御札":
+    case "momohana-no-ofuda":
       if (element === "wind") {
         combat.buff({
-          id: "桃花の御札",
+          id: anima.id,
           target: actor.id,
           duration: 12,
           elements: ["wind"],
@@ -567,10 +567,10 @@ export function criticalHitAnima(
   criticalRate: number,
 ): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "碧水の激浪" && criticalRate > 0) {
+  if (anima?.id === "jade-torrent" && criticalRate > 0) {
     combat.buff(
       {
-        id: anima.name,
+        id: anima.id,
         target: actor.id,
         duration: 15,
         maxStacks: 3,
@@ -589,12 +589,12 @@ export function consumeAnimaMark(
 ): void {
   const anima = combat.animaFor(actor);
   if (
-    anima?.name === "徹底掃除！" &&
+    anima?.id === "clean-every-corner" &&
     (element === "lightning" || element === "dark")
   ) {
     if (category === "チャージ攻撃") {
       combat.buff({
-        id: anima.name,
+        id: anima.id,
         target: actor.id,
         duration: 24,
         bonuses: { breakEfficiency: animaRankBonus(0.09, anima.stage) },
@@ -602,7 +602,7 @@ export function consumeAnimaMark(
     }
     if (category === "星極スキル") {
       combat.buff({
-        id: anima.name,
+        id: anima.id,
         target: partyTarget,
         duration: 24,
         bonuses: { criticalRate: animaRankBonus(0.12, anima.stage) },
@@ -610,31 +610,31 @@ export function consumeAnimaMark(
     }
   }
   if (
-    anima?.name === "碧き空の下で" &&
+    anima?.id === "under-blue-skies" &&
     element === "wind" &&
     combat.buffStacks(imposingPresence, actor.id) === 2
   ) {
     combat.removeBuff(imposingPresence, actor.id);
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 24,
       bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
     });
   }
   if (element !== "water" && element !== "wood") return;
-  if (anima?.name === "エネルギー補給") {
+  if (anima?.id === "energy-refill") {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 24,
       category: "チャージ攻撃",
       bonuses: { damageBonus: animaRankBonus(0.14, anima.stage) },
     });
   }
-  if (anima?.name === "はむはむするの" && category === "チャージ攻撃") {
+  if (anima?.id === "time-for-a-nibble" && category === "チャージ攻撃") {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: actor.id,
       duration: 12,
       bonuses: { breakEfficiency: animaRankBonus(0.15, anima.stage) },
@@ -644,9 +644,9 @@ export function consumeAnimaMark(
 
 export function breakAnima(combat: Combat, actor: Actor): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "破壊大王") {
+  if (anima?.id === "king-of-destruction") {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 24,
       bonuses: { attackRate: animaRankBonus(0.15, anima.stage) },
@@ -656,9 +656,9 @@ export function breakAnima(combat: Combat, actor: Actor): void {
 
 export function shieldAnima(combat: Combat, actor: Actor): void {
   const anima = combat.animaFor(actor);
-  if (anima?.name === "かわいい木登り") {
+  if (anima?.id === "cute-tree-climber") {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: partyTarget,
       duration: 20,
       bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
@@ -672,11 +672,11 @@ export function healAnima(
   category: Action["category"],
 ): void {
   const anima = combat.animaFor(actor);
-  if (category !== "星極スキル" || anima?.name !== "痛くな～い♪") return;
+  if (category !== "星極スキル" || anima?.id !== "itakunai") return;
   const attackRate = [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage];
   for (const member of combat.members) {
     combat.buff({
-      id: anima.name,
+      id: anima.id,
       target: member.character.actor.id,
       duration: 20,
       bonuses: { attackRate },

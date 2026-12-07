@@ -39,7 +39,7 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
 
   const changed = scenarioWithParty(
     ["tushan-xiaoyu", "metsa", "maple"],
-    [{ anima: "桃花の御札", equipment: "星月の和音" }],
+    [{ anima: "momohana-no-ofuda", equipment: "seigetsu-no-waon" }],
   ).members[0].character.actor;
   assert.equal(changed.baseAttack, 1592);
   assert.equal(changed.baseExStrength, 928);
@@ -393,14 +393,14 @@ test("ルルカは回復装備を使い、別の味方が着けていれば旅�
   const shared = scenarioWithParty(["shalle", "luruka", "anais"]).members[1];
   const chosen = scenarioWithParty(
     ["shalle", "luruka", "anais"],
-    [{}, { equipment: "隙をつく影" }],
+    [{}, { equipment: "suki-o-tsuku-kage" }],
   ).members[1];
-  assert.equal(own.equipment, "慈悲の光");
-  assert.equal(shared.equipment, "旅路の錬磨");
-  assert.equal(chosen.equipment, "隙をつく影");
+  assert.equal(own.equipment, "jihi-no-hikari");
+  assert.equal(shared.equipment, "tabiji-no-renma");
+  assert.equal(chosen.equipment, "suki-o-tsuku-kage");
   const withAbby = scenarioWithParty(["peipei", "nono", "abby"]).members;
-  assert.equal(withAbby[1].equipment, "鋒砕き");
-  assert.equal(withAbby[2].equipment, "隙をつく影");
+  assert.equal(withAbby[1].equipment, "hokosudaki");
+  assert.equal(withAbby[2].equipment, "suki-o-tsuku-kage");
 });
 
 function mainUltimate(result: Result, scenario: Scenario) {
@@ -1180,7 +1180,7 @@ test("星極チャージが不足している蘭香子は通常攻撃4段と星�
   });
   assert.ok(coffin.damage > damageOnSwitch);
   assert.equal(combat.countMarks("ice"), 4);
-  assert.ok(combat.hasBuff("千朔の夢"));
+  assert.ok(combat.hasBuff("dream"));
 
   combat.perform(main, main.character.actor, {
     id: "wait",
@@ -1244,7 +1244,7 @@ test("星響の命中で星極チャージが満タンになった蘭香子は�
   assert.equal(actions[1].marks.dark, 2);
   assert.ok(actions[1].damage > 0);
   assert.ok(combat.hasBuff("深窟の幽蘭"));
-  assert.ok(combat.hasBuff("破陣の勇志"));
+  assert.ok(combat.hasBuff("hajin-no-yushi"));
 });
 
 test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => {
@@ -1331,9 +1331,9 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
 
   const wait: Action = { id: "wait", name: "待機", effectDuration: 29.999 };
   combat.perform(metsa, actor, wait);
-  assert.ok(combat.hasBuff("慈悲の光", recipient.id));
+  assert.ok(combat.hasBuff("jihi-no-hikari", recipient.id));
   combat.perform(metsa, actor, { ...wait, effectDuration: 0.001 });
-  assert.equal(combat.hasBuff("慈悲の光", recipient.id), false);
+  assert.equal(combat.hasBuff("jihi-no-hikari", recipient.id), false);
 });
 
 test("小玉の星極は終盤の判定を残して強化特殊チャージへ派生する", () => {
@@ -1861,7 +1861,7 @@ test("属性の被ダメージ増加は属性枠、汎用の被ダメージ増�
 test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {
   const scenario = scenarioWithParty(
     ["tushan-xiaoyu", "metsa", "maple"],
-    [{ equipment: "鋒砕き", anima: "桃花の御札" }],
+    [{ equipment: "hokosudaki", anima: "momohana-no-ofuda" }],
   );
   const [configured] = scenario.members;
   const main = {
@@ -1908,22 +1908,22 @@ test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす",
 test("別ロールのアニマ指定にはキャラクターの初期アニマを使う", () => {
   const scenario = scenarioWithParty(
     ["tushan-xiaoyu", "metsa", "maple"],
-    [{ anima: "千朔の夢" }, { anima: "桃花の御札" }, { anima: "千朔の夢" }],
+    [{ anima: "dream" }, { anima: "momohana-no-ofuda" }, { anima: "dream" }],
   );
   assert.deepEqual(
     scenario.members.map(({ anima }) => anima),
-    ["花ノ舞", "新生", "千朔の夢"],
+    ["hana-no-mai", "rebirth", "dream"],
   );
 });
 
 test("装着できるすべてのアニマでランクを上げると効果が増える", () => {
   const selections = [
-    [0, "花ノ舞", "maple"],
-    [0, "桃花の御札", "maple"],
-    [1, "新生", "maple"],
-    [1, "痛くな～い♪", "maple"],
-    [2, "未来のスター", "maple"],
-    [2, "千朔の夢", "lan-xiangzi"],
+    [0, "hana-no-mai", "maple"],
+    [0, "momohana-no-ofuda", "maple"],
+    [1, "rebirth", "maple"],
+    [1, "itakunai", "maple"],
+    [2, "future-star", "maple"],
+    [2, "dream", "lan-xiangzi"],
   ] as const;
 
   for (const [slot, anima, support] of selections) {
@@ -1934,7 +1934,7 @@ test("装着できるすべてのアニマでランクを上げると効果が�
           index === slot ? { anima, animaStage } : {},
         ),
       );
-      if (anima !== "痛くな～い♪") return simulate(scenario).totalDamage;
+      if (anima !== "itakunai") return simulate(scenario).totalDamage;
 
       const combat = new Combat(scenario);
       const member = scenario.members[slot];

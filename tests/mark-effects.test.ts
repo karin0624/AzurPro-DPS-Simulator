@@ -31,9 +31,9 @@ function member(id: string, isMain: boolean): Member {
       skills: [],
       special: { id: "special", name: "特殊スキル" },
     },
-    anima: "花ノ舞",
+    anima: "hana-no-mai",
     animaStage: 0,
-    equipment: "慈悲の光",
+    equipment: "jihi-no-hikari",
   };
 }
 

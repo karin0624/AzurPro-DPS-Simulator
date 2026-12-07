@@ -216,7 +216,7 @@ export const metsa: Character = {
   wantsFieldTime: (combat, { anima }) =>
     !combat.hasBuff(brambles.id) ||
     !combat.hasBuff(garden) ||
-    (anima === "新生" && !combat.hasBuff(anima)),
+    (anima === "rebirth" && !combat.hasBuff(anima)),
   rotation: (combat, { character: { actor } }) => {
     if (!combat.ready(actor, resonance)) return [];
     const stage = combat.characterStageFor(actor);

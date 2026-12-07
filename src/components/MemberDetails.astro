@@ -16,9 +16,9 @@ const descriptionId = `action-guide-${character.actor.id}`;
 const metaId = `member-${character.actor.id}-metadata`;
 const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
 const loadout = [
-  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, image: kiboId, value: kiboId },
-  { kind: "anima", label: "アニマを変更", name: anima, image: animaOptions[anima].image, value: anima, stage: animaStage },
-  { kind: "equipment", label: "装備セットを変更", name: equipment, image: equipmentOptions[equipment].image, value: equipment },
+  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, id: kiboId },
+  { kind: "anima", label: "アニマを変更", name: animaOptions[anima].name, id: anima, stage: animaStage },
+  { kind: "equipment", label: "装備セットを変更", name: equipmentOptions[equipment].name, id: equipment },
 ];
 ---
 
@@ -34,13 +34,13 @@ const loadout = [
   </TextTooltip>
 </div>
 <div class="card-actions">
-  {loadout.map(({ kind, label, name, image, value, stage }) => {
+  {loadout.map(({ kind, label, name, id, stage }) => {
     const nameId = stage === undefined ? undefined : `${character.actor.id}-${kind}-name`;
     const stageId = stage === undefined ? undefined : `${character.actor.id}-${kind}-stage`;
     return (
-      <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId} data-loadout={kind} data-stage={stage} value={value} title={label}>
+      <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId} data-loadout={kind} data-stage={stage} value={id} title={label}>
         <span><span id={nameId} data-loadout-name>{name}</span>{stage !== undefined && <> <span class="stage-label" id={stageId} data-stage-label>({stage}凸)</span></>}</span>
-        <img src={partyImage(image)} alt="" width="72" height="72" />
+        <img src={partyImage(id)} alt="" width="72" height="72" />
       </button>
     );
   })}

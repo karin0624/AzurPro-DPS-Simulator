@@ -1,5 +1,5 @@
 import {
-  type AnimaName,
+  type AnimaId,
   animaMatchesRole,
   animaOptions,
   animaStages,
@@ -24,7 +24,7 @@ import { shalle } from "./characters/shalle.ts";
 import { starborn } from "./characters/starborn.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
-import { type EquipmentName, equipmentOptions } from "./equipment.ts";
+import { type EquipmentId, equipmentOptions } from "./equipment.ts";
 import { fixedEquipment } from "./equipment-stats.ts";
 import { equipKibo, type KiboId, maxKiboBondStats } from "./kibo.ts";
 import {
@@ -38,8 +38,8 @@ import type { Member, Scenario } from "./types.ts";
 
 export type Loadout = {
   kibo: KiboId;
-  anima: AnimaName;
-  equipment: EquipmentName;
+  anima: AnimaId;
+  equipment: EquipmentId;
   characterStage?: number;
   animaStage?: number;
 };
@@ -197,8 +197,8 @@ const memberPresets: readonly PresetMember[] = [
         "縁結び前はチャージ攻撃で縁結び値をため、風の刻印を補うなら通常攻撃を5段目まで当てる。星響スキルや星極スキルからは特殊チャージ攻撃へ。縁結び中に星響スキルが使えるまでは、風の刻印がなければ強化チャージ攻撃、あれば長押しで通常攻撃3段から強化特殊チャージ攻撃へ。6凸では縁結び値が60以上、風の刻印が2つ以上なら縁結び前でも星響スキルからつなぐ。",
     },
     kibo: "morphore",
-    anima: "花ノ舞",
-    equipment: "大空の調べ",
+    anima: "hana-no-mai",
+    equipment: "ozora-no-shirabe",
   },
   {
     character: metsa,
@@ -214,8 +214,8 @@ const memberPresets: readonly PresetMember[] = [
         "風の刻印を補うときや木・風属性の強化をかけ直すときは、星響スキルが使える間に出場する。星響スキルのあと、チャージ攻撃で種を回収する。1凸以降は茨が2スタックになるよう重ねる。星極スキルを使う場合、2凸以降は星響スキルから星極スキル、短縮チャージ攻撃の順につなぐ。1凸までは星極スキルから始める。",
     },
     kibo: "froglemi",
-    anima: "新生",
-    equipment: "慈悲の光",
+    anima: "rebirth",
+    equipment: "jihi-no-hikari",
   },
   {
     character: maple,
@@ -227,8 +227,8 @@ const memberPresets: readonly PresetMember[] = [
         "光の刻印を補うなら、星響スキルが使えるときに出場する。星極スキルから星響スキルの2段目までつなぎ、星極スキルが使えなければチャージ攻撃から始める。",
     },
     kibo: "mofline",
-    anima: "未来のスター",
-    equipment: "破陣の勇志",
+    anima: "future-star",
+    equipment: "hajin-no-yushi",
   },
   {
     character: lanXiangzi,
@@ -249,8 +249,8 @@ const memberPresets: readonly PresetMember[] = [
     },
     kibo: "black-white-wuan",
     kibosByMain: { rubina: ["dream-nine-tail", "cloneck"] },
-    anima: "千朔の夢",
-    equipment: "破陣の勇志",
+    anima: "dream",
+    equipment: "hajin-no-yushi",
   },
   {
     character: rubina,
@@ -273,8 +273,8 @@ const memberPresets: readonly PresetMember[] = [
         "弾が続くうちは強化通常攻撃を12段目まで。1凸以降は刻印消費から15秒以内に始める連撃を7段目からつなぐ。弾切れで星響スキルも星極スキルも使えないなら、雷の刻印を用意して登場時の星閃スキルで補給する。再登場できない間はチャージ攻撃で1発補給できる。",
     },
     kibo: "dragblaze",
-    anima: "月下の秘儀",
-    equipment: "秘刃の破勢",
+    anima: "gekka-no-higi",
+    equipment: "hijin-no-hasei",
   },
   {
     character: hanYouyou,
@@ -286,8 +286,8 @@ const memberPresets: readonly PresetMember[] = [
         "星響スキルからチャージ攻撃を2段つないで焔火を起爆し、支援効果を更新する。6凸で星極スキルが使えるなら、焔火が残っているうちに当てる。退場時の星閃スキルでも火の刻印を補える。",
     },
     kibo: "dream-nine-tail",
-    anima: "暴走機関鳶",
-    equipment: "破陣の勇志",
+    anima: "bousou-kikanchou",
+    equipment: "hajin-no-yushi",
   },
   {
     character: mitty,
@@ -299,8 +299,8 @@ const memberPresets: readonly PresetMember[] = [
         "星響スキルと退場時の星閃スキルで雷の刻印が足りるなら主力に交代する。足りなければ星極スキルを使い、使えないときは蓄電中のフルチャージで補う。4凸以降は星極スキルから短縮フルチャージにつなぐ。",
     },
     kibo: "lulunefi",
-    anima: "飛行訓練",
-    equipment: "破陣の勇志",
+    anima: "hikou-kunren",
+    equipment: "hajin-no-yushi",
   },
   {
     character: shalle,
@@ -320,8 +320,8 @@ const memberPresets: readonly PresetMember[] = [
         "水か光の刻印が2つ以上ある状態で、星響スキルや星極スキルからチャージ攻撃の第二形態へ。合間は通常攻撃5・6段目で勇毅と水の刻印を補う。ブレイクが近ければ星極スキルを温存する。",
     },
     kibo: "amaltheia",
-    anima: "夜に羽ばたく想い",
-    equipment: "秘刃の破勢",
+    anima: "wishes-take-wing-at-night",
+    equipment: "hijin-no-hasei",
   },
   {
     character: peipei,
@@ -341,8 +341,8 @@ const memberPresets: readonly PresetMember[] = [
         "地か光の刻印が2つ以上ある状態で星響スキルを使い、強化チャージ攻撃を4段つなぐ。ブレイク中や、戦闘終了までに4段のあとから星極スキルを当てきれない場合は、星極スキルを先に使う。",
     },
     kibo: "giganshaura",
-    anima: "修行中",
-    equipment: "反復の楽章",
+    anima: "in-training",
+    equipment: "hanpuku-no-gakusho",
   },
   {
     character: cathbelle,
@@ -363,8 +363,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["dream-nine-tail", "radiva"],
       peipei: ["cloneck", "black-white-wuan"],
     },
-    anima: "徹底掃除！",
-    equipment: "鋒砕き",
+    anima: "clean-every-corner",
+    equipment: "hokosudaki",
   },
   {
     character: faridah,
@@ -385,8 +385,8 @@ const memberPresets: readonly PresetMember[] = [
     },
     kibo: "cloneck",
     kibosByMain: { rubina: ["dream-nine-tail", "cloneck", "radiva"] },
-    anima: "碧き空の下で",
-    equipment: "鋒砕き",
+    anima: "under-blue-skies",
+    equipment: "hokosudaki",
   },
   {
     character: abby,
@@ -411,8 +411,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["dream-nine-tail", "cloneck"],
       peipei: ["black-white-wuan", "cloneck"],
     },
-    anima: "エネルギー補給",
-    equipment: "隙をつく影",
+    anima: "energy-refill",
+    equipment: "suki-o-tsuku-kage",
   },
   {
     character: nono,
@@ -434,8 +434,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["dream-nine-tail", "cloneck"],
       peipei: ["cloneck", "gayaku"],
     },
-    anima: "破壊大王",
-    equipment: "隙をつく影",
+    anima: "king-of-destruction",
+    equipment: "suki-o-tsuku-kage",
   },
   {
     character: starborn,
@@ -458,8 +458,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["radiva", "cloneck"],
       peipei: ["black-white-wuan", "gayaku", "cloneck"],
     },
-    anima: "星の意志",
-    equipment: "破陣の勇志",
+    anima: "will-of-the-stars",
+    equipment: "hajin-no-yushi",
   },
   {
     character: luruka,
@@ -481,8 +481,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["dream-nine-tail", "dying-light-starmie", "radiva"],
       peipei: ["cloneck", "black-white-wuan"],
     },
-    anima: "霊の呼び声",
-    equipment: "慈悲の光",
+    anima: "call-of-the-spirits",
+    equipment: "jihi-no-hikari",
   },
   {
     character: anais,
@@ -503,8 +503,8 @@ const memberPresets: readonly PresetMember[] = [
       shalle: ["trango", "black-white-wuan"],
       peipei: ["gayaku", "cloneck"],
     },
-    anima: "痛くな～い♪",
-    equipment: "慈悲の光",
+    anima: "itakunai",
+    equipment: "jihi-no-hikari",
   },
   {
     character: katalua,
@@ -525,8 +525,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["karabird", "dream-nine-tail", "cloneck"],
       peipei: ["black-white-wuan", "cloneck"],
     },
-    anima: "かわいい木登り",
-    equipment: "旅路の錬磨",
+    anima: "cute-tree-climber",
+    equipment: "tabiji-no-renma",
   },
   {
     character: pengpeng,
@@ -546,8 +546,8 @@ const memberPresets: readonly PresetMember[] = [
       rubina: ["dream-nine-tail", "karabird"],
       peipei: ["black-white-wuan", "gayaku"],
     },
-    anima: "カンフーの極意",
-    equipment: "破陣の勇志",
+    anima: "secrets-of-kung-fu",
+    equipment: "hajin-no-yushi",
   },
 ];
 
@@ -631,9 +631,9 @@ function resolvePartyLoadouts(
     (member, index) => overrides[index]?.equipment ?? member.equipment,
   );
   for (const [character, alternative] of [
-    [luruka, "旅路の錬磨"],
-    [anais, "旅路の錬磨"],
-    [nono, "鋒砕き"],
+    [luruka, "tabiji-no-renma"],
+    [anais, "tabiji-no-renma"],
+    [nono, "hokosudaki"],
   ] as const) {
     const index = members.findIndex((member) => member.character === character);
     if (

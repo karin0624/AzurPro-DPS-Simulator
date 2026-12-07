@@ -1,5 +1,5 @@
 import {
-  type AnimaName,
+  type AnimaId,
   type AnimaStage,
   animaMatchesRole,
   breakAnima,
@@ -24,7 +24,7 @@ import {
 import {
   castEquipment,
   criticalHitWithEquipment,
-  type EquipmentName,
+  type EquipmentId,
   enterWithEquipment,
   hitWithEquipment,
   overlimitWithEquipment,
@@ -337,14 +337,14 @@ export class Combat {
     }
   }
 
-  animaFor(actor: Actor): { name: AnimaName; stage: AnimaStage } | undefined {
+  animaFor(actor: Actor): { id: AnimaId; stage: AnimaStage } | undefined {
     const member = this.characterMembers.get(actor);
     if (member && animaMatchesRole(member.anima, actor)) {
-      return { name: member.anima, stage: member.animaStage };
+      return { id: member.anima, stage: member.animaStage };
     }
   }
 
-  equipmentFor(actor: Actor): EquipmentName | undefined {
+  equipmentFor(actor: Actor): EquipmentId | undefined {
     return this.characterMembers.get(actor)?.equipment;
   }
 
@@ -355,7 +355,7 @@ export class Combat {
   healParty(actor: Actor, category: Action["category"]): void {
     healAnima(this, actor, category);
     const equipment = this.equipmentFor(actor);
-    if (equipment !== "慈悲の光") return;
+    if (equipment !== "jihi-no-hikari") return;
     for (const member of this.members) {
       this.buff({
         id: equipment,
@@ -1035,9 +1035,10 @@ export class Combat {
         }
         actor.onConsumeMarks?.(this, actor);
         consumeAnimaMark(this, actor, element, entry.category);
-        if (this.equipmentFor(actor) === "大空の調べ") {
+        const equipment = this.equipmentFor(actor);
+        if (equipment === "ozora-no-shirabe") {
           this.buff({
-            id: "大空の調べ",
+            id: equipment,
             target: actor.id,
             duration: 15,
             maxStacks: 3,
@@ -1349,9 +1350,10 @@ export class Combat {
     this.recordOverlimitDamage(entry, element, multiplier, bonuses);
     overlimitWithEquipment(this, actor);
     overlimitAnima(this, actor, element);
-    if (this.equipmentFor(actor) === "星月の和音") {
+    const equipment = this.equipmentFor(actor);
+    if (equipment === "seigetsu-no-waon") {
       this.buff({
-        id: "星月の和音 防御貫通",
+        id: `${equipment} 防御貫通`,
         target: actor.id,
         duration: 15,
         bonuses: { defensePenetration: 0.08 },

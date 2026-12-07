@@ -96,7 +96,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
+      import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
       import { type Loadout, preset, scenarioWithParty, supportPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
@@ -369,7 +369,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       function restoreFromUrl(): void {
-        const { selection, calculated } = readSimulationQuery(new URLSearchParams(location.search));
+        const url = new URL(location.href);
+        if (migrateSimulationQuery(url.searchParams)) history.replaceState(history.state, "", url);
+        const { selection, calculated } = readSimulationQuery(url.searchParams);
         for (const radio of durationChoices) radio.checked = Number(radio.value) === selection.duration;
         for (const [index, { id, loadout }] of selection.members.entries()) {
           const member = members[index];
