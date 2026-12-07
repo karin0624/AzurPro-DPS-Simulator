@@ -64,11 +64,11 @@ function consumeMarksOnFirstHit(
 }
 
 const normalAttacks: Action[] = [
-  { id: "normal-1", hits: frameHits(fire, [17], 0.336, 0.5) },
-  { id: "normal-2", hits: frameHits(fire, [19], 0.546, 0.7699) },
+  { id: "normal-1", hits: frameHits(fire, [17], 0.336, 0.5, 0.125) },
+  { id: "normal-2", hits: frameHits(fire, [19], 0.546, 0.7699, 0.1916) },
   {
     id: "normal-3",
-    hits: frameHits(fire, [26, 31], 0.504, 0.6299),
+    hits: frameHits(fire, [26, 31], 0.504, 0.6299, 0.1583),
     onEnd: startEnhancedCombo,
   },
 ].map((action) => ({
@@ -100,6 +100,7 @@ const enhancedAttacks: Action[] = [
     frames,
     stage === stages.length - 1 ? 0.84 : 0.42,
     0.2599,
+    0.0648,
   ),
   onStart: (combat, actor) => {
     if (!hasInfiniteAmmo(combat))
@@ -131,8 +132,8 @@ const resonance: Action = {
   cooldown: 16,
   hits: consumeMarksOnFirstHit(
     [
-      ...frameHits(fire, [37], 0.735, 0.3),
-      ...frameHits(fire, [44, 49, 54, 59, 64, 69], 0.378, 0.3),
+      ...frameHits(fire, [37], 0.735, 0.3, 0.0761),
+      ...frameHits(fire, [44, 49, 54, 59, 64, 69], 0.378, 0.3, 0.0761),
     ],
     { fire: 1 },
   ),
@@ -147,11 +148,13 @@ const ultimateHits = consumeMarksOnFirstHit(
       8 / framesPerSecond,
       16,
       0.105,
+      0,
+      0.1096,
     ),
-    ...frameHits(fire, [261], 3.15),
-    ...frameHits(fire, [284, 288, 292], 1.26),
-    ...frameHits(fire, [300], 7.35),
-    ...frameHits(fire, [307, 313, 319, 325], 2.373),
+    ...frameHits(fire, [261], 3.15, 0, 0.1096),
+    ...frameHits(fire, [284, 288, 292], 1.26, 0, 0.1096),
+    ...frameHits(fire, [300], 7.35, 0, 0.1096),
+    ...frameHits(fire, [307, 313, 319, 325], 2.373, 0, 0.1096),
   ],
   { fire: 1, lightning: 1 },
   (combat) =>
@@ -182,8 +185,8 @@ const entry: Action = {
   cooldown: 16,
   hits: consumeMarksOnFirstHit(
     [
-      ...frameHits(fire, [58], 2.52, 0.5299),
-      ...frameHits(fire, [64, 70, 76, 82], 0.63, 0.5299),
+      ...frameHits(fire, [58], 2.52, 0.5299, 0.1333),
+      ...frameHits(fire, [64, 70, 76, 82], 0.63, 0.5299, 0.1333),
     ],
     { lightning: 1 },
   ),
@@ -198,6 +201,7 @@ const actor: Actor = {
   baseAttack: 820,
   baseHp: 3765,
   baseExStrength: 444,
+  breakValue: 560,
   bonuses: { criticalRate: 0.05 },
   onConsumeMarks: (combat) => reload(combat, ammoLimit),
 };
@@ -241,6 +245,7 @@ const rotation: Rotation = (combat, member) => {
 };
 
 export const rubina: Character = {
+  jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.475 },
   actor,
   starBlessings: { baseAttack: 484, baseHp: 1860 },
   elements: [fire, lightning],

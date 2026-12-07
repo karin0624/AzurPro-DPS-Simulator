@@ -54,6 +54,7 @@ const [firstFirework, ...remainingFireworks] = frameHits(
   [61, 68, 73, 94, 99, 104, 109],
   0.315,
   0.4799,
+  0.119,
 );
 const resonanceHits = [
   {
@@ -103,41 +104,63 @@ const chargedAttacks = [
     explosion: [30, 34, 38, 42, 46],
     charge: 0.5099,
     explosionCharge: 0.4099,
+    breakMultiplier: 0.127,
+    explosionBreakMultiplier: 0.1016,
   },
   {
     frames: [22, 27, 32, 37, 42, 47],
     explosion: [22, 26, 30, 34, 38],
     charge: 0.3899,
     explosionCharge: 0.4699,
+    breakMultiplier: 0.0986,
+    explosionBreakMultiplier: 0.1183,
   },
-].map(({ frames, explosion, charge, explosionCharge }, index): Action => {
-  const hits = frameHits("fire", frames, 0.315, charge);
-  const explosions = frameHits("fire", explosion, 0.315, explosionCharge);
-  return {
-    id: `charged-${index + 1}`,
-    name: `チャージ攻撃 ${index + 1}段目`,
-    category: "チャージ攻撃",
-    grantsMarks: index === 1 ? { fire: 1 } : undefined,
-    hits: (combat, actor) =>
-      combat.hasBuff(
-        fireworks,
-        actor.id,
-        combat.time + Math.round(hits[0].at * second),
-      )
-        ? [
-            ...hits,
-            { ...explosions[0], onHit: detonateFireworks },
-            ...explosions.slice(1),
-          ]
-        : hits,
-  };
-});
+].map(
+  (
+    {
+      frames,
+      explosion,
+      charge,
+      explosionCharge,
+      breakMultiplier,
+      explosionBreakMultiplier,
+    },
+    index,
+  ): Action => {
+    const hits = frameHits("fire", frames, 0.315, charge, breakMultiplier);
+    const explosions = frameHits(
+      "fire",
+      explosion,
+      0.315,
+      explosionCharge,
+      explosionBreakMultiplier,
+    );
+    return {
+      id: `charged-${index + 1}`,
+      name: `チャージ攻撃 ${index + 1}段目`,
+      category: "チャージ攻撃",
+      grantsMarks: index === 1 ? { fire: 1 } : undefined,
+      hits: (combat, actor) =>
+        combat.hasBuff(
+          fireworks,
+          actor.id,
+          combat.time + Math.round(hits[0].at * second),
+        )
+          ? [
+              ...hits,
+              { ...explosions[0], onHit: detonateFireworks },
+              ...explosions.slice(1),
+            ]
+          : hits,
+    };
+  },
+);
 
 const ultimateHits = [
-  ...frameHits("fire", [176, 184, 193, 201, 207, 213], 0.84).map(
+  ...frameHits("fire", [176, 184, 193, 201, 207, 213], 0.84, 0, 0.2869).map(
     (hit, index) => (index < 3 ? { ...hit, grantsMarks: { fire: 1 } } : hit),
   ),
-  ...frameHits("fire", [223], 3.15),
+  ...frameHits("fire", [223], 3.15, 0, 0.2869),
 ];
 const ultimate: Action = {
   id: "ultimate",
@@ -177,23 +200,24 @@ const ultimate: Action = {
 };
 
 const fifthAttackCharge = 5;
-const fifthAttackHits = frameHits("fire", [24, 29, 34, 39], 1.05, 0.7099).map(
-  (hit) => ({
-    ...hit,
-    onHit: (combat: Combat, actor: Actor) => {
-      if (
-        combat.characterStageFor(actor) >= 4 &&
-        combat.hasBuff(scorchingFlames)
-      )
-        combat.gainFixedCharge(actor, fifthAttackCharge);
-    },
-  }),
-);
+const fifthAttackHits = frameHits(
+  "fire",
+  [24, 29, 34, 39],
+  1.05,
+  0.7099,
+  0.177,
+).map((hit) => ({
+  ...hit,
+  onHit: (combat: Combat, actor: Actor) => {
+    if (combat.characterStageFor(actor) >= 4 && combat.hasBuff(scorchingFlames))
+      combat.gainFixedCharge(actor, fifthAttackCharge);
+  },
+}));
 const normalAttacks = [
-  frameHits("fire", [12], 0.378, 0.6),
-  frameHits("fire", [12, 18], 0.42, 0.6299),
-  frameHits("fire", [12, 17, 22], 0.294, 0.36),
-  frameHits("fire", [19, 24, 29, 34], 0.42, 0.43),
+  frameHits("fire", [12], 0.378, 0.6, 0.15),
+  frameHits("fire", [12, 18], 0.42, 0.6299, 0.1583),
+  frameHits("fire", [12, 17, 22], 0.294, 0.36, 0.0888),
+  frameHits("fire", [19, 24, 29, 34], 0.42, 0.43, 0.1062),
   fifthAttackHits,
 ].map(
   (hits, index, attacks): Action => ({
@@ -213,6 +237,7 @@ const ultimateAfterNormalAttacks = {
 };
 
 export const hanYouyou: Character = {
+  jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor: {
     id: "han-youyou",
     name: "寒悠悠",
@@ -220,6 +245,7 @@ export const hanYouyou: Character = {
     baseAttack: 635,
     baseHp: 2904,
     baseExStrength: 266,
+    breakValue: 375,
     bonuses: { criticalRate: 0.05 },
     chargePerSecond: { active: 0.417, reserve: 0.2084 },
   },
@@ -233,11 +259,11 @@ export const hanYouyou: Character = {
     cooldown: 24,
     hits: [
       {
-        ...frameHits("wood", [29], 0.525, 0.93)[0],
+        ...frameHits("wood", [29], 0.525, 0.93, 0.2333)[0],
         grantsMarks: { fire: 1 },
       },
-      ...frameHits("wood", [33, 37, 41], 0.525, 0.93),
-      ...frameHits("wood", [57], 0.63, 0.93),
+      ...frameHits("wood", [33, 37, 41], 0.525, 0.93, 0.2333),
+      ...frameHits("wood", [57], 0.63, 0.93, 0.2333),
     ],
   },
   wantsFieldTime: (combat, member) => {

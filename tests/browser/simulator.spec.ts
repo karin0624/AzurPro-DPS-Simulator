@@ -9,6 +9,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(
     page.getByRole("heading", { name: "ダメージシミュレーター" }),
   ).toBeVisible();
+  await expect(page.getByText(/体勢ゲージ 20,000/)).toBeVisible();
   await expect(
     page.getByRole("table", { name: "行動タイムライン" }),
   ).toBeHidden();
@@ -125,6 +126,15 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
     page.getByRole("heading", { name: "240秒の結果" }),
   ).toBeVisible();
   await expect(chart).toBeVisible();
+  const breakRows = timeline.getByRole("cell", {
+    name: "ブレイク",
+    exact: true,
+  });
+  const breakCount = await breakRows.count();
+  expect(breakCount).toBeGreaterThan(0);
+  await expect(
+    page.getByText(`ブレイク ${breakCount}回`, { exact: true }),
+  ).toBeVisible();
   const lastTime = Number.parseFloat(
     (await lastActionTime.textContent()) ?? "",
   );

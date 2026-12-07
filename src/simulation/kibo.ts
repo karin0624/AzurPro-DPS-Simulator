@@ -41,6 +41,7 @@ const morphore: Actor = {
   name: "モルフォーレ",
   level: 100,
   baseAttack: 522.335,
+  breakValue: 240,
   baseExStrength: 240.196,
   flatAttack: 450 + 16,
   bonuses: {
@@ -52,6 +53,10 @@ const morphore: Actor = {
 };
 
 const morphoreKibo: Kibo = {
+  jointAttack: {
+    name: "霊蝶の舞",
+    hit: { element: "wind", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: morphore,
   planSupport: () => ({ special: "whenActive" }),
   onEntry: (combat, actor) =>
@@ -66,7 +71,7 @@ const morphoreKibo: Kibo = {
     name: "幻惑の風",
     category: "特殊スキル",
     cooldown: 24,
-    hits: evenHits("wind", 0.4, 3.2, 8, 4.654),
+    hits: evenHits("wind", 0.4, 3.2, 8, 4.654, 0, 0.202),
     grantsMarks: { wind: 1 },
     onStart: (combat, actor) => {
       const partner = combat.members.find(
@@ -106,8 +111,8 @@ const morphoreKibo: Kibo = {
       cooldown: 26,
       sharedCooldown: kiboSkillCooldown,
       hits: [
-        ...evenHits("wind", 0.25, 1, 4, 0.245),
-        ...evenHits("wind", 1.4, 4.2, 8, 0.184),
+        ...evenHits("wind", 0.25, 1, 4, 0.245, 0, 0.007),
+        ...evenHits("wind", 1.4, 4.2, 8, 0.184, 0, 0.005),
       ],
     },
     {
@@ -116,7 +121,7 @@ const morphoreKibo: Kibo = {
       category: "スキル",
       cooldown: 10,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("light", 0.1, 0.6, 3, 0.35),
+      hits: evenHits("light", 0.1, 0.6, 3, 0.35, 0, 0.012),
     },
   ],
 };
@@ -126,6 +131,7 @@ const froglemi: Actor = {
   name: "フログレーミ",
   level: 100,
   baseAttack: 482.515,
+  breakValue: 160,
   baseExStrength: 215.2288,
   flatAttack: 450 + 16,
   bonuses: { criticalRate: 0.1668 + 0.3375 },
@@ -133,6 +139,10 @@ const froglemi: Actor = {
 };
 
 const froglemiKibo: Kibo = {
+  jointAttack: {
+    name: "フログレーミの跳躍",
+    hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: froglemi,
   planSupport: (combat) => ({
     special: combat.hasBuff(supportExpert) ? undefined : "requestFieldTime",
@@ -180,7 +190,7 @@ const froglemiKibo: Kibo = {
       category: "スキル",
       cooldown: 17,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("wind", 0.3, 4.8, 16, 0.107),
+      hits: evenHits("wind", 0.3, 4.8, 16, 0.107, 0, 0.003),
     },
     {
       id: "lightning-skill",
@@ -188,7 +198,7 @@ const froglemiKibo: Kibo = {
       category: "スキル",
       cooldown: 4,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219),
+      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219, 0, 0.009),
     },
   ],
 };
@@ -198,6 +208,7 @@ const mofline: Actor = {
   name: "モフリーネ",
   level: 100,
   baseAttack: 407.33,
+  breakValue: 160,
   baseExStrength: 260.4664,
   flatAttack: 450 + 16,
   bonuses: {
@@ -211,6 +222,10 @@ const mofline: Actor = {
 const chargedLight = "チャージ耀星";
 const impatience = 1.21;
 const moflineKibo: Kibo = {
+  jointAttack: {
+    name: "もふもふハンマー",
+    hit: { element: "light", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: mofline,
   planSupport: (combat, { kibo }) => ({
     special: combat.hasBuff(burstingSweetness, kibo.actor.id)
@@ -223,8 +238,8 @@ const moflineKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     hits: [
-      ...evenHits("light", 0.45, 0.85, 4, 0.667),
-      ...evenHits("light", 1, 1.6, 4, 1),
+      ...evenHits("light", 0.45, 0.85, 4, 0.667, 0, 0.054),
+      ...evenHits("light", 1, 1.6, 4, 1, 0, 0.081),
     ].map((hit) => ({
       ...hit,
       onHit: (combat, actor) =>
@@ -252,6 +267,8 @@ const moflineKibo: Kibo = {
           enhanced ? 1.35 : 0.75,
           enhanced ? 10 : 4,
           0.262,
+          0,
+          0.009,
         );
       },
       onStart: (combat, actor) => {
@@ -265,8 +282,8 @@ const moflineKibo: Kibo = {
       category: "スキル",
       cooldown: 5 / impatience,
       hits: [
-        ...evenHits("light", 0.1, 0.4, 4, 0.128),
-        ...intervalHits("light", 0.5, 0.5, 6, 0.119),
+        ...evenHits("light", 0.1, 0.4, 4, 0.128, 0, 0.004),
+        ...intervalHits("light", 0.5, 0.5, 6, 0.119, 0, 0.004),
       ],
     },
   ],
@@ -274,11 +291,16 @@ const moflineKibo: Kibo = {
 
 const blazingFlames = "燎炎";
 const dragblazeKibo: Kibo = {
+  jointAttack: {
+    name: "ドラグブレイズの堅翼",
+    hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: {
     id: "dragblaze",
     name: "ドラグブレイズ",
     level: 100,
     baseAttack: 795.465,
+    breakValue: 160,
     baseExStrength: 564.9344,
     flatAttack: 450 + 16,
     elementBonuses: { fire: 0.1 },
@@ -295,9 +317,9 @@ const dragblazeKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 18,
     hits: [
-      ...frameHits("fire", [86], 8.143),
-      ...frameHits("fire", [112, 186], 10.861 / 2),
-      ...frameHits("fire", [288], 8.144),
+      ...frameHits("fire", [86], 8.143, 0, 3 * 0.162),
+      ...frameHits("fire", [112, 186], 10.861 / 2, 0, 2 * 0.162),
+      ...frameHits("fire", [288], 8.144, 0, 2 * 0.081 + 3 * 0.108),
     ],
     onStart: (combat, actor) => {
       const partner = combat.members.find(
@@ -323,7 +345,7 @@ const dragblazeKibo: Kibo = {
       category: "スキル",
       cooldown: 17,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("fire", 0.5, 2, 6, 0.426),
+      hits: evenHits("fire", 0.5, 2, 6, 0.426, 0, 0.013),
     },
     {
       id: "spreading-fire-pillars",
@@ -332,8 +354,8 @@ const dragblazeKibo: Kibo = {
       cooldown: 10,
       sharedCooldown: kiboSkillCooldown,
       hits: [
-        { at: 0.25, element: "fire", multiplier: 0.315 },
-        ...evenHits("fire", 0.5, 0.75, 2, 0.577),
+        { at: 0.25, element: "fire", multiplier: 0.315, breakMultiplier: 0.01 },
+        ...evenHits("fire", 0.5, 0.75, 2, 0.577, 0, 0.005 + 0.014),
       ],
     },
   ],
@@ -343,11 +365,16 @@ const fate = "縁";
 const connectedFate = "繋がる縁";
 const blazingSun = "烈日";
 const dreamNineTailKibo: Kibo = {
+  jointAttack: {
+    name: "夢華の九尾の打撃",
+    hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: {
     id: "dream-nine-tail",
     name: "夢華の九尾",
     level: 100,
     baseAttack: 515.13,
+    breakValue: 240,
     baseExStrength: 235.6228,
     flatAttack: 450 + 16,
     bonuses: { criticalRate: 0.1781 + 0.08, exStrength: 300 },
@@ -377,9 +404,9 @@ const dreamNineTailKibo: Kibo = {
     cooldown: 18,
     grantsMarks: { fire: 1 },
     hits: (combat) => [
-      ...evenHits("fire", 0.4, 2, 9, 3.618),
+      ...evenHits("fire", 0.4, 2, 9, 3.618, 0, 0.108),
       ...(combat.hasBuff(connectedFate)
-        ? evenHits("fire", 2.2, 2.6, 3, 5.026)
+        ? evenHits("fire", 2.2, 2.6, 3, 5.026, 0, 0.202)
         : []),
     ],
     onStart: (combat, actor) => {
@@ -426,7 +453,7 @@ const dreamNineTailKibo: Kibo = {
       category: "スキル",
       cooldown: 4,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("fire", 0.2, 0.6, 3, 0.146),
+      hits: evenHits("fire", 0.2, 0.6, 3, 0.146, 0, 0.006),
     },
   ],
 };
@@ -434,11 +461,16 @@ const dreamNineTailKibo: Kibo = {
 const lulunefiMovement = "ルルネフィの楽章";
 const cheerful = "明朗・卓越";
 const lulunefiKibo: Kibo = {
+  jointAttack: {
+    name: "ルルネフィの突撃",
+    hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
+  },
   actor: {
     id: "lulunefi",
     name: "ルルネフィ",
     level: 100,
     baseAttack: 446.325,
+    breakValue: 160,
     baseExStrength: 192.5688,
     flatAttack: 450 + 16,
     bonuses: { criticalRate: 0.1543 },
@@ -492,14 +524,20 @@ const lulunefiKibo: Kibo = {
       name: "レーザー光線",
       category: "スキル",
       cooldown: 5,
-      hits: frameHits("lightning", [30, 33, 36, 50, 53, 56, 70, 73, 76], 0.194),
+      hits: frameHits(
+        "lightning",
+        [30, 33, 36, 50, 53, 56, 70, 73, 76],
+        0.194,
+        0,
+        0.01,
+      ),
     },
     {
       id: "thunderball-barrage",
       name: "雷球連発",
       category: "スキル",
       cooldown: 1,
-      hits: evenHits("lightning", 0.15, 0.6, 4, 0.109),
+      hits: evenHits("lightning", 0.15, 0.6, 4, 0.109, 0, 0.004),
     },
   ],
 };

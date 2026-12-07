@@ -20,20 +20,25 @@ const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  hits: frameHits("wood", [48, 51, 63, 69, 76, 83, 90], 0.315, 0.46).map(
-    (hit, index) =>
-      index === 0
-        ? {
-            ...hit,
-            onHit: (combat) =>
-              combat.buff({
-                id: brambles,
-                target: partyTarget,
-                duration: 24,
-                bonuses: { defenseReduction: 0.21 },
-              }),
-          }
-        : hit,
+  hits: frameHits(
+    "wood",
+    [48, 51, 63, 69, 76, 83, 90],
+    0.315,
+    0.46,
+    0.1142,
+  ).map((hit, index) =>
+    index === 0
+      ? {
+          ...hit,
+          onHit: (combat) =>
+            combat.buff({
+              id: brambles,
+              target: partyTarget,
+              duration: 24,
+              bonuses: { defenseReduction: 0.21 },
+            }),
+        }
+      : hit,
   ),
   onEnd: (combat, actor) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
@@ -71,6 +76,7 @@ const [firstResonanceHit, ...resonanceHits] = evenHits(
   18,
   0.42,
   0.27,
+  0.0666,
 );
 
 const resonance: Action = {
@@ -94,7 +100,7 @@ const ultimate: Action = {
   name: "翠緑の祈り",
   category: "星極スキル",
   chargeCost: 100,
-  hits: frameHits("wood", ultimateFrames, 2.625).map((hit, index) =>
+  hits: frameHits("wood", ultimateFrames, 2.625, 0, 0.36).map((hit, index) =>
     index === 0
       ? {
           ...hit,
@@ -135,17 +141,27 @@ const actor: Actor = {
   baseAttack: 747,
   baseHp: 3975,
   baseExStrength: 230,
+  breakValue: 375,
   bonuses: { criticalRate: 0.05 },
 };
 
 export const metsa: Character = {
+  jointAttack: { element: "wood", multiplier: 0.84, breakMultiplier: 0.7083 },
   actor,
   starBlessings: { baseAttack: 420, baseHp: 2100 },
   elements,
   normalAttack: {
     id: "normal",
     name: "通常攻撃",
-    hits: [{ at: 1 / 3, element: "wood", multiplier: 0.105, charge: 0.17 }],
+    hits: [
+      {
+        at: 1 / 3,
+        element: "wood",
+        multiplier: 0.105,
+        charge: 0.17,
+        breakMultiplier: 0.0416,
+      },
+    ],
   },
   onExit: {
     id: "exit",

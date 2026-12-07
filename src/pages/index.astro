@@ -9,7 +9,9 @@ import { second } from "../simulation/combat.ts";
 import { availableMembers, battleDurations, preset } from "../simulation/preset.ts";
 import "../styles/simulator.css";
 
-const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
+const formatNumber = new Intl.NumberFormat("ja");
+const defense = formatNumber.format(preset.enemy.defense);
+const stance = formatNumber.format(preset.enemy.stance.max);
 ---
 
 <!doctype html>
@@ -65,7 +67,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       <section class="result" aria-labelledby="result-heading">
         <div class="result-heading">
           <h2 id="result-heading">結果</h2>
-          <p>敵 Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍</p>
+          <p>ボス Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍 <span>·</span> 体勢ゲージ {stance}</p>
         </div>
         <dl class="metrics">
           <div><dt>総ダメージ</dt><dd><output id="total" for="calculate">—</output></dd></div>
@@ -74,7 +76,10 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         <p id="status" class="visually-hidden" role="status"></p>
         <DamageCharts />
         <div id="timeline" hidden>
-          <h3>タイムライン</h3>
+          <div class="result-heading">
+            <h3>タイムライン</h3>
+            <p id="break-summary"></p>
+          </div>
           <table aria-label="行動タイムライン">
             <thead>
               <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
@@ -111,6 +116,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const damageCharts = createDamageCharts();
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
+      const breakSummary = document.querySelector("#break-summary");
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
 
@@ -330,13 +336,15 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         const { totalDamage, damagePerSecond, timeline, damageEvents } = simulate(scenario);
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
+        const breaks = timeline.filter(({ action }) => action === "ブレイク").length;
 
         if (resultHeading) resultHeading.textContent = `${duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
+        if (breakSummary) breakSummary.textContent = `ブレイク ${breaks}回`;
         actions?.replaceChildren(...timeline.map(timelineRow));
         if (timelinePanel) timelinePanel.hidden = false;
-        if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。タイムライン ${timeline.length}件。`;
+        if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breaks}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, damageEvents);
       });
     </script>

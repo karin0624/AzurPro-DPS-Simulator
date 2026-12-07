@@ -29,6 +29,7 @@ export type Bonuses = {
   damageBonus?: number;
   elementDamageBonus?: number;
   exDamageBonus?: number;
+  breakEfficiency?: number;
   defensePenetration?: number;
   defenseReduction?: number;
   damageTaken?: number;
@@ -45,6 +46,7 @@ export type Actor = {
   baseHp?: number;
   maxHp?: number;
   baseExStrength?: number;
+  breakValue?: number;
   flatAttack?: number;
   chargePerSecond?: { active: number; reserve: number };
   elementBonuses?: Partial<Record<Element, number>>;
@@ -59,6 +61,16 @@ export type Enemy = {
   level: number;
   defense: number;
   affinity?: Partial<Record<Element, number>>;
+  stance?: {
+    max: number;
+    breakDuration: number;
+    breakEndDuration?: number;
+    damageMultiplier: number;
+    recoveryDelay?: number;
+    recoveryPerSecond?: number;
+    jointAttackPoints?: readonly number[];
+    breakToughness?: number;
+  };
 };
 
 export type Effect = (combat: Combat, actor: Actor) => void;
@@ -69,6 +81,7 @@ export type Hit = {
   at: number;
   element: Element;
   multiplier: number;
+  breakMultiplier?: number;
   charge?: number;
   consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
   grantsMarks?: Marks;
@@ -85,6 +98,7 @@ export type Action = {
     | "星響スキル"
     | "星極スキル"
     | "星閃スキル"
+    | "スターリンク攻撃"
     | "スキル"
     | "特殊スキル";
   effectDuration?: number;
@@ -126,6 +140,7 @@ export type Character = {
   starBlessings?: StatSource;
   elements: readonly Element[];
   normalAttack: PlannedAction;
+  jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
   onExit?: Action;
   rotationForMarkDemand?: (
@@ -149,6 +164,10 @@ export type Kibo = {
   actor: Actor;
   special: Action;
   skills: readonly Action[];
+  jointAttack?: {
+    name: string;
+    hit: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
+  };
   onBattleStart?: Effect;
   onEntry?: Effect;
   planSupport?: (combat: Combat, member: Member) => KiboSupportPlan;

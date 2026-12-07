@@ -145,8 +145,19 @@ test("主力枠とサポート枠は対応するキャラクターだけ選べ�
 test("初期編成の行動を60秒間再現する", () => {
   const result = simulate(preset);
   const timeline = result.timeline;
+  const rotation = timeline.filter(
+    ({ action, category }) =>
+      action !== "ブレイク" && category !== "スターリンク攻撃",
+  );
+  const withoutStance = simulate({
+    ...preset,
+    enemy: { ...preset.enemy, stance: undefined },
+  });
+  const actionTimes = (entries: typeof timeline) =>
+    entries.map(({ at, action, actor }) => [at, action, actor.id]);
 
   assert.deepEqual(simulate(preset), result);
+  assert.deepEqual(actionTimes(rotation), actionTimes(withoutStance.timeline));
   assert.equal(timeline[0].actor.name, "メーツァ");
   assert.equal(timeline[0].at, 0);
   assert.ok(
@@ -181,7 +192,7 @@ test("初期編成の行動を60秒間再現する", () => {
   assert.equal(frogSpecial.damage, 0);
   assert.ok(frogSkill.at > frogSpecial.at && frogSkill.damage > 0);
 
-  const mapleActions = timeline.filter(
+  const mapleActions = rotation.filter(
     (entry) => entry.actor.name === "メイプル",
   );
   const firstResonance = mapleActions.findIndex(
@@ -199,7 +210,7 @@ test("初期編成の行動を60秒間再現する", () => {
     100,
   );
 
-  const mainActions = timeline.filter(
+  const mainActions = rotation.filter(
     (entry) => entry.actor.name === "塗山小玉",
   );
   const firstCharge = mainActions.find(
@@ -1065,6 +1076,117 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
       [59 * second, 500],
       [60 * second, 500],
     ],
+  );
+});
+
+test("体勢を削り切った次の命中から11秒間、通常・EX・真ダメージを1.5倍にする", () => {
+  const attacker = { ...actor, breakValue: 100 };
+  const attack: Action = {
+    id: "attack",
+    name: "攻撃",
+    grantsMarks: { light: 1 },
+    hits: [
+      { at: 1, element: "wind", multiplier: 1, breakMultiplier: 1 },
+      { at: 2, element: "wind", multiplier: 1, consumes: { light: 1 } },
+      { at: 12, element: "wind", multiplier: 1, breakMultiplier: 1 },
+      { at: 13, element: "wind", multiplier: 1, breakMultiplier: 1 },
+      { at: 14, element: "wind", multiplier: 1 },
+    ],
+  };
+  const main: Member = {
+    ...preset.members[0],
+    character: {
+      actor: attacker,
+      elements: ["wind"],
+      normalAttack: attack,
+      rotation: () => [attack],
+    },
+  };
+  const fight = (withStance: boolean) => {
+    const combat = new Combat({
+      ...preset,
+      members: [main],
+      enemy: {
+        ...preset.enemy,
+        stance: withStance
+          ? { ...preset.enemy.stance, max: 100, jointAttackPoints: [] }
+          : undefined,
+      },
+    });
+    combat.perform(main, attacker, attack);
+    return combat.result();
+  };
+  const normal = fight(false);
+  const broken = fight(true);
+  assert.deepEqual(
+    broken.timeline
+      .filter(({ action }) => action === "ブレイク")
+      .map(({ at }) => at),
+    [1_000, 13_000],
+  );
+  assert.deepEqual(
+    broken.damageEvents.map(({ at, category, damage }) => [
+      at,
+      category,
+      damage,
+    ]),
+    normal.damageEvents.map(({ at, category, damage }) => [
+      at,
+      category,
+      at === 2_000 || at === 14_000 ? damage * 1.5 : damage,
+    ]),
+  );
+});
+
+test("スターリンク攻撃は協力攻撃ポイントで両者が命中し、最後のポイントでブレイクさせる", () => {
+  const attacker = { ...actor, breakValue: 100 };
+  const [configured] = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{ kibo: "froglemi" }],
+  ).members;
+  const attack: Action = {
+    id: "attack",
+    name: "攻撃",
+    hits: [
+      { at: 1, element: "wind", multiplier: 1, breakMultiplier: 0.3 },
+      { at: 2, element: "wind", multiplier: 1, breakMultiplier: 0.33 },
+      { at: 10, element: "wind", multiplier: 1 },
+    ],
+  };
+  const main: Member = {
+    ...configured,
+    character: {
+      actor: attacker,
+      elements: ["wind"],
+      normalAttack: attack,
+      rotation: () => [attack],
+      jointAttack: { element: "wind", multiplier: 0.84, breakMultiplier: 0.1 },
+    },
+    kibo: { ...configured.kibo, skills: [] },
+  };
+  const combat = new Combat({
+    ...preset,
+    members: [main],
+    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 100 } },
+  });
+  combat.perform(main, attacker, attack);
+
+  const { damageEvents, timeline } = combat.result();
+  assert.ok(combat.hasBuff("頭脳明晰"));
+  assert.deepEqual(
+    damageEvents
+      .filter(({ category }) => category === "スターリンク攻撃")
+      .map(({ at, actor }) => [at, actor.name]),
+    [
+      [1_000, attacker.name],
+      [1_000, main.kibo.actor.name],
+      [6_000, attacker.name],
+      [6_000, main.kibo.actor.name],
+    ],
+  );
+  assert.deepEqual(
+    timeline.filter(({ action }) => action === "ブレイク").map(({ at }) => at),
+    [6_000],
   );
 });
 

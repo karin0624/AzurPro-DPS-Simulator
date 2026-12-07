@@ -14,9 +14,9 @@ const shockWave = "衝撃波";
 const coffinDuration = 18;
 const coffinInterval = 3;
 const coffinHits = [
-  { multiplier: 0.378, charge: 0.51 },
-  { multiplier: 0.756, charge: 1.02 },
-  { multiplier: 1.701 },
+  { multiplier: 0.378, charge: 0.51, breakMultiplier: 3 * 0.1287 },
+  { multiplier: 0.756, charge: 1.02, breakMultiplier: 6 * 0.0429 },
+  { multiplier: 1.701, breakMultiplier: 12 * 0.0361 },
 ] as const;
 
 function applyCourage(combat: Combat, actor: Actor): void {
@@ -37,7 +37,12 @@ function strikeWithWoodenCoffin(combat: Combat): void {
   const stage = combat.resource(woodenCoffin);
   combat.hit({ ...coffinHits[stage - 1], element: "dark" });
   if (stage === 3) {
-    combat.hit({ element: "ice", multiplier: 0.42, charge: 0.28 });
+    combat.hit({
+      element: "ice",
+      multiplier: 0.42,
+      charge: 0.28,
+      breakMultiplier: 2 * 0.0361,
+    });
     const shockWaves = combat.resource(shockWave) + 1;
     combat.setResource(shockWave, shockWaves);
     if (shockWaves % 2 === 0) combat.gainMarks("ice", 1);
@@ -73,15 +78,15 @@ function upgradeWoodenCoffin(
 }
 
 const normalAttacks = [
-  frameHits("ice", [12], 0.315, 0.5699),
+  frameHits("ice", [12], 0.315, 0.5699, 0.1416),
   [
-    ...frameHits("ice", [13], 0.315, 0.4199),
-    ...frameHits("ice", [30, 35], 0.21, 0.4199),
+    ...frameHits("ice", [13], 0.315, 0.4199, 0.1055),
+    ...frameHits("ice", [30, 35], 0.21, 0.4199, 0.1055),
   ],
-  frameHits("ice", [20, 25, 30, 35, 40, 45, 50, 55, 60], 0.126, 0.15),
+  frameHits("ice", [20, 25, 30, 35, 40, 45, 50, 55, 60], 0.126, 0.15, 0.037),
   [
-    ...frameHits("ice", [30], 0.945, 0.5299),
-    ...frameHits("ice", [35, 40, 45], 0.42, 0.5299),
+    ...frameHits("ice", [30], 0.945, 0.5299, 0.1333),
+    ...frameHits("ice", [35, 40, 45], 0.42, 0.5299, 0.1333),
   ],
 ].map(
   (hits, index): Action => ({
@@ -102,8 +107,8 @@ const resonance: Action = {
   category: "星響スキル",
   cooldown: 24,
   hits: [
-    ...frameHits("ice", [30], 1.26, 0.5),
-    ...frameHits("ice", [35, 40, 45], 0.525, 0.5),
+    ...frameHits("ice", [30], 1.26, 0.5, 0.125),
+    ...frameHits("ice", [35, 40, 45], 0.525, 0.5, 0.125),
   ],
   grantsMarks: { ice: 1 },
   onEnd: (combat, actor) => {
@@ -119,9 +124,15 @@ const ultimate: Action = {
   category: "星極スキル",
   chargeCost: 100,
   hits: [
-    ...frameHits("dark", [196, 200, 205, 210, 215, 220, 225, 230, 235], 0.126),
-    ...frameHits("dark", [241], 1.05),
-    ...frameHits("dark", [246, 251, 256], 0.42),
+    ...frameHits(
+      "dark",
+      [196, 200, 205, 210, 215, 220, 225, 230, 235],
+      0.126,
+      0,
+      0.1654,
+    ),
+    ...frameHits("dark", [241], 1.05, 0, 0.1654),
+    ...frameHits("dark", [246, 251, 256], 0.42, 0, 0.1654),
   ],
   grantsMarksOnEnd: { dark: 2 },
   onEnd: (combat, actor) => {
@@ -143,10 +154,12 @@ const actor: Actor = {
   baseAttack: 820,
   baseHp: 3752,
   baseExStrength: 288,
+  breakValue: 375,
   bonuses: { criticalRate: 0.05 },
 };
 
 export const lanXiangzi: Character = {
+  jointAttack: { element: "ice", multiplier: 0.84, breakMultiplier: 0.4166 },
   actor,
   starBlessings: {
     baseAttack: 224,
@@ -160,7 +173,7 @@ export const lanXiangzi: Character = {
     name: "護影の札",
     category: "星閃スキル",
     cooldown: 24,
-    hits: frameHits("ice", [20], 1.701, 3.97),
+    hits: frameHits("ice", [20], 1.701, 3.97, 0.9916),
     grantsMarks: { ice: 1 },
     onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
   },

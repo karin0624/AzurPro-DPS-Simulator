@@ -33,7 +33,7 @@ const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43),
+  hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43, 0.05),
   onStart: grantRush,
 };
 
@@ -59,7 +59,7 @@ const secondResonance: Action = {
   id: "resonance-follow-up",
   name: "キラキラ旋風 2段目",
   category: "星響スキル",
-  hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599),
+  hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599, 0.1904),
   grantsMarks: { light: 1 },
   onEnd: (combat) => {
     combat.buff({
@@ -77,10 +77,10 @@ const ultimate: Action = {
   category: "星極スキル",
   chargeCost: 100,
   hits: [
-    ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63),
-    ...frameHits("light", [138], 2.1),
+    ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63, 0, 0.2261),
+    ...frameHits("light", [138], 2.1, 0, 0.2261),
   ],
-  hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2),
+  hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2, 0, 0.1583),
   grantsMarks: { light: 2, wood: 1 },
   onEnd: (combat, actor) => {
     grantRush(combat, actor);
@@ -96,7 +96,7 @@ const exit: Action = {
   name: "元気鼓舞",
   category: "星閃スキル",
   cooldown: 24,
-  hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2).map((hit) => ({
+  hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2, 0.1083).map((hit) => ({
     ...hit,
     onHit: (combat, actor) => {
       if (combat.characterStageFor(actor) < 4) return;
@@ -120,6 +120,7 @@ const actor: Actor = {
   baseAttack: 726,
   baseHp: 3655,
   baseExStrength: 280,
+  breakValue: 375,
   bonuses: { criticalRate: 0.05 },
   onCast: (combat, actor, action) => {
     if (
@@ -151,6 +152,7 @@ const actor: Actor = {
 };
 
 export const maple: Character = {
+  jointAttack: { element: "light", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor,
   starBlessings: {
     baseAttack: 224,
@@ -162,8 +164,8 @@ export const maple: Character = {
     id: "normal",
     name: "通常攻撃",
     hits: [
-      ...frameHits("light", [12, 16], 0.105, 0.23),
-      ...frameHits("light", [22, 28], 0.126, 0.23),
+      ...frameHits("light", [12, 16], 0.105, 0.23, 0.0583),
+      ...frameHits("light", [22, 28], 0.126, 0.23, 0.0583),
     ],
   },
   onExit: exit,

@@ -12,6 +12,7 @@ import {
   attackPower,
   type DamageBonuses,
   expectedDamage,
+  levelReduction,
   trueDamage,
 } from "./damage.ts";
 import {
@@ -45,6 +46,7 @@ import {
 } from "./types.ts";
 
 type ScheduledEvent = { at: number; run: () => void };
+type Stance = NonNullable<Scenario["enemy"]["stance"]>;
 type CooldownScope = "action" | "effect";
 type ActiveBuff = Buff & { expiresAt: number; stacks: number };
 type FieldBuff = {
@@ -60,6 +62,7 @@ const lightOverlimitCooldown: Cooldown = {
   id: "light-overlimit",
   duration: 5,
 };
+const jointAttackCategory = "スターリンク攻撃";
 
 function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   const cooldowns: Cooldown[] = [];
@@ -118,9 +121,15 @@ export class Combat {
   private attackInputAt = 0;
   private entry?: TimelineEntry;
   private readonly characterMembers: Map<Actor, Member>;
+  private stanceRemaining: number;
+  private lastStanceHitAt = 0;
+  private brokenUntil = 0;
+  private nextJointAttackPoint = 0;
+  private pendingJoint?: { readyAt: number; entry: TimelineEntry };
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
+    this.stanceRemaining = scenario.enemy.stance?.max ?? 0;
     this.members = scenario.members;
     this.characterMembers = new Map(
       this.members.map((member) => [member.character.actor, member]),
@@ -307,7 +316,11 @@ export class Combat {
         duration: (expiresAt - this.time) / second + linger,
       });
     }
-    this.log(member.character.actor, member, previous ? "交代" : "出場");
+    this.log(
+      member.character.actor,
+      member.character.actor.id,
+      previous ? "交代" : "出場",
+    );
     member.kibo.onEntry?.(this, member.kibo.actor);
     enterWithEquipment(this, member.character.actor, member.equipment);
 
@@ -321,6 +334,9 @@ export class Combat {
       entry && this.ready(member.character.actor, entry)
         ? this.cast(member, member.character.actor, entry, true)
         : 0;
+    if (this.pendingJoint && this.scenario.enemy.stance) {
+      this.resolveStance(this.pendingJoint.entry, this.scenario.enemy.stance);
+    }
     this.advanceTo(
       this.time +
         (waitForEffects ? Math.max(exitDurationMs, entryDurationMs) : 0),
@@ -430,7 +446,12 @@ export class Combat {
     action: Action,
     triggerKibo = false,
   ): number {
-    const entry = this.log(actor, member, action.name, action.category);
+    const entry = this.log(
+      actor,
+      member.character.actor.id,
+      action.name,
+      action.category,
+    );
     for (const cooldown of actionCooldowns(actor, action))
       this.startCooldown("action", cooldown);
     if (action.chargeCost) {
@@ -490,14 +511,14 @@ export class Combat {
 
   private log(
     actor: Actor,
-    member: Member,
+    memberId: string,
     action: string,
     category?: Action["category"],
   ): TimelineEntry {
     const entry = {
       at: this.time,
       actor,
-      memberId: member.character.actor.id,
+      memberId,
       action,
       category,
       damage: 0,
@@ -507,16 +528,22 @@ export class Combat {
     return entry;
   }
 
-  private attribute(entry: TimelineEntry, run: () => void): void {
+  private attribute<T>(entry: TimelineEntry, run: () => T): T {
     const previous = this.entry;
     this.entry = entry;
-    run();
-    this.entry = previous;
+    try {
+      return run();
+    } finally {
+      this.entry = previous;
+    }
   }
 
   hit(hit: Omit<Hit, "at">): void {
     const entry = this.entry;
-    if (!entry) return;
+    if (entry) this.damageStance(entry, this.applyHit(entry, hit));
+  }
+
+  private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
     const bonuses = this.bonuses(actor, {
@@ -526,6 +553,7 @@ export class Combat {
     const actionBonus =
       actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
     bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
+    const breakDamage = this.breakDamage(actor, hit, bonuses);
     const category =
       entry.category === "チャージ攻撃"
         ? entry.action
@@ -612,6 +640,144 @@ export class Combat {
         buff.onDamage?.(this, actor);
     }
     hitAnima(this, actor, hit.element, entry.category);
+    return breakDamage;
+  }
+
+  private breakDamage(
+    actor: Actor,
+    { breakMultiplier = 0 }: Pick<Hit, "breakMultiplier">,
+    bonuses: DamageBonuses,
+  ): number {
+    const { enemy } = this.scenario;
+    const markBonus = this.characterMembers.has(actor)
+      ? this.marks.earth * 0.006
+      : 0;
+    return (
+      breakMultiplier *
+      (actor.breakValue ?? 0) *
+      (1 + (bonuses.breakEfficiency ?? 0) + markBonus) *
+      (enemy.stance?.breakToughness ?? 1) *
+      levelReduction(actor, enemy)
+    );
+  }
+
+  private damageStance(entry: TimelineEntry, damage: number): void {
+    const { stance } = this.scenario.enemy;
+    if (
+      !stance ||
+      damage <= 0 ||
+      (this.stanceRemaining === 0 &&
+        this.time < this.brokenUntil + (stance.breakEndDuration ?? 0))
+    )
+      return;
+
+    this.stanceRemaining =
+      this.stanceRemaining === 0 ? stance.max : this.recoveredStance(stance);
+    if (this.stanceRemaining === stance.max) this.nextJointAttackPoint = 0;
+    this.lastStanceHitAt = this.time;
+    this.stanceRemaining = Math.max(0, this.stanceRemaining - damage);
+    this.resolveStance(entry, stance);
+  }
+
+  private recoveredStance(stance: Stance): number {
+    const elapsed = this.time - this.lastStanceHitAt;
+    const recoveryTime = Math.max(0, elapsed - (stance.recoveryDelay ?? 0));
+    return Math.min(
+      stance.max,
+      this.stanceRemaining +
+        (recoveryTime / second) * (stance.recoveryPerSecond ?? 0),
+    );
+  }
+
+  private resolveStance(entry: TimelineEntry, stance: Stance): void {
+    if (this.stanceRemaining === 0) {
+      this.pendingJoint = undefined;
+      this.brokenUntil = this.time + stance.breakDuration;
+      this.log(entry.actor, entry.memberId, "ブレイク");
+      return;
+    }
+    const points = stance.jointAttackPoints ?? [];
+    const point = points[this.nextJointAttackPoint];
+    const remaining = this.recoveredStance(stance);
+    if (point === undefined || remaining > point * stance.max) {
+      this.pendingJoint = undefined;
+      return;
+    }
+
+    const member =
+      this.active ??
+      this.members.find(
+        ({ character }) => character.actor.id === entry.memberId,
+      ) ??
+      this.main;
+    const { actor, jointAttack } = member.kibo;
+    if (!jointAttack) return;
+    const cooldown = { id: `${actor.id}/${jointAttackCategory}`, duration: 5 };
+    const readyAt = this.cooldowns.effect.get(cooldown.id) ?? 0;
+    if (readyAt > this.time) {
+      if (this.pendingJoint?.readyAt !== readyAt) {
+        const pending = { readyAt, entry };
+        this.pendingJoint = pending;
+        this.schedule((readyAt - this.time) / second, () => {
+          if (this.pendingJoint === pending) {
+            this.pendingJoint = undefined;
+            this.resolveStance(entry, stance);
+          }
+        });
+      }
+      return;
+    }
+    this.pendingJoint = undefined;
+    this.startCooldown("effect", cooldown);
+    const joint = this.performJointAttack(member, jointAttack);
+    this.nextJointAttackPoint += 1;
+    this.lastStanceHitAt = this.time;
+    this.stanceRemaining =
+      this.nextJointAttackPoint === points.length
+        ? 0
+        : Math.max(0, remaining - joint.breakDamage);
+    this.resolveStance(joint.entry, stance);
+  }
+
+  private performJointAttack(
+    member: Member,
+    jointAttack: NonNullable<Member["kibo"]["jointAttack"]>,
+  ): { entry: TimelineEntry; breakDamage: number } {
+    const character = member.character;
+    const characterHit = character.jointAttack
+      ? this.jointHit(
+          member,
+          character.actor,
+          jointAttackCategory,
+          character.jointAttack,
+        )
+      : undefined;
+    const kiboHit = this.jointHit(
+      member,
+      member.kibo.actor,
+      jointAttack.name,
+      jointAttack.hit,
+    );
+    return {
+      entry: kiboHit.entry,
+      breakDamage: (characterHit?.breakDamage ?? 0) + kiboHit.breakDamage,
+    };
+  }
+
+  private jointHit(
+    member: Member,
+    actor: Actor,
+    name: string,
+    hit: Pick<Hit, "element" | "multiplier" | "breakMultiplier">,
+  ): { entry: TimelineEntry; breakDamage: number } {
+    const entry = this.log(
+      actor,
+      member.character.actor.id,
+      name,
+      jointAttackCategory,
+    );
+    const breakDamage = this.attribute(entry, () => this.applyHit(entry, hit));
+    return { entry, breakDamage };
   }
 
   private recordOverlimitDamage(
@@ -685,9 +851,14 @@ export class Combat {
     category: string,
     damage: number,
   ): void {
-    entry.damage += damage;
-    if (damage !== 0) {
-      this.damageEvents.push({ at: this.time, actor, category, damage });
+    const multiplier =
+      this.time < this.brokenUntil
+        ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
+        : 1;
+    const dealt = damage * multiplier;
+    entry.damage += dealt;
+    if (dealt !== 0) {
+      this.damageEvents.push({ at: this.time, actor, category, damage: dealt });
     }
   }
 

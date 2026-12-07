@@ -209,7 +209,19 @@ export const availableMembers = memberPresets.map((member) => equip(member));
 export const battleDurations = [60 * second, 240 * second] as const;
 
 export const preset = {
-  enemy: { level: 100, defense: 1000 },
+  enemy: {
+    level: 100,
+    defense: 1_000,
+    stance: {
+      max: 20_000,
+      breakDuration: 11 * second,
+      breakEndDuration: second,
+      damageMultiplier: 1.5,
+      recoveryDelay: 60 * second,
+      recoveryPerSecond: 1_000,
+      jointAttackPoints: [0.7, 0.275],
+    },
+  },
   duration: battleDurations[0],
   windCharge: { held: 0.004, consumed: 0.3 },
   members: availableMembers.slice(0, 3),

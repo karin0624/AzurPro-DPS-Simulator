@@ -27,8 +27,15 @@ function hitsAt(
   times: readonly number[],
   multiplier: number,
   charge = 0,
+  breakMultiplier?: number,
 ): Hit[] {
-  return times.map((at) => ({ at, element, multiplier, charge }));
+  return times.map((at) => ({
+    at,
+    element,
+    multiplier,
+    charge,
+    breakMultiplier,
+  }));
 }
 
 export function frameHits(
@@ -36,8 +43,15 @@ export function frameHits(
   frames: readonly number[],
   multiplier: number,
   charge = 0,
+  breakMultiplier?: number,
 ): Hit[] {
-  return hitsAt(element, frameTimes(frames), multiplier, charge);
+  return hitsAt(
+    element,
+    frameTimes(frames),
+    multiplier,
+    charge,
+    breakMultiplier,
+  );
 }
 
 export function intervalHits(
@@ -47,12 +61,14 @@ export function intervalHits(
   count: number,
   multiplier: number,
   charge = 0,
+  breakMultiplier?: number,
 ): Hit[] {
   return hitsAt(
     element,
     intervalTimes(first, interval, count),
     multiplier,
     charge,
+    breakMultiplier,
   );
 }
 
@@ -63,7 +79,16 @@ export function evenHits(
   count: number,
   multiplier: number,
   charge = 0,
+  breakMultiplier?: number,
 ): Hit[] {
   const interval = count > 1 ? (last - first) / (count - 1) : 0;
-  return intervalHits(element, first, interval, count, multiplier, charge);
+  return intervalHits(
+    element,
+    first,
+    interval,
+    count,
+    multiplier,
+    charge,
+    breakMultiplier,
+  );
 }

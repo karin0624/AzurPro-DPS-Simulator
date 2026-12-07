@@ -51,7 +51,6 @@ export function expectedDamage(
     Math.max(0, 1 - (bonuses.defensePenetration ?? 0));
   const defenseConstant = 500 + 5 * actor.level;
   const defenseMultiplier = defenseConstant / (defenseConstant + defense);
-  const levelMultiplier = 0.96 ** Math.max(0, enemy.level - actor.level);
   const criticalRate = overlimit
     ? bonuses.exCriticalRate
     : bonuses.criticalRate;
@@ -71,11 +70,15 @@ export function expectedDamage(
     attackPower(actor, bonuses) *
     multiplier *
     defenseMultiplier *
-    levelMultiplier *
+    levelReduction(actor, enemy) *
     (enemy.affinity?.[element] ?? 1) *
     (1 + (bonuses.elementDamageBonus ?? 0) + (bonuses.damageTaken ?? 0)) *
     (1 + damageBonus) *
     strengthMultiplier *
     criticalMultiplier
   );
+}
+
+export function levelReduction(actor: Actor, enemy: Enemy): number {
+  return 0.96 ** Math.max(0, enemy.level - actor.level);
 }

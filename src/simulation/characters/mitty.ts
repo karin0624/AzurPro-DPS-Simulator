@@ -45,31 +45,41 @@ const charged: Action = {
     const frame = hasSwiftCharge(combat, actor)
       ? swiftChargeFrame
       : fullChargeFrame;
-    return frameHits("lightning", [frame, frame, frame], 2.94, 2.5699).map(
-      (hit, index) => ({
-        ...hit,
-        grantsMarks: index === 0 ? lightningMark : undefined,
-        onHit: (combat, actor) => {
-          if (
-            combat.characterStageFor(actor) >= 1 &&
-            combat.hasBuff(chargedPower, actor.id)
-          )
-            combat.gainFixedCharge(actor, 2);
-          combat.buff({
-            id: "追猟",
-            target: partyTarget,
-            duration: 24,
-            elements,
-            maxStacks: 3,
-            bonuses: { damageTaken: 0.06 },
-          });
-        },
-      }),
-    );
+    return frameHits(
+      "lightning",
+      [frame, frame, frame],
+      2.94,
+      2.5699,
+      0.6416,
+    ).map((hit, index) => ({
+      ...hit,
+      grantsMarks: index === 0 ? lightningMark : undefined,
+      onHit: (combat, actor) => {
+        if (
+          combat.characterStageFor(actor) >= 1 &&
+          combat.hasBuff(chargedPower, actor.id)
+        )
+          combat.gainFixedCharge(actor, 2);
+        combat.buff({
+          id: "追猟",
+          target: partyTarget,
+          duration: 24,
+          elements,
+          maxStacks: 3,
+          bonuses: { damageTaken: 0.06 },
+        });
+      },
+    }));
   },
-  hitsAfterEnd: intervalHits("lightning", 0.165, 0.165, 12, 0.168).flatMap(
-    (hit) => [hit, hit, hit],
-  ),
+  hitsAfterEnd: intervalHits(
+    "lightning",
+    0.165,
+    0.165,
+    12,
+    0.168,
+    0,
+    0.0833,
+  ).flatMap((hit) => [hit, hit, hit]),
   onEnd: (combat, actor) => {
     combat.buff({ id: chargedPower, target: actor.id, duration: 0 });
     if (!combat.hasBuff(swiftCharge, actor.id)) return;
@@ -84,8 +94,14 @@ const charged: Action = {
 };
 
 const resonanceHits = [
-  ...frameHits("lightning", [8, 21, 35], 0.63, 0.34),
-  ...frameHits("lightning", [76, 81, 86, 94, 100, 106, 112, 118], 0.315, 0.34),
+  ...frameHits("lightning", [8, 21, 35], 0.63, 0.34, 0.0848),
+  ...frameHits(
+    "lightning",
+    [76, 81, 86, 94, 100, 106, 112, 118],
+    0.315,
+    0.34,
+    0.0848,
+  ),
 ];
 
 const resonance: Action = {
@@ -115,7 +131,7 @@ const resonance: Action = {
   },
 };
 
-const [lightningArrow] = frameHits("lightning", [132], 0.315);
+const [lightningArrow] = frameHits("lightning", [132], 0.315, 0, 0.0925);
 const ultimate: Action = {
   id: "ultimate",
   name: "雷電の強撃",
@@ -123,7 +139,7 @@ const ultimate: Action = {
   chargeCost: 100,
   hits: [
     { ...lightningArrow, grantsMarks: ultimateMarks },
-    ...frameHits("lightning", [132, 142, 152, 162], 1.785),
+    ...frameHits("lightning", [132, 142, 152, 162], 1.785, 0, 0.4166),
   ],
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
@@ -147,6 +163,7 @@ const actor: Actor = {
   baseAttack: 635,
   baseHp: 3572,
   baseExStrength: 268,
+  breakValue: 375,
   bonuses: { criticalRate: 0.05 },
 };
 
@@ -154,10 +171,15 @@ const normalAttack: Action = {
   id: "normal",
   name: "破空の矢 1段目",
   category: "通常攻撃",
-  hits: frameHits("lightning", [13, 19], 0.315, 0.5799),
+  hits: frameHits("lightning", [13, 19], 0.315, 0.5799, 0.1458),
 };
 
 export const mitty: Character = {
+  jointAttack: {
+    element: "lightning",
+    multiplier: 0.84,
+    breakMultiplier: 0.4166,
+  },
   actor,
   starBlessings: { baseAttack: 220, baseHp: 1820, baseExStrength: 423 },
   elements,
@@ -170,7 +192,7 @@ export const mitty: Character = {
     category: "星閃スキル",
     cooldown: 24,
     grantsMarks: lightningMark,
-    hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27).map(
+    hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27, 0.0681).map(
       (hit) => ({
         ...hit,
         onHit: (combat, actor) => {
