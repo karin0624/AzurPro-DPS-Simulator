@@ -230,7 +230,10 @@ function projectSupportOrder(
     actions,
     undefined,
     undefined,
-    { pursuitThrough: offset(Math.min(firstAttack, combat.actionDeadline)) },
+    {
+      pursuitThrough: offset(Math.min(firstAttack, combat.actionDeadline)),
+      trackHeldMarks: false,
+    },
   );
   return {
     pursuit: Math.min(breakPursuitLimit, combat.pursuitStacks + pursuitGain),
@@ -240,7 +243,7 @@ function projectSupportOrder(
   };
 }
 
-function keepsMainMarks(
+function keepsMainMarkConsumption(
   before: MarkDemand["missing"],
   after: MarkDemand["missing"],
 ): boolean {
@@ -293,7 +296,7 @@ function preparePursuit(
         if (
           canAttack &&
           pursuit > bestPursuit &&
-          keepsMainMarks(original.missing, missing)
+          keepsMainMarkConsumption(original.missing, missing)
         ) {
           bestPursuit = pursuit;
           [first] = order;
@@ -425,7 +428,7 @@ function preparesMainForBreak(
   );
   return (
     prepared.pursuit > original.pursuit &&
-    keepsMainMarks(original.missing, prepared.missing) &&
+    keepsMainMarkConsumption(original.missing, prepared.missing) &&
     prepared.ultimateAt !== undefined &&
     combat.readyDuringBreak(
       mainActor,

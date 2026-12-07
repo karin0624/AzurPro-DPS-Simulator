@@ -3,7 +3,7 @@ import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
-import type { Action, Actor, Member } from "../src/simulation/types.ts";
+import type { Action, Actor, Member, Result } from "../src/simulation/types.ts";
 
 test("追い打ちは起き上がりまで6スタック分の通常ダメージを増やし、体勢の回復で消える", () => {
   const actor: Actor = {
@@ -220,6 +220,28 @@ test("ルビーナが雷の刻印を必要とする場合、星臨者をキャ�
   assert.equal(entry?.marks.lightning, -1);
 });
 
+function assertShalleHasTwoLightMarksForFirstSpear(
+  { timeline, damageEvents }: Result,
+  actor: Actor,
+): void {
+  const ultimate = timeline.find(
+    (entry) => entry.actor === actor && entry.action === "永世の槍",
+  );
+  assert.equal(ultimate?.marks.light, 1);
+  const spear = timeline.find(
+    (entry) =>
+      entry.actor === actor && entry.action === "チャージ攻撃の第二形態",
+  );
+  const firstUltimateHit = damageEvents.find(
+    (event) => event.actor === actor && event.category === "星極スキル",
+  );
+  assert.ok(spear && firstUltimateHit && firstUltimateHit.at < spear.at);
+  const lightBeforeSpear = timeline
+    .filter(({ at }) => at < spear.at)
+    .reduce((count, { marks }) => count + (marks.light ?? 0), 0);
+  assert.equal(lightBeforeSpear, 2);
+}
+
 test("キャスベルが5段階の追い打ちを準備し、シャルは光の刻印2つで最初の槍を投げる", () => {
   const scenario = scenarioWithParty(
     ["shalle", "cathbelle", "lan-xiangzi"],
@@ -227,7 +249,8 @@ test("キャスベルが5段階の追い打ちを準備し、シャルは光の�
   );
   const members = withFullStartingCharge(scenario.members);
   const [shalle, cathbelle] = members;
-  const { timeline, damageEvents } = simulate({ ...scenario, members });
+  const result = simulate({ ...scenario, members });
+  const { timeline } = result;
   assert.deepEqual(
     timeline
       .filter(({ action }) => action === "出場" || action === "交代")
@@ -251,25 +274,50 @@ test("キャスベルが5段階の追い打ちを準備し、シャルは光の�
     ],
   );
   const actor = shalle.character.actor;
-  const [ultimate, spear] = timeline.filter(
-    (entry) =>
-      entry.actor === actor &&
-      (entry.category === "星極スキル" ||
-        entry.category === "星響スキル" ||
-        entry.category === "チャージ攻撃"),
+  const opening = timeline
+    .filter(
+      (entry) =>
+        entry.actor === actor &&
+        (entry.category === "星極スキル" ||
+          entry.category === "星響スキル" ||
+          entry.category === "チャージ攻撃"),
+    )
+    .slice(0, 2);
+  assert.deepEqual(
+    opening.map(({ action }) => action),
+    ["永世の槍", "チャージ攻撃の第二形態"],
   );
-  assert.equal(ultimate?.action, "永世の槍");
-  assert.equal(spear?.action, "チャージ攻撃の第二形態");
-  const firstUltimateHit = damageEvents.find(
-    (event) => event.actor === actor && event.category === "星極スキル",
+  assertShalleHasTwoLightMarksForFirstSpear(result, actor);
+});
+
+test("星臨者がファランタに先行して雷の刻印を補い、シャルは星極で槍の光の刻印をそろえる", () => {
+  const scenario = scenarioWithParty(
+    ["shalle", "faridah", "starborn"],
+    [
+      { kibo: "trango" },
+      { kibo: "cloneck" },
+      { kibo: "radiva", characterStage: 4 },
+    ],
   );
-  assert.ok(firstUltimateHit && firstUltimateHit.at < spear.at);
+  const members = withFullStartingCharge(scenario.members);
+  const [shalle, faridah, starborn] = members;
+  const result = simulate({ ...scenario, members, duration: 26_920 });
+  const { timeline } = result;
   assert.equal(
-    timeline
-      .filter(({ at }) => at < spear.at)
-      .reduce((count, { marks }) => count + (marks.light ?? 0), 0),
-    2,
+    timeline.find(({ action }) => action === "出場")?.memberId,
+    "starborn",
   );
+  const supply = timeline.find(
+    ({ actor, marks }) =>
+      actor === starborn.kibo.actor && (marks.lightning ?? 0) > 0,
+  );
+  const storm = timeline.find(
+    ({ actor, action }) =>
+      actor === faridah.character.actor && action === "再臨する嵐",
+  );
+  assert.ok(supply && storm && supply.at < storm.at);
+  assert.equal(storm.marks.lightning, -2);
+  assertShalleHasTwoLightMarksForFirstSpear(result, shalle.character.actor);
 });
 
 test("ポンポンが先に地の刻印を供給し、ノノが主力の出場前に星極とチャージ攻撃で使う", () => {

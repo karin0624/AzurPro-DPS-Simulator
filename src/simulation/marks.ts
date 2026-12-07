@@ -71,7 +71,7 @@ export function projectMarks(
     elements.map((element) => [element, combat.countMarks(element)]),
   ) as Required<Marks>,
   lastMark = combat.lastObtainedMark,
-  preparation?: { pursuitThrough: number },
+  preparation?: { pursuitThrough: number; trackHeldMarks?: boolean },
 ) {
   const stock = { ...initialStock };
   const missing: Marks = {};
@@ -125,6 +125,7 @@ export function projectMarks(
     const held = event.heldMarkAlternatives;
     if (
       event.trackMissing !== false &&
+      preparation?.trackHeldMarks !== false &&
       held &&
       !holdsAnyMarks(held, (element) => stock[element])
     ) {
