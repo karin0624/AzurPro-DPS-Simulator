@@ -52,27 +52,53 @@ type PartyIds = readonly [
 type PartyLoadout = Pick<Loadout, "kibo" | "equipment">;
 
 type SupportPreset = { id: string; kibo: KiboId };
-
-export const supportPresets: Readonly<
+type SupportPresets = Readonly<
   Partial<Record<string, readonly [SupportPreset, SupportPreset]>>
-> = {
-  "tushan-xiaoyu": [
-    { id: "faridah", kibo: "cloneck" },
-    { id: "nono", kibo: "mofline" },
-  ],
-  rubina: [
-    { id: "faridah", kibo: "dream-nine-tail" },
-    { id: "nono", kibo: "cloneck" },
-  ],
-  shalle: [
-    { id: "nono", kibo: "trango" },
-    { id: "luruka", kibo: "black-white-wuan" },
-  ],
-  peipei: [
-    { id: "nono", kibo: "cloneck" },
-    { id: "starborn", kibo: "black-white-wuan" },
-  ],
-};
+>;
+
+const oneMinute = 60 * second;
+const fourMinutes = 240 * second;
+export const battleDurations = [oneMinute, fourMinutes] as const;
+
+export const supportPresets: Readonly<Partial<Record<number, SupportPresets>>> =
+  {
+    [oneMinute]: {
+      "tushan-xiaoyu": [
+        { id: "faridah", kibo: "cloneck" },
+        { id: "nono", kibo: "mofline" },
+      ],
+      rubina: [
+        { id: "faridah", kibo: "dream-nine-tail" },
+        { id: "nono", kibo: "cloneck" },
+      ],
+      shalle: [
+        { id: "nono", kibo: "trango" },
+        { id: "luruka", kibo: "black-white-wuan" },
+      ],
+      peipei: [
+        { id: "nono", kibo: "cloneck" },
+        { id: "starborn", kibo: "black-white-wuan" },
+      ],
+    },
+    [fourMinutes]: {
+      "tushan-xiaoyu": [
+        { id: "faridah", kibo: "cloneck" },
+        { id: "starborn", kibo: "froglemi" },
+      ],
+      rubina: [
+        { id: "luruka", kibo: "dream-nine-tail" },
+        { id: "nono", kibo: "cloneck" },
+      ],
+      shalle: [
+        { id: "starborn", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "cloneck" },
+      ],
+      peipei: [
+        { id: "luruka", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "cloneck" },
+      ],
+    },
+  };
 
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -633,8 +659,6 @@ function partyMembers([main, firstSupport, secondSupport]: PartyIds) {
 
 export const availableMembers = memberPresets.map((member) => equip(member));
 
-export const battleDurations = [60 * second, 240 * second] as const;
-
 const initialMembers = [
   memberPresets[0],
   memberPresets[1],
@@ -656,7 +680,7 @@ export const preset = {
       jointAttackPoints: [0.7, 0.275],
     },
   },
-  duration: battleDurations[0],
+  duration: oneMinute,
   windCharge: { held: 0.004, consumed: 0.3 },
   members: initialMembers.map((member, index) =>
     equip(member, initialLoadouts[index]),

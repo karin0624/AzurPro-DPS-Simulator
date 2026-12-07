@@ -146,6 +146,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         return member.querySelector<HTMLButtonElement>(".character-action");
       }
 
+      function selectedBattleDuration(): number {
+        return Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
+      }
+
       function currentParty() {
         const [main, first, secondSupport] = members.map((member) => {
           const id = member.dataset.member;
@@ -164,12 +168,11 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           return { id, loadout };
         });
         if (!main || !first || !secondSupport) return;
-        const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
-        return { main, supports: [first, secondSupport] as const, duration };
+        return { main, supports: [first, secondSupport] as const, duration: selectedBattleDuration() };
       }
 
       function applySupportPreset(): boolean {
-        const supports = supportPresets[members[0]?.dataset.member ?? ""];
+        const supports = supportPresets[selectedBattleDuration()]?.[members[0]?.dataset.member ?? ""];
         if (!supports) return false;
         const current = new Map(supportSlots.map((slot) => [slot.dataset.member, [...slot.childNodes]]));
         let changed = false;

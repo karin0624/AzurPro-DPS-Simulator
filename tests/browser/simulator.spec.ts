@@ -744,7 +744,9 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   }
 });
 
-test("主力変更と編成ボタンで同じサポート編成に切り替える", async ({ page }) => {
+test("主力変更と編成ボタンから選択中の戦闘時間に合う編成を適用する", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 600 });
   await page.goto("./");
   const party = page.getByRole("region", { name: "編成", exact: true });
@@ -813,6 +815,23 @@ test("主力変更と編成ボタンで同じサポート編成に切り替え�
   await page.reload();
   await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
+  await expect(
+    cards.nth(1).getByRole("button", { name: "星臨者", exact: true }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "クローネック", exact: true }),
+  ).toBeVisible();
+  const fourMinuteParty = await currentCards();
+
+  await page.getByText("1分", { exact: true }).click();
+  expect(await currentCards()).toEqual(fourMinuteParty);
+  await optimize.press("Enter");
   expect(await currentCards()).toEqual(optimizedParty);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
@@ -828,6 +847,11 @@ test("主力変更と編成ボタンで同じサポート編成に切り替え�
   ).toBeVisible();
   await optimize.press("Enter");
   expect(await currentCards()).toEqual(optimizedParty);
+
+  await page.getByText("4分", { exact: true }).click();
+  expect(await currentCards()).toEqual(optimizedParty);
+  await optimize.press("Enter");
+  expect(await currentCards()).toEqual(fourMinuteParty);
 });
 
 test("手動で装備やキャラクターを変更しても別の枠の装備を維持する", async ({
