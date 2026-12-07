@@ -82,7 +82,7 @@ test("ルビーナは寒悠悠とミィティから供給された火・雷の�
 test("退場星閃の刻印がルビーナの登場星閃を満たせば追加の補給を挟まない", () => {
   const scenario = scenarioWithParty(
     ["rubina", "metsa", "mitty"],
-    [{ kibo: "morphore" }, {}, { kibo: "froglemi" }],
+    [{ kibo: "morphore" }, { kibo: "froglemi" }, { kibo: "froglemi" }],
   );
   const { timeline } = simulate({ ...scenario, duration: 240 * second });
   const special = timeline.findIndex(
@@ -344,16 +344,16 @@ test("初期編成の行動を60秒間再現する", () => {
 
 test("シナリオは主力に合うキボを既定にし、明示したキボを優先する", () => {
   const supports = ["cathbelle", "lan-xiangzi"] as const;
-  for (const [main, cathbelleKibo] of [
-    ["tushan-xiaoyu", "ルルネフィ"],
-    ["shalle", "トランゴ"],
-    ["rubina", "夢華の九尾"],
-    ["peipei", "クローネック"],
+  for (const [main, cathbelleKibo, lanKibo] of [
+    ["tushan-xiaoyu", "ルルネフィ", "黒白無安"],
+    ["shalle", "トランゴ", "黒白無安"],
+    ["rubina", "夢華の九尾", "クローネック"],
+    ["peipei", "クローネック", "黒白無安"],
   ]) {
     const { members } = scenarioWithParty([main, ...supports]);
     assert.deepEqual(
       members.slice(1).map(({ kibo }) => kibo.actor.name),
-      [cathbelleKibo, "黒白無安"],
+      [cathbelleKibo, lanKibo],
     );
   }
   const { members } = scenarioWithParty(
@@ -361,6 +361,46 @@ test("シナリオは主力に合うキボを既定にし、明示したキボ�
     [{}, { kibo: "lulunefi" }],
   );
   assert.equal(members[1].kibo.actor.name, "ルルネフィ");
+  const chosen = scenarioWithParty(
+    ["rubina", "katalua", "han-youyou"],
+    [{}, { kibo: "dream-nine-tail" }, { kibo: "dream-nine-tail" }],
+  ).members;
+  assert.deepEqual(
+    chosen.slice(1).map(({ kibo }) => kibo.actor.name),
+    ["夢華の九尾", "夢華の九尾"],
+  );
+  const withHanYouyou = scenarioWithParty([
+    "rubina",
+    "cathbelle",
+    "han-youyou",
+  ]);
+  assert.deepEqual(
+    withHanYouyou.members.slice(1).map(({ kibo }) => kibo.actor.name),
+    ["ラディーバ", "夢華の九尾"],
+  );
+  const withSecondPick = scenarioWithParty(
+    ["shalle", "cathbelle", "starborn"],
+    [{}, {}, { kibo: "trango" }],
+  );
+  assert.deepEqual(
+    withSecondPick.members.slice(1).map(({ kibo }) => kibo.actor.name),
+    ["黒白無安", "トランゴ"],
+  );
+});
+
+test("ルルカは回復装備を使い、別の味方が着けていれば旅路の錬磨を使う", () => {
+  const own = scenarioWithParty(["shalle", "luruka", "cathbelle"]).members[1];
+  const shared = scenarioWithParty(["shalle", "luruka", "anais"]).members[1];
+  const chosen = scenarioWithParty(
+    ["shalle", "luruka", "anais"],
+    [{}, { equipment: "隙をつく影" }],
+  ).members[1];
+  assert.equal(own.equipment, "慈悲の光");
+  assert.equal(shared.equipment, "旅路の錬磨");
+  assert.equal(chosen.equipment, "隙をつく影");
+  const withAbby = scenarioWithParty(["peipei", "nono", "abby"]).members;
+  assert.equal(withAbby[1].equipment, "鋒砕き");
+  assert.equal(withAbby[2].equipment, "隙をつく影");
 });
 
 function mainUltimate(result: Result, scenario: Scenario) {
@@ -987,7 +1027,7 @@ test("同じサポートキャラクターを2枠に編成できない", () => {
 test("2体のフログレーミが個別にスキルを使い、同名のチームバフを更新する", () => {
   const scenario = scenarioWithParty(
     ["tushan-xiaoyu", "metsa", "lan-xiangzi"],
-    [{}, {}, { kibo: "froglemi" }],
+    [{}, { kibo: "froglemi" }, { kibo: "froglemi" }],
   );
   const [main, metsa, lanXiangzi] = scenario.members;
 

@@ -29,7 +29,9 @@ function referenceLoadout(
       : undefined,
     equipment: Object.hasOwn(equipmentOptions, override)
       ? (override as EquipmentName)
-      : undefined,
+      : character === "nono"
+        ? "鋒砕き"
+        : undefined,
     characterStage: character === "starborn" ? 4 : undefined,
   };
 }

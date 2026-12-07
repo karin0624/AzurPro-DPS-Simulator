@@ -293,9 +293,11 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await maple.click();
   await choice("蘭香子").click();
   await confirm.click();
+  const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
+  await page.getByRole("button", { name: "フログレーミ", exact: true }).click();
+  await kiboPicker.getByRole("button", { name: "このキボを選択" }).click();
   const lanCard = page.getByRole("listitem").filter({ has: lan });
   await lanCard.getByRole("button", { name: "黒白無安", exact: true }).click();
-  const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   await kiboPicker.getByText("フログレーミ", { exact: true }).click();
   await kiboPicker.getByRole("button", { name: "このキボを選択" }).click();
   await expect(
@@ -768,6 +770,41 @@ test("メイプルは光の刻印を補い、キャスベルの既定キボは�
   await expect(cloneck).toBeVisible();
   await page.getByRole("button", { name: "計算する" }).click();
   await expect(page.locator("#total")).toHaveText(/[\d,]+/);
+});
+
+test("手動で装備を選ぶと、支援効果が重複する既定セットを見直す", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const characters = page.getByRole("dialog", { name: "キャラクターを選択" });
+  for (const [before, after] of [
+    ["メーツァ", "ルルカ"],
+    ["メイプル", "アニス"],
+  ]) {
+    await page.getByRole("button", { name: before, exact: true }).click();
+    await characters.getByRole("button", { name: after, exact: true }).click();
+    await characters
+      .getByRole("button", { name: "このキャラクターを選択" })
+      .click();
+  }
+  const cardFor = (name: string) =>
+    page.getByRole("listitem").filter({
+      has: page.getByRole("button", { name, exact: true }),
+    });
+  const sets = page.getByRole("dialog", { name: "装備セットを選択" });
+  const luruka = cardFor("ルルカ");
+  const anais = cardFor("アニス");
+  await expect(
+    luruka.getByRole("button", { name: "旅路の錬磨" }),
+  ).toBeVisible();
+  await anais.getByRole("button", { name: "慈悲の光" }).click();
+  await sets.getByRole("button", { name: "反復の奏で" }).click();
+  await expect(luruka.getByRole("button", { name: "慈悲の光" })).toBeVisible();
+  await anais.getByRole("button", { name: "反復の奏で" }).click();
+  await sets.getByRole("button", { name: "慈悲の光" }).click();
+  await expect(
+    luruka.getByRole("button", { name: "旅路の錬磨" }),
+  ).toBeVisible();
 });
 
 test("シャルのブレイク編成を選び、星臨者の凸段階を変えて計算できる", async ({

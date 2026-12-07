@@ -44,6 +44,13 @@ export type Loadout = {
   animaStage?: number;
 };
 
+type PartyIds = readonly [
+  main: string,
+  firstSupport: string,
+  secondSupport: string,
+];
+type PartyLoadout = Pick<Loadout, "kibo" | "equipment">;
+
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export type ConfiguredMember = Member & {
@@ -57,7 +64,7 @@ type PresetMember = Pick<
 > &
   Pick<Loadout, "kibo" | "anima" | "equipment"> & {
     hasFavorability?: false;
-    kiboByMain?: Readonly<Partial<Record<string, KiboId>>>;
+    kibosByMain?: Readonly<Partial<Record<string, readonly KiboId[]>>>;
   } & (
     | { rarity: 4; tuningStats?: TuningStats }
     | { rarity: 5; tuningStats: TuningStats }
@@ -66,11 +73,10 @@ type PresetMember = Pick<
 function equip(
   member: PresetMember,
   overrides?: Partial<Loadout>,
-  mainId?: string,
 ): ConfiguredMember {
   const { character, isMain } = member;
   const equipment = overrides?.equipment ?? member.equipment;
-  const kiboId = overrides?.kibo ?? kiboForMain(member, mainId);
+  const kiboId = overrides?.kibo ?? member.kibo;
   const characterStage =
     characterStages.find((stage) => stage === overrides?.characterStage) ??
     (member.rarity === 4 ? 6 : 0);
@@ -193,6 +199,7 @@ const memberPresets: readonly PresetMember[] = [
         "木棺が切れたら幽寒柩で召喚し、星極で第三形態まで強化する。星極が使えないとき、4凸以降で護影の札が使えるなら退場星閃で第三形態にする。通常攻撃4段目でも形態を進められる。",
     },
     kibo: "black-white-wuan",
+    kibosByMain: { rubina: ["dream-nine-tail", "cloneck"] },
     anima: "千朔の夢",
     equipment: "破陣の勇志",
   },
@@ -302,10 +309,10 @@ const memberPresets: readonly PresetMember[] = [
         "星響とチャージ攻撃をつなぎ、刻印消費の追い打ちをためる。星極が使えるときは体勢削りとチームの強化に使う。",
     },
     kibo: "lulunefi",
-    kiboByMain: {
-      shalle: "trango",
-      rubina: "dream-nine-tail",
-      peipei: "cloneck",
+    kibosByMain: {
+      shalle: ["trango", "black-white-wuan"],
+      rubina: ["dream-nine-tail", "radiva"],
+      peipei: ["cloneck", "black-white-wuan"],
     },
     anima: "徹底掃除！",
     equipment: "鋒砕き",
@@ -328,6 +335,7 @@ const memberPresets: readonly PresetMember[] = [
         "星響から追撃をつなぎ、風・雷の刻印を消費して追い打ちをためる。ブレイク中は主力に交代する。",
     },
     kibo: "cloneck",
+    kibosByMain: { rubina: ["dream-nine-tail", "cloneck", "radiva"] },
     anima: "碧き空の下で",
     equipment: "鋒砕き",
   },
@@ -348,8 +356,13 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "星響とチャージ攻撃をつないで体勢を削る。星極が使えるときはブレイク前に使い、敵の被ダメージを増やす。",
     },
-    kibo: "black-white-wuan",
-    anima: "破壊大王",
+    kibo: "cloneck",
+    kibosByMain: {
+      shalle: ["black-white-wuan", "trango"],
+      rubina: ["dream-nine-tail", "cloneck"],
+      peipei: ["black-white-wuan", "cloneck"],
+    },
+    anima: "エネルギー補給",
     equipment: "隙をつく影",
   },
   {
@@ -365,9 +378,15 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "星響・星極からチャージ攻撃の3段階目につなぎ、地の刻印を消費して体勢を削りながらチームの攻撃力を上げる。",
     },
-    kibo: "dream-nine-tail",
+    kibo: "gayaku",
+    kibosByMain: {
+      "tushan-xiaoyu": ["mofline", "cloneck"],
+      shalle: ["trango", "black-white-wuan", "cloneck"],
+      rubina: ["dream-nine-tail", "cloneck"],
+      peipei: ["cloneck", "gayaku"],
+    },
     anima: "破壊大王",
-    equipment: "鋒砕き",
+    equipment: "隙をつく影",
   },
   {
     character: starborn,
@@ -383,7 +402,13 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "チームが直前に獲得した刻印を星響で補う。主力に必要な刻印を獲得してから交代し、星極が使えるときはあわせて使う。",
     },
-    kibo: "radiva",
+    kibo: "cloneck",
+    kibosByMain: {
+      "tushan-xiaoyu": ["froglemi", "mofline"],
+      shalle: ["black-white-wuan", "cloneck"],
+      rubina: ["radiva", "cloneck"],
+      peipei: ["black-white-wuan", "gayaku", "cloneck"],
+    },
     anima: "星の意志",
     equipment: "破陣の勇志",
   },
@@ -400,9 +425,15 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "秘流の源からチャージ攻撃につなぎ、水の刻印を獲得して敵の防御力を下げる。万霊の誓約で勇気のアウラを召喚し、退場後は幽浪の囁きで味方を回復する。",
     },
-    kibo: "cloneck",
+    kibo: "amaltheia",
+    kibosByMain: {
+      "tushan-xiaoyu": ["cloneck", "froglemi"],
+      shalle: ["trango", "black-white-wuan", "cloneck"],
+      rubina: ["dream-nine-tail", "dying-light-starmie", "radiva"],
+      peipei: ["cloneck", "black-white-wuan"],
+    },
     anima: "霊の呼び声",
-    equipment: "旅路の錬磨",
+    equipment: "慈悲の光",
   },
   {
     character: anais,
@@ -418,6 +449,11 @@ const memberPresets: readonly PresetMember[] = [
         "星響と星極で味方を回復し、回復を条件とする装備の効果を維持する。交代時にも味方を支援する。",
     },
     kibo: "gayaku",
+    kibosByMain: {
+      "tushan-xiaoyu": ["mofline", "trango"],
+      shalle: ["trango", "black-white-wuan"],
+      peipei: ["gayaku", "cloneck"],
+    },
     anima: "痛くな～い♪",
     equipment: "慈悲の光",
   },
@@ -434,7 +470,12 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "チャージ攻撃か角曲がりの意志でシールドを張り、隠れ身の猛攻で敵の被ダメージを増やす。退場時の不屈の信念で操作キャラクターの攻撃力を補う。",
     },
-    kibo: "karabird",
+    kibo: "cloneck",
+    kibosByMain: {
+      shalle: ["trango", "cloneck"],
+      rubina: ["karabird", "dream-nine-tail", "cloneck"],
+      peipei: ["black-white-wuan", "cloneck"],
+    },
     anima: "かわいい木登り",
     equipment: "旅路の錬磨",
   },
@@ -451,31 +492,139 @@ const memberPresets: readonly PresetMember[] = [
       summary:
         "通常攻撃4段目でチャージ攻撃の強化を重ね、派生チャージ攻撃から蛟龍戯珠へ。星極がたまっていれば猛虎撲食を使い、星閃で地の刻印を補う。",
     },
-    kibo: "black-white-wuan",
+    kibo: "giganshaura",
+    kibosByMain: {
+      rubina: ["dream-nine-tail", "karabird"],
+      peipei: ["black-white-wuan", "gayaku"],
+    },
     anima: "カンフーの極意",
     equipment: "破陣の勇志",
   },
 ];
 
-function kiboForMain(member: PresetMember, mainId = ""): KiboId {
-  return member.kiboByMain?.[mainId] ?? member.kibo;
-}
-
-export function defaultKiboFor(
-  memberId: string,
-  mainId: string,
-): KiboId | undefined {
+function partyMember(id: string, isMain: boolean): PresetMember {
   const member = memberPresets.find(
-    ({ character }) => character.actor.id === memberId,
+    (candidate) =>
+      candidate.character.actor.id === id && candidate.isMain === isMain,
   );
-  return member && kiboForMain(member, mainId);
+  if (!member)
+    throw new Error(
+      `${isMain ? "主力" : "サポート"}キャラクターを選んでください。`,
+    );
+  return member;
 }
 
-export const availableMembers = memberPresets.map((member) =>
-  equip(member, undefined, memberPresets[0].character.actor.id),
-);
+const supportKibosByMain: Readonly<Partial<Record<string, readonly KiboId[]>>> =
+  {
+    "tushan-xiaoyu": ["mofline", "froglemi"],
+    shalle: ["trango", "black-white-wuan"],
+    rubina: ["dream-nine-tail", "radiva"],
+    peipei: ["cloneck", "black-white-wuan"],
+  };
+
+function supportKiboChoices(
+  member: PresetMember,
+  mainId: string,
+  selected?: KiboId,
+) {
+  if (selected) return [{ kibo: selected, rank: 0 }];
+  const preferred = new Set([
+    ...(member.kibosByMain?.[mainId] ?? []),
+    member.kibo,
+  ]);
+  const alternatives: readonly KiboId[] = [
+    ...(supportKibosByMain[mainId] ?? []),
+    "cloneck",
+    "black-white-wuan",
+    "radiva",
+  ];
+  const candidates = [...new Set([...preferred, ...alternatives])];
+  return candidates.map((kibo, index) => ({
+    kibo,
+    rank: index + (preferred.has(kibo) ? 0 : candidates.length),
+  }));
+}
+
+function resolvePartyLoadouts(
+  members: readonly [PresetMember, PresetMember, PresetMember],
+  overrides: readonly Partial<PartyLoadout>[],
+): PartyLoadout[] {
+  const [main, firstSupport, secondSupport] = members;
+  const [mainOverride, firstOverride, secondOverride] = overrides;
+  const mainId = main.character.actor.id;
+  const mainKibo = mainOverride?.kibo ?? main.kibo;
+  const first = supportKiboChoices(firstSupport, mainId, firstOverride?.kibo);
+  const second = supportKiboChoices(
+    secondSupport,
+    mainId,
+    secondOverride?.kibo,
+  );
+  let kibos = [mainKibo, first[0].kibo, second[0].kibo];
+  let mostDistinct = 0;
+  let bestRank = Infinity;
+  for (const firstChoice of first) {
+    for (const secondChoice of second) {
+      const pair = [mainKibo, firstChoice.kibo, secondChoice.kibo];
+      const distinct = new Set(pair).size;
+      const rank = firstChoice.rank + secondChoice.rank;
+      if (
+        distinct < mostDistinct ||
+        (distinct === mostDistinct && rank >= bestRank)
+      )
+        continue;
+      mostDistinct = distinct;
+      bestRank = rank;
+      kibos = pair;
+    }
+  }
+
+  const equipment = members.map(
+    (member, index) => overrides[index]?.equipment ?? member.equipment,
+  );
+  for (const [character, alternative] of [
+    [luruka, "旅路の錬磨"],
+    [anais, "旅路の錬磨"],
+    [nono, "鋒砕き"],
+  ] as const) {
+    const index = members.findIndex((member) => member.character === character);
+    if (
+      index >= 0 &&
+      !overrides[index]?.equipment &&
+      !equipment.includes(alternative) &&
+      equipment.some(
+        (set, other) => other !== index && set === equipment[index],
+      )
+    )
+      equipment[index] = alternative;
+  }
+  return kibos.map((kibo, index) => ({ kibo, equipment: equipment[index] }));
+}
+
+function partyMembers([main, firstSupport, secondSupport]: PartyIds) {
+  return [
+    partyMember(main, true),
+    partyMember(firstSupport, false),
+    partyMember(secondSupport, false),
+  ] as const;
+}
+
+export function defaultPartyLoadouts(
+  ids: PartyIds,
+  overrides: readonly Partial<PartyLoadout>[] = [],
+): PartyLoadout[] {
+  return resolvePartyLoadouts(partyMembers(ids), overrides);
+}
+
+export const availableMembers = memberPresets.map((member) => equip(member));
 
 export const battleDurations = [60 * second, 240 * second] as const;
+
+const initialMembers = [
+  memberPresets[0],
+  memberPresets[1],
+  memberPresets[2],
+] as const;
+const initialLoadouts = resolvePartyLoadouts(initialMembers, []);
 
 export const preset = {
   enemy: {
@@ -493,26 +642,21 @@ export const preset = {
   },
   duration: battleDurations[0],
   windCharge: { held: 0.004, consumed: 0.3 },
-  members: availableMembers.slice(0, 3),
+  members: initialMembers.map((member, index) =>
+    equip(member, initialLoadouts[index]),
+  ),
 } satisfies Scenario;
 
 export function scenarioWithParty(
-  ids: readonly [main: string, firstSupport: string, secondSupport: string],
+  ids: PartyIds,
   loadouts: readonly Partial<Loadout>[] = [],
 ): Scenario {
+  const members = partyMembers(ids);
+  const equipped = resolvePartyLoadouts(members, loadouts);
   return {
     ...preset,
-    members: ids.map((id, index) => {
-      const isMain = index === 0;
-      const member = memberPresets.find(
-        (candidate) =>
-          candidate.character.actor.id === id && candidate.isMain === isMain,
-      );
-      if (!member)
-        throw new Error(
-          `${isMain ? "主力" : "サポート"}キャラクターを選んでください。`,
-        );
-      return equip(member, loadouts[index], ids[0]);
-    }),
+    members: members.map((member, index) =>
+      equip(member, { ...loadouts[index], ...equipped[index] }),
+    ),
   };
 }
