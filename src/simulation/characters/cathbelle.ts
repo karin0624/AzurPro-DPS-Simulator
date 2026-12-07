@@ -191,29 +191,17 @@ export const cathbelle: Character = {
   },
   rotation: (combat, member) => {
     const { actor } = member.character;
+    const resonanceCharge =
+      combat.characterStageFor(actor) >= 1 ? thirdCharge : secondCharge;
     if (combat.ready(actor, ultimate)) {
-      return combat.ready(actor, resonance)
-        ? [resonance, ultimate, thirdCharge]
-        : [ultimate, thirdCharge];
+      if (!combat.ready(actor, resonance)) return [ultimate, thirdCharge];
+      if (combat.hasBreakBonus && !combat.isEnemyBroken)
+        return [resonance, resonanceCharge, ultimate, thirdCharge];
+      return [resonance, ultimate, thirdCharge];
     }
-    if (combat.ready(actor, resonance))
-      return [
-        resonance,
-        combat.characterStageFor(actor) >= 1 ? thirdCharge : secondCharge,
-      ];
+    if (combat.ready(actor, resonance)) return [resonance, resonanceCharge];
     if (combat.active !== member && combat.ready(actor, entry))
       return [secondCharge];
     return [];
-  },
-  rotationForBreakPreparation: (combat, member) => {
-    const { actor } = member.character;
-    if (!combat.ready(actor, resonance) || !combat.ready(actor, ultimate))
-      return [];
-    return [
-      resonance,
-      combat.characterStageFor(actor) >= 1 ? thirdCharge : secondCharge,
-      ultimate,
-      thirdCharge,
-    ];
   },
 };

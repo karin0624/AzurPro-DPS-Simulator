@@ -199,6 +199,15 @@ export const abby: Character = {
     const ultimateReady = combat.ready(actor, ultimate);
     const hasMarks =
       combat.countMarks("water") >= 2 || combat.countMarks("wood") >= 2;
+    if (
+      entering &&
+      resonanceReady &&
+      combat.hasBreakBonus &&
+      !combat.isEnemyBroken
+    )
+      return ultimateReady
+        ? [thirdCharge, resonance, ultimate]
+        : [thirdCharge, resonance];
     const actions: Action[] = [];
     if (ultimateReady) {
       if (!hasMarks && resonanceReady) actions.push(resonance);

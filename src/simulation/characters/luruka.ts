@@ -53,25 +53,29 @@ const resonance: Action = {
   cooldown: 24,
   maxCharges: 2,
   hits: frameHits("water", [30], 3.36),
-  onStart: (combat, actor) => {
-    combat.buff({
-      id: wisdom,
-      target: partyTarget,
-      duration: 24,
-      bonuses: {
-        criticalRate: Math.min(
-          0.2,
-          (10 + Math.floor((actor.baseHp ?? 0) / 1600)) / 100,
-        ),
-      },
-    });
-    if (combat.characterStageFor(actor) >= 1)
-      combat.buff({
-        id: "大いなる神霊の加護",
-        target: partyTarget,
+  partyBuffsOnStart: (combat, actor) => {
+    const buffs = [
+      {
+        id: wisdom,
         duration: 24,
-        bonuses: { criticalDamageBonus: 0.2 },
-      });
+        bonuses: {
+          criticalRate: Math.min(
+            0.2,
+            (10 + Math.floor((actor.baseHp ?? 0) / 1600)) / 100,
+          ),
+        },
+      },
+    ];
+    return combat.characterStageFor(actor) >= 1
+      ? [
+          ...buffs,
+          {
+            id: "大いなる神霊の加護",
+            duration: 24,
+            bonuses: { criticalDamageBonus: 0.2 },
+          },
+        ]
+      : buffs;
   },
 };
 

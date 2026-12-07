@@ -54,6 +54,7 @@ import {
   type MarkGrant,
   type Marks,
   type Member,
+  type PartyBuff,
   type PlannedAction,
   partyTarget,
   type Result,
@@ -76,6 +77,7 @@ type ScheduledEvent = {
   order: number;
   run: () => void;
   marks?: MarkEffect;
+  partyBuff?: PartyBuff;
 };
 type Stance = NonNullable<Scenario["enemy"]["stance"]>;
 type CooldownScope = "action" | "effect";
@@ -336,6 +338,21 @@ export class Combat {
 
   hasBuff(id: string, target = partyTarget, at = this.time): boolean {
     return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > at;
+  }
+
+  hasPartyBuffAt({ id, maxStacks = 1 }: PartyBuff, at: number): boolean {
+    const active = this.hasBuff(id, partyTarget, at)
+      ? this.buffStacks(id, partyTarget)
+      : 0;
+    if (active >= maxStacks) return true;
+    let stacks = active;
+    for (const event of this.events) {
+      if (event.at >= at) break;
+      const buff = event.partyBuff;
+      if (buff?.id === id && event.at + buff.duration * second > at) stacks++;
+      if (stacks >= maxStacks) return true;
+    }
+    return false;
   }
 
   buffOnField(effect: Omit<Buff, "target">, linger = 0): void {
@@ -822,6 +839,7 @@ export class Combat {
     times: number | readonly number[],
     effect: (combat: Combat) => void,
     marks?: MarkEffect,
+    partyBuff?: PartyBuff,
   ): void {
     const order = this.nextEventOrder++;
     const entry = this.entry;
@@ -829,7 +847,7 @@ export class Combat {
     const runEvent = entry ? () => this.attribute(entry, run) : run;
     for (const offset of typeof times === "number" ? [times] : times) {
       const at = this.time + Math.round(offset * second);
-      this.queueEvent({ at, order, run: runEvent, marks });
+      this.queueEvent({ at, order, run: runEvent, marks, partyBuff });
     }
   }
 
@@ -918,6 +936,8 @@ export class Combat {
               : undefined;
         castAnima(this, actor, action, starflash);
       }
+      for (const buff of action.partyBuffsOnStart?.(this, actor) ?? [])
+        this.buff({ ...buff, target: partyTarget });
       action.onStart?.(this, actor);
 
       let firstHit = true;
@@ -931,6 +951,7 @@ export class Combat {
             firstHit = false;
           },
           hit.consumes || hit.grantsMarks ? hit : undefined,
+          hit.partyBuff,
         );
       }
       if (onEnd || grantsMarksOnEnd || partyBuffOnEnd) {
@@ -943,6 +964,7 @@ export class Combat {
               this.buff({ ...partyBuffOnEnd, target: partyTarget });
           },
           grantsMarksOnEnd ? { grantsMarks: grantsMarksOnEnd } : undefined,
+          partyBuffOnEnd,
         );
       }
       for (const hit of hitsAfterEnd ?? []) {
@@ -951,6 +973,7 @@ export class Combat {
           at,
           () => this.hit(hit),
           hit.consumes || hit.grantsMarks ? hit : undefined,
+          hit.partyBuff,
         );
       }
     });

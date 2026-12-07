@@ -1,27 +1,11 @@
 import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import {
-  type Action,
-  type Actor,
-  type Character,
-  partyTarget,
-} from "../types.ts";
+import type { Action, Actor, Character } from "../types.ts";
 
 const radiance = "輝映";
 const starResonance = "星の鳴響";
 const starbornMoment = "星臨の刻";
 const starRing = "星輝の環";
-
-function grantRadiance(combat: Combat, actor: Actor): void {
-  combat.buff({
-    id: radiance,
-    target: partyTarget,
-    duration: 24,
-    bonuses: {
-      defensePenetration: combat.characterStageFor(actor) >= 4 ? 0.15 : 0.1,
-    },
-  });
-}
 
 function grantStarbornMoment(combat: Combat, actor: Actor): void {
   combat.buff({
@@ -37,29 +21,41 @@ const resonance: Action = {
   name: "明耀たる光",
   category: "星響スキル",
   cooldown: 24,
-  hits: frameHits(
-    "neutral",
-    [16, 22, 28, 34, 40, 46, 52, 58, 64],
-    0.315,
-    0.2,
-    0.05,
-  ).map((hit, index) => ({
-    ...hit,
-    grantsMarks: index === 0 ? "repeatLast" : undefined,
-    onHit: (combat, actor) => {
-      const stage = combat.characterStageFor(actor);
-      if (stage >= 1) combat.gainFixedCharge(actor, 1);
-      if (index === 0)
-        combat.buff({
-          id: starResonance,
-          target: partyTarget,
-          duration: 24,
-          bonuses: { damageTaken: stage >= 4 ? 0.2 : 0.1 },
-        });
+  hits: (combat, actor) => {
+    const stage = combat.characterStageFor(actor);
+    return frameHits(
+      "neutral",
+      [16, 22, 28, 34, 40, 46, 52, 58, 64],
+      0.315,
+      0.2,
+      0.05,
+    ).map((hit, index) => ({
+      ...hit,
+      grantsMarks: index === 0 ? "repeatLast" : undefined,
+      onHit:
+        stage >= 1
+          ? (combat, actor) => combat.gainFixedCharge(actor, 1)
+          : undefined,
+      partyBuff:
+        index === 0
+          ? {
+              id: starResonance,
+              duration: 24,
+              bonuses: { damageTaken: stage >= 4 ? 0.2 : 0.1 },
+            }
+          : undefined,
+    }));
+  },
+  partyBuffsOnStart: (combat, actor) => [
+    {
+      id: radiance,
+      duration: 24,
+      bonuses: {
+        defensePenetration: combat.characterStageFor(actor) >= 4 ? 0.15 : 0.1,
+      },
     },
-  })),
+  ],
   onStart: (combat, actor) => {
-    grantRadiance(combat, actor);
     if (combat.characterStageFor(actor) >= 2)
       grantStarbornMoment(combat, actor);
   },

@@ -17,6 +17,7 @@ import {
   resolveActions,
   suppliesMissingMarks,
 } from "./marks.ts";
+import { supportEffectsBeforeHit } from "./support-effects.ts";
 import {
   type Action,
   type Actor,
@@ -240,6 +241,8 @@ function projectSupportOrder(
     canAttack: firstAttack < combat.actionDeadline,
     ultimateAt,
     missing,
+    actions,
+    firstAttack,
   };
 }
 
@@ -250,6 +253,35 @@ function keepsMainMarkConsumption(
   return elements.every(
     (element) => (after[element] ?? 0) <= (before[element] ?? 0),
   );
+}
+
+function orderSupportEffects(
+  combat: Combat,
+  visits: readonly Visit[],
+  main: MarkDemand,
+): readonly Visit[] {
+  const [first, second] = visits;
+  if (!second) return visits;
+  const original = projectSupportOrder(combat, visits, main);
+  const reversed = [second, first];
+  const prepared = projectSupportOrder(combat, reversed, main);
+  if (
+    !prepared.canAttack ||
+    prepared.pursuit < original.pursuit ||
+    !keepsMainMarkConsumption(original.missing, prepared.missing)
+  )
+    return visits;
+
+  const recipients = [main.recipient, first.member, second.member];
+  const effects = (actions: MarkDemand["actions"]) =>
+    recipients.reduce(
+      (count, { character: { actor } }) =>
+        count + supportEffectsBeforeHit(combat, actions, actor),
+      0,
+    );
+  return effects(prepared.actions) > effects(original.actions)
+    ? reversed
+    : visits;
 }
 
 function preparePursuit(
@@ -345,10 +377,13 @@ function nextSupport(
     ? markDemand(combat, main, reenter)
     : undefined;
   const supports = combat.members.filter((member) => member !== main);
-  const visits = supports
+  const available = supports
     .map((member) => supportVisit(combat, member, demand))
     .filter((visit) => visit !== undefined)
     .sort((a, b) => a.priority - b.priority);
+  const visits = demand
+    ? orderSupportEffects(combat, available, demand)
+    : available;
   const [visit] = visits;
   const preparation =
     demand && preparePursuit(combat, supports, visits, demand);
@@ -398,43 +433,32 @@ function preparesMainForBreak(
     ...actionHits(combat, actor, action),
     ...(action.hitsAfterEnd ?? []),
   ];
-  const buffs = [action.partyBuffOnEnd, ...hits.map((hit) => hit.partyBuff)];
-  const mainElements = combat.main.character.elements;
-  if (
-    buffs.some(
-      (buff) =>
-        buff &&
-        (!buff.elements ||
-          buff.elements.some((element) => mainElements.includes(element))),
-    )
-  )
-    return true;
   const demand = markDemand(combat, combat.main);
-  if (demand && suppliesMissingMarks(combat, [[actor, action]], demand))
-    return true;
+  if (!demand) return false;
+  const visit = { member, rotation: [action], priority: 0, wantsSkill: false };
+  const prepared = projectSupportOrder(combat, [visit], demand);
   const { actor: mainActor, ultimate } = combat.main.character;
+  const inTime =
+    prepared.canAttack &&
+    (prepared.ultimateAt !== undefined && ultimate
+      ? combat.readyDuringBreak(
+          mainActor,
+          ultimate,
+          prepared.ultimateAt - combat.time,
+        )
+      : prepared.firstAttack < combat.time + combat.breakTimeRemaining);
+  if (!inTime) return false;
+  if (supportEffectsBeforeHit(combat, prepared.actions, mainActor)) return true;
+  if (suppliesMissingMarks(combat, [[actor, action]], demand)) return true;
   if (
-    !demand ||
-    !ultimate ||
     combat.pursuitStacks >= breakPursuitLimit ||
     !hits.some((hit) => hit.consumes && buildsBreakPursuit(hit))
   )
     return false;
   const original = projectSupportOrder(combat, [], demand);
-  const prepared = projectSupportOrder(
-    combat,
-    [{ member, rotation: [action], priority: 0, wantsSkill: false }],
-    demand,
-  );
   return (
     prepared.pursuit > original.pursuit &&
-    keepsMainMarkConsumption(original.missing, prepared.missing) &&
-    prepared.ultimateAt !== undefined &&
-    combat.readyDuringBreak(
-      mainActor,
-      ultimate,
-      prepared.ultimateAt - combat.time,
-    )
+    keepsMainMarkConsumption(original.missing, prepared.missing)
   );
 }
 

@@ -135,6 +135,7 @@ export type Action = {
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
   grantsMarksOnEnd?: MarkGrant;
+  partyBuffsOnStart?: (combat: Combat, actor: Actor) => readonly PartyBuff[];
   partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;
   onEnd?: Effect;
@@ -154,6 +155,8 @@ export type Buff = {
   maxStacks?: number;
   onDamage?: Effect;
 };
+
+export type PartyBuff = Omit<Buff, "target">;
 
 export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
 export type Rotation = (
