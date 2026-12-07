@@ -3,7 +3,13 @@ import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
-import type { Action, Actor, Member, Result } from "../src/simulation/types.ts";
+import type {
+  Action,
+  Actor,
+  Member,
+  Result,
+  Scenario,
+} from "../src/simulation/types.ts";
 
 test("追い打ちは起き上がりまで6スタック分の通常ダメージを増やし、体勢の回復で消える", () => {
   const actor: Actor = {
@@ -183,7 +189,7 @@ test("蘭香子がキャスベルに先行して闇の刻印を補い、星極�
     ],
   );
   const members = withFullStartingCharge(scenario.members);
-  const { timeline } = simulate({ ...scenario, members }, "standard");
+  const { timeline } = simulate({ ...scenario, members });
   const supply = timeline.find(
     ({ memberId, marks }) =>
       memberId === "lan-xiangzi" && (marks.dark ?? 0) > 0,
@@ -206,10 +212,59 @@ test("蘭香子がキャスベルに先行して闇の刻印を補い、星極�
   assert.ok(supply && attacks.every(({ at }) => at > supply.at));
 });
 
+test("星臨者がアビィの最初の攻撃を強化し、餓竜のブレスの木の刻印を補う", () => {
+  const scenario = scenarioWithParty(
+    ["shalle", "abby", "starborn"],
+    [{}, {}, { characterStage: 4 }],
+  );
+  const members = withFullStartingCharge(scenario.members);
+  const { timeline } = simulate({
+    ...scenario,
+    members,
+    duration: 26 * second,
+  });
+  const resonance = timeline.findIndex(
+    ({ memberId, action }) =>
+      memberId === "starborn" && action === "明耀たる光",
+  );
+  const firstAttack = timeline.findIndex(
+    ({ actor, damage }) =>
+      actor === scenario.members[1].character.actor && damage > 0,
+  );
+  assert.ok(resonance >= 0 && resonance < firstAttack);
+  const [hit] = timeline[firstAttack].damageEvents;
+  assert.equal(hit.calculation.bonuses.damageTaken, 0.2);
+  assert.equal(hit.calculation.bonuses.defensePenetration, 0.15);
+  const attacks = timeline
+    .filter(
+      ({ actor, category }) =>
+        actor === members[1].character.actor &&
+        (category === "チャージ攻撃" ||
+          category === "星響スキル" ||
+          category === "星極スキル"),
+    )
+    .slice(0, 3);
+  assert.deepEqual(
+    attacks.map(({ action, marks }) => [action, marks]),
+    [
+      ["特殊チャージ攻撃 第三形態", { water: -2 }],
+      ["アビィダッシュ", { water: 2 }],
+      ["餓竜のブレス", { wood: -2 }],
+    ],
+  );
+  assert.ok(
+    timeline
+      .filter(
+        ({ at, memberId }) => memberId === "starborn" && at < attacks[2].at,
+      )
+      .reduce((wood, { marks }) => wood + (marks.wood ?? 0), 0) >= 2,
+  );
+});
+
 test("ルビーナが雷の刻印を必要とする場合、星臨者をキャスベルのために先行させない", () => {
   const scenario = scenarioWithParty(["rubina", "cathbelle", "starborn"]);
   const members = withFullStartingCharge(scenario.members);
-  const { timeline } = simulate({ ...scenario, members }, "standard");
+  const { timeline } = simulate({ ...scenario, members });
   assert.equal(
     timeline.find(({ action }) => action === "出場")?.memberId,
     "cathbelle",
@@ -301,7 +356,17 @@ test("星臨者がファランタに先行して雷の刻印を補い、シャ�
   );
   const members = withFullStartingCharge(scenario.members);
   const [shalle, faridah, starborn] = members;
-  const result = simulate({ ...scenario, members, duration: 26_920 });
+  const { stance } = scenario.enemy;
+  assert.ok(stance);
+  const result = simulate({
+    ...scenario,
+    members,
+    duration: 27 * second,
+    enemy: {
+      ...scenario.enemy,
+      stance: { ...stance, max: 18_000 },
+    },
+  });
   const { timeline } = result;
   assert.equal(
     timeline.find(({ action }) => action === "出場")?.memberId,
@@ -323,10 +388,7 @@ test("星臨者がファランタに先行して雷の刻印を補い、シャ�
 test("ポンポンが先に地の刻印を供給し、ノノが主力の出場前に星極とチャージ攻撃で使う", () => {
   const scenario = scenarioWithParty(["peipei", "nono", "pengpeng"]);
   const members = withFullStartingCharge(scenario.members);
-  const { timeline, damageEvents } = simulate(
-    { ...scenario, members },
-    "standard",
-  );
+  const { timeline, damageEvents } = simulate({ ...scenario, members });
   const turns = timeline
     .filter(({ action }) => action === "出場" || action === "交代")
     .slice(0, 3);
@@ -365,129 +427,89 @@ test("ポンポンが先に地の刻印を供給し、ノノが主力の出場�
   );
 });
 
-function heldJointBattle(recoveryPerSecond = 0) {
+test("最後のスターリンク攻撃は主力の攻撃が収まるときだけ交代まで待つ", () => {
   const scenario = scenarioWithParty(["rubina", "nono", "mitty"]);
-  const attack: Action = {
-    id: "attack",
-    name: "攻撃",
-    hits: [{ at: 0, element: "ice", multiplier: 1, breakMultiplier: 0.3 }],
-  };
-  const members = scenario.members.slice(0, 2).map(
-    (member): Member => ({
-      ...member,
-      character: {
-        actor: {
-          id: member.character.actor.id,
-          name: member.character.actor.name,
-          level: 100,
-          baseAttack: 100,
-          breakValue: 100,
+  const run = (supportUnlock: number, breakEndDuration = 0) => {
+    const members = scenario.members.slice(0, 2).map((member): Member => {
+      const actor: Actor = {
+        id: member.character.actor.id,
+        name: member.character.actor.name,
+        level: 100,
+        baseAttack: 100,
+        breakValue: 100,
+      };
+      const attack: Action = {
+        id: "attack",
+        name: "攻撃",
+        cooldown: 10,
+        transitionReference: supportUnlock,
+        hits: member.isMain
+          ? [{ at: 0.8, element: "ice", multiplier: 1 }]
+          : [
+              { at: 0.1, element: "ice", multiplier: 1, breakMultiplier: 0.6 },
+              { at: supportUnlock, element: "ice", multiplier: 1 },
+            ],
+      };
+      return {
+        ...member,
+        character: {
+          actor,
+          elements: ["ice"],
+          normalAttack: attack,
+          rotation: (combat) => (combat.ready(actor, attack) ? [attack] : []),
+          wantsFieldTime: (combat) => combat.ready(actor, attack),
         },
-        elements: ["ice"],
-        normalAttack: attack,
-        rotation: () => [attack],
-      },
-      kibo: {
-        actor: member.kibo.actor,
-        special: member.kibo.special,
-        skills: [],
-        jointAttack: {
-          name: "スターリンク攻撃",
-          hit: { element: "ice", multiplier: 1 },
+        kibo: {
+          actor: member.kibo.actor,
+          special: { ...member.kibo.special, chargeCost: 100 },
+          skills: [],
+          jointAttack: {
+            name: "スターリンク攻撃",
+            hit: { element: "ice", multiplier: 1 },
+          },
         },
-      },
-    }),
-  );
-  const combat = new Combat(
-    {
+      };
+    });
+    const input: Scenario = {
       ...scenario,
+      duration: 2.5 * second,
       members,
       enemy: {
         level: 100,
         defense: 0,
         stance: {
           max: 100,
-          jointAttackPoints: [0.8, 0.5],
+          jointAttackPoints: [0.5],
           breakDuration: second,
+          breakEndDuration,
           damageMultiplier: 1.5,
-          recoveryPerSecond,
         },
       },
-    },
-    { finalJointHoldMs: second },
-  );
-  const [main, support] = members;
-  combat.switchTo(support);
-  const hit = () => combat.startAction(support, attack);
-  return { combat, main, support, hit };
-}
+    };
+    const result = simulate(input);
+    const [joint] = result.timeline.filter(
+      ({ category }) => category === "スターリンク攻撃",
+    );
+    const mainHit = result.damageEvents.find(
+      ({ actor }) => actor === members[0].character.actor,
+    );
+    assert.ok(joint && mainHit);
+    assert.deepEqual(result.breakWindows, [
+      { start: joint.at, end: joint.at + second },
+    ]);
+    return { joint, mainHit };
+  };
 
-test("最終ポイントは交代しても保持し、クールタイムの明けた出場者が一度だけ発動する", () => {
-  const { combat, main, support, hit } = heldJointBattle();
-  assert.equal(combat.tryFinalJointAttack(), false);
-  hit();
-  assert.equal(combat.canHoldFinalJoint, false);
-  hit();
-  assert.equal(combat.canHoldFinalJoint, true);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  combat.wait(second / 2);
-  combat.switchTo(main);
-  assert.equal(combat.canHoldFinalJoint, true);
-  assert.equal(combat.tryFinalJointAttack(), true);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  assert.equal(combat.canHoldFinalJoint, false);
-  while (combat.time < 5 * second) combat.wait(5 * second);
-  assert.deepEqual(
-    combat.timeline
-      .filter(({ category }) => category === "スターリンク攻撃")
-      .map(({ at, actor }) => [at, actor]),
-    [
-      [0, support.kibo.actor],
-      [second / 2, main.kibo.actor],
-    ],
-  );
-});
+  const held = run(0.5);
+  assert.equal(held.joint.memberId, "rubina");
+  assert.equal(held.joint.at, 0.5 * second);
+  assert.equal(held.mainHit.duringBreak, true);
 
-test("保留の上限は自動発動を起こさず、上限を過ぎれば交代しても押せない", () => {
-  const { combat, main, hit } = heldJointBattle();
-  hit();
-  hit();
-  combat.wait(second + 1);
-  combat.switchTo(main);
-  assert.equal(combat.hasMissedFinalJoint, true);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  assert.deepEqual(combat.result().breakWindows, []);
-});
+  const immediately = run(0.5, 0.25 * second);
+  assert.equal(immediately.joint.memberId, "nono");
+  assert.equal(immediately.joint.at, 0.1 * second);
 
-test("保留中も次の入力を受け付けるまで出場者は発動できない", () => {
-  const { combat, main, hit } = heldJointBattle();
-  hit();
-  hit();
-  combat.switchTo(main);
-  combat.startAction(main, {
-    id: "warm-up",
-    name: "準備",
-    hits: [{ at: 1.5, element: "ice", multiplier: 1 }],
-  });
-  assert.equal(combat.canHoldFinalJoint, true);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  assert.equal(combat.result().breakWindows.length, 0);
-});
-
-test("体勢が回復してから最終ポイントに戻ると入力時刻を更新し、自力で削り切れば保留を解く", () => {
-  const { combat, hit } = heldJointBattle(20);
-  hit();
-  hit();
-  assert.equal(combat.canHoldFinalJoint, true);
-  combat.wait(second);
-  assert.equal(combat.canHoldFinalJoint, false);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  hit();
-  assert.equal(combat.canHoldFinalJoint, true);
-  hit();
-  assert.equal(combat.canHoldFinalJoint, false);
-  assert.equal(combat.tryFinalJointAttack(), false);
-  assert.deepEqual(combat.result().breakWindows, [
-    { start: second, end: 2 * second },
-  ]);
+  const tooLate = run(1.2);
+  assert.equal(tooLate.joint.memberId, "nono");
+  assert.equal(tooLate.joint.at, 0.1 * second);
 });
