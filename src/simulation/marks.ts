@@ -7,6 +7,7 @@ import {
   elements,
   type Hit,
   type Marks,
+  type Member,
   type PlannedAction,
 } from "./types.ts";
 
@@ -28,8 +29,10 @@ type MarkEvent = Pick<
 };
 
 export type MarkDemand = {
+  recipient: Member;
   actions: readonly ActorAction[];
   missing: Marks;
+  departure?: ActorAction;
 };
 
 export function holdsAnyMarks(
@@ -137,14 +140,43 @@ export function suppliesMissingMarks(
   combat: Combat,
   actions: readonly ActorAction[],
   demand: MarkDemand,
+  supplier?: Member,
+  mainDemand?: MarkDemand,
 ): boolean {
-  const { stock, lastMark } = projectMarks(combat, actions);
-  const remaining = projectMarks(
+  const destruction = demand.recipient !== combat.main;
+  const active = combat.active?.character;
+  const departure =
+    destruction && supplier && combat.active !== supplier && active?.onExit
+      ? ([active.actor, active.onExit, 0] as const)
+      : undefined;
+  const { stock, lastMark } = projectMarks(
     combat,
-    demand.actions,
-    stock,
-    lastMark,
-  ).missing;
+    departure ? [departure, ...actions] : actions,
+  );
+  const missingAfterSupply = ({ departure: exit, actions }: MarkDemand) =>
+    projectMarks(
+      combat,
+      exit && !departure ? [exit, ...actions] : actions,
+      stock,
+      lastMark,
+    ).missing;
+  const remaining = missingAfterSupply(demand);
+  if (destruction) {
+    if (mainDemand) {
+      const remainingForMain = missingAfterSupply(mainDemand);
+      if (
+        elements.some(
+          (element) =>
+            (remainingForMain[element] ?? 0) >
+            (mainDemand.missing[element] ?? 0),
+        )
+      )
+        return false;
+    }
+    const total = (marks: Marks) =>
+      Object.values(marks).reduce((sum, count) => sum + count, 0);
+    return total(remaining) < total(demand.missing);
+  }
   return elements.some(
     (element) => (remaining[element] ?? 0) < (demand.missing[element] ?? 0),
   );

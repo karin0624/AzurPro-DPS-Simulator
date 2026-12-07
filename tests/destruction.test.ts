@@ -158,6 +158,68 @@ test("破壊キャラは通常の編成から体勢を削る", () => {
   }
 });
 
+function withFullStartingCharge(members: readonly Member[]): Member[] {
+  return members.map(
+    (member): Member => ({
+      ...member,
+      character: {
+        ...member.character,
+        onBattleStart(combat, actor) {
+          member.character.onBattleStart?.(combat, actor);
+          combat.gainFixedCharge(actor, 100);
+        },
+      },
+    }),
+  );
+}
+
+test("蘭香子がキャスベルに先行して闇の刻印を補い、星極と特殊チャージ攻撃が2つずつ消費する", () => {
+  const scenario = scenarioWithParty(
+    ["peipei", "cathbelle", "lan-xiangzi"],
+    [
+      { kibo: "giganshaura" },
+      { kibo: "cloneck" },
+      { kibo: "black-white-wuan", equipment: "旅路の錬磨" },
+    ],
+  );
+  const members = withFullStartingCharge(scenario.members);
+  const { timeline } = simulate({ ...scenario, members }, "standard");
+  const supply = timeline.find(
+    ({ memberId, marks }) =>
+      memberId === "lan-xiangzi" && (marks.dark ?? 0) > 0,
+  );
+  const attacks = timeline
+    .filter(
+      ({ memberId, action }) =>
+        memberId === "cathbelle" &&
+        (action === "メイドのお見送り" ||
+          action === "特殊チャージ攻撃 第三形態"),
+    )
+    .slice(0, 2);
+  assert.deepEqual(
+    attacks.map(({ action, marks }) => [action, marks.dark]),
+    [
+      ["メイドのお見送り", -2],
+      ["特殊チャージ攻撃 第三形態", -2],
+    ],
+  );
+  assert.ok(supply && attacks.every(({ at }) => at > supply.at));
+});
+
+test("ルビーナが雷の刻印を必要とする場合、星臨者をキャスベルのために先行させない", () => {
+  const scenario = scenarioWithParty(["rubina", "cathbelle", "starborn"]);
+  const members = withFullStartingCharge(scenario.members);
+  const { timeline } = simulate({ ...scenario, members }, "standard");
+  assert.equal(
+    timeline.find(({ action }) => action === "出場")?.memberId,
+    "cathbelle",
+  );
+  const entry = timeline.find(
+    ({ memberId, action }) => memberId === "rubina" && action === "刹那の灼熱",
+  );
+  assert.equal(entry?.marks.lightning, -1);
+});
+
 function heldJointBattle(recoveryPerSecond = 0) {
   const scenario = scenarioWithParty(["rubina", "nono", "mitty"]);
   const attack: Action = {
