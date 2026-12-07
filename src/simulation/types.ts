@@ -89,6 +89,8 @@ export type Hit = {
   onHit?: Effect;
 };
 
+export const jointAttackCategory = "スターリンク攻撃";
+
 export type Action = {
   id: string;
   name: string;
@@ -98,7 +100,7 @@ export type Action = {
     | "星響スキル"
     | "星極スキル"
     | "星閃スキル"
-    | "スターリンク攻撃"
+    | typeof jointAttackCategory
     | "スキル"
     | "特殊スキル";
   effectDuration?: number;
@@ -218,5 +220,5 @@ export type Result = {
   damageEvents: readonly DamageEvent[];
   breakWindows: readonly BreakWindow[];
   stanceDamageByActor: ReadonlyMap<Actor, number>;
-  finalJointStanceDamage: number;
+  jointAttackStanceDamageByKibo: ReadonlyMap<Actor, number>;
 };

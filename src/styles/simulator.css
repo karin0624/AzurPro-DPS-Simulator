@@ -835,6 +835,12 @@ a:focus-visible {
   font-size: 0.75rem;
 }
 
+.damage-legend-note {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 @media (max-width: 44rem) {
   main {
     width: calc(100% - 1.5rem);

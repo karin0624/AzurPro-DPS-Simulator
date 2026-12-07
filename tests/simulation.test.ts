@@ -1128,7 +1128,7 @@ test("体勢を削り切った次の命中から11秒間、通常・EX・真ダ�
     { start: 13_000, end: 14_000 },
   ]);
   assert.deepEqual(broken.stanceDamageByActor, new Map([[attacker, 200]]));
-  assert.equal(broken.finalJointStanceDamage, 0);
+  assert.equal(broken.jointAttackStanceDamageByKibo.size, 0);
   assert.deepEqual(
     broken.timeline
       .filter(({ action }) => action === "ブレイク")
@@ -1186,16 +1186,13 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
     damageEvents,
     timeline,
     stanceDamageByActor,
-    finalJointStanceDamage,
+    jointAttackStanceDamageByKibo,
   } = combat.result();
+  assert.deepEqual(stanceDamageByActor, new Map([[attacker, 47]]));
   assert.deepEqual(
-    stanceDamageByActor,
-    new Map([
-      [attacker, 67],
-      [main.kibo.actor, 32],
-    ]),
+    jointAttackStanceDamageByKibo,
+    new Map([[main.kibo.actor, 53]]),
   );
-  assert.equal(finalJointStanceDamage, 1);
   assert.ok(combat.hasBuff("頭脳明晰"));
   assert.deepEqual(
     damageEvents

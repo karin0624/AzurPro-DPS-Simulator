@@ -37,6 +37,7 @@ import {
   elementNames,
   elements,
   type Hit,
+  jointAttackCategory,
   type Marks,
   type Member,
   type PlannedAction,
@@ -63,7 +64,6 @@ const lightOverlimitCooldown: Cooldown = {
   id: "light-overlimit",
   duration: 5,
 };
-const jointAttackCategory = "スターリンク攻撃";
 
 function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   const cooldowns: Cooldown[] = [];
@@ -101,7 +101,7 @@ export class Combat {
   private readonly damageEvents: DamageEvent[] = [];
   private readonly breakWindows: BreakWindow[] = [];
   private readonly stanceDamageByActor = new Map<Actor, number>();
-  private finalJointStanceDamage = 0;
+  private readonly jointAttackStanceDamageByKibo = new Map<Actor, number>();
   private readonly buffs = new Map<string, ActiveBuff>();
   private readonly fieldBuffs = new Map<string, FieldBuff>();
   private readonly cooldowns = {
@@ -403,7 +403,7 @@ export class Combat {
       damageEvents: this.damageEvents,
       breakWindows: this.breakWindows,
       stanceDamageByActor: this.stanceDamageByActor,
-      finalJointStanceDamage: this.finalJointStanceDamage,
+      jointAttackStanceDamageByKibo: this.jointAttackStanceDamageByKibo,
     };
   }
 
@@ -686,14 +686,15 @@ export class Combat {
     this.resolveStance(entry, stance);
   }
 
-  private removeStance(actor: Actor, damage: number): void {
+  private removeStance(
+    actor: Actor,
+    damage: number,
+    totals = this.stanceDamageByActor,
+  ): void {
     const removed = Math.min(this.stanceRemaining, damage);
     if (removed <= 0) return;
     this.stanceRemaining -= removed;
-    this.stanceDamageByActor.set(
-      actor,
-      (this.stanceDamageByActor.get(actor) ?? 0) + removed,
-    );
+    totals.set(actor, (totals.get(actor) ?? 0) + removed);
   }
 
   private recoveredStance(stance: Stance): number {
@@ -754,10 +755,12 @@ export class Combat {
     this.lastStanceHitAt = this.time;
     const joint = this.performJointAttack(member, jointAttack);
     this.nextJointAttackPoint += 1;
-    if (this.nextJointAttackPoint === points.length) {
-      this.finalJointStanceDamage += this.stanceRemaining;
-      this.stanceRemaining = 0;
-    }
+    if (this.nextJointAttackPoint === points.length)
+      this.removeStance(
+        actor,
+        this.stanceRemaining,
+        this.jointAttackStanceDamageByKibo,
+      );
     this.resolveStance(joint, stance);
   }
 
@@ -794,7 +797,11 @@ export class Combat {
       jointAttackCategory,
     );
     const breakDamage = this.attribute(entry, () => this.applyHit(entry, hit));
-    this.removeStance(actor, breakDamage);
+    this.removeStance(
+      member.kibo.actor,
+      breakDamage,
+      this.jointAttackStanceDamageByKibo,
+    );
     return entry;
   }
 

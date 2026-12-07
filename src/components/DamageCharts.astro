@@ -62,6 +62,9 @@ const breakdowns = [
           </div>
           <ul class="damage-legend"></ul>
         </div>
+        {kind === "party" && (
+          <p id="party-stance-note" class="damage-legend-note" hidden>スターリンク攻撃には、最後の協力攻撃ポイントで消えた残りの体勢ゲージも含みます。</p>
+        )}
       </section>
     ))}
   </div>

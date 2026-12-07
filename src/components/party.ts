@@ -1,4 +1,4 @@
-import type { Element } from "../simulation/types.ts";
+import { type Element, jointAttackCategory } from "../simulation/types.ts";
 
 const elementColors: Record<Element, string> = {
   fire: "#b94548",
@@ -21,4 +21,8 @@ export function elementGlyphStyle(element: Element) {
 
 export function partyImage(name: string): string {
   return `${import.meta.env.BASE_URL.replace(/\/$/, "")}/images/party/${name}.webp`;
+}
+
+export function jointAttackLabel(kibo: string): string {
+  return `${jointAttackCategory}（${kibo}）`;
 }

@@ -93,11 +93,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
+      import { jointAttackLabel } from "../components/party.ts";
       import { second } from "../simulation/combat.ts";
       import { type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
-      import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
+      import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
 
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
       const time = new Intl.NumberFormat("ja", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -290,14 +291,14 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (trigger) openPicker.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
       });
 
-      function timelineRow(entry: TimelineEntry): HTMLTableRowElement {
+      function timelineRow(entry: TimelineEntry, kibo?: string): HTMLTableRowElement {
         const row = document.createElement("tr");
         row.insertCell().textContent = `${time.format(entry.at / 1_000)}秒`;
         const source = row.insertCell();
         source.dataset.member = entry.memberId;
         source.textContent = entry.actor.name;
         const action = row.insertCell();
-        action.textContent = entry.action;
+        action.textContent = entry.action === jointAttackCategory && kibo ? jointAttackLabel(kibo) : entry.action;
         const marks = Object.entries(entry.marks)
           .filter(([, value]) => value !== 0)
           .map(([element, value]) => `${elementNames[element as Element]}${value > 0 ? "+" : "−"}${Math.abs(value)}`);
@@ -337,7 +338,8 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (resultHeading) resultHeading.textContent = `${duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
-        actions?.replaceChildren(...timeline.map(timelineRow));
+        const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [character.actor.id, kibo.actor.name]));
+        actions?.replaceChildren(...timeline.map((entry) => timelineRow(entry, kiboNames.get(entry.memberId))));
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, result);

@@ -10,12 +10,14 @@ import {
   Tooltip,
 } from "chart.js";
 import { second } from "../simulation/combat.ts";
-import type {
-  Actor,
-  DamageEvent,
-  Result,
-  Scenario,
+import {
+  type Actor,
+  type DamageEvent,
+  jointAttackCategory,
+  type Result,
+  type Scenario,
 } from "../simulation/types.ts";
+import { jointAttackLabel } from "./party.ts";
 
 Chart.register(
   ArcElement,
@@ -252,14 +254,27 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
 function partySlices(
   scenario: Scenario,
   totals: ReadonlyMap<Actor, number>,
+  jointTotals?: ReadonlyMap<Actor, number>,
 ): Slice[] {
-  return scenario.members.flatMap(({ character, kibo }) => {
+  const slices: Slice[] = [];
+  const jointSlices: Slice[] = [];
+  for (const { character, kibo } of scenario.members) {
     const duplicate = scenario.members.some(
       (member) =>
         member.character !== character &&
         member.kibo.actor.name === kibo.actor.name,
     );
-    return [
+    const jointAmount = jointTotals?.get(kibo.actor) ?? 0;
+    if (jointAmount > 0) {
+      const name = duplicate
+        ? `${kibo.actor.name}・${character.actor.name}`
+        : kibo.actor.name;
+      jointSlices.push({
+        name: jointAttackLabel(name),
+        amount: jointAmount,
+      });
+    }
+    slices.push(
       { name: character.actor.name, amount: totals.get(character.actor) ?? 0 },
       {
         name: duplicate
@@ -267,8 +282,9 @@ function partySlices(
           : kibo.actor.name,
         amount: totals.get(kibo.actor) ?? 0,
       },
-    ];
-  });
+    );
+  }
+  return [...slices, ...jointSlices];
 }
 
 function renderBreakSummary(
@@ -331,6 +347,7 @@ export function createDamageCharts() {
     panel?.querySelector<HTMLFieldSetElement>("#party-metric");
   const partyHeading = partyPie?.querySelector("h3");
   const partyEmpty = partyPie?.querySelector(".damage-empty");
+  const stanceNote = partyPie?.querySelector<HTMLElement>("#party-stance-note");
   const select = panel?.querySelector<HTMLSelectElement>("#damage-character");
   if (
     !panel ||
@@ -340,6 +357,7 @@ export function createDamageCharts() {
     !partyMetric ||
     !partyHeading ||
     !partyEmpty ||
+    !stanceNote ||
     !select
   )
     return;
@@ -365,19 +383,18 @@ export function createDamageCharts() {
         damageEvents,
         breakWindows,
         stanceDamageByActor,
-        finalJointStanceDamage,
+        jointAttackStanceDamageByKibo,
       } = result;
       const totals = new Map<Actor, number>();
       for (const { actor, damage } of damageEvents) {
         totals.set(actor, (totals.get(actor) ?? 0) + damage);
       }
       const damageSlices = partySlices(scenario, totals);
-      const stanceSlices = partySlices(scenario, stanceDamageByActor);
-      if (finalJointStanceDamage > 0)
-        stanceSlices.push({
-          name: "スターリンク攻撃の削り切り",
-          amount: finalJointStanceDamage,
-        });
+      const stanceSlices = partySlices(
+        scenario,
+        stanceDamageByActor,
+        jointAttackStanceDamageByKibo,
+      );
       const renderParty = () => {
         const showStance =
           partyMetric.querySelector<HTMLInputElement>("input:checked")
@@ -386,6 +403,8 @@ export function createDamageCharts() {
           ? "編成の体勢削り割合"
           : "編成のダメージ割合";
         partyEmpty.textContent = showStance ? "体勢削りなし" : "ダメージなし";
+        stanceNote.hidden =
+          !showStance || jointAttackStanceDamageByKibo.size === 0;
         renderPie(partyPie, showStance ? stanceSlices : damageSlices);
       };
       partyMetric.onchange = renderParty;
@@ -401,11 +420,15 @@ export function createDamageCharts() {
       );
       if (characters.some(({ id }) => id === previous)) select.value = previous;
       const renderCharacter = () => {
-        const character = characters[select.selectedIndex];
+        const member = scenario.members[select.selectedIndex];
         const categories = new Map<string, number>();
         for (const { actor, category, damage } of damageEvents) {
-          if (actor !== character) continue;
-          categories.set(category, (categories.get(category) ?? 0) + damage);
+          if (actor !== member?.character.actor) continue;
+          const label =
+            category === jointAttackCategory
+              ? jointAttackLabel(member.kibo.actor.name)
+              : category;
+          categories.set(label, (categories.get(label) ?? 0) + damage);
         }
         const slices = [...categories]
           .sort(([, a], [, b]) => b - a)

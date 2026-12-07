@@ -69,6 +69,17 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(
     characterDamage.getByText("星響スキル", { exact: true }),
   ).toBeVisible();
+  await expect(
+    characterDamage.getByText("スターリンク攻撃（モルフォーレ）", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("cell", {
+      name: "スターリンク攻撃（フログレーミ）",
+      exact: true,
+    }),
+  ).toBeVisible();
   const character = characterDamage.getByRole("combobox");
   await character.selectOption({ label: "メイプル" });
   await expect(
@@ -87,10 +98,16 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(stance.getByRole("radio", { name: "体勢削り" })).toBeChecked();
   await expect(stance.getByRole("img")).toBeVisible();
   await expect(
-    stance.getByRole("button", { name: /モルフォーレ.*%/ }),
+    stance.getByRole("button", { name: /^モルフォーレ.*%/ }),
   ).toBeVisible();
   await expect(
-    stance.getByRole("button", { name: /スターリンク攻撃の削り切り.*%/ }),
+    stance.getByRole("button", { name: /スターリンク攻撃（モルフォーレ）.*%/ }),
+  ).toBeVisible();
+  await expect(
+    stance.getByText(/消えた残りの体勢ゲージも含みます/),
+  ).toBeVisible();
+  await expect(
+    stance.getByRole("button", { name: /スターリンク攻撃（フログレーミ）.*%/ }),
   ).toBeVisible();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await calculate.click();
