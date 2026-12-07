@@ -60,7 +60,22 @@ import {
   type TimelineEntry,
 } from "./types.ts";
 
-type ScheduledEvent = { at: number; order: number; run: () => void };
+export type MarkEffect = Pick<
+  Hit,
+  | "grantsMarks"
+  | "consumes"
+  | "refundsMarks"
+  | "minimumMarks"
+  | "breakMultiplierPerMark"
+  | "breakMultiplierOnConsume"
+>;
+
+type ScheduledEvent = {
+  at: number;
+  order: number;
+  run: () => void;
+  marks?: MarkEffect;
+};
 type Stance = NonNullable<Scenario["enemy"]["stance"]>;
 type CooldownScope = "action" | "effect";
 type ActiveBuff = Buff & { expiresAt: number; stacks: number };
@@ -72,6 +87,42 @@ type FieldBuff = {
 
 export const second = 1_000;
 export const markLimit = 5;
+export const breakPursuitLimit = 6;
+
+export function kiboSpecialInput(
+  member: Member,
+  nextInput: PlannedAction | undefined,
+  time: number,
+  skill: number,
+  attack: number,
+) {
+  const defaultAt = time + second;
+  const delay =
+    member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id];
+  if (
+    delay === undefined ||
+    typeof nextInput !== "object" ||
+    nextInput.category !== "星響スキル"
+  )
+    return { resumeAt: defaultAt, skill, attack };
+  const resonance = Math.max(skill, time + Math.round(delay * second));
+  return {
+    resumeAt: Math.min(defaultAt, resonance),
+    skill: Math.max(skill, defaultAt),
+    attack: Math.max(attack, defaultAt),
+    resonance,
+  };
+}
+
+export function buildsBreakPursuit(
+  hit: Pick<Hit, "breakMultiplierPerMark" | "breakMultiplierOnConsume">,
+): boolean {
+  return (
+    hit.breakMultiplierPerMark !== undefined ||
+    hit.breakMultiplierOnConsume !== undefined
+  );
+}
+
 export function resolveMarkGrant(
   grant: MarkGrant | undefined,
   stock: Readonly<Marks>,
@@ -120,11 +171,11 @@ function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   return cooldowns;
 }
 
-function actionDuration(action: Action, hits: readonly Hit[]): number {
+export function actionDuration(action: Action, hits: readonly Hit[]): number {
   return hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0);
 }
 
-function usesSkillInput(action?: Pick<Action, "category">): boolean {
+export function usesSkillInput(action?: Pick<Action, "category">): boolean {
   return (
     !action ||
     action.category === "星響スキル" ||
@@ -132,7 +183,7 @@ function usesSkillInput(action?: Pick<Action, "category">): boolean {
   );
 }
 
-function actionInputDelays(
+export function actionInputDelays(
   action: Action,
   hits: readonly Hit[],
   duration: number,
@@ -438,11 +489,28 @@ export class Combat {
     return this.time < this.brokenUntil;
   }
 
+  get pursuitStacks(): number {
+    const { stance } = this.scenario.enemy;
+    if (
+      (this.stanceRecoveryAt !== undefined &&
+        this.time >= this.stanceRecoveryAt) ||
+      (stance &&
+        this.stanceRemaining > 0 &&
+        this.stanceRemaining < stance.max &&
+        this.recoveredStance(stance) === stance.max)
+    )
+      return 0;
+    return this.breakPursuit;
+  }
+
   get breakTimeRemaining(): number {
-    return this.alignWithBreak &&
-      (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1
+    return this.alignWithBreak && this.hasBreakBonus
       ? Math.max(0, Math.min(this.brokenUntil, this.actionDeadline) - this.time)
       : 0;
+  }
+
+  get hasBreakBonus(): boolean {
+    return (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1;
   }
 
   get returnToMainForBreak(): boolean {
@@ -571,7 +639,7 @@ export class Combat {
     return this.time >= this.inputReadyAt(action);
   }
 
-  private inputReadyAt(action?: Pick<Action, "category">): number {
+  inputReadyAt(action?: Pick<Action, "category">): number {
     if (
       action?.category === "星響スキル" &&
       this.resonanceInputAt !== undefined
@@ -653,22 +721,17 @@ export class Combat {
         this.advanceTo(this.time + (isCharacter ? durationMs : 0));
         continue;
       }
-      const defaultInputAt = this.time + second;
-      const delay =
-        member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id];
-      if (
-        delay !== undefined &&
-        typeof nextInput === "object" &&
-        nextInput.category === "星響スキル"
-      ) {
-        this.resonanceInputAt = Math.max(
-          this.skillInputAt,
-          this.time + Math.round(delay * second),
-        );
-        this.skillInputAt = Math.max(this.skillInputAt, defaultInputAt);
-        this.attackInputAt = Math.max(this.attackInputAt, defaultInputAt);
-        this.advanceTo(Math.min(defaultInputAt, this.resonanceInputAt));
-      } else this.advanceTo(defaultInputAt);
+      const timing = kiboSpecialInput(
+        member,
+        nextInput,
+        this.time,
+        this.skillInputAt,
+        this.attackInputAt,
+      );
+      this.skillInputAt = timing.skill;
+      this.attackInputAt = timing.attack;
+      this.resonanceInputAt = timing.resonance ?? this.resonanceInputAt;
+      this.advanceTo(timing.resumeAt);
     }
   }
 
@@ -745,9 +808,19 @@ export class Combat {
     this.cooldowns[scope].set(cooldown.id, readyAt);
   }
 
+  pendingMarkEffects(through: number) {
+    const effects: (MarkEffect & { at: number })[] = [];
+    for (const { at, marks } of this.events) {
+      if (at > through) break;
+      if (marks) effects.push({ ...marks, at });
+    }
+    return effects;
+  }
+
   schedule(
     times: number | readonly number[],
     effect: (combat: Combat) => void,
+    marks?: MarkEffect,
   ): void {
     const order = this.nextEventOrder++;
     const entry = this.entry;
@@ -755,7 +828,7 @@ export class Combat {
     const runEvent = entry ? () => this.attribute(entry, run) : run;
     for (const offset of typeof times === "number" ? [times] : times) {
       const at = this.time + Math.round(offset * second);
-      this.queueEvent({ at, order, run: runEvent });
+      this.queueEvent({ at, order, run: runEvent, marks });
     }
   }
 
@@ -848,24 +921,36 @@ export class Combat {
 
       let firstHit = true;
       for (const hit of hits) {
-        this.schedule(hit.at, () => {
-          this.hit(hit);
-          if (firstHit && triggerKibo && this.active === member)
-            this.triggerKiboSkills(member);
-          firstHit = false;
-        });
+        this.schedule(
+          hit.at,
+          () => {
+            this.hit(hit);
+            if (firstHit && triggerKibo && this.active === member)
+              this.triggerKiboSkills(member);
+            firstHit = false;
+          },
+          hit.consumes || hit.grantsMarks ? hit : undefined,
+        );
       }
       if (onEnd || grantsMarksOnEnd || partyBuffOnEnd) {
-        this.schedule(duration, () => {
-          this.grantMarks(grantsMarksOnEnd);
-          onEnd?.(this, actor);
-          if (partyBuffOnEnd)
-            this.buff({ ...partyBuffOnEnd, target: partyTarget });
-        });
+        this.schedule(
+          duration,
+          () => {
+            this.grantMarks(grantsMarksOnEnd);
+            onEnd?.(this, actor);
+            if (partyBuffOnEnd)
+              this.buff({ ...partyBuffOnEnd, target: partyTarget });
+          },
+          grantsMarksOnEnd ? { grantsMarks: grantsMarksOnEnd } : undefined,
+        );
       }
       for (const hit of hitsAfterEnd ?? []) {
         const at = (durationMs + Math.round(hit.at * second)) / second;
-        this.schedule(at, () => this.hit(hit));
+        this.schedule(
+          at,
+          () => this.hit(hit),
+          hit.consumes || hit.grantsMarks ? hit : undefined,
+        );
       }
     });
     return durationMs;
@@ -909,20 +994,12 @@ export class Combat {
   private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
+    this.breakPursuit = this.pursuitStacks;
     if (
       this.stanceRecoveryAt !== undefined &&
       this.time >= this.stanceRecoveryAt
-    ) {
-      this.breakPursuit = 0;
-      this.stanceRecoveryAt = undefined;
-    }
-    if (
-      enemy.stance &&
-      this.stanceRemaining > 0 &&
-      this.stanceRemaining < enemy.stance.max &&
-      this.recoveredStance(enemy.stance) === enemy.stance.max
     )
-      this.breakPursuit = 0;
+      this.stanceRecoveryAt = undefined;
     const bonuses = this.bonuses(actor, {
       element: hit.element,
       category: entry.category,
@@ -967,14 +1044,15 @@ export class Combat {
         : hit.consumes;
     if (consumes) {
       let breakMultiplierOnConsume = hit.breakMultiplierOnConsume ?? 0;
+      const buildsPursuit = buildsBreakPursuit(hit);
       for (const element of elements) {
         const count = Math.min(consumes[element] ?? 0, this.marks[element]);
         if (count < (hit.minimumMarks ?? 1)) continue;
-        if (
-          hit.breakMultiplierPerMark !== undefined ||
-          hit.breakMultiplierOnConsume !== undefined
-        ) {
-          this.breakPursuit = Math.min(6, this.breakPursuit + count);
+        if (buildsPursuit) {
+          this.breakPursuit = Math.min(
+            breakPursuitLimit,
+            this.breakPursuit + count,
+          );
           breakDamage += this.breakDamage(
             actor,
             {

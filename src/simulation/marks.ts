@@ -1,11 +1,18 @@
-import { type Combat, markLimit, resolveMarkGrant, second } from "./combat.ts";
-import { actionHits, lastHitTime } from "./hits.ts";
+import {
+  actionDuration,
+  buildsBreakPursuit,
+  type Combat,
+  type MarkEffect,
+  markLimit,
+  resolveMarkGrant,
+  second,
+} from "./combat.ts";
+import { actionHits } from "./hits.ts";
 import {
   type Action,
   type Actor,
   type Element,
   elements,
-  type Hit,
   type Marks,
   type Member,
   type PlannedAction,
@@ -19,13 +26,16 @@ export function resolveActions(
   return Array.isArray(resolved) ? resolved : [resolved];
 }
 
-type ActorAction = readonly [Actor, Action, startsAt?: number];
-type MarkEvent = Pick<
-  Hit,
-  "grantsMarks" | "consumes" | "refundsMarks" | "minimumMarks"
-> & {
+type ActorAction = readonly [
+  Actor,
+  Action,
+  startsAt?: number,
+  trackMissing?: boolean,
+];
+type MarkEvent = MarkEffect & {
   at: number;
   heldMarkAlternatives?: Marks;
+  trackMissing?: boolean;
 };
 
 export type MarkDemand = {
@@ -61,41 +71,63 @@ export function projectMarks(
     elements.map((element) => [element, combat.countMarks(element)]),
   ) as Required<Marks>,
   lastMark = combat.lastObtainedMark,
+  preparation?: { pursuitThrough: number },
 ) {
   const stock = { ...initialStock };
   const missing: Marks = {};
   const events: MarkEvent[] = [];
   let nextActionAt = 0;
-  for (const [actor, action, startsAt] of actions) {
+  for (const [actor, action, startsAt, trackMissing] of actions) {
     if (!combat.ready(actor, action)) continue;
     const at = startsAt ?? nextActionAt;
     const hits = actionHits(combat, actor, action);
-    const end =
-      at + (hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0));
+    const effectAt = (offset: number) =>
+      preparation
+        ? (Math.round(at * second) + Math.round(offset * second)) / second
+        : at + offset;
+    const end = effectAt(actionDuration(action, hits));
     const grantsMarks = combat.marksGrantedBy(actor, action);
     if (grantsMarks || action.heldMarkAlternatives)
       events.push({
         at,
         grantsMarks,
         heldMarkAlternatives: action.heldMarkAlternatives,
+        trackMissing,
       });
     for (const hit of hits) {
       if (hit.consumes || hit.grantsMarks)
-        events.push({ ...hit, at: at + hit.at });
+        events.push({ ...hit, at: effectAt(hit.at), trackMissing });
     }
     if (action.grantsMarksOnEnd)
       events.push({ at: end, grantsMarks: action.grantsMarksOnEnd });
     for (const hit of action.hitsAfterEnd ?? []) {
       if (hit.consumes || hit.grantsMarks)
-        events.push({ ...hit, at: end + hit.at });
+        events.push({ ...hit, at: end + hit.at, trackMissing });
     }
     nextActionAt = Math.max(nextActionAt, end);
   }
+  if (preparation) {
+    const through = Math.max(nextActionAt, ...events.map(({ at }) => at));
+    events.unshift(
+      ...combat
+        .pendingMarkEffects(combat.time + Math.round(through * second))
+        .map((effect) => ({
+          ...effect,
+          at: (effect.at - combat.time) / second,
+          trackMissing: false,
+        })),
+    );
+  }
 
+  let pursuitGain = 0;
   events.sort((a, b) => a.at - b.at);
   for (const event of events) {
     const held = event.heldMarkAlternatives;
-    if (held && !holdsAnyMarks(held, (element) => stock[element])) {
+    if (
+      event.trackMissing !== false &&
+      held &&
+      !holdsAnyMarks(held, (element) => stock[element])
+    ) {
       for (const element of elements) {
         const required = held[element];
         if (required)
@@ -109,12 +141,20 @@ export function projectMarks(
       typeof event.consumes === "function"
         ? event.consumes(stock)
         : event.consumes;
+    const buildsPursuit = buildsBreakPursuit(event);
     for (const element of elements) {
       const requested = consumes?.[element] ?? 0;
       const count = Math.min(requested, stock[element]);
-      if (count < requested)
+      if (event.trackMissing !== false && count < requested)
         missing[element] = (missing[element] ?? 0) + requested - count;
       if (count < (event.minimumMarks ?? 1)) continue;
+      if (
+        count > 0 &&
+        buildsPursuit &&
+        event.at <= (preparation?.pursuitThrough ?? Infinity)
+      ) {
+        pursuitGain += count;
+      }
       stock[element] -= count;
       const refund =
         count === requested ? (event.refundsMarks?.[element] ?? 0) : 0;
@@ -133,7 +173,7 @@ export function projectMarks(
       stock[element] = Math.min(markLimit, stock[element] + granted);
     }
   }
-  return { stock, missing, lastMark };
+  return { stock, missing, lastMark, pursuitGain };
 }
 
 export function suppliesMissingMarks(
@@ -141,7 +181,6 @@ export function suppliesMissingMarks(
   actions: readonly ActorAction[],
   demand: MarkDemand,
   supplier?: Member,
-  mainDemand?: MarkDemand,
 ): boolean {
   const destruction = demand.recipient !== combat.main;
   const active = combat.active?.character;
@@ -162,17 +201,6 @@ export function suppliesMissingMarks(
     ).missing;
   const remaining = missingAfterSupply(demand);
   if (destruction) {
-    if (mainDemand) {
-      const remainingForMain = missingAfterSupply(mainDemand);
-      if (
-        elements.some(
-          (element) =>
-            (remainingForMain[element] ?? 0) >
-            (mainDemand.missing[element] ?? 0),
-        )
-      )
-        return false;
-    }
     const total = (marks: Marks) =>
       Object.values(marks).reduce((sum, count) => sum + count, 0);
     return total(remaining) < total(demand.missing);

@@ -205,4 +205,15 @@ export const cathbelle: Character = {
       return [secondCharge];
     return [];
   },
+  rotationForBreakPreparation: (combat, member) => {
+    const { actor } = member.character;
+    if (!combat.ready(actor, resonance) || !combat.ready(actor, ultimate))
+      return [];
+    return [
+      resonance,
+      combat.characterStageFor(actor) >= 1 ? thirdCharge : secondCharge,
+      ultimate,
+      thirdCharge,
+    ];
+  },
 };

@@ -220,6 +220,103 @@ test("ルビーナが雷の刻印を必要とする場合、星臨者をキャ�
   assert.equal(entry?.marks.lightning, -1);
 });
 
+test("キャスベルが5段階の追い打ちを準備し、シャルは光の刻印2つで最初の槍を投げる", () => {
+  const scenario = scenarioWithParty(
+    ["shalle", "cathbelle", "lan-xiangzi"],
+    [{ kibo: "amaltheia" }, { kibo: "trango" }, { kibo: "black-white-wuan" }],
+  );
+  const members = withFullStartingCharge(scenario.members);
+  const [shalle, cathbelle] = members;
+  const { timeline, damageEvents } = simulate({ ...scenario, members });
+  assert.deepEqual(
+    timeline
+      .filter(({ action }) => action === "出場" || action === "交代")
+      .slice(0, 3)
+      .map(({ memberId }) => memberId),
+    ["lan-xiangzi", "cathbelle", "shalle"],
+  );
+  assert.deepEqual(
+    timeline
+      .filter(
+        ({ actor, category }) =>
+          actor === cathbelle.character.actor &&
+          (category === "星極スキル" || category === "チャージ攻撃"),
+      )
+      .slice(0, 3)
+      .map(({ action, marks }) => [action, marks]),
+    [
+      ["特殊チャージ攻撃 第二形態", { lightning: -1 }],
+      ["メイドのお見送り", { dark: -2 }],
+      ["特殊チャージ攻撃 第三形態", { dark: -2 }],
+    ],
+  );
+  const actor = shalle.character.actor;
+  const [ultimate, spear] = timeline.filter(
+    (entry) =>
+      entry.actor === actor &&
+      (entry.category === "星極スキル" ||
+        entry.category === "星響スキル" ||
+        entry.category === "チャージ攻撃"),
+  );
+  assert.equal(ultimate?.action, "永世の槍");
+  assert.equal(spear?.action, "チャージ攻撃の第二形態");
+  const firstUltimateHit = damageEvents.find(
+    (event) => event.actor === actor && event.category === "星極スキル",
+  );
+  assert.ok(firstUltimateHit && firstUltimateHit.at < spear.at);
+  assert.equal(
+    timeline
+      .filter(({ at }) => at < spear.at)
+      .reduce((count, { marks }) => count + (marks.light ?? 0), 0),
+    2,
+  );
+});
+
+test("ポンポンが先に地の刻印を供給し、ノノが主力の出場前に星極とチャージ攻撃で使う", () => {
+  const scenario = scenarioWithParty(["peipei", "nono", "pengpeng"]);
+  const members = withFullStartingCharge(scenario.members);
+  const { timeline, damageEvents } = simulate(
+    { ...scenario, members },
+    "standard",
+  );
+  const turns = timeline
+    .filter(({ action }) => action === "出場" || action === "交代")
+    .slice(0, 3);
+  assert.deepEqual(
+    turns.map(({ memberId }) => memberId),
+    ["pengpeng", "nono", "peipei"],
+  );
+  const [, nonoEntry, peipeiEntry] = turns;
+  const earthSupplied = timeline
+    .filter(({ memberId, at }) => memberId === "pengpeng" && at < nonoEntry.at)
+    .reduce((count, { marks }) => count + (marks.earth ?? 0), 0);
+  assert.equal(earthSupplied, 5);
+
+  const [, nono] = members;
+  const consumes = timeline.filter(
+    ({ actor, marks, at }) =>
+      actor === nono.character.actor &&
+      at < peipeiEntry.at &&
+      (marks.earth ?? 0) < 0,
+  );
+  assert.deepEqual(
+    consumes.slice(0, 2).map(({ action, marks }) => [action, marks.earth]),
+    [
+      ["ドンドンハンマー", -3],
+      ["チャージ攻撃 3段階目", -1],
+    ],
+  );
+  assert.equal(
+    damageEvents.filter(
+      ({ at, actor, category }) =>
+        at < peipeiEntry.at &&
+        actor === nono.character.actor &&
+        category === "地属性EXダメージ",
+    ).length,
+    2,
+  );
+});
+
 function heldJointBattle(recoveryPerSecond = 0) {
   const scenario = scenarioWithParty(["rubina", "nono", "mitty"]);
   const attack: Action = {

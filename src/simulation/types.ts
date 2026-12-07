@@ -176,6 +176,7 @@ export type Character = {
     member: Member,
     entering: boolean,
   ) => readonly PlannedAction[];
+  rotationForBreakPreparation?: Rotation;
   blocksSwitch?: (combat: Combat) => boolean;
   wantsReentry?: (combat: Combat, member: Member) => boolean;
   kiboTrigger?: PlannedAction;
