@@ -22,6 +22,14 @@ export function lastHitTime(hits: readonly Hit[]): number {
   return hits.reduce((last, hit) => Math.max(last, hit.at), 0);
 }
 
+export function withFirstHit(
+  hits: readonly Hit[],
+  patch: Partial<Hit>,
+): readonly Hit[] {
+  const [first, ...rest] = hits;
+  return first ? [{ ...first, ...patch }, ...rest] : hits;
+}
+
 function hitsAt(
   element: Element,
   times: readonly number[],

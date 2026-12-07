@@ -18,7 +18,9 @@ export function resolveActions(
 }
 
 type ActorAction = readonly [Actor, Action, startsAt?: number];
-type MarkEvent = Pick<Hit, "grantsMarks" | "consumes"> & { at: number };
+type MarkEvent = Pick<Hit, "grantsMarks" | "consumes" | "refundsMarks"> & {
+  at: number;
+};
 
 export type MarkDemand = {
   actions: readonly ActorAction[];
@@ -52,8 +54,8 @@ export function projectMarks(
     const hits = actionHits(combat, actor, action);
     const end =
       at + (hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0));
-    if (action.grantsMarks)
-      events.push({ at, grantsMarks: action.grantsMarks });
+    const grantsMarks = combat.marksGrantedBy(actor, action);
+    if (grantsMarks) events.push({ at, grantsMarks });
     for (const hit of hits) {
       if (hit.consumes || hit.grantsMarks)
         events.push({ ...hit, at: at + hit.at });
@@ -74,12 +76,17 @@ export function projectMarks(
         ? event.consumes(stock)
         : event.consumes;
     for (const element of elements) {
-      const difference = stock[element] - (consumes?.[element] ?? 0);
+      const requested = consumes?.[element] ?? 0;
+      const difference = stock[element] - requested;
       if (difference < 0)
         missing[element] = (missing[element] ?? 0) - difference;
+      const refund =
+        requested > 0 && difference >= 0
+          ? (event.refundsMarks?.[element] ?? 0)
+          : 0;
       stock[element] = Math.min(
         markLimit,
-        Math.max(0, difference) + (event.grantsMarks?.[element] ?? 0),
+        Math.max(0, difference) + refund + (event.grantsMarks?.[element] ?? 0),
       );
     }
   }

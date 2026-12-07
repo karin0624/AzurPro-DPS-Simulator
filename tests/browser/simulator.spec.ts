@@ -721,10 +721,20 @@ test("キャラとアニマの選択画面で凸段階を確定して再計算�
   await expect(character).toContainText("メイプル (6凸)");
   await expect(futureStar).toHaveText("未来のスター (4凸)");
   await expect(page.getByRole("combobox")).toHaveCount(0);
-  await card("メーツァ").getByRole("button", { name: "メーツァ" }).click();
-  await expect(tuning).toBeDisabled();
-  await page.keyboard.press("Escape");
+  const metsa = card("メーツァ").getByRole("button", {
+    name: "メーツァ",
+    exact: true,
+  });
   await calculate.click();
+  const untunedMetsa = await total.textContent();
+  await metsa.click();
+  await expect(tuning).toHaveValue("0");
+  await tuning.selectOption("2");
+  await confirmCharacter.click();
+  await expect(metsa).toContainText("メーツァ (2凸)");
+  await expect(total).toHaveText("—");
+  await calculate.click();
+  await expect(total).not.toHaveText(untunedMetsa ?? "");
   const initial = await total.textContent();
 
   await character.click();
@@ -792,9 +802,13 @@ test("キャラとアニマの選択画面で凸段階を確定して再計算�
   await character.click();
   await expect(tuning).toHaveValue("0");
   await characterPicker.getByRole("button", { name: "蘭香子" }).click();
-  await expect(tuning).toBeDisabled();
+  await expect(tuning).toHaveValue("0");
+  await tuning.selectOption("4");
   await confirmCharacter.click();
-  await card("蘭香子").getByRole("button", { name: "蘭香子" }).click();
+  const lan = card("蘭香子").getByRole("button", { name: "蘭香子" });
+  await expect(lan).toContainText("蘭香子 (4凸)");
+  await lan.click();
+  await expect(tuning).toHaveValue("4");
   await characterPicker.getByRole("button", { name: "メイプル" }).click();
   await expect(tuning).toHaveValue("6");
   await tuning.selectOption("3");

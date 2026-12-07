@@ -1,7 +1,13 @@
 import { gainFlowerDance } from "../anima.ts";
 import type { Combat } from "../combat.ts";
 import { castEquipment } from "../equipment.ts";
-import { evenHits, firstHitTime, frameHits, lastHitTime } from "../hits.ts";
+import {
+  evenHits,
+  firstHitTime,
+  frameHits,
+  lastHitTime,
+  withFirstHit,
+} from "../hits.ts";
 import { attackInputDelay, framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character, Hit } from "../types.ts";
 
@@ -11,18 +17,38 @@ const wind = "wind";
 const firstNormalHitFrame = 12;
 
 function grantBond(combat: Combat, actor: Actor): void {
+  const stage = combat.characterStageFor(actor);
+  const wasBonded = combat.hasBuff(bond, actor.id);
   combat.setResource(bondValue, 0);
   combat.buff({
     id: bond,
     target: actor.id,
     duration: 10,
-    bonuses: { exStrengthRate: 0.25 },
+    bonuses: {
+      exStrengthRate: 0.25,
+      damageBonus: stage >= 1 ? 0.2 : 0,
+      exDamageBonus: stage >= 6 ? 0.3 : 0,
+    },
   });
+  if (stage >= 4 && !wasBonded) {
+    const start = combat.time;
+    combat.setResource(bond, start);
+    const recover = (): void => {
+      if (
+        combat.resource(bond) !== start ||
+        !combat.hasBuff(bond, actor.id, combat.time - 1)
+      )
+        return;
+      combat.gainFixedCharge(actor, 3);
+      if (combat.hasBuff(bond, actor.id)) combat.schedule(1, recover);
+    };
+    combat.schedule(1, recover);
+  }
 }
 
-function gainBondValue(combat: Combat, actor: Actor): void {
+function gainBondValue(combat: Combat, actor: Actor, amount: number): void {
   if (combat.hasBuff(bond, actor.id)) return;
-  const value = combat.resource(bondValue) + 5;
+  const value = combat.resource(bondValue) + amount;
   combat.setResource(bondValue, value);
   if (value >= 100) {
     grantBond(combat, actor);
@@ -128,7 +154,11 @@ const bondedNormalAttack = normalCombo(
 const chargeHits = [
   ...frameHits(wind, [43, 48, 53, 58, 63], 0.315, 0.36, 0.0892),
   ...evenHits(wind, 1.15, 1.35, 2, 0.735, 0.36, 0.0892),
-].map((hit) => ({ ...hit, onHit: gainBondValue }));
+].map((hit) => ({
+  ...hit,
+  onHit: (combat: Combat, actor: Actor) =>
+    gainBondValue(combat, actor, combat.characterStageFor(actor) >= 1 ? 8 : 5),
+}));
 
 const chargedAttack: Action = {
   id: "charged",
@@ -144,16 +174,27 @@ const enhancedChargedAttack: Action = {
   hits: frameHits(wind, [20, 31, 36, 41, 46], 0.567, 0.43, 0.1066),
 };
 
+function specialChargeHits(hits: Hit[]): Action["hits"] {
+  const baseHits = withFirstHit(hits, { consumes: { wind: 1 } });
+  const tunedHits = withFirstHit(hits, {
+    consumes: { wind: 2 },
+    refundsMarks: { wind: 1 },
+  });
+  return (combat, actor) =>
+    combat.characterStageFor(actor) >= 6 ? tunedHits : baseHits;
+}
+
 const specialChargedAttack: Action = {
   id: "special-charged",
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
   holdForBreak: true,
-  hits: evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37, 0.0927).map((hit, index) => ({
-    ...hit,
-    consumes: index === 0 ? { wind: 1 } : undefined,
-    onHit: gainBondValue,
-  })),
+  hits: specialChargeHits(
+    evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37, 0.0927).map((hit) => ({
+      ...hit,
+      onHit: (combat, actor) => gainBondValue(combat, actor, 5),
+    })),
+  ),
 };
 
 const enhancedSpecialChargedAttack: Action = {
@@ -161,9 +202,7 @@ const enhancedSpecialChargedAttack: Action = {
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
   holdForBreak: true,
-  hits: evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416).map((hit, index) =>
-    index === 0 ? { ...hit, consumes: { wind: 1 } } : hit,
-  ),
+  hits: specialChargeHits(evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416)),
 };
 
 function specialChargedFollowUp(combat: Combat): Action {
@@ -198,6 +237,9 @@ const ultimate: Action = {
   name: "俗世の縁",
   category: "星極スキル",
   chargeCost: 100,
+  grantsMarks: (combat, actor) => ({
+    light: combat.characterStageFor(actor) >= 4 ? 1 : 0,
+  }),
   onStart: grantBond,
   hits: ultimateHits,
 };
@@ -207,6 +249,9 @@ const entry: Action = {
   name: "仙風御さん",
   category: "星閃スキル",
   cooldown: 24,
+  grantsMarks: (combat, actor) => ({
+    wind: combat.characterStageFor(actor) >= 2 ? 1 : 0,
+  }),
   hits: evenHits(wind, 0.25, 1, 8, 0.525, 0.4, 0.0989).map((hit, index) =>
     index === 7 ? { ...hit, consumes: { wind: 1 } } : hit,
   ),
@@ -225,14 +270,27 @@ const actor: Actor = {
   onCast: (combat, actor, action) => {
     const isChargedAttack = action.category === "チャージ攻撃";
     if (isChargedAttack || action === ultimate || action === entry) {
-      combat.buff({
-        id: "玉光尽きず",
-        target: actor.id,
-        duration: 8,
-        maxStacks: 4,
-        bonuses: { attackRate: 0.04 },
-      });
+      const tuned = combat.characterStageFor(actor) >= 2;
+      combat.buff(
+        {
+          id: "玉光尽きず",
+          target: actor.id,
+          duration: 8,
+          maxStacks: 4,
+          bonuses: { attackRate: tuned ? 0.12 : 0.04 },
+        },
+        tuned && action === entry ? 4 : 1,
+      );
     }
+  },
+  onOverlimitDamage: (combat, actor) => {
+    if (combat.characterStageFor(actor) >= 6)
+      combat.buff({
+        id: "千里の彼方に想い寄せ",
+        target: actor.id,
+        duration: 15,
+        bonuses: { exCriticalRate: 0.15 },
+      });
   },
 };
 
@@ -249,17 +307,24 @@ export const tushanXiaoyu: Character = {
   normalAttack: (combat) =>
     combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack,
   onEntry: entry,
-  rotation: (combat) => {
+  rotation: (combat, { character: { actor } }) => {
     if (
       combat.ready(actor, ultimate) &&
       !combat.shouldHoldForBreak(actor, ultimate)
     )
       return [ultimate, specialChargedFollowUp];
-    if (!combat.hasBuff(bond, actor.id)) return [chargedAttack];
-    if (combat.ready(actor, resonance))
+    const bonded = combat.hasBuff(bond, actor.id);
+    const windMarks = combat.countMarks(wind);
+    if (
+      combat.ready(actor, resonance) &&
+      (bonded ||
+        (combat.characterStageFor(actor) >= 6 &&
+          windMarks >= 2 &&
+          combat.resource(bondValue) >= 60))
+    )
       return [resonance, specialChargedFollowUp];
-    if (combat.countMarks(wind))
-      return [bondedNormalAttack, enhancedSpecialChargedAttack];
+    if (!bonded) return [chargedAttack];
+    if (windMarks) return [bondedNormalAttack, enhancedSpecialChargedAttack];
     return [enhancedChargedAttack];
   },
 };

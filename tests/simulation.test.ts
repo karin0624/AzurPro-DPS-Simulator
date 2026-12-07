@@ -104,7 +104,30 @@ test("退場星閃の刻印がルビーナの登場星閃を満たせば追加�
   assert.equal(enhanced.action, "強化通常攻撃");
 });
 
-test("星4の既定は6凸で、編成から調律0と推奨以外のキボを選べる", () => {
+test("ルビーナは1凸で雷の刻印を消費すると強化通常攻撃の7段目から始める", () => {
+  function openingHits(characterStage: number): number {
+    const scenario = scenarioWithParty(
+      ["rubina", "han-youyou", "mitty"],
+      [{ characterStage }],
+    );
+    const [main] = scenario.members;
+    const { actor, rotation } = main.character;
+    const combat = new Combat(scenario);
+    combat.gainMarks("lightning", 1);
+    combat.switchTo(main);
+    const [attack] = rotation(combat, main);
+    combat.perform(main, actor, attack);
+    return combat
+      .result()
+      .damageEvents.filter(
+        (event) => event.actor === actor && event.category === "通常攻撃",
+      ).length;
+  }
+  assert.equal(openingHits(0), 3);
+  assert.equal(openingHits(1), 4);
+});
+
+test("星5の既定は0凸、星4の既定は6凸で、調律とキボを変更できる", () => {
   const ids = ["rubina", "han-youyou", "mitty"] as const;
   const defaults = scenarioWithParty(ids).members;
   const selected = scenarioWithParty(ids, [
@@ -115,7 +138,7 @@ test("星4の既定は6凸で、編成から調律0と推奨以外のキボを�
   assert.equal(preset.members[2].characterStage, 6);
   assert.deepEqual(
     defaults.map(({ characterStage }) => characterStage),
-    [undefined, 6, 6],
+    [0, 6, 6],
   );
   assert.deepEqual(
     defaults.map(({ kibo }) => kibo.actor.name),
@@ -130,6 +153,67 @@ test("星4の既定は6凸で、編成から調律0と推奨以外のキボを�
       40,
     );
   }
+});
+
+test("星5の3凸と5凸でキャラクター固有の調律ステータスが加算される", () => {
+  const actorAt = (
+    ids: Parameters<typeof scenarioWithParty>[0],
+    slot: number,
+    stage: number,
+  ) =>
+    scenarioWithParty(
+      ids,
+      ids.map((_, index) => (index === slot ? { characterStage: stage } : {})),
+    ).members[slot].character.actor;
+  const xiaoyuTeam = ["tushan-xiaoyu", "metsa", "lan-xiangzi"] as const;
+  const rubinaTeam = ["rubina", "han-youyou", "mitty"] as const;
+
+  const xiaoyu0 = actorAt(xiaoyuTeam, 0, 0);
+  const xiaoyu5 = actorAt(xiaoyuTeam, 0, 5);
+  assert.equal(
+    (xiaoyu5.baseExStrength ?? 0) - (xiaoyu0.baseExStrength ?? 0),
+    100,
+  );
+  assert.equal(
+    xiaoyu5.elementBonuses?.wind,
+    (xiaoyu0.elementBonuses?.wind ?? 0) + 0.08,
+  );
+  assert.equal(
+    xiaoyu5.bonuses?.exCriticalRate,
+    (xiaoyu0.bonuses?.exCriticalRate ?? 0) + 0.05,
+  );
+
+  const metsa2 = actorAt(xiaoyuTeam, 1, 2);
+  const metsa3 = actorAt(xiaoyuTeam, 1, 3);
+  const metsa5 = actorAt(xiaoyuTeam, 1, 5);
+  assert.equal((metsa3.baseHp ?? 0) - (metsa2.baseHp ?? 0), 800);
+  assert.equal((metsa5.baseHp ?? 0) - (metsa3.baseHp ?? 0), 800);
+  assert.equal(
+    metsa3.bonuses?.chargeRecovery,
+    (metsa2.bonuses?.chargeRecovery ?? 0) + 0.05,
+  );
+
+  const lan0 = actorAt(xiaoyuTeam, 2, 0);
+  const lan5 = actorAt(xiaoyuTeam, 2, 5);
+  assert.equal(lan5.baseAttack - lan0.baseAttack, 50);
+  assert.equal(
+    Math.round(
+      ((lan5.elementBonuses?.ice ?? 0) - (lan0.elementBonuses?.ice ?? 0)) * 100,
+    ),
+    16,
+  );
+
+  const rubina0 = actorAt(rubinaTeam, 0, 0);
+  const rubina5 = actorAt(rubinaTeam, 0, 5);
+  assert.equal(rubina5.baseAttack - rubina0.baseAttack, 100);
+  assert.equal(
+    rubina5.bonuses?.criticalDamageBonus,
+    (rubina0.bonuses?.criticalDamageBonus ?? 0) + 0.08,
+  );
+  assert.equal(
+    rubina5.bonuses?.defensePenetration,
+    (rubina0.bonuses?.defensePenetration ?? 0) + 0.04,
+  );
 });
 
 test("主力枠とサポート枠は対応するキャラクターだけ選べる", () => {
@@ -675,6 +759,38 @@ test("長押し連携は途中で縁結びが切れても強化特殊チャー�
   assert.equal(actions[1].marks.wind, -1);
 });
 
+test("6凸の小玉は特殊チャージで風の刻印を2つ消費したときだけ1つ得る", () => {
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{ characterStage: 6 }],
+  );
+  const [main] = scenario.members;
+  const { actor, rotation } = main.character;
+  function attack(windMarks: number) {
+    const combat = new Combat(scenario);
+    combat.switchTo(main);
+    combat.gainMarks("wind", windMarks);
+    combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+    const damageEvents = combat.result().damageEvents.length;
+    const [, followUp] = rotation(combat, main);
+    combat.perform(main, actor, followUp);
+    const exDamage = combat
+      .result()
+      .damageEvents.slice(damageEvents)
+      .find(
+        (event) =>
+          event.actor === actor && event.category === "風属性EXダメージ",
+      );
+    assert.ok(exDamage);
+    return { wind: combat.countMarks("wind"), damage: exDamage.damage };
+  }
+  const single = attack(1);
+  const double = attack(2);
+  assert.equal(single.wind, 0);
+  assert.equal(double.wind, 1);
+  assert.equal(double.damage, 2 * single.damage);
+});
+
 test("メーツァの星響は最初の命中より前に風の刻印を付与する", () => {
   const [, metsa] = preset.members;
   const { actor } = metsa.character;
@@ -691,6 +807,34 @@ test("メーツァの星響は最初の命中より前に風の刻印を付与�
   assert.equal(resonance.action, "疾る若葉");
   assert.equal(charge.action, "チャージ攻撃");
   assert.equal(charge.at - resonance.at, 1_158);
+});
+
+test("2凸のメーツァは星響で星極がたまれば星極から短縮チャージ攻撃につなぐ", () => {
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{}, { characterStage: 2 }],
+  );
+  const [, metsa] = scenario.members;
+  const { actor, rotation } = metsa.character;
+  const combat = new Combat(scenario);
+  combat.switchTo(metsa);
+  combat.gainFixedCharge(actor, 99);
+  for (const action of rotation(combat, metsa))
+    combat.perform(metsa, actor, action);
+
+  const [resonance, ultimate, charge] = combat.timeline.filter(
+    (entry) => entry.actor === actor && entry.category,
+  );
+  assert.equal(resonance.action, "疾る若葉");
+  assert.equal(ultimate.action, "翠緑の祈り");
+  assert.equal(charge.action, "チャージ攻撃");
+  const firstChargeHit = combat
+    .result()
+    .damageEvents.find(
+      (event) => event.actor === actor && event.category === "チャージ攻撃",
+    );
+  assert.equal(firstChargeHit?.at, charge.at + Math.round((17 * second) / 60));
+  assert.ok(combat.hasBuff("ガーデンの風"));
 });
 
 test("暴風の音域は発動時に刻印を付けて星極チャージを5回回復する", () => {
@@ -872,6 +1016,33 @@ test("星極チャージが不足している蘭香子は通常攻撃4段と星�
   });
   assert.equal(combat.countMarks("ice"), 5);
   assert.equal(coffin.damage, damageAfterExpiry);
+});
+
+test("4凸の蘭香子は氷の刻印を2つ得てから退場星閃で木棺を第三形態にする", () => {
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "lan-xiangzi", "maple"],
+    [{}, { characterStage: 4 }],
+  );
+  const [main, lan] = scenario.members;
+  const { actor, rotation } = lan.character;
+  const combat = new Combat(scenario);
+  combat.switchTo(lan);
+  for (const action of rotation(combat, lan))
+    combat.perform(lan, actor, action);
+  assert.equal(combat.countMarks("ice"), 2);
+  combat.switchTo(main);
+  assert.deepEqual(
+    combat.timeline
+      .filter((entry) => entry.actor === actor && entry.category)
+      .map((entry) => entry.action),
+    ["幽寒柩", "護影の札"],
+  );
+  combat.perform(main, main.character.actor, {
+    id: "wait",
+    name: "待機",
+    effectDuration: 4,
+  });
+  assert.equal(combat.countMarks("ice"), 4);
 });
 
 test("星響の命中で星極チャージが満タンになった蘭香子は続けて星極を使う", () => {

@@ -210,7 +210,7 @@ export const mitty: Character = {
   rotation: (combat, { character: { actor, onExit } }, missingMarks) => {
     let needed = missingMarks?.lightning ?? 0;
     if (onExit && combat.ready(actor, onExit))
-      needed -= onExit.grantsMarks?.lightning ?? 0;
+      needed -= combat.marksGrantedBy(actor, onExit)?.lightning ?? 0;
     const actions: Action[] = [];
     if (combat.ready(actor, resonance)) {
       actions.push(resonance);

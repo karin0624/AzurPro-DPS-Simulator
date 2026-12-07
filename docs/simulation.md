@@ -7,10 +7,12 @@
 | 開始時の刻印・星極チャージ | ともに0                                                                                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 敵                         | 比較用の静止した単体ボス。防御力・体勢ゲージは正式版のLv.100ボスの基礎値を使い、属性相性は等倍にする。           | [難易度テーブル](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_difficulty.json)・[基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[編成比較表](https://github.com/karin0624/AzurPro-DPS-Simulator/issues/13)                                                                                                                                                                                                                                                                        |
 | 初期編成                   | [塗山小玉](#塗山小玉) → [メーツァ](#メーツァ) → [メイプル](#メイプル)                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| キャラクターの育成         | Lv.100、臨階・星祝最大、好感度Lv.10、スキルLv.12。星4は6凸を既定とし、0〜6凸を選択できる。                       | [レベル別の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[臨階と解放枠](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)                                                                         |
+| キャラクターの育成         | Lv.100、臨階・星祝最大、好感度Lv.10、スキルLv.12。0〜6凸を選択でき、星5は0凸、星4は6凸が既定。                   | [レベル別の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[臨階と解放枠](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)                                                                         |
 | アニマの育成               | Lv.100。同じロールのアニマを装着し、ランクを選択できる。                                                         | [日本正式版のランク別効果](https://promilia.ennead.cc/ja/anima)・[正式版の効果値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skillsub_ele_value.json)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 装備の育成                 | 各キャラクターの推奨Lv.45装備を伝説品質・強化+15・重ね+6で計算する。選択したセットの2部位・4部位効果を適用する。 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果の段階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_skillEntry.json)・[追加効果の数値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果一覧](https://game8.jp/azurpromilia/847912) |
 | キボの育成                 | Lv.100、スキルLv.5、絆Lv.10、先天因子1つ・輝く因子1つ                                                            | [キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)                                                                                                                                                                                                                                                                                                 |
+
+[キャラクターの調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)
 
 ## シミュレーター共通仕様
 
@@ -78,7 +80,7 @@
 | キボ       | モルフォーレ           |
 | キボの因子 | 破竹の勢い、抜け目ない |
 
-#### 行動
+#### 行動（0凸）
 
 登場時に星閃を発動する。星響・星極からの特殊チャージは、派生時点の縁結びに応じて通常・強化が決まる。 [日本語スキル説明](https://game8.jp/azurpromilia/846241)・[正式版の実戦ガイド](https://azuprohub.com/zh-cn/guides/tushan-xiaoyu-build/)
 
@@ -89,7 +91,7 @@
 | 3      | 縁結び中で星響の合間     | 風の刻印があれば長押しで通常3段 → 強化特殊チャージ（途中で縁結びが切れても続行）。なければ強化チャージ。 |
 | 4      | 縁結び前                 | チャージ攻撃                                                                                             |
 
-#### 技・効果の計上
+#### 技・効果の計上（0凸）
 
 | 技・効果                       | 初期版の扱い                                        | 根拠                                                                                                                                             |
 | ------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -123,7 +125,7 @@
 | キボ               | フログレーミ             |
 | キボの因子         | 応援上手・卓越、頭脳明晰 |
 
-#### 行動
+#### 行動（0凸）
 
 星響で風の刻印を獲得し、チャージ攻撃で担当効果を更新する。退場時に星閃を発動する。 [技能説明](https://game8.jp/azurpromilia/846242)
 
@@ -132,7 +134,7 @@
 | 星極チャージが100に達している | 星極 → 星響 → チャージ攻撃 |
 | 星極チャージが100未満         | 星響 → チャージ攻撃        |
 
-#### 技・効果の計上
+#### 技・効果の計上（0凸）
 
 | 技・効果                 | 初期版の扱い                                                                                     | 根拠                                                                                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -211,7 +213,7 @@
 
 #### ルビーナの倍率と計算の照合
 
-- 中国正式版のLv.12データで、強化通常攻撃12段の合計1,932%、芸術の舞曲約300%、刹那の灼熱504%、封印解除！約2,545%を照合した。封印解除！は火・雷を各1枚まで消費し、1枚につき5秒間無限弾薬になる。 [中国正式版の技能・判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)・[日本版のスキル説明](https://game8.jp/azurpromilia/846249)
+- 中国正式版のLv.12データで、0凸の強化通常攻撃12段の合計1,932%、芸術の舞曲約300%、刹那の灼熱504%、封印解除！約2,545%を照合した。0凸の封印解除！は火・雷を各1枚まで消費し、1枚につき5秒間無限弾薬になる。 [中国正式版の技能・判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)・[日本版のスキル説明](https://game8.jp/azurpromilia/846249)
 - 装備の攻撃力割合を反映した戦闘前の攻撃力に、戦闘中の攻撃力割合を掛ける。直接EXの基礎倍率は刻印1枚につき40%、EX強度補正は100点につき100%。烈火は発動時の攻撃側の能力を保持し、敵側の防御・被ダメージ増加を周期判定時に参照する。烈火と光の刻印の周期追撃には、直接EX用の装備効果を適用しない。 [中国正式版の攻撃力・EX・継続ダメージ検証](https://www.bilibili.com/video/BV1cYCuz9EXR/)
 - ルビーナの推奨Lv.45装備に合わせて秘刃の破勢を適用する。会心による4セット効果は、通常ダメージと直接EXの命中時の会心率をスタックの期待増分とし、最大10スタック・15秒で近似する。 [日本版のセット効果](https://game8.jp/azurpromilia/847924)
 

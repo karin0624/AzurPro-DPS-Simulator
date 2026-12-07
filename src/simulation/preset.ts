@@ -21,6 +21,7 @@ import {
   fourStarTuningStats,
   maxAscensionStats,
   maxFavorabilityStats,
+  type TuningStats,
 } from "./stats.ts";
 import type { Member, Scenario } from "./types.ts";
 
@@ -35,6 +36,7 @@ export type Loadout = {
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export type ConfiguredMember = Member & {
+  characterStage: (typeof characterStages)[number];
   actionGuide: { label: string; summary: string };
 };
 
@@ -42,9 +44,8 @@ type PresetMember = Pick<
   ConfiguredMember,
   "character" | "isMain" | "actionGuide"
 > &
-  Pick<Loadout, "kibo" | "anima" | "equipment"> & {
-    rarity: 4 | 5;
-  };
+  Pick<Loadout, "kibo" | "anima" | "equipment"> &
+  ({ rarity: 4 } | { rarity: 5; tuningStats: TuningStats });
 
 function equip(
   member: PresetMember,
@@ -54,10 +55,10 @@ function equip(
   const equipment = overrides?.equipment ?? member.equipment;
   const kiboId = overrides?.kibo ?? member.kibo;
   const characterStage =
-    member.rarity === 4
-      ? (characterStages.find((stage) => stage === overrides?.characterStage) ??
-        6)
-      : undefined;
+    characterStages.find((stage) => stage === overrides?.characterStage) ??
+    (member.rarity === 4 ? 6 : 0);
+  const tuningStats =
+    member.rarity === 4 ? fourStarTuningStats : member.tuningStats;
   const selectedAnima = overrides?.anima ?? member.anima;
   const anima = animaMatchesRole(selectedAnima, character.actor)
     ? selectedAnima
@@ -74,9 +75,8 @@ function equip(
   const actor = equipActor(character.actor, [
     maxAscensionStats,
     ...(character.starBlessings ? [character.starBlessings] : []),
-    ...(characterStage === undefined
-      ? []
-      : [fourStarTuningStats(characterStage)]),
+    ...(characterStage >= 3 ? [tuningStats[3]] : []),
+    ...(characterStage >= 5 ? [tuningStats[5]] : []),
     maxFavorabilityStats,
     ...gear.stats,
     { bonuses: equipmentOptions[equipment].bonus },
@@ -114,11 +114,23 @@ const memberPresets = [
   {
     character: tushanXiaoyu,
     rarity: 5,
+    tuningStats: {
+      3: {
+        baseExStrength: 50,
+        bonuses: { damageBonus: 0.03 },
+        elementBonuses: { wind: 0.08 },
+      },
+      5: {
+        baseExStrength: 50,
+        bonuses: { exCriticalRate: 0.05 },
+        elementBonuses: { light: 0.08 },
+      },
+    },
     isMain: true,
     actionGuide: {
       label: "主力",
       summary:
-        "縁結び前はチャージ攻撃で縁結び値をため、風の刻印を補うなら通常攻撃を5段目まで当てる。星響・星極からは特殊チャージ攻撃へ。縁結び中の星響待ちは、風の刻印がなければ強化チャージ攻撃、あれば長押しで通常攻撃3段から強化特殊チャージ攻撃へ。",
+        "縁結び前はチャージ攻撃で縁結び値をため、風の刻印を補うなら通常攻撃を5段目まで当てる。星響・星極からは特殊チャージ攻撃へ。縁結び中の星響待ちは、風の刻印がなければ強化チャージ攻撃、あれば長押しで通常攻撃3段から強化特殊チャージ攻撃へ。6凸では縁結び値が60以上、風の刻印が2つ以上なら縁結び前でも星響からつなぐ。",
     },
     kibo: "morphore",
     anima: "花ノ舞",
@@ -127,11 +139,15 @@ const memberPresets = [
   {
     character: metsa,
     rarity: 5,
+    tuningStats: {
+      3: { baseHp: 800, bonuses: { chargeRecovery: 0.05 } },
+      5: { baseHp: 800 },
+    },
     isMain: false,
     actionGuide: {
       label: "バフ維持",
       summary:
-        "風の刻印を補うときや木・風属性の強化をかけ直すときは、疾る若葉が使える間に出場する。星極が使えるなら先に使い、疾る若葉のあとのチャージ攻撃で種をまとめて回収する。",
+        "風の刻印を補うときや木・風属性の強化をかけ直すときは、疾る若葉が使える間に出場する。疾る若葉のあとにチャージ攻撃で種を回収し、1凸以降は茨が2スタックになるよう重ねる。星極を使う場合は、2凸以降なら疾る若葉から星極、短縮チャージ攻撃の順につなぐ。1凸までは星極から始める。",
     },
     kibo: "froglemi",
     anima: "新生",
@@ -153,11 +169,19 @@ const memberPresets = [
   {
     character: lanXiangzi,
     rarity: 5,
+    tuningStats: {
+      3: {
+        baseAttack: 50,
+        bonuses: { chargeRecovery: 0.05 },
+        elementBonuses: { ice: 0.08 },
+      },
+      5: { baseHp: 800, elementBonuses: { ice: 0.08 } },
+    },
     isMain: false,
     actionGuide: {
       label: "バフ維持",
       summary:
-        "木棺が切れたら幽寒柩で召喚する。星極で木棺を第三形態まで強化し、星極が使えなければ通常攻撃4段目と退場星閃で強化する。",
+        "木棺が切れたら幽寒柩で召喚し、星極で第三形態まで強化する。星極が使えないとき、4凸以降で護影の札が使えるなら退場星閃で第三形態にする。通常攻撃4段目でも形態を進められる。",
     },
     kibo: "mofline",
     anima: "千朔の夢",
@@ -166,11 +190,22 @@ const memberPresets = [
   {
     character: rubina,
     rarity: 5,
+    tuningStats: {
+      3: {
+        baseAttack: 50,
+        bonuses: { criticalDamageBonus: 0.08 },
+        elementBonuses: { fire: 0.08 },
+      },
+      5: {
+        baseAttack: 50,
+        bonuses: { defensePenetration: 0.04, damageBonus: 0.03 },
+      },
+    },
     isMain: true,
     actionGuide: {
       label: "主力",
       summary:
-        "弾が続くうちは強化通常攻撃を12段目まで。弾切れで星響・星極も使えないなら、雷の刻印を用意し、登場星閃が使えるときに再登場して補給する。補給できない間は通常攻撃3段で星極チャージをためる。",
+        "弾が続くうちは強化通常攻撃を12段目まで。1凸以降は刻印消費から15秒以内に始める連撃を7段目からつなぐ。弾切れで星響・星極も使えないなら、雷の刻印を用意し、登場星閃が使えるときに再登場して補給する。補給できない間は通常攻撃3段で星極チャージをためる。",
     },
     kibo: "dragblaze",
     anima: "月下の秘儀",

@@ -15,13 +15,12 @@ export type StatSource = {
 export const maxAscensionStats = { baseAttack: 120, baseHp: 600 };
 export const maxFavorabilityStats = { flatAttack: 18, flatHp: 110 };
 
-export function fourStarTuningStats(stage: number): StatSource {
-  return {
-    baseAttack: stage >= 3 ? 40 : 0,
-    baseHp: stage >= 5 ? 600 : 0,
-    bonuses: { chargeRecovery: stage >= 3 ? 0.04 : 0 },
-  };
-}
+export type TuningStats = Record<3 | 5, StatSource>;
+
+export const fourStarTuningStats: TuningStats = {
+  3: { baseAttack: 40, bonuses: { chargeRecovery: 0.04 } },
+  5: { baseHp: 600 },
+};
 
 export function addBonuses<Key extends string>(
   total: Partial<Record<Key, number>>,

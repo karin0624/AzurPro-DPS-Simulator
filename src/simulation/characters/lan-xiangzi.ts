@@ -31,36 +31,83 @@ function applyCourage(combat: Combat, actor: Actor): void {
         Math.min(10, 5 + Math.floor(baseExStrength / 240)) / 100,
     },
   });
+  if (combat.characterStageFor(actor) >= 6)
+    combat.buff({
+      id: "魂魄安寧",
+      target: partyTarget,
+      duration: 24,
+      bonuses: { elementDamageBonus: 0.1 },
+    });
 }
 
-function strikeWithWoodenCoffin(combat: Combat): void {
+function hitWithSoulShadow(combat: Combat, actor: Actor, count = 1): void {
+  if (combat.characterStageFor(actor) >= 6)
+    combat.buff(
+      {
+        id: "魂魄安寧/魂の影",
+        target: partyTarget,
+        duration: 24,
+        maxStacks: 3,
+        bonuses: { defenseReduction: 0.04 },
+      },
+      count,
+    );
+}
+
+function releaseShockWave(combat: Combat, actor: Actor): void {
+  if (combat.characterStageFor(actor) >= 1)
+    for (const member of combat.members)
+      combat.gainFixedCharge(member.character.actor, 2);
+  const shockWaves = combat.resource(shockWave) + 1;
+  combat.setResource(shockWave, shockWaves);
+  if (shockWaves % 2 === 0) combat.gainMarks("ice", 1);
+}
+
+function strikeWithWoodenCoffin(combat: Combat, actor: Actor): void {
   const stage = combat.resource(woodenCoffin);
-  combat.hit({ ...coffinHits[stage - 1], element: "dark" });
+  const hit = coffinHits[stage - 1];
+  const factor = combat.characterStageFor(actor) >= 1 ? 1.1 : 1;
+  combat.hit({ ...hit, element: "dark", multiplier: hit.multiplier * factor });
   if (stage === 3) {
+    hitWithSoulShadow(combat, actor, 3);
     combat.hit({
       element: "ice",
-      multiplier: 0.42,
+      multiplier: 0.42 * factor,
       charge: 0.28,
       breakMultiplier: 2 * 0.0361,
     });
-    const shockWaves = combat.resource(shockWave) + 1;
-    combat.setResource(shockWave, shockWaves);
-    if (shockWaves % 2 === 0) combat.gainMarks("ice", 1);
+    releaseShockWave(combat, actor);
   }
 }
 
 function summonWoodenCoffin(combat: Combat, actor: Actor): void {
-  combat.setResource(woodenCoffin, 1);
+  const stage = combat.characterStageFor(actor);
+  combat.setResource(woodenCoffin, stage >= 4 ? 2 : 1);
   combat.setResource(shockWave, 0);
   combat.buff({ id: woodenCoffin, target: actor.id, duration: coffinDuration });
   applyCourage(combat, actor);
+  if (stage >= 2) {
+    combat.hit({
+      element: "ice",
+      multiplier: 1.5,
+      charge: 3 * 0.14,
+      breakMultiplier: 3 * 0.0361,
+    });
+    releaseShockWave(combat, actor);
+    combat.buff({
+      id: "免疫",
+      target: partyTarget,
+      duration: 24,
+      bonuses: { exCriticalRate: 0.15 },
+    });
+  }
   combat.schedule(
     intervalTimes(
       coffinInterval,
       coffinInterval,
       coffinDuration / coffinInterval,
     ),
-    strikeWithWoodenCoffin,
+    () => strikeWithWoodenCoffin(combat, actor),
   );
 }
 
@@ -101,16 +148,24 @@ const normalAttacks = [
   }),
 );
 
+const resonanceHits = [
+  ...frameHits("ice", [30], 1.26, 0.5, 0.125),
+  ...frameHits("ice", [35, 40, 45], 0.525, 0.5, 0.125),
+];
+const tunedResonanceHits = resonanceHits.map((hit) => ({
+  ...hit,
+  multiplier: hit.multiplier * 1.1,
+}));
 const resonance: Action = {
   id: "resonance",
   name: "幽寒柩",
   category: "星響スキル",
   cooldown: 24,
-  hits: [
-    ...frameHits("ice", [30], 1.26, 0.5, 0.125),
-    ...frameHits("ice", [35, 40, 45], 0.525, 0.5, 0.125),
-  ],
-  grantsMarks: { ice: 1 },
+  hits: (combat, actor) =>
+    combat.characterStageFor(actor) >= 1 ? tunedResonanceHits : resonanceHits,
+  grantsMarks: (combat, actor) => ({
+    ice: combat.characterStageFor(actor) >= 4 ? 2 : 1,
+  }),
   onEnd: (combat, actor) => {
     if (combat.hasBuff(woodenCoffin, actor.id))
       upgradeWoodenCoffin(combat, actor, 1);
@@ -155,6 +210,19 @@ const actor: Actor = {
   bonuses: { criticalRate: 0.05 },
 };
 
+const exit: Action = {
+  id: "exit",
+  name: "護影の札",
+  category: "星閃スキル",
+  cooldown: 24,
+  hits: frameHits("ice", [20], 1.701, 3.97, 0.9916).map((hit) => ({
+    ...hit,
+    onHit: hitWithSoulShadow,
+  })),
+  grantsMarks: { ice: 1 },
+  onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
+};
+
 export const lanXiangzi: Character = {
   jointAttack: { element: "ice", multiplier: 0.84, breakMultiplier: 0.4166 },
   actor,
@@ -165,25 +233,18 @@ export const lanXiangzi: Character = {
   },
   elements: ["ice", "dark"],
   normalAttack: normalAttacks[0],
-  onExit: {
-    id: "exit",
-    name: "護影の札",
-    category: "星閃スキル",
-    cooldown: 24,
-    hits: frameHits("ice", [20], 1.701, 3.97, 0.9916),
-    grantsMarks: { ice: 1 },
-    onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
-  },
+  onExit: exit,
   wantsFieldTime: (combat, { character: { actor } }) =>
     !combat.hasBuff(woodenCoffin, actor.id),
-  rotation: (combat, member) =>
-    combat.ready(member.character.actor, resonance)
-      ? [
-          resonance,
-          (combat) =>
-            combat.ready(member.character.actor, ultimate)
-              ? ultimate
-              : normalAttacks,
-        ]
-      : [],
+  rotation: (combat, { character: { actor } }) => {
+    if (!combat.ready(actor, resonance)) return [];
+    const secondForm = combat.characterStageFor(actor) >= 4;
+    return [
+      resonance,
+      (combat) => {
+        if (combat.ready(actor, ultimate)) return ultimate;
+        return secondForm && combat.ready(actor, exit) ? [] : normalAttacks;
+      },
+    ];
+  },
 };

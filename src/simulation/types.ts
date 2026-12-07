@@ -54,6 +54,7 @@ export type Actor = {
   bonuses?: Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
+  onOverlimitDamage?: Effect;
   onConsumeMarks?: Effect;
 };
 
@@ -84,6 +85,7 @@ export type Hit = {
   breakMultiplier?: number;
   charge?: number;
   consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
+  refundsMarks?: Marks;
   grantsMarks?: Marks;
   partyBuff?: Omit<Buff, "target">;
   onConsumeMarks?: Effect;
@@ -112,7 +114,7 @@ export type Action = {
   holdForBreak?: boolean;
   hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
-  grantsMarks?: Marks;
+  grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
   grantsMarksOnEnd?: Marks;
   partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;

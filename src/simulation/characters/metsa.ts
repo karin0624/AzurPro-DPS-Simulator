@@ -1,13 +1,20 @@
-import { evenHits, frameHits } from "../hits.ts";
+import type { Combat } from "../combat.ts";
+import { evenHits, frameHits, withFirstHit } from "../hits.ts";
 import { framesPerSecond, frameTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
   type Character,
+  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 
-const brambles = "茨";
+const brambles = {
+  id: "茨",
+  target: partyTarget,
+  duration: 24,
+  bonuses: { defenseReduction: 0.21 },
+};
 const garden = "ガーデンの風";
 const seed = "霊木の種";
 const ultimateSeed = "星極スキルの霊木の種";
@@ -15,29 +22,39 @@ const healingSeed = "蝶生の種";
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
 const exitHealTimes = frameTimes([46, 61, 79, 98]);
+const quickCharge = "渇望に伸びゆく枝葉";
+const chargeFrames = [48, 51, 63, 69, 76, 83, 90];
+const chargeHits = frameHits("wood", chargeFrames, 0.315, 0.46, 0.1142);
+const quickChargeHits = frameHits(
+  "wood",
+  chargeFrames.map((frame) => frame - 31),
+  0.315,
+  0.46,
+  0.1142,
+);
 
 const charge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  hits: frameHits(
-    "wood",
-    [48, 51, 63, 69, 76, 83, 90],
-    0.315,
-    0.46,
-    0.1142,
-  ).map((hit, index) =>
-    index === 0
-      ? {
-          ...hit,
-          partyBuff: {
-            id: brambles,
-            duration: 24,
-            bonuses: { defenseReduction: 0.21 },
-          },
-        }
-      : hit,
-  ),
+  hits: (combat, actor) =>
+    withFirstHit(combat.resource(quickCharge) ? quickChargeHits : chargeHits, {
+      partyBuff: {
+        ...brambles,
+        maxStacks: combat.characterStageFor(actor) >= 1 ? 2 : 1,
+      },
+    }),
+  onStart: (combat, actor) => {
+    if (combat.characterStageFor(actor) < 2) return;
+    combat.setResource(quickCharge, 0);
+    combat.buff({
+      id: quickCharge,
+      target: partyTarget,
+      duration: 24,
+      elements,
+      bonuses: { damageTaken: 0.15 },
+    });
+  },
   onEnd: (combat, actor) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
     const healingSeeds = combat.resource(healingSeed);
@@ -46,11 +63,12 @@ const charge: Action = {
     combat.setResource(healingSeed, 0);
     if (healingSeeds) combat.healParty(actor, "チャージ攻撃");
     if (chargeSeeds) {
+      const chargePerSeed = combat.characterStageFor(actor) >= 6 ? 2 : 1;
       for (const { character } of combat.members)
-        combat.gainFixedCharge(character.actor, chargeSeeds);
+        combat.gainFixedCharge(character.actor, chargeSeeds * chargePerSeed);
     }
-    for (let index = 0; index < chargeSeeds + healingSeeds; index += 1) {
-      combat.buff({
+    combat.buff(
+      {
         id: garden,
         target: partyTarget,
         duration: 24,
@@ -62,67 +80,90 @@ const charge: Action = {
             0.04 + 0.01 * Math.floor((actor.baseHp ?? 0) / 4000),
           ),
         },
-      });
-    }
+      },
+      chargeSeeds + healingSeeds,
+    );
   },
 };
-
-const [firstResonanceHit, ...resonanceHits] = evenHits(
-  "wood",
-  0.25,
-  114 / framesPerSecond,
-  18,
-  0.42,
-  0.27,
-  0.0666,
-);
 
 const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
   category: "星響スキル",
   cooldown: 24,
-  hits: [
-    {
-      ...firstResonanceHit,
-      onHit: (combat) =>
-        combat.setResource(seed, Math.min(6, combat.resource(seed) + 4)),
-    },
-    ...resonanceHits,
-  ],
+  hits: (combat, actor) => {
+    const multiplier = 0.42 * (combat.characterStageFor(actor) >= 4 ? 1.1 : 1);
+    return withFirstHit(
+      evenHits(
+        "wood",
+        0.25,
+        114 / framesPerSecond,
+        18,
+        multiplier,
+        0.27,
+        0.0666,
+      ),
+      {
+        onHit: (combat) =>
+          combat.setResource(seed, Math.min(6, combat.resource(seed) + 4)),
+      },
+    );
+  },
   grantsMarks: { wind: 1 },
 };
+
+function skillHeal(
+  combat: Combat,
+  actor: Actor,
+  category: "星極スキル" | "星閃スキル",
+) {
+  combat.healParty(actor, category);
+  if (combat.characterStageFor(actor) >= 6)
+    combat.buff({
+      id: "歳月が運ぶ果実",
+      target: partyTarget,
+      duration: 24,
+      maxStacks: 6,
+      elements,
+      bonuses: { elementDamageBonus: 0.04 },
+    });
+}
 
 const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
   category: "星極スキル",
   chargeCost: 100,
-  hits: frameHits("wood", ultimateFrames, 2.625, 0, 0.36).map((hit, index) =>
-    index === 0
-      ? {
-          ...hit,
-          consumes: (marks) => (marks.wood ? { wood: 1 } : { wind: 1 }),
-          onConsumeMarks: (combat, actor) =>
-            combat.buff({
-              id: "翠緑の祈り",
-              target: partyTarget,
-              duration: 24,
-              elements,
-              bonuses: {
-                elementDamageBonus: Math.min(
+  hits: (combat, actor) => {
+    const multiplier =
+      2.625 * (combat.characterStageFor(actor) >= 1 ? 1.12 : 1);
+    return withFirstHit(
+      frameHits("wood", ultimateFrames, multiplier, 0, 0.36),
+      {
+        consumes: (marks) => (marks.wood ? { wood: 1 } : { wind: 1 }),
+        onConsumeMarks: (combat, actor) =>
+          combat.buff({
+            id: "翠緑の祈り",
+            target: partyTarget,
+            duration: 24,
+            elements,
+            bonuses: {
+              elementDamageBonus:
+                Math.min(
                   0.32,
                   0.16 + 0.01 * Math.floor((actor.baseHp ?? 0) / 1_000),
-                ),
-              },
-            }),
-        }
-      : hit,
-  ),
+                ) + (combat.characterStageFor(actor) >= 4 ? 0.16 : 0),
+            },
+          }),
+      },
+    );
+  },
   grantsMarks: { wood: 1, wind: 1 },
   onStart: (combat, actor) => {
+    if (combat.characterStageFor(actor) >= 2)
+      combat.setResource(quickCharge, 1);
     combat.schedule(frameTimes(ultimateFrames), () =>
-      combat.healParty(actor, "星極スキル"),
+      skillHeal(combat, actor, "星極スキル"),
     );
   },
   onEnd: (combat) => {
@@ -169,17 +210,27 @@ export const metsa: Character = {
     cooldown: 24,
     onStart: (combat, actor) =>
       combat.schedule(exitHealTimes, () =>
-        combat.healParty(actor, "星閃スキル"),
+        skillHeal(combat, actor, "星閃スキル"),
       ),
   },
   wantsFieldTime: (combat, { anima }) =>
-    !combat.hasBuff(brambles) ||
+    !combat.hasBuff(brambles.id) ||
     !combat.hasBuff(garden) ||
     (anima === "新生" && !combat.hasBuff(anima)),
-  rotation: (combat) => {
+  rotation: (combat, { character: { actor } }) => {
     if (!combat.ready(actor, resonance)) return [];
-    return combat.ready(actor, ultimate)
-      ? [ultimate, resonance, charge]
-      : [resonance, charge];
+    const stage = combat.characterStageFor(actor);
+    const actions: PlannedAction[] = [resonance];
+    if (stage >= 2) {
+      actions.push((combat) =>
+        combat.ready(actor, ultimate) ? [ultimate, charge] : charge,
+      );
+    } else {
+      if (combat.ready(actor, ultimate)) actions.unshift(ultimate);
+      actions.push(charge);
+    }
+    if (stage >= 1)
+      actions.push((combat) => (combat.buff(brambles, 0) < 2 ? [charge] : []));
+    return actions;
   },
 };

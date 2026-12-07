@@ -226,6 +226,13 @@ export class Combat {
     return this.marks[element];
   }
 
+  marksGrantedBy(actor: Actor, action: Action): Marks | undefined {
+    const { grantsMarks } = action;
+    return typeof grantsMarks === "function"
+      ? grantsMarks(this, actor)
+      : grantsMarks;
+  }
+
   characterStageFor(actor: Actor): number {
     return this.characterMembers.get(actor)?.characterStage ?? 0;
   }
@@ -596,7 +603,7 @@ export class Combat {
         castAnima(this, actor, action);
         castEquipment(this, actor, action.category);
       }
-      this.grantMarks(action.grantsMarks);
+      this.grantMarks(this.marksGrantedBy(actor, action));
       action.onStart?.(this, actor);
 
       let firstHit = true;
@@ -742,6 +749,9 @@ export class Combat {
           });
         }
         hit.onConsumeMarks?.(this, actor);
+        const refund = hit.refundsMarks?.[element];
+        if (refund && count === consumes[element])
+          this.gainMarks(element, refund);
       }
     }
     if (hit.charge) this.gainCharge(actor, hit.charge);
@@ -957,6 +967,7 @@ export class Combat {
     );
     if (!snapshot)
       criticalHitWithEquipment(this, actor, bonuses.exCriticalRate ?? 0);
+    actor.onOverlimitDamage?.(this, actor);
   }
 
   private dealOverlimit(

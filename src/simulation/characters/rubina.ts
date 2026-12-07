@@ -1,7 +1,7 @@
 import { type Combat, second } from "../combat.ts";
-import { frameHits, intervalHits, lastHitTime } from "../hits.ts";
+import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, Hit, Rotation } from "../types.ts";
+import type { Action, Actor, Character, Rotation } from "../types.ts";
 
 const fire = "fire";
 const lightning = "lightning";
@@ -13,7 +13,7 @@ const ammo = "rubina:弾薬";
 const infiniteAmmo = "rubina:無限弾薬";
 const enhancedComboStage = "rubina:強化通常攻撃";
 const ammoLimit = 12;
-const redHotLimit = 6;
+const whisperBeforeDawn = "炎は夜明けまえに囁く";
 
 function reload(combat: Combat, amount: number): void {
   combat.setResource(ammo, Math.min(ammoLimit, combat.resource(ammo) + amount));
@@ -28,9 +28,14 @@ function hasAmmo(combat: Combat): boolean {
 }
 
 function gainRedHot(combat: Combat, actor: Actor, stacks = 1): void {
-  const effect = { target: actor.id, duration: 22, maxStacks: redHotLimit };
+  const tuned = combat.characterStageFor(actor) >= 4;
+  const effect = { target: actor.id, duration: 22, maxStacks: tuned ? 9 : 6 };
   combat.buff(
-    { ...effect, id: redHot, bonuses: { criticalRate: 0.04 } },
+    {
+      ...effect,
+      id: redHot,
+      bonuses: { criticalRate: 0.04, damageBonus: tuned ? 0.02 : 0 },
+    },
     stacks,
   );
   combat.buff(
@@ -51,16 +56,6 @@ function enableEnhancedAttack(combat: Combat, actor: Actor): void {
 function startEnhancedCombo(combat: Combat, actor: Actor): void {
   combat.setResource(enhancedComboStage, 0);
   enableEnhancedAttack(combat, actor);
-}
-
-function consumeMarksOnFirstHit(
-  hits: readonly Hit[],
-  consumes: Hit["consumes"],
-  onConsumeMarks?: Hit["onConsumeMarks"],
-): Hit[] {
-  return hits.map((hit, index) =>
-    index === 0 ? { ...hit, consumes, onConsumeMarks } : hit,
-  );
 }
 
 const normalAttacks: Action[] = [
@@ -95,19 +90,31 @@ const enhancedAttacks: Action[] = [
   id: `enhanced-normal-${stage + 1}`,
   name: enhancedAttack,
   category: normalAttackCategory,
-  hits: frameHits(
-    fire,
-    frames,
-    stage === stages.length - 1 ? 0.84 : 0.42,
-    0.2599,
-    0.0648,
-  ),
+  hits: (combat, actor) =>
+    frameHits(
+      fire,
+      frames,
+      (stage === stages.length - 1 ? 0.84 : 0.42) *
+        (combat.characterStageFor(actor) >= 6 ? 1.15 : 1),
+      0.2599,
+      0.0648,
+    ),
   onStart: (combat, actor) => {
     if (!hasInfiniteAmmo(combat))
       combat.setResource(ammo, combat.resource(ammo) - 1);
     combat.setResource(enhancedComboStage, stage + 1);
     enableEnhancedAttack(combat, actor);
     gainRedHot(combat, actor);
+  },
+  onEnd: (combat, actor) => {
+    if (combat.characterStageFor(actor) >= 6)
+      combat.buff({
+        id: "未完のオレンジの詩篇",
+        target: actor.id,
+        duration: Infinity,
+        maxStacks: 50,
+        bonuses: { defensePenetration: 0.006 },
+      });
   },
 }));
 
@@ -130,17 +137,17 @@ const resonance: Action = {
   name: "芸術の舞曲",
   category: "星響スキル",
   cooldown: 16,
-  hits: consumeMarksOnFirstHit(
+  hits: withFirstHit(
     [
       ...frameHits(fire, [37], 0.735, 0.3, 0.0761),
       ...frameHits(fire, [44, 49, 54, 59, 64, 69], 0.378, 0.3, 0.0761),
     ],
-    { fire: 1 },
+    { consumes: { fire: 1 } },
   ),
   onStart: startEnhancedCombo,
 };
 
-const ultimateHits = consumeMarksOnFirstHit(
+const ultimateHits = withFirstHit(
   [
     ...intervalHits(
       fire,
@@ -156,15 +163,19 @@ const ultimateHits = consumeMarksOnFirstHit(
     ...frameHits(fire, [300], 7.35, 0, 0.1096),
     ...frameHits(fire, [307, 313, 319, 325], 2.373, 0, 0.1096),
   ],
-  { fire: 1, lightning: 1 },
-  (combat) =>
-    combat.setResource(
-      infiniteAmmo,
-      Math.min(
-        combat.time + 10 * second,
-        Math.max(combat.time, combat.resource(infiniteAmmo)) + 5 * second,
-      ),
-    ),
+  {
+    consumes: { fire: 1, lightning: 1 },
+    onConsumeMarks: (combat, actor) => {
+      const duration = (combat.characterStageFor(actor) >= 2 ? 7 : 5) * second;
+      combat.setResource(
+        infiniteAmmo,
+        Math.min(
+          combat.time + 2 * duration,
+          Math.max(combat.time, combat.resource(infiniteAmmo)) + duration,
+        ),
+      );
+    },
+  },
 );
 
 const ultimate: Action = {
@@ -174,8 +185,17 @@ const ultimate: Action = {
   chargeCost: 100,
   transitionReference: lastHitTime(ultimateHits),
   hits: ultimateHits,
-  onStart: (combat, actor) => gainRedHot(combat, actor, redHotLimit),
-  onEnd: startEnhancedCombo,
+  onStart: (combat, actor) => gainRedHot(combat, actor, 9),
+  onEnd: (combat, actor) => {
+    startEnhancedCombo(combat, actor);
+    if (combat.characterStageFor(actor) >= 2)
+      combat.buff({
+        id: "光と影が交錯する誓い",
+        target: actor.id,
+        duration: 30,
+        bonuses: { attackRate: 0.1 },
+      });
+  },
 };
 
 const entry: Action = {
@@ -183,12 +203,12 @@ const entry: Action = {
   name: "刹那の灼熱",
   category: "星閃スキル",
   cooldown: 16,
-  hits: consumeMarksOnFirstHit(
+  hits: withFirstHit(
     [
       ...frameHits(fire, [58], 2.52, 0.5299, 0.1333),
       ...frameHits(fire, [64, 70, 76, 82], 0.63, 0.5299, 0.1333),
     ],
-    { lightning: 1 },
+    { consumes: { lightning: 1 } },
   ),
   onStart: startEnhancedCombo,
 };
@@ -203,16 +223,25 @@ const actor: Actor = {
   baseExStrength: 444,
   breakValue: 560,
   bonuses: { criticalRate: 0.05 },
-  onConsumeMarks: (combat) => reload(combat, ammoLimit),
+  onConsumeMarks: (combat, actor) => {
+    reload(combat, ammoLimit);
+    if (combat.characterStageFor(actor) >= 1)
+      combat.buff({
+        id: whisperBeforeDawn,
+        target: actor.id,
+        duration: 15,
+        bonuses: { criticalDamageBonus: 0.2 },
+      });
+  },
 };
 
 function enhancedAttackFor(combat: Combat): Action | undefined {
   if (!hasAmmo(combat) || !combat.hasBuff(enhancedAttack, actor.id)) return;
   const stage = combat.resource(enhancedComboStage);
-  return (
-    enhancedAttacks[stage] ??
-    (hasInfiniteAmmo(combat) ? enhancedAttacks[0] : undefined)
-  );
+  if (stage > 0 && stage < enhancedAttacks.length)
+    return enhancedAttacks[stage];
+  if (combat.hasBuff(whisperBeforeDawn, actor.id)) return enhancedAttacks[6];
+  if (stage === 0 || hasInfiniteAmmo(combat)) return enhancedAttacks[0];
 }
 
 function normalAttack(combat: Combat): Action | Action[] {
