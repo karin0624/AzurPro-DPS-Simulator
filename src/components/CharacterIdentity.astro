@@ -8,15 +8,17 @@ interface Props {
   showRole?: boolean;
   metaId?: string;
   stage?: number;
+  mainSlot?: boolean;
 }
 
-const { character, showRole, metaId, stage } = Astro.props;
+const { character, showRole, metaId, stage, mainSlot } = Astro.props;
 const { id, name } = character.actor;
 const role = characterRoles[id];
 ---
 
 <img class="character-portrait" src={partyImage(id)} alt="" width="54" height="54" />
 <span class="character-copy">
+  {mainSlot && <span class="main-slot-label" id={`${metaId}-slot`}>主力</span>}
   <span class="character-meta" id={metaId}>
     <span class="character-elements">
       {character.elements.map((element, index) => (

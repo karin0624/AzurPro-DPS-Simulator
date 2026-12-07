@@ -49,7 +49,14 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       </header>
 
       <section class="party" aria-labelledby="party-heading">
-        <h2 id="party-heading">編成</h2>
+        <div class="party-heading">
+          <h2 id="party-heading">編成</h2>
+          <button type="button" id="optimize-supports">サポートキャラを最適化</button>
+        </div>
+        <div class="optimization-feedback">
+          <p id="optimization-status" role="status"></p>
+          <progress id="optimization-progress" aria-label="サポート編成の比較進捗" hidden></progress>
+        </div>
         <ul class="party-list">
           {preset.members.map((member) => (
             <li class="member" data-member={member.character.actor.id} data-main-slot={member.isMain ? "" : undefined}>
@@ -95,11 +102,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { jointAttackLabel, partyImage } from "../components/party.ts";
       import { second } from "../simulation/combat.ts";
-      import { type EquipmentName, equipmentOptions } from "../simulation/equipment.ts";
-      import { type KiboId, kiboOptions } from "../simulation/kibo.ts";
-      import { defaultPartyLoadouts, type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
+      import { equipmentOptions } from "../simulation/equipment.ts";
+      import { kiboOptions } from "../simulation/kibo.ts";
+      import { type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
+      import type { OptimizationRequest, OptimizationResponse, OptimizedSupports } from "../simulation/support-optimization.worker.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
 
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
@@ -107,9 +115,19 @@ const stance = formatNumber.format(preset.enemy.stance.max);
 
       const party = document.querySelector<HTMLElement>(".party");
       const members = [...document.querySelectorAll<HTMLElement>(".member")];
-      const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-character]")];
+      const supportSlots = members.slice(1);
+      const templates = new Map(
+        [...document.querySelectorAll<HTMLTemplateElement>("template[data-character]")]
+          .map((template) => [template.dataset.character, template.content]),
+      );
       const picker = document.querySelector<HTMLDialogElement>("#character-picker");
       const choices = [...(picker?.querySelectorAll<HTMLButtonElement>(".picker-character") ?? [])];
+      const mainOptimization = document.querySelector<HTMLElement>("#main-optimization");
+      const optimizationToggle = mainOptimization?.querySelector("input");
+      const optimizeButton = document.querySelector<HTMLButtonElement>("#optimize-supports");
+      const optimizeLabel = optimizeButton?.textContent ?? "";
+      const optimizationStatus = document.querySelector("#optimization-status");
+      const optimizationProgress = document.querySelector<HTMLProgressElement>("#optimization-progress");
       const battleDuration = document.querySelector("#battle-duration");
       const resultHeading = document.querySelector("#result-heading");
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
@@ -120,7 +138,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const status = document.querySelector("#status");
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
-      const chosenLoadouts = new WeakSet<HTMLButtonElement>();
+      let optimization: Worker | undefined;
 
       function updateLoadout(trigger: HTMLButtonElement, id: string, name: string, image: string): void {
         const label = trigger.querySelector("[data-loadout-name]");
@@ -130,29 +148,100 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         trigger.value = id;
       }
 
-      function updateDefaultLoadouts(): void {
-        const [main, firstSupport, secondSupport] = members.map((member) => member.dataset.member);
-        if (!main || !firstSupport || !secondSupport) return;
-        const cards = members.map((member) => ({
-          kibo: member.querySelector<HTMLButtonElement>('[data-loadout="kibo"]'),
-          equipment: member.querySelector<HTMLButtonElement>('[data-loadout="equipment"]'),
-        }));
-        const defaults = defaultPartyLoadouts(
-          [main, firstSupport, secondSupport],
-          cards.map(({ kibo, equipment }) => ({
-            kibo: kibo && chosenLoadouts.has(kibo) ? kibo.value as KiboId : undefined,
-            equipment: equipment && chosenLoadouts.has(equipment) ? equipment.value as EquipmentName : undefined,
-          })),
-        );
-        for (const [index, { kibo, equipment }] of defaults.entries()) {
-          const { kibo: kiboCard, equipment: equipmentCard } = cards[index];
-          if (kiboCard && kibo !== kiboCard.value) {
-            updateLoadout(kiboCard, kibo, kiboOptions[kibo].kibo.actor.name, partyImage(kibo));
+      function selectMember(member: HTMLElement, id: string, retained?: Node[]) {
+        const template = templates.get(id);
+        if (!template) return;
+        member.replaceChildren(...(retained ?? [template.cloneNode(true)]));
+        member.dataset.member = id;
+        return member.querySelector<HTMLButtonElement>(".character-action");
+      }
+
+      function currentParty() {
+        const [main, first, secondSupport] = members.map((member) => {
+          const id = member.dataset.member;
+          if (!id) return undefined;
+          const cards = Object.fromEntries(
+            [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
+              .map((button) => [button.dataset.loadout, button.value]),
+          ) as Loadout;
+          const characterStage = member.querySelector<HTMLElement>(".character-action")?.dataset.stage;
+          const animaStage = member.querySelector<HTMLElement>('[data-loadout="anima"]')?.dataset.stage;
+          const loadout = {
+            ...cards,
+            characterStage: characterStage === undefined ? undefined : Number(characterStage),
+            animaStage: animaStage === undefined ? undefined : Number(animaStage),
+          };
+          return { id, loadout };
+        });
+        if (!main || !first || !secondSupport) return;
+        const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
+        return { main, supports: [first, secondSupport] as const, duration };
+      }
+
+      function applyOptimizedSupports(supports: OptimizedSupports): boolean {
+        const current = new Map(supportSlots.map((slot) => [slot.dataset.member, [...slot.childNodes]]));
+        const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+        const focusedSlot = focused?.closest<HTMLElement>(".member:not([data-main-slot])");
+        let changed = false;
+
+        for (const [index, { id, kibo, equipment }] of supports.entries()) {
+          const slot = supportSlots[index];
+          if (slot.dataset.member !== id) {
+            selectMember(slot, id, current.get(id));
+            changed = true;
           }
-          if (equipmentCard && equipment !== equipmentCard.value) {
+          const kiboCard = slot.querySelector<HTMLButtonElement>('[data-loadout="kibo"]');
+          if (kiboCard && kiboCard.value !== kibo) {
+            updateLoadout(kiboCard, kibo, kiboOptions[kibo].kibo.actor.name, partyImage(kibo));
+            changed = true;
+          }
+          const equipmentCard = slot.querySelector<HTMLButtonElement>('[data-loadout="equipment"]');
+          if (equipmentCard && equipmentCard.value !== equipment) {
             updateLoadout(equipmentCard, equipment, equipment, partyImage(equipmentOptions[equipment].image));
+            changed = true;
           }
         }
+        if (focusedSlot && focused && document.activeElement !== focused) {
+          const nextFocus = focused.isConnected ? focused : focusedSlot.querySelector<HTMLElement>(".character-action");
+          nextFocus?.focus({ preventScroll: true });
+        }
+        return changed;
+      }
+
+      function stopOptimization(message: string): void {
+        if (!optimization) return;
+        optimization.terminate();
+        optimization = undefined;
+        if (optimizeButton) optimizeButton.textContent = optimizeLabel;
+        if (optimizationStatus) optimizationStatus.textContent = message;
+        if (optimizationProgress) optimizationProgress.hidden = true;
+      }
+
+      function optimizeSupports(): void {
+        const selection = currentParty();
+        if (!selection || optimization) return;
+        const worker = new Worker(new URL("../simulation/support-optimization.worker.ts", import.meta.url), { type: "module" });
+        optimization = worker;
+        if (optimizeButton) optimizeButton.textContent = "最適化を中止";
+        if (optimizationStatus) optimizationStatus.textContent = "サポート編成を比較中…";
+        if (optimizationProgress) {
+          optimizationProgress.value = 0;
+          optimizationProgress.hidden = false;
+        }
+        worker.addEventListener("message", ({ data }: MessageEvent<OptimizationResponse>) => {
+          if (optimization !== worker) return;
+          if (typeof data === "number") {
+            if (optimizationProgress) optimizationProgress.value = data;
+            return;
+          }
+          const changed = applyOptimizedSupports(data);
+          if (changed) resetResult();
+          stopOptimization(changed ? "サポート編成の最適化が完了しました。" : "サポート編成の変更はありません。");
+        });
+        worker.addEventListener("error", () => {
+          if (optimization === worker) stopOptimization("サポート編成を最適化できませんでした。");
+        });
+        worker.postMessage(selection satisfies OptimizationRequest);
       }
 
       function resetResult(message = "編成が変わりました。"): void {
@@ -163,9 +252,17 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
         if (status) status.textContent = message;
+        if (optimizationStatus) optimizationStatus.textContent = "";
       }
 
-      battleDuration?.addEventListener("change", () => resetResult("戦闘時間が変わりました。"));
+      optimizeButton?.addEventListener("click", () => {
+        if (optimization) stopOptimization("最適化を中止しました。");
+        else optimizeSupports();
+      });
+      battleDuration?.addEventListener("change", () => {
+        resetResult("戦闘時間が変わりました。");
+        stopOptimization("最適化を中止しました。");
+      });
 
       function stagePicker(dialog: HTMLDialogElement, choices: readonly HTMLButtonElement[]) {
         const stage = dialog.querySelector<HTMLSelectElement>("select[data-stage]");
@@ -227,7 +324,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const characterStagePicker = picker && stagePicker(picker, choices);
       if (picker) registerPicker(picker, (trigger) => {
         const member = trigger.closest<HTMLElement>(".member");
-        const mainSlot = member?.hasAttribute("data-main-slot");
+        const mainSlot = member?.hasAttribute("data-main-slot") ?? false;
+        if (mainOptimization) mainOptimization.hidden = !mainSlot;
+        if (optimizationToggle) optimizationToggle.checked = true;
         for (const choice of choices) {
           choice.hidden = choice.hasAttribute("data-main") !== mainSlot;
           choice.disabled = members.some((other) => other !== member && other.dataset.member === choice.value);
@@ -238,21 +337,17 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         characterStagePicker?.prepare(trigger);
       }, (trigger, id) => {
         const member = trigger.closest<HTMLElement>(".member");
-        if (!member) return;
+        const choice = choices.find((entry) => entry.value === id && !entry.hidden && !entry.disabled);
+        if (!member || !choice) return;
         if (member.dataset.member === id) {
           if (applyStage(trigger, characterStagePicker?.stage)) resetResult();
         } else {
-          const template = templates.find((entry) => entry.dataset.character === id);
-          if (!template) return;
-          member.replaceChildren(template.content.cloneNode(true));
-          member.dataset.member = id;
-          updateDefaultLoadouts();
-          const replacement = member.querySelector<HTMLButtonElement>(".character-action");
-          if (replacement) {
-            applyStage(replacement, characterStagePicker?.stage);
-            replacement.focus({ preventScroll: true });
-          }
+          const replacement = selectMember(member, id);
+          if (!replacement) return;
+          applyStage(replacement, characterStagePicker?.stage);
+          replacement.focus({ preventScroll: true });
           resetResult();
+          if (member.hasAttribute("data-main-slot") && optimizationToggle?.checked) optimizeSupports();
         }
       });
 
@@ -308,10 +403,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             updateLoadout(trigger, id, name, image.src);
           }
           const stageChanged = applyStage(trigger, animaStagePicker?.stage);
-          if (trigger.dataset.loadout === "kibo" || trigger.dataset.loadout === "equipment") {
-            chosenLoadouts.add(trigger);
-            if (selectionChanged) updateDefaultLoadouts();
-          }
           if (selectionChanged || stageChanged) resetResult();
         });
 
@@ -323,7 +414,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       party?.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;
         const trigger = event.target.closest<HTMLButtonElement>(".character-action, .loadout-card");
-        if (trigger) openPicker.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
+        if (trigger) {
+          stopOptimization("最適化を中止しました。");
+          openPicker.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
+        }
       });
 
       function timelineRow(entry: TimelineEntry, kibo?: string): HTMLTableRowElement {
@@ -348,23 +442,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       document.querySelector("#calculate")?.addEventListener("click", () => {
-        const [main, firstSupport, secondSupport] = members.map((member) => member.dataset.member);
-        if (!main || !firstSupport || !secondSupport) return;
-        const loadouts = members.map((member): Loadout => {
-          const cards = Object.fromEntries(
-            [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
-              .map((button) => [button.dataset.loadout, button.value]),
-          ) as Loadout;
-          const characterStage = member.querySelector<HTMLElement>(".character-action")?.dataset.stage;
-          const animaStage = member.querySelector<HTMLElement>('[data-loadout="anima"]')?.dataset.stage;
-          return {
-            ...cards,
-            characterStage: characterStage === undefined ? undefined : Number(characterStage),
-            animaStage: animaStage === undefined ? undefined : Number(animaStage),
-          };
-        });
-        const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
-        const scenario = { ...scenarioWithParty([main, firstSupport, secondSupport], loadouts), duration };
+        const selection = currentParty();
+        if (!selection) return;
+        const { main, supports: [first, secondSupport], duration } = selection;
+        const ids = [main.id, first.id, secondSupport.id] as const;
+        const loadouts = [main.loadout, first.loadout, secondSupport.loadout];
+        const scenario = { ...scenarioWithParty(ids, loadouts), duration };
         const result = simulate(scenario);
         const { totalDamage, damagePerSecond, timeline, breakWindows } = result;
         const total = number.format(totalDamage);

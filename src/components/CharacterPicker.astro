@@ -43,6 +43,15 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         </section>
       ))}
     </div>
-    <StagePickerFooter stages={characterStages} confirmLabel="このキャラクターを選択" />
+    <StagePickerFooter stages={characterStages} confirmLabel="このキャラクターを選択">
+      <div slot="options" id="main-optimization" hidden>
+        <label class="optimization-toggle">
+          <input class="visually-hidden" type="checkbox" aria-describedby="main-optimization-help" checked />
+          <span aria-hidden="true"></span>
+          他キャラの最適化
+        </label>
+        <p id="main-optimization-help">サポート2枠のキャラクターとキボを選び直します。</p>
+      </div>
+    </StagePickerFooter>
   </form>
 </dialog>

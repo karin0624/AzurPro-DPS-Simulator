@@ -8,6 +8,7 @@ const { stages, confirmLabel } = Astro.props;
 ---
 
 <footer class="picker-footer">
+  <slot name="options" />
   <label class="picker-stage">
     凸段階
     <select data-stage>

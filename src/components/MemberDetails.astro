@@ -11,7 +11,7 @@ interface Props {
   member: ConfiguredMember;
 }
 
-const { character, characterStage, actionGuide, kibo, anima, animaStage, equipment } = Astro.props.member;
+const { character, characterStage, actionGuide, kibo, anima, animaStage, equipment, isMain } = Astro.props.member;
 const descriptionId = `action-guide-${character.actor.id}`;
 const metaId = `member-${character.actor.id}-metadata`;
 const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
@@ -23,8 +23,8 @@ const loadout = [
 ---
 
 <h3>
-  <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${metaId} ${metaId}-stage`}>
-    <CharacterIdentity character={character} stage={characterStage} showRole metaId={metaId} />
+  <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${isMain ? `${metaId}-slot ` : ""}${metaId} ${metaId}-stage`}>
+    <CharacterIdentity character={character} stage={characterStage} showRole metaId={metaId} mainSlot={isMain} />
     <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
   </button>
 </h3>
