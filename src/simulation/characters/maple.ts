@@ -1,6 +1,5 @@
 import type { Combat } from "../combat.ts";
 import { evenHits, frameHits, intervalHits } from "../hits.ts";
-import type { StatSource } from "../stats.ts";
 import {
   type Action,
   type Actor,
@@ -10,9 +9,6 @@ import {
 
 const rush = "ニャンニャンラッシュ";
 const encore = "躍動！夢幻の舞台";
-export const mapleStages = [0, 1, 2, 3, 4, 5, 6] as const;
-export type MapleStage = (typeof mapleStages)[number];
-export const defaultMapleStage = mapleStages[mapleStages.length - 1];
 
 function grantRush(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
@@ -153,14 +149,6 @@ const actor: Actor = {
     });
   },
 };
-
-export function mapleTuningStats(stage: MapleStage): StatSource {
-  return {
-    baseAttack: stage >= 3 ? 40 : 0,
-    baseHp: stage >= 5 ? 600 : 0,
-    bonuses: { chargeRecovery: stage >= 3 ? 0.04 : 0 },
-  };
-}
 
 export const maple: Character = {
   actor,

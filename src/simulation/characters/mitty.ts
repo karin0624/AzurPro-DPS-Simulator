@@ -1,5 +1,6 @@
+import type { Combat } from "../combat.ts";
 import { frameHits, intervalHits } from "../hits.ts";
-import { intervalTimes } from "../timing.ts";
+import { framesPerSecond, intervalTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
@@ -10,30 +11,82 @@ import {
 const elements = ["lightning"] as const;
 const lightningMark = { lightning: 1 };
 const ultimateMarks = { lightning: 3 };
+const chargedPower = "蓄電";
+const swiftCharge = "迷霧を抜ける疾風";
+const fullChargeFrame = 78;
+const swiftChargeFrame = 39;
+
+function grantChargedPower(combat: Combat, actor: Actor): void {
+  combat.buff({
+    id: chargedPower,
+    target: actor.id,
+    duration: 24,
+    elements,
+    bonuses:
+      combat.characterStageFor(actor) >= 6
+        ? { elementDamageBonus: 0.2 }
+        : undefined,
+  });
+}
+
+function hasSwiftCharge(combat: Combat, actor: Actor): boolean {
+  return combat.hasBuff(
+    swiftCharge,
+    actor.id,
+    combat.time + (swiftChargeFrame * 1000) / framesPerSecond,
+  );
+}
 
 const charged: Action = {
   id: "charged",
   name: "チャージ攻撃（フルチャージ）",
   category: "チャージ攻撃",
-  hits: frameHits("lightning", [78, 78, 78], 2.94, 2.5699).map(
-    (hit, index) => ({
-      ...hit,
-      grantsMarks: index === 0 ? lightningMark : undefined,
-      onHit: (combat) =>
-        combat.buff({
-          id: "追猟",
-          target: partyTarget,
-          duration: 24,
-          elements,
-          maxStacks: 3,
-          bonuses: { damageTaken: 0.06 },
-        }),
-    }),
-  ),
+  hits: (combat, actor) => {
+    const frame = hasSwiftCharge(combat, actor)
+      ? swiftChargeFrame
+      : fullChargeFrame;
+    return frameHits("lightning", [frame, frame, frame], 2.94, 2.5699).map(
+      (hit, index) => ({
+        ...hit,
+        grantsMarks: index === 0 ? lightningMark : undefined,
+        onHit: (combat, actor) => {
+          if (
+            combat.characterStageFor(actor) >= 1 &&
+            combat.hasBuff(chargedPower, actor.id)
+          )
+            combat.gainFixedCharge(actor, 2);
+          combat.buff({
+            id: "追猟",
+            target: partyTarget,
+            duration: 24,
+            elements,
+            maxStacks: 3,
+            bonuses: { damageTaken: 0.06 },
+          });
+        },
+      }),
+    );
+  },
   hitsAfterEnd: intervalHits("lightning", 0.165, 0.165, 12, 0.168).flatMap(
     (hit) => [hit, hit, hit],
   ),
+  onEnd: (combat, actor) => {
+    combat.buff({ id: chargedPower, target: actor.id, duration: 0 });
+    if (!combat.hasBuff(swiftCharge, actor.id)) return;
+    combat.buff({ id: swiftCharge, target: actor.id, duration: 0 });
+    combat.buff({
+      id: "迷霧を抜けて",
+      target: partyTarget,
+      duration: 24,
+      bonuses: { exStrengthRate: 0.15 },
+    });
+  },
 };
+
+const resonanceHits = [
+  ...frameHits("lightning", [8, 21, 35], 0.63, 0.34),
+  ...frameHits("lightning", [76, 81, 86, 94, 100, 106, 112, 118], 0.315, 0.34),
+];
 
 const resonance: Action = {
   id: "resonance",
@@ -41,16 +94,15 @@ const resonance: Action = {
   category: "星響スキル",
   cooldown: 24,
   grantsMarks: lightningMark,
-  hits: [
-    ...frameHits("lightning", [8, 21, 35], 0.63, 0.34),
-    ...frameHits(
-      "lightning",
-      [76, 81, 86, 94, 100, 106, 112, 118],
-      0.315,
-      0.34,
-    ),
-  ],
-  onStart: (combat) => {
+  hits: (combat, actor) =>
+    combat.characterStageFor(actor) >= 1
+      ? resonanceHits.map((hit) => ({
+          ...hit,
+          multiplier: hit.multiplier * 1.08,
+        }))
+      : resonanceHits,
+  onStart: (combat, actor) => {
+    grantChargedPower(combat, actor);
     combat.buffOnField({
       id: "破穹の翼",
       duration: 24,
@@ -73,6 +125,11 @@ const ultimate: Action = {
     { ...lightningArrow, grantsMarks: ultimateMarks },
     ...frameHits("lightning", [132, 142, 152, 162], 1.785),
   ],
+  onStart: (combat, actor) => {
+    grantChargedPower(combat, actor);
+    if (combat.characterStageFor(actor) >= 4)
+      combat.buff({ id: swiftCharge, target: actor.id, duration: 10 });
+  },
   onEnd: (combat) =>
     combat.buffOnField({
       id: ultimate.name,
@@ -93,23 +150,41 @@ const actor: Actor = {
   bonuses: { criticalRate: 0.05 },
 };
 
+const normalAttack: Action = {
+  id: "normal",
+  name: "破空の矢 1段目",
+  category: "通常攻撃",
+  hits: frameHits("lightning", [13, 19], 0.315, 0.5799),
+};
+
 export const mitty: Character = {
   actor,
   starBlessings: { baseAttack: 220, baseHp: 1820, baseExStrength: 423 },
   elements,
-  normalAttack: {
-    id: "normal",
-    name: "破空の矢 1段目",
-    category: "通常攻撃",
-    hits: frameHits("lightning", [13, 19], 0.315, 0.5799),
-  },
+  normalAttack,
+  kiboTrigger: (combat) =>
+    combat.ready(actor, resonance) ? resonance : normalAttack,
   onExit: {
     id: "exit",
     name: "招雷の矢",
     category: "星閃スキル",
     cooldown: 24,
     grantsMarks: lightningMark,
-    hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27),
+    hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27).map(
+      (hit) => ({
+        ...hit,
+        onHit: (combat, actor) => {
+          if (combat.characterStageFor(actor) < 2) return;
+          combat.buff({
+            id: "ドキドキ",
+            target: partyTarget,
+            duration: 24,
+            elements,
+            bonuses: { damageTaken: 0.15 },
+          });
+        },
+      }),
+    ),
   },
   rotation: (combat, { character: { actor, onExit } }, missingMarks) => {
     let needed = missingMarks?.lightning ?? 0;
@@ -120,11 +195,23 @@ export const mitty: Character = {
       actions.push(resonance);
       needed -= lightningMark.lightning;
     }
-    if (combat.ready(actor, ultimate) && (needed > 0 || actions.length === 0)) {
+    const useUltimate =
+      (needed > 0 || actions.length === 0) && combat.ready(actor, ultimate);
+    if (useUltimate) {
       actions.push(ultimate);
       needed -= ultimateMarks.lightning;
     }
-    if (needed > 0 && actions.length) actions.push(charged);
+    const swift =
+      (useUltimate && combat.characterStageFor(actor) >= 4) ||
+      hasSwiftCharge(combat, actor);
+    const canCharge =
+      actions.length > 0 ||
+      combat.hasBuff(
+        chargedPower,
+        actor.id,
+        combat.time + (fullChargeFrame * 1000) / framesPerSecond,
+      );
+    if ((swift || needed > 0) && canCharge) actions.push(charged);
     return actions;
   },
 };

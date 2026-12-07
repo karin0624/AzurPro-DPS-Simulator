@@ -14,6 +14,11 @@ const definitions = {
     summary: "登場時にEX強度アップ・EX命中で防御貫通",
     bonus: { exCriticalRate: 0.08 },
   },
+  秘刃の破勢: {
+    image: "hijin-no-hasei",
+    summary: "会心ダメージを与えるたびに自身の会心ダメージアップ",
+    bonus: { criticalRate: 0.08 },
+  },
   反復の楽章: {
     image: "hanpuku-no-gakusho",
     summary: "登場時に自身の攻撃力アップ",
@@ -101,6 +106,7 @@ export function castEquipment(
       id: equipment,
       target: partyTarget,
       duration: 30,
+      directOnly: true,
       bonuses: { exDamageBonus: 0.2 },
     });
   }
@@ -131,6 +137,25 @@ export function castEquipment(
       maxStacks: 6,
       bonuses: { damageBonus: 0.025 },
     });
+  }
+}
+
+export function criticalHitWithEquipment(
+  combat: Combat,
+  actor: Actor,
+  criticalRate: number,
+): void {
+  if (combat.equipmentFor(actor) === "秘刃の破勢" && criticalRate > 0) {
+    combat.buff(
+      {
+        id: "秘刃の破勢",
+        target: actor.id,
+        duration: 15,
+        maxStacks: 10,
+        bonuses: { criticalDamageBonus: 0.035 },
+      },
+      Math.min(1, criticalRate),
+    );
   }
 }
 

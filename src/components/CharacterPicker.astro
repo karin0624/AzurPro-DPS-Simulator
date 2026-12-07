@@ -1,7 +1,6 @@
 ---
 import { X } from "@lucide/astro";
-import { mapleStages } from "../simulation/characters/maple.ts";
-import { availableMembers } from "../simulation/preset.ts";
+import { availableMembers, characterStages } from "../simulation/preset.ts";
 import { characterRoles, roleNames } from "../simulation/roles.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
@@ -44,6 +43,6 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         </section>
       ))}
     </div>
-    <StagePickerFooter stages={mapleStages} confirmLabel="このキャラクターを選択" />
+    <StagePickerFooter stages={characterStages} confirmLabel="このキャラクターを選択" />
   </form>
 </dialog>

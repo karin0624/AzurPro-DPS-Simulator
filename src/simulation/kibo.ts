@@ -1,8 +1,9 @@
-import { evenHits, intervalHits } from "./hits.ts";
+import { evenHits, frameHits, intervalHits } from "./hits.ts";
 import type { StatSource } from "./stats.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
 import {
   type Actor,
+  type Effect,
   type Element,
   type Kibo,
   type KiboPolicy,
@@ -13,6 +14,22 @@ export const supportExpert = "応援上手・卓越";
 export const clearMind = "頭脳明晰";
 export const burstingSweetness = "弾ける甘さ";
 const kiboSkillCooldown = { id: "kibo-skill", duration: 2 };
+const clearMindFactor = {
+  name: clearMind,
+  description:
+    "自身が敵にダメージを与えた時、敵が受ける全属性ダメージが15%増加する（10秒間）。",
+};
+const shrewdFactor = {
+  name: "抜け目ない",
+  description: "自身の防御貫通が21%上昇する。",
+};
+const applyClearMind: Effect = (combat) =>
+  combat.buff({
+    id: clearMind,
+    target: partyTarget,
+    duration: 10,
+    bonuses: { damageTaken: 0.15 },
+  });
 
 export const maxKiboBondStats: StatSource = {
   flatAttack: 100,
@@ -112,13 +129,7 @@ const froglemi: Actor = {
   baseExStrength: 215.2288,
   flatAttack: 450 + 16,
   bonuses: { criticalRate: 0.1668 + 0.3375 },
-  onDamage: (combat) =>
-    combat.buff({
-      id: clearMind,
-      target: partyTarget,
-      duration: 10,
-      bonuses: { damageTaken: 0.15 },
-    }),
+  onDamage: applyClearMind,
 };
 
 export const froglemiKibo: Kibo = {
@@ -252,6 +263,228 @@ export const moflineKibo: Kibo = {
   ],
 };
 
+const blazingFlames = "燎炎";
+const dragblazeKibo: Kibo = {
+  actor: {
+    id: "dragblaze",
+    name: "ドラグブレイズ",
+    level: 100,
+    baseAttack: 795.465,
+    baseExStrength: 564.9344,
+    flatAttack: 450 + 16,
+    elementBonuses: { fire: 0.1 },
+    bonuses: {
+      criticalRate: 0.343,
+      criticalDamageBonus: 0.15,
+      defensePenetration: 0.21,
+    },
+  },
+  special: {
+    id: "special",
+    name: "竜炎降臨",
+    category: "特殊スキル",
+    cooldown: 18,
+    hits: [
+      ...frameHits("fire", [86], 8.143),
+      ...frameHits("fire", [112, 186], 10.861 / 2),
+      ...frameHits("fire", [288], 8.144),
+    ],
+    onStart: (combat, actor) => {
+      const partner = combat.members.find(
+        ({ kibo }) => kibo.actor === actor,
+      )?.character;
+      const targets = partner?.elements.includes("fire")
+        ? [actor, partner.actor]
+        : [actor];
+      for (const target of targets) {
+        combat.buff({
+          id: blazingFlames,
+          target: target.id,
+          duration: 16,
+          bonuses: { criticalRate: 0.16, criticalDamageBonus: 0.3 },
+        });
+      }
+    },
+  },
+  skills: [
+    {
+      id: "meteor-shower",
+      name: "メテオシャワー",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("fire", 0.5, 2, 6, 0.426),
+    },
+    {
+      id: "spreading-fire-pillars",
+      name: "火柱拡散",
+      category: "スキル",
+      cooldown: 10,
+      sharedCooldown: kiboSkillCooldown,
+      hits: [
+        { at: 0.25, element: "fire", multiplier: 0.315 },
+        ...evenHits("fire", 0.5, 0.75, 2, 0.577),
+      ],
+    },
+  ],
+};
+
+const fate = "縁";
+const connectedFate = "繋がる縁";
+const blazingSun = "烈日";
+const dreamNineTailKibo: Kibo = {
+  actor: {
+    id: "dream-nine-tail",
+    name: "夢華の九尾",
+    level: 100,
+    baseAttack: 515.13,
+    baseExStrength: 235.6228,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1781 + 0.08, exStrength: 300 },
+  },
+  onBattleStart: (combat) => {
+    combat.buff({
+      id: blazingSun,
+      target: partyTarget,
+      duration: Infinity,
+      bonuses: { attackRate: 0.05, criticalRate: 0.05 },
+    });
+    combat.buff({
+      id: `${blazingSun}/火`,
+      target: partyTarget,
+      duration: Infinity,
+      elements: ["fire"],
+      bonuses: { elementDamageBonus: 0.05 },
+    });
+  },
+  special: {
+    id: "special",
+    name: "緋霞熾炎",
+    category: "特殊スキル",
+    cooldown: 18,
+    grantsMarks: { fire: 1 },
+    hits: (combat) => [
+      ...evenHits("fire", 0.4, 2, 9, 3.618),
+      ...(combat.hasBuff(connectedFate)
+        ? evenHits("fire", 2.2, 2.6, 3, 5.026)
+        : []),
+    ],
+    onStart: (combat, actor) => {
+      const duration = 16;
+      const stacks = combat.buff(
+        {
+          id: fate,
+          target: partyTarget,
+          duration,
+          maxStacks: 9,
+          elements: ["fire"],
+          bonuses: {
+            elementDamageBonus: Math.min(
+              0.03,
+              0.003 + (0.002 * (actor.baseExStrength ?? 0)) / 100,
+            ),
+          },
+        },
+        3,
+      );
+      if (stacks === 9) {
+        combat.buff({
+          id: connectedFate,
+          target: partyTarget,
+          duration,
+          elements: ["fire"],
+          bonuses: { elementDamageBonus: 0.05 },
+        });
+      }
+    },
+  },
+  skills: [
+    {
+      id: "charged-blast",
+      name: "チャージ噴出",
+      category: "スキル",
+      cooldown: 17,
+      sharedCooldown: kiboSkillCooldown,
+      hits: frameHits("wind", [50], 0.426),
+    },
+    {
+      id: "homing-fireballs",
+      name: "追尾する火球",
+      category: "スキル",
+      cooldown: 4,
+      sharedCooldown: kiboSkillCooldown,
+      hits: evenHits("fire", 0.2, 0.6, 3, 0.146),
+    },
+  ],
+};
+
+const lulunefiMovement = "ルルネフィの楽章";
+const cheerful = "明朗・卓越";
+const lulunefiKibo: Kibo = {
+  actor: {
+    id: "lulunefi",
+    name: "ルルネフィ",
+    level: 100,
+    baseAttack: 446.325,
+    baseExStrength: 192.5688,
+    flatAttack: 450 + 16,
+    bonuses: { criticalRate: 0.1543 },
+    onDamage: applyClearMind,
+  },
+  onBattleStart: (combat, actor) =>
+    combat.buff({
+      id: `${actor.id}/${cheerful}`,
+      target: partyTarget,
+      duration: Infinity,
+      bonuses: {
+        attackRate: 0.02,
+        criticalRate: 0.02,
+        criticalDamageBonus: 0.03,
+      },
+    }),
+  special: {
+    id: "special",
+    name: lulunefiMovement,
+    category: "特殊スキル",
+    cooldown: 24,
+    grantsMarks: { lightning: 1 },
+    onStart: (combat, actor) => {
+      const elementDamageBonus = Math.min(
+        0.15,
+        0.015 + (0.009 * (actor.baseExStrength ?? 0)) / 100,
+      );
+      for (const member of combat.members) {
+        for (const ally of [member.character.actor, member.kibo.actor]) {
+          if (ally === actor) continue;
+          combat.buff({
+            id: lulunefiMovement,
+            target: ally.id,
+            duration: 16,
+            elements: ["lightning"],
+            bonuses: { elementDamageBonus },
+          });
+        }
+      }
+    },
+  },
+  skills: [
+    {
+      id: "laser",
+      name: "レーザー光線",
+      category: "スキル",
+      cooldown: 5,
+      hits: frameHits("lightning", [30, 33, 36, 50, 53, 56, 70, 73, 76], 0.194),
+    },
+    {
+      id: "thunderball-barrage",
+      name: "雷球連発",
+      category: "スキル",
+      cooldown: 1,
+      hits: evenHits("lightning", 0.15, 0.6, 4, 0.109),
+    },
+  ],
+};
+
 type KiboFactor = { name: string; description: string };
 
 type KiboOption = {
@@ -273,7 +506,7 @@ export const kiboOptions = {
       name: "破竹の勢い",
       description: "自身の防御貫通が17%上昇する。",
     },
-    shiny: { name: "抜け目ない", description: "自身の防御貫通が21%上昇する。" },
+    shiny: shrewdFactor,
   },
   froglemi: {
     kibo: froglemiKibo,
@@ -289,11 +522,7 @@ export const kiboOptions = {
       description:
         "自身がキボ特殊スキルを発動した後、味方全員のEX強度が5%、EX会心率が6%上昇する（スタック不可、効果時間：10秒）。",
     },
-    shiny: {
-      name: clearMind,
-      description:
-        "自身が敵にダメージを与えた時、敵が受ける全属性ダメージが15%増加する（10秒間）。",
-    },
+    shiny: clearMindFactor,
   },
   mofline: {
     kibo: moflineKibo,
@@ -312,6 +541,48 @@ export const kiboOptions = {
       name: "焦燥",
       description: "スキルのクールタイム効率が21%上昇する。",
     },
+  },
+  dragblaze: {
+    kibo: dragblazeKibo,
+    supportPolicy: { kind: "whileActive" },
+    elements: ["fire"],
+    summary: "火属性のパートナーの会心率・会心ダメージ",
+    innate: {
+      name: "オーバーヒート",
+      description: "自身の火属性ダメージが10%、会心ダメージが15%増加する。",
+    },
+    shiny: shrewdFactor,
+  },
+  "dream-nine-tail": {
+    kibo: dreamNineTailKibo,
+    supportPolicy: { kind: "maintainBuff", specialEffects: [connectedFate] },
+    elements: ["fire", "wind"],
+    summary: "火の刻印・味方の火属性ダメージ",
+    innate: {
+      name: blazingSun,
+      description:
+        "味方全員の火属性ダメージが5%増加し、会心率と攻撃力がそれぞれ5%上昇する（スタック不可）。",
+    },
+    shiny: {
+      name: "非凡",
+      description: "自身のHPが3%増加し、会心率が8%、EX強度が300上昇する。",
+    },
+  },
+  lulunefi: {
+    kibo: lulunefiKibo,
+    supportPolicy: {
+      kind: "maintainBuff",
+      specialEffects: [lulunefiMovement],
+      skillEffects: [clearMind],
+    },
+    elements: ["lightning"],
+    summary: "雷の刻印・味方の雷属性ダメージ",
+    innate: {
+      name: cheerful,
+      description:
+        "味方全員の攻撃力が2%上昇し、会心率が2%上昇し、会心ダメージが3%増加する。",
+    },
+    shiny: clearMindFactor,
   },
 } satisfies Record<string, KiboOption>;
 

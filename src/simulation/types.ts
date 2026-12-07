@@ -109,6 +109,7 @@ export type Buff = {
   bonuses?: Bonuses;
   elements?: readonly Element[];
   category?: Action["category"];
+  directOnly?: boolean;
   maxStacks?: number;
   onDamage?: Effect;
 };
@@ -127,6 +128,8 @@ export type Character = {
   onEntry?: Action;
   onExit?: Action;
   blocksSwitch?: (combat: Combat) => boolean;
+  wantsReentry?: (combat: Combat, member: Member) => boolean;
+  kiboTrigger?: PlannedAction;
   rotation: Rotation;
 };
 
@@ -139,6 +142,7 @@ export type Kibo = {
   actor: Actor;
   special: Action;
   skills: readonly Action[];
+  onBattleStart?: Effect;
   onEntry?: Effect;
 };
 

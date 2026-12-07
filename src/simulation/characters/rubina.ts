@@ -110,22 +110,18 @@ const enhancedAttacks: Action[] = [
   },
 }));
 
-const chargedAttack: Action = {
+const fireMarkCharge: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   effectDuration: 0.25,
+  sharedCooldown: { id: "チャージ攻撃の火の刻印", duration: 10 },
+  grantsMarksOnEnd: { fire: 1 },
   onEnd: (combat, actor) => {
     reload(combat, 1);
     startEnhancedCombo(combat, actor);
     gainRedHot(combat, actor);
   },
-};
-
-const chargedAttackWithFireMark: Action = {
-  ...chargedAttack,
-  sharedCooldown: { id: "チャージ攻撃の火の刻印", duration: 10 },
-  grantsMarksOnEnd: { fire: 1 },
 };
 
 const resonance: Action = {
@@ -225,6 +221,10 @@ export const rubina: Character = {
   elements: [fire, lightning],
   normalAttack,
   onEntry: entry,
+  wantsReentry: (combat, { character: { actor } }) =>
+    !hasAmmo(combat) &&
+    !combat.ready(actor, resonance) &&
+    !combat.ready(actor, ultimate),
   blocksSwitch: (combat) => {
     const stage = combat.resource(enhancedComboStage);
     return (
@@ -238,11 +238,7 @@ export const rubina: Character = {
     if (enhanced) return [enhanced];
 
     const memberActor = member.character.actor;
-    const canGainFireMark = combat.ready(
-      memberActor,
-      chargedAttackWithFireMark,
-    );
-    const charge = canGainFireMark ? chargedAttackWithFireMark : chargedAttack;
+    const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
     const skill = [ultimate, resonance].find((action) =>
       combat.ready(memberActor, action),
     );
@@ -254,9 +250,11 @@ export const rubina: Character = {
     )
       return [resonance, ultimate];
     if (skill) {
-      if (canGainFireMark && fireMarks === 0) return [charge, skill];
+      if (canGainFireMark && fireMarks === 0) return [fireMarkCharge, skill];
       return [skill];
     }
-    return hasAmmo(combat) ? [normalAttack] : [charge];
+    return !hasAmmo(combat) && canGainFireMark
+      ? [fireMarkCharge]
+      : [normalAttack];
   },
 };

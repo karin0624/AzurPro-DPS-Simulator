@@ -2,11 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
-import {
-  battleDurations,
-  preset,
-  scenarioWithParty,
-} from "../src/simulation/preset.ts";
+import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -16,9 +12,13 @@ import type {
 } from "../src/simulation/types.ts";
 
 test("小玉の育成・装備・アニマを合算し、選択した効果だけを適用する", () => {
-  const main = preset.members[0];
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{}, {}, { kibo: "mofline" }],
+  );
+  const main = scenario.members[0];
   const { actor } = main.character;
-  const combat = new Combat(preset);
+  const combat = new Combat(scenario);
   assert.equal(actor.baseAttack, 1797);
   assert.equal(actor.maxHp, 14892);
   assert.equal(actor.baseExStrength, 928);
@@ -34,7 +34,7 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
     duration: 8,
     bonuses: { attackRate: 0.2, flatAttack: 80 },
   });
-  assert.equal(Math.round(combat.attackPower(actor) * 10), 35026);
+  assert.equal(Math.round(combat.attackPower(actor) * 10), 37558);
 
   const changed = scenarioWithParty(
     ["tushan-xiaoyu", "metsa", "maple"],
@@ -48,10 +48,7 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
 });
 
 test("ルビーナは寒悠悠とミィティから供給された火・雷の刻印を星極スキルで消費する", () => {
-  const scenario = {
-    ...scenarioWithParty(["rubina", "han-youyou", "mitty"]),
-    duration: battleDurations[1],
-  };
+  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
   const result = simulate(scenario);
   const ultimate = result.timeline.find(
     ({ memberId, category }) =>
@@ -63,7 +60,6 @@ test("ルビーナは寒悠悠とミィティから供給された火・雷の�
     ({ actor, at }) => actor.id === "mitty" && at < ultimate.at,
   );
   assert.ok(mittyOpening.some(({ action }) => action === "招雷の矢"));
-  assert.ok(mittyOpening.every(({ category }) => category !== "チャージ攻撃"));
   for (const [id, element] of [
     ["han-youyou", "fire"],
     ["mitty", "lightning"],
@@ -80,6 +76,34 @@ test("ルビーナは寒悠悠とミィティから供給された火・雷の�
       ({ actor, category }) => actor.id === "rubina" && category === "通常攻撃",
     ),
   );
+});
+
+test("星4の既定は6凸で、編成から調律0と推奨以外のキボを選べる", () => {
+  const ids = ["rubina", "han-youyou", "mitty"] as const;
+  const defaults = scenarioWithParty(ids).members;
+  const selected = scenarioWithParty(ids, [
+    { kibo: "mofline" },
+    { characterStage: 0 },
+    { characterStage: 0 },
+  ]).members;
+  assert.equal(preset.members[2].characterStage, 6);
+  assert.deepEqual(
+    defaults.map(({ characterStage }) => characterStage),
+    [undefined, 6, 6],
+  );
+  assert.deepEqual(
+    defaults.map(({ kibo }) => kibo.actor.name),
+    ["ドラグブレイズ", "夢華の九尾", "ルルネフィ"],
+  );
+  assert.equal(selected[0].kibo.actor.name, "モフリーネ");
+  for (const index of [1, 2]) {
+    assert.equal(selected[index].characterStage, 0);
+    assert.equal(
+      defaults[index].character.actor.baseAttack -
+        selected[index].character.actor.baseAttack,
+      40,
+    );
+  }
 });
 
 test("主力枠とサポート枠は対応するキャラクターだけ選べる", () => {
@@ -168,7 +192,7 @@ test("初期編成の行動を60秒間再現する", () => {
   assert.ok(earlySpecial && earlySpecial.damage > 0);
   assert.ok(earlySpecial.damage < firstKiboSpecial.damage);
   const firstEntry = mainActions.find((entry) => entry.action === "仙風御さん");
-  const firstExit = timeline.find((entry) => entry.action === "森の残影");
+  const firstExit = timeline.find((entry) => entry.action === "元気鼓舞");
   assert.ok(firstEntry && firstExit);
   assert.equal(firstEntry.at, firstExit.at);
   assert.ok(firstCharge.at < firstExit.at + Math.round((98 * second) / 60));
@@ -506,7 +530,10 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
 });
 
 test("キボ特殊スキルの後に使用可能になった支援の星響を使う", () => {
-  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "metsa"]);
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "lan-xiangzi", "metsa"],
+    [{}, { kibo: "froglemi" }],
+  );
   const actions = simulate(scenario).timeline.filter(
     (entry) => entry.memberId === "lan-xiangzi" && entry.category,
   );
@@ -530,7 +557,10 @@ test("同じサポートキャラクターを2枠に編成できない", () => {
 });
 
 test("2体のフログレーミが個別にスキルを使い、同名のチームバフを更新する", () => {
-  const scenario = scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]);
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "lan-xiangzi"],
+    [{}, {}, { kibo: "froglemi" }],
+  );
   const [main, metsa, lanXiangzi] = scenario.members;
 
   function fight(metsaUsesSpecial: boolean) {
@@ -935,7 +965,7 @@ test("メイプルの調律1は交代先の命中に24秒間ニャンニャン�
   const damageAfterSwitch = (characterStage: number) => {
     const scenario = scenarioWithParty(
       ["tushan-xiaoyu", "metsa", "maple"],
-      [{}, {}, { characterStage }],
+      [{}, {}, { characterStage, kibo: "mofline" }],
     );
     const [configured, , maple] = scenario.members;
     const main = {

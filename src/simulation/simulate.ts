@@ -25,13 +25,21 @@ type Visit = {
   wantsSkill: boolean;
 };
 
-function mainMarkDemand(combat: Combat): MarkDemand | undefined {
+function mainMarkDemand(
+  combat: Combat,
+  reenter = false,
+): MarkDemand | undefined {
   const main = combat.main;
   const { actor, onEntry, rotation } = main.character;
   const actions = plannedActions(combat, actor, rotation(combat, main));
   if (main.kiboPolicy.kind === "main")
     actions.unshift([main.kibo.actor, main.kibo.special, 0]);
-  if (onEntry && combat.active !== main) actions.unshift([actor, onEntry, 0]);
+  if (onEntry && (reenter || combat.active !== main))
+    actions.unshift([actor, onEntry, 0]);
+  if (combat.active && combat.active !== main) {
+    const { actor, onExit } = combat.active.character;
+    if (onExit) actions.unshift([actor, onExit, 0]);
+  }
   const { missing } = projectMarks(combat, actions);
   if (Object.keys(missing).length) return { actions, missing };
 }
@@ -66,15 +74,18 @@ function supportVisit(
     kiboPolicy.kind === "whileActive" ||
     (kiboPolicy.kind === "maintainBuff" && kiboPolicy.specialWhileActive);
   let visitsForMarks = false;
-  if (!wantsBuff && demand && rotation.length > 0) {
+  const wantsBuffRotation = wantsBuff && rotation.length > 0;
+  if (!wantsBuffRotation && demand) {
     const actions = plannedActions(combat, actor, rotation);
     if (availableSpecial) actions.unshift([kibo.actor, availableSpecial, 0]);
-    if (character.onEntry && combat.active !== member)
-      actions.unshift([actor, character.onEntry, 0]);
-    if (character.onExit) actions.push([actor, character.onExit]);
-    visitsForMarks = suppliesMissingMarks(combat, actions, demand);
+    if (combat.active !== member) {
+      if (character.onEntry) actions.unshift([actor, character.onEntry, 0]);
+      if (character.onExit) actions.push([actor, character.onExit]);
+    }
+    visitsForMarks =
+      actions.length > 0 && suppliesMissingMarks(combat, actions, demand);
   }
-  const hasRotation = rotation.length > 0 && (wantsBuff || visitsForMarks);
+  const hasRotation = wantsBuffRotation || visitsForMarks;
   const special =
     hasRotation || combat.active === member || !specialRequiresField
       ? availableSpecial
@@ -83,18 +94,22 @@ function supportVisit(
     kiboPolicy.kind === "maintainBuff" &&
     missing(kiboPolicy.skillEffects ?? []) &&
     combat.canTriggerKiboSkill(member);
+  const plannedRotation =
+    hasRotation && rotation.length
+      ? rotation
+      : visitsForMarks && !special
+        ? [character.normalAttack]
+        : undefined;
 
   if (!special && !wantsSkill && !hasRotation) return;
   return {
     member,
     priority:
-      wantsSkill ||
-      (wantsBuff && hasRotation) ||
-      (special && !specialRequiresField)
+      wantsSkill || wantsBuffRotation || (special && !specialRequiresField)
         ? 0
         : 1,
     special,
-    rotation: hasRotation ? rotation : undefined,
+    rotation: plannedRotation,
     visitsForMarks,
     wantsSkill,
   };
@@ -109,12 +124,30 @@ function nextSupport(
     combat.main.character.blocksSwitch?.(combat)
   )
     return;
-  const demand = allowMarkSupply ? mainMarkDemand(combat) : undefined;
-  return combat.members
-    .filter((member) => member !== combat.main)
+  const main = combat.main;
+  const { character } = main;
+  const reenter = Boolean(
+    allowMarkSupply &&
+      combat.active === main &&
+      character.onEntry &&
+      combat.ready(character.actor, character.onEntry) &&
+      character.wantsReentry?.(combat, main),
+  );
+  const demand = allowMarkSupply ? mainMarkDemand(combat, reenter) : undefined;
+  const supports = combat.members.filter((member) => member !== main);
+  const visit = supports
     .map((member) => supportVisit(combat, member, demand))
     .filter((visit) => visit !== undefined)
     .sort((a, b) => a.priority - b.priority)[0];
+  const [member] = supports;
+  if (visit || !reenter || demand || !member) return visit;
+  return {
+    member,
+    priority: 2,
+    rotation: [member.character.kiboTrigger ?? member.character.normalAttack],
+    visitsForMarks: false,
+    wantsSkill: false,
+  };
 }
 
 function useSupportAction(
@@ -191,7 +224,9 @@ export function simulate(scenario: Scenario): Result {
           : support;
       const rotation =
         visit?.rotation ??
-        (visit?.wantsSkill ? [member.character.normalAttack] : []);
+        (visit?.wantsSkill
+          ? [member.character.kiboTrigger ?? member.character.normalAttack]
+          : []);
       performRotation(combat, member, () => rotation, visit?.visitsForMarks);
     } else {
       const main = combat.main;

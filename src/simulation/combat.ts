@@ -16,6 +16,7 @@ import {
 } from "./damage.ts";
 import {
   castEquipment,
+  criticalHitWithEquipment,
   type EquipmentName,
   enterWithEquipment,
   hitWithEquipment,
@@ -133,6 +134,9 @@ export class Combat {
     const main = this.members.find((member) => member.policy.kind === "main");
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
+    for (const { kibo } of this.members) {
+      kibo.onBattleStart?.(this, kibo.actor);
+    }
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
       this.schedule(
         intervalTimes(1, 1, Math.floor(this.duration / second)),
@@ -538,7 +542,7 @@ export class Combat {
       this.marks.light > 0 &&
       this.tryEffectCooldown(lightOverlimitCooldown)
     ) {
-      this.dealOverlimit(entry, "light", 0.01 * this.marks.light);
+      this.dealOverlimit(entry, "light", 0.01 * this.marks.light, true);
     }
 
     const consumes =
@@ -552,8 +556,9 @@ export class Combat {
         this.changeMarks(element, -count);
         this.dealOverlimit(entry, element, 0.4 * count);
         if (element === "fire") {
+          const snapshot = this.bonuses(actor, { element, periodic: true });
           this.schedule(intervalTimes(1, 1, 6), () =>
-            this.recordOverlimitDamage(entry, element, 0.1 * count),
+            this.recordOverlimitDamage(entry, element, 0.1 * count, snapshot),
           );
         }
         if (element === "lightning") {
@@ -589,6 +594,7 @@ export class Combat {
             target: actor.id,
             duration: 15,
             maxStacks: 3,
+            directOnly: true,
             bonuses: { exDamageBonus: 0.08 },
           });
         }
@@ -599,6 +605,7 @@ export class Combat {
     this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
     actor.onDamage?.(this, actor);
+    criticalHitWithEquipment(this, actor, bonuses.criticalRate ?? 0);
     hitWithEquipment(this, actor);
     for (const buff of this.buffs.values()) {
       if (buff.target === actor.id && buff.expiresAt > this.time)
@@ -611,8 +618,17 @@ export class Combat {
     entry: TimelineEntry,
     element: Element,
     multiplier: number,
+    snapshot?: DamageBonuses,
   ): void {
     const { actor } = entry;
+    const currentBonuses = this.bonuses(actor, { element });
+    const bonuses = snapshot
+      ? {
+          ...snapshot,
+          damageTaken: currentBonuses.damageTaken,
+          defenseReduction: currentBonuses.defenseReduction,
+        }
+      : currentBonuses;
     this.recordDamage(
       entry,
       actor,
@@ -620,21 +636,27 @@ export class Combat {
       expectedDamage(
         actor,
         this.scenario.enemy,
-        this.bonuses(actor, { element }),
+        bonuses,
         element,
         multiplier,
         true,
       ),
     );
+    if (!snapshot)
+      criticalHitWithEquipment(this, actor, bonuses.exCriticalRate ?? 0);
   }
 
   private dealOverlimit(
     entry: TimelineEntry,
     element: Element,
     multiplier: number,
+    periodic = false,
   ): void {
     const { actor } = entry;
-    this.recordOverlimitDamage(entry, element, multiplier);
+    const bonuses = periodic
+      ? this.bonuses(actor, { element, periodic })
+      : undefined;
+    this.recordOverlimitDamage(entry, element, multiplier, bonuses);
     overlimitWithEquipment(this, actor);
     overlimitAnima(this, actor, element);
     if (this.equipmentFor(actor) === "星月の和音") {
@@ -696,15 +718,17 @@ export class Combat {
       element,
       excludeBuff,
       category,
+      periodic,
     }: {
       element?: Element;
       excludeBuff?: string;
       category?: Action["category"];
+      periodic?: boolean;
     } = {},
   ): DamageBonuses {
     const bonuses: DamageBonuses = { ...actor.bonuses };
     if (this.marks.fire) {
-      bonuses.attackRate = (bonuses.attackRate ?? 0) + 0.005 * this.marks.fire;
+      bonuses.temporaryAttackRate = 0.005 * this.marks.fire;
     }
     if (this.marks.lightning) {
       bonuses.criticalRate =
@@ -723,15 +747,22 @@ export class Combat {
       const forActor = buff.target === partyTarget || buff.target === actor.id;
       if (!forActor || buff.expiresAt <= this.time || buff.id === excludeBuff)
         continue;
+      if (periodic && buff.directOnly) continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;
       if (buff.category && buff.category !== category) continue;
-      const { exStrength, ...effects } = buff.bonuses ?? {};
-      addBonuses(bonuses, effects, buff.stacks);
-      if (exStrength !== undefined) {
-        bonuses.temporaryExStrength =
-          (bonuses.temporaryExStrength ?? 0) + exStrength * buff.stacks;
-      }
+      const { attackRate, flatAttack, exStrength, ...effects } =
+        buff.bonuses ?? {};
+      addBonuses(
+        bonuses,
+        {
+          ...effects,
+          temporaryAttackRate: attackRate,
+          temporaryFlatAttack: flatAttack,
+          temporaryExStrength: exStrength,
+        },
+        buff.stacks,
+      );
     }
     return bonuses;
   }

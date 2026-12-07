@@ -210,7 +210,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await calculate.click();
 
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
-  await expect(table.getByText("キラキラ旋風 2段目").first()).toBeVisible();
+  await expect(maple).toBeVisible();
   await expect(table.getByText("メーツァ", { exact: true })).toHaveCount(0);
   await expect(total).not.toHaveText(initialDamage ?? "");
 
@@ -220,6 +220,13 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await maple.click();
   await choice("蘭香子").click();
   await confirm.click();
+  const lanCard = page.getByRole("listitem").filter({ has: lan });
+  await lanCard
+    .getByRole("button", { name: "モフリーネ", exact: true })
+    .click();
+  const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
+  await kiboPicker.getByText("フログレーミ", { exact: true }).click();
+  await kiboPicker.getByRole("button", { name: "このキボを選択" }).click();
   await expect(
     page.getByRole("button", { name: "フログレーミ", exact: true }),
   ).toHaveCount(2);
@@ -259,6 +266,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   const rubina = page.getByRole("button", { name: "ルビーナ", exact: true });
   await expect(rubina).toBeFocused();
   await expect(page.getByRole("button", { name: "月下の秘儀" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "秘刃の破勢" })).toBeVisible();
   await expect(total).toHaveText("—");
   await expect(table).toBeHidden();
 
@@ -270,6 +278,42 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await expect(choose("寒悠悠")).toBeDisabled();
   await choose("ミィティ").click();
   await confirm.click();
+  const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
+  const defaults = [
+    ["ルビーナ", "rubina", "ドラグブレイズ", 0],
+    ["寒悠悠", "han-youyou", "夢華の九尾", 6],
+    ["ミィティ", "mitty", "ルルネフィ", 6],
+  ] as const;
+  for (const [name, id, kibo, stage] of defaults) {
+    const character = page.getByRole("button", { name, exact: true });
+    await expect(character).toHaveAccessibleDescription(
+      new RegExp(`\\(${stage}凸\\)`),
+    );
+    const portrait = character.locator(".character-portrait");
+    await expect(portrait).toHaveAttribute("src", new RegExp(`/${id}\\.webp$`));
+    await expect
+      .poll(() =>
+        portrait.evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    const card = page.getByRole("listitem").filter({ has: character });
+    await card.getByRole("button", { name: kibo, exact: true }).click();
+    await expect(
+      kiboPicker.getByRole("radio", { name: kibo, exact: true }),
+    ).toBeChecked();
+    await expect(
+      kiboPicker.getByRole("heading", { name: "先天因子" }),
+    ).toHaveCount(1);
+    await expect(
+      kiboPicker.getByRole("heading", { name: "輝く因子" }),
+    ).toHaveCount(1);
+    await kiboPicker.getByRole("button", { name: "閉じる" }).click();
+  }
+  await page.getByRole("button", { name: "寒悠悠", exact: true }).click();
+  await expect(picker.getByRole("combobox", { name: "凸段階" })).toHaveValue(
+    "6",
+  );
+  await picker.getByRole("button", { name: "閉じる" }).click();
   await page.getByText("4分", { exact: true }).click();
   await calculate.click();
 
@@ -409,7 +453,17 @@ test("キボを比較し、固定因子を確認してから編成に反映す�
   await expect(
     picker.getByRole("radio", { name: "モルフォーレ" }),
   ).toBeChecked();
-  await expect(picker.getByRole("radio")).toHaveCount(3);
+  for (const name of [
+    "モルフォーレ",
+    "フログレーミ",
+    "モフリーネ",
+    "ドラグブレイズ",
+    "夢華の九尾",
+    "ルルネフィ",
+  ])
+    await expect(
+      picker.getByRole("radio", { name, exact: true }),
+    ).toBeVisible();
   await expect(picker.getByText(/計算対応のキボ|キボごとに固定/)).toHaveCount(
     0,
   );
@@ -420,8 +474,13 @@ test("キボを比較し、固定因子を確認してから編成に反映す�
   ).toBeChecked();
   await expect(picker.getByRole("heading", { name: "先天因子" })).toBeVisible();
   await expect(picker.getByRole("heading", { name: "輝く因子" })).toBeVisible();
-  await picker.getByText("頭脳明晰", { exact: true }).click();
-  await expect(picker.getByText(/全属性ダメージが15%増加/)).toBeVisible();
+  await picker
+    .getByText("頭脳明晰", { exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    picker.getByText(/全属性ダメージが15%増加/).filter({ visible: true }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(original).toBeFocused();
   await expect(total).toHaveText(initial ?? "");

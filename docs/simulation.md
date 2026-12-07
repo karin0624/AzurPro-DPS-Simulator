@@ -7,10 +7,10 @@
 | 開始時の刻印・星極チャージ | ともに0                                                                                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 敵                         | Lv.100・防御力1,000・属性相性等倍の単体。静止し、通常の体勢を維持する。                                          | 正式版Lv.100の基礎防御と無属性のメイズゲイザーの防御係数1.00。 [難易度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/template_difficulty.json)・[基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/template_value.json)・[敵データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/enemy.json)                                                                                                                                                                |
 | 初期編成                   | [塗山小玉](#塗山小玉) → [メーツァ](#メーツァ) → [メイプル](#メイプル)                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| キャラクターの育成         | Lv.100、臨階・星祝最大、好感度Lv.10、スキルLv.12。メイプルの調律を選択できる。                                   | [レベル別の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[臨階と解放枠](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)                                                                         |
+| キャラクターの育成         | Lv.100、臨階・星祝最大、好感度Lv.10、スキルLv.12。星4は6凸を既定とし、0〜6凸を選択できる。                       | [レベル別の基礎値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[臨階と解放枠](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)                                                                         |
 | アニマの育成               | Lv.100。同じロールのアニマを装着し、ランクを選択できる。                                                         | [日本正式版のランク別効果](https://promilia.ennead.cc/ja/anima)・[正式版の効果値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skillsub_ele_value.json)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 装備の育成                 | 各キャラクターの推奨Lv.45装備を伝説品質・強化+15・重ね+6で計算する。選択したセットの2部位・4部位効果を適用する。 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果の段階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_skillEntry.json)・[追加効果の数値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果一覧](https://game8.jp/azurpromilia/847912) |
-| キボの育成                 | Lv.100、スキルLv.5、絆Lv.10                                                                                      | [キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)                                                                                                                                                                                                                                                                                                 |
+| キボの育成                 | Lv.100、スキルLv.5、絆Lv.10、先天因子1つ・輝く因子1つ                                                            | [キボ](https://github.com/karin0624/AzurPro-Kibodex)・[絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)                                                                                                                                                                                                                                                                                                 |
 
 ## シミュレーター共通仕様
 
@@ -164,8 +164,8 @@
 | キャラクターの行動方針 | 刻印供給         |
 | アニマ                 | 未来のスター     |
 | 装備                   | 破陣の勇志       |
-| キボ                   | モフリーネ       |
-| キボの因子             | 享楽主義、焦燥   |
+| キボ                   | 夢華の九尾       |
+| キボの因子             | 烈日、非凡       |
 | キボの行動方針         | バフ・デバフ維持 |
 
 #### 行動
@@ -183,7 +183,7 @@
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | キラキラ旋風     | 2段目は最終ダメージ判定の53フレーム目にチームバフを適用する。                                                                     | [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/199008.json.gz)                                                                                                        |
 | 肉球インパクト   | 星極本体の最終判定の138フレーム目（2.3秒後）に法陣を設置する。出場キャラは法陣内に留まり、法陣のダメージは1秒間隔で10回計上する。 | 本体は[正式版の動作データ](https://promilia.wiki/content/v2/details/hero/199008.json.gz)の発生フレームを命中時刻とする。法陣の持続と間隔は[技能説明](https://promilia.wiki/hero/199008)。 |
-| 弾ける甘さ       | モフリーネ自身の効果はメイプルの出場中に更新する。                                                                                | [モフリーネの効果説明](https://promilia.wiki/pet/500313)                                                                                                                                  |
+| 弾ける甘さ       | モフリーネを選んだ場合、自身の効果は装備者の出場中に更新する。                                                                    | [モフリーネの効果説明](https://promilia.wiki/pet/500313)                                                                                                                                  |
 | もふもふ爆弾     | 単体に小爆弾4発が当たる条件で計算する。                                                                                           | 固定位置の想定                                                                                                                                                                            |
 | キボ因子「焦燥」 | スキルのクールタイム効率を21%上げる。                                                                                             | [因子データ](https://promiliadex.com/ja/tools/breeding/)                                                                                                                                  |
 
@@ -207,29 +207,42 @@
 
 ### ルビーナ・寒悠悠・ミィティ
 
-主力1枠とサポート2枠の編成で、追加3人は0凸で計算する。比較はルビーナ、寒悠悠、ミィティの順に編成し、初期装備とキボ、刻印・星極チャージともに0、Lv.100の静止した単体を使用した。
+| キャラクター    | 既定のキボ                                   | 行動と調律の根拠                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ルビーナ（0凸） | ドラグブレイズ（オーバーヒート、抜け目ない） | 連撃の12段目か弾切れまで交代を待つ。弾切れで星響・星極が待ち時間中なら、雷の刻印で刹那の灼熱による12発の補給を狙う。火の刻印を得られないチャージ攻撃の代わりに通常3段で星極チャージをためる。 [日本版のスキルと運用](https://game8.jp/azurpromilia/846249)・[0凸の連撃と弾薬管理](https://tlnd.cc/blog/ja/azure-promilia/ruby)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)                                                                                 |
+| 寒悠悠（6凸）   | 夢華の九尾（烈日、非凡）                     | 花照る夜からチャージ攻撃を2段つなぎ、焔火を起爆して支援効果を更新する。2凸の星響2回分は順次回復し、6凸の宝物発見！を付与できるときに沐星雨を使う。 [日本版の運用](https://game8.jp/azurpromilia/846257)・[日本版の調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101003.json.gz)                                                            |
+| ミィティ（6凸） | ルルネフィ（明朗・卓越、頭脳明晰）           | 迅風の矢と招雷の矢で刻印が足りる場合は短時間で交代する。キボスキルの発動に出場した場合も、使える迅風の矢を優先して星極チャージを配る。4凸以降に雷電の強撃を使ったら短縮フルチャージでチームのEX強度を上げる。 [日本版の運用](https://game8.jp/azurpromilia/846259)・[日本版の調律データ](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) |
 
-| キャラクター | 採用した行動順と判断                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ルビーナ     | 刹那の灼熱で雷の刻印を消費して弾薬を確保し、強化通常攻撃の12段目か弾切れまで交代を待つ。星極が使えるときは火・雷を各1枚そろえる。火に余裕があれば芸術の舞曲から封印解除！につなぎ、火がなければ刻印を付与できるチャージ攻撃を挟む。無限弾薬中は12段目の後も次の連撃に入り、効果が途中で切れたら残弾でその連撃を続ける。 [日本版のスキルと運用](https://game8.jp/azurpromilia/846249)・[0凸の連撃と弾薬管理](https://tlnd.cc/blog/ja/azure-promilia/ruby)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz) |
-| 寒悠悠       | 花照る夜からチャージ攻撃を2段つなぎ、焔火を起爆して灼炎と出場キャラへの火属性ダメージ増加を更新する。星極チャージがたまったら沐星雨を使い、退場時の風縛の煙も火の刻印供給に使う。 [日本版の基本連携](https://game8.jp/azurpromilia/846257)・[3人編成の交代順](https://promiliadex.com/ja/guides/ruby-teams/)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101003.json.gz)                                                                                                                                             |
-| ミィティ     | 迅風の矢と退場時の招雷の矢で必要な雷の刻印がそろうなら短時間で交代する。雷電の強撃が使用可能で、迅風の矢を使えない場合や雷の刻印がさらに必要な場合は星極を使う。星響・星極と星閃の供給でも不足する場合は蓄電中のフルチャージを足す。 [日本版の雷の刻印供給](https://game8.jp/azurpromilia/846259)・[星響から退場星閃をつなぐ例](https://promiliadex.com/ja/guides/seals-and-break-explained/)・[中国正式版の判定データ](https://promilia.wiki/content/v2/details/hero/108003.json.gz)                                                            |
+既定のキボは、代表編成の各枠を1つずつ対応済みの6種に替え、静止単体を相手にした1分・4分の試算と刻印・バフの相性から選んだ。ルビーナには火属性パートナーへの会心強化、寒悠悠にはチームへの火属性強化、ミィティには雷の刻印供給を優先した。メイプルの夢華の九尾と蘭香子のモフリーネは、それぞれ塗山小玉・メーツァと組ませたときの持続火力を重視した。 [キボの技能と因子](https://github.com/karin0624/AzurPro-Kibodex)・[ルビーナ編成のキボ候補](https://promiliadex.com/ja/guides/ruby-teams/)
 
-#### 行動順の比較
+#### ルビーナの倍率と計算の照合
 
-同じ編成で行動を一つずつ変更した試算。4分の持続火力を重視し、差が小さい場合は1分の結果も考慮した。連撃序盤で星極を割り込ませると4分で0.12%伸びるが、1分では3.32%下がった。寒悠悠のチャージ2段目を省くと1分では伸びるが、4分では下がった。無限弾薬中も12段目まで撃った時点で支援の更新を優先できるようにした。
+- 中国正式版のLv.12データで、強化通常攻撃12段の合計1,932%、芸術の舞曲約300%、刹那の灼熱504%、封印解除！約2,545%を照合した。封印解除！は火・雷を各1枚まで消費し、1枚につき5秒間無限弾薬になる。 [中国正式版の技能・判定データ](https://promilia.wiki/content/v2/details/hero/103002.json.gz)・[日本版のスキル説明](https://game8.jp/azurpromilia/846249)
+- 装備の攻撃力割合を反映した戦闘前の攻撃力に、戦闘中の攻撃力割合を掛ける。直接EXの基礎倍率は刻印1枚につき40%、EX強度補正は100点につき100%。烈火は発動時の攻撃側の能力を保持し、敵側の防御・被ダメージ増加を周期判定時に参照する。烈火と光の刻印の周期追撃には、直接EX用の装備効果を適用しない。 [中国正式版の攻撃力・EX・継続ダメージ検証](https://www.bilibili.com/video/BV1cYCuz9EXR/)
+- ルビーナの推奨Lv.45装備に合わせて秘刃の破勢を適用する。会心による4セット効果は、通常ダメージと直接EXの命中時の会心率をスタックの期待増分とし、最大10スタック・15秒で近似する。 [日本版のセット効果](https://game8.jp/azurpromilia/847924)
 
-| 行動順                                               | 1分の平均DPS | 4分の平均DPS |
-| ---------------------------------------------------- | -----------: | -----------: |
-| 採用した行動順                                       |       45,109 |       51,330 |
-| 星極前の星響を省く                                   |       45,109 |       51,001 |
-| 無限弾薬の有効中は12段目の後も交代を待つ             |       45,109 |       51,030 |
-| 強化通常攻撃の途中でも交代する                       |       45,382 |       49,324 |
-| 強化通常攻撃の序盤でも、火・雷があれば星極を優先する |       43,610 |       51,392 |
-| 寒悠悠のチャージ攻撃2段目を省く                      |       46,682 |       50,252 |
-| ミィティが出場のたびにフルチャージまで使う           |       44,843 |       49,006 |
+#### 同じ戦闘条件での再計算
 
-比較値は単体・無被弾のモデルでの試算。ルビーナの通常射撃の一部、寒悠悠の通常・チャージ攻撃、ミィティのフルチャージ・星極・星閃の一部に推定時刻を使う。ミィティのフルチャージは3本と付随する雷球が単体に当たり、星極の雷矢は1本が当たる想定。火・雷の刻印の保持効果、烈火の周期判定、雷嵐の数値は、中国CBT3の検証値を使う。 [日本正式版の刻印効果](https://game8.jp/azurpromilia/847950)・[中国CBT3の数値](https://yuanaruru.com/azur-promilia-wiki/systems/combat/#印記與超限)
+全員の刻印・星極チャージを0から始め、Lv.100・防御力1,000の静止単体を対象とした。DPSはキボを含むチーム全体の平均。
+
+| 編成・設定                                                 | 1分の平均DPS | 4分の平均DPS |
+| ---------------------------------------------------------- | -----------: | -----------: |
+| ルビーナ・寒悠悠・ミィティ、修正前の実装と既定値           |       45,109 |       51,330 |
+| 同じ3人、現行の計算・行動と旧キボ・旧装備セット・0凸の支援 |       53,895 |       57,533 |
+| 同じ3人、現行の計算・行動と新しい既定値                    |       88,164 |       86,518 |
+| 主力を塗山小玉に変更し、寒悠悠・ミィティとキボを固定       |       52,050 |       58,398 |
+| 塗山小玉・メーツァ・メイプル、現行の既定値                 |      102,460 |      122,043 |
+
+新しい既定値では、ルビーナの初回星極は48.898秒で火・雷の刻印を両方消費する。修正前の同編成では63.679秒だった。
+
+#### 公開された実戦値との条件差
+
+- 12月3日の動画では、Lv.85の巨刺凶鳥がブレイクした戦闘で、別編成の累積コンボダメージが約136万に達する。同動画のキボ中心の約82万は別の試行で計測している。 [中国版の実戦映像](https://www.bilibili.com/video/BV1CXkBzzECB?t=160)
+- 12月4日の深淵比較は投稿者がルビーナ51秒・塗山小玉52秒と報告している。映像では対戦相手・編成が異なり、ルビーナ側のボスはブレイクする。これらは攻略時間や短い火力区間の記録であり、このシミュレーターの戦闘条件と一致する実機DPSは確認できていない。 [中国版の深淵比較](https://www.bilibili.com/video/BV1BXknz1ER4/)
+
+ルビーナの通常射撃、寒悠悠の通常・チャージ攻撃、ミィティのフルチャージ・星極・星閃の一部は判定時刻を推定した。ミィティの短縮フルチャージは通常の半分の39フレームと仮定し、静止単体には3本のチャージ矢と雷球、星極の雷矢1本が当たるとした。中国正式版の検証で報告されている刻印の40秒ごとの段階的な減衰は、追加で獲得した際の残り時間の扱いが未確認のため未反映。 [刻印の正式版検証](https://www.bilibili.com/video/BV1cYCuz9EXR?t=530)
+
+追加キャラクターの画像は中国正式版由来の既存アイコンを参照した。 [ルビーナ](https://promilia.wiki/hero/103002)・[寒悠悠](https://promilia.wiki/hero/101003)・[ミィティ](https://promilia.wiki/hero/108003)
 
 ## 未対応項目
 

@@ -1,12 +1,19 @@
 import type { Actor, Bonuses, Element, Enemy } from "./types.ts";
 
-export type DamageBonuses = Bonuses & { temporaryExStrength?: number };
+export type DamageBonuses = Bonuses & {
+  temporaryAttackRate?: number;
+  temporaryFlatAttack?: number;
+  temporaryExStrength?: number;
+};
 
-export function attackPower(actor: Actor, bonuses: Bonuses): number {
-  return (
+export function attackPower(actor: Actor, bonuses: DamageBonuses): number {
+  const attack =
     actor.baseAttack * (1 + (bonuses.attackRate ?? 0)) +
     (actor.flatAttack ?? 0) +
-    (bonuses.flatAttack ?? 0)
+    (bonuses.flatAttack ?? 0);
+  return (
+    attack * (1 + (bonuses.temporaryAttackRate ?? 0)) +
+    (bonuses.temporaryFlatAttack ?? 0)
   );
 }
 
