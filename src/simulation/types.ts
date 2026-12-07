@@ -180,7 +180,6 @@ export type Character = {
     member: Member,
     entering: boolean,
   ) => readonly PlannedAction[];
-  rotationForBreakPreparation?: Rotation;
   blocksSwitch?: (combat: Combat) => boolean;
   protectsFollowUp?: (previous: Action, next: Action) => boolean;
   wantsReentry?: (combat: Combat, member: Member) => boolean;

@@ -335,7 +335,9 @@ export const rubina: Character = {
   normalAttack,
   onEntry: entry,
   rotationForMarkDemand: (combat, member, entering) =>
-    entering ? [] : rotation(combat, member),
+    entering && !canUseUltimate(combat, member.character.actor)
+      ? []
+      : rotation(combat, member),
   wantsReentry: (combat, { character: { actor } }) =>
     !hasAmmo(combat) &&
     !combat.ready(actor, resonance) &&

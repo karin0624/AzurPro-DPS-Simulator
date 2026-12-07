@@ -3,8 +3,6 @@ import { actionHits } from "./hits.ts";
 import type { MarkDemand } from "./marks.ts";
 import type { Action, Actor, Hit, PartyBuff } from "./types.ts";
 
-type TimedActions = MarkDemand["actions"];
-
 function affectsHit(
   combat: Combat,
   effect: PartyBuff,
@@ -33,57 +31,50 @@ function affectsHit(
 
 export function supportEffectsBeforeHit(
   combat: Combat,
-  actions: TimedActions,
-  recipient: Actor,
+  actions: MarkDemand["actions"],
+  recipients: readonly Actor[],
 ): number {
-  const planned = actions.map(([actor, action, offset = 0]) => {
-    const time = combat.time + Math.round(offset * second);
-    const mainHits = actionHits(combat, actor, action);
-    const duration = actionDuration(action, mainHits);
-    const hits = [
-      ...mainHits,
-      ...(action.hitsAfterEnd ?? []).map((hit) => ({
-        ...hit,
-        at: duration + hit.at,
-      })),
-    ];
-    return { actor, action, time, duration, hits };
-  });
-  const attack = planned.find(
-    ({ actor, hits }) =>
-      actor === recipient && hits.some((hit) => hit.multiplier > 0),
-  );
-  if (!attack) return 0;
-  const hit = attack.hits.reduce<Hit | undefined>(
-    (first, hit) =>
-      hit.multiplier > 0 && (!first || hit.at < first.at) ? hit : first,
-    undefined,
-  );
-  if (!hit) return 0;
-  const { action: attackAction, time: attackTime } = attack;
-  const attackHit = hit;
-  const hitAt = attackTime + Math.round(attackHit.at * second);
-  if (hitAt >= combat.actionDeadline) return 0;
-  const applicable = new Set<string>();
-  function include(effect: PartyBuff, at: number) {
-    if (
-      at < hitAt &&
-      at + effect.duration * second > hitAt &&
-      affectsHit(combat, effect, attackAction, attackHit) &&
-      !combat.hasPartyBuffAt(effect, hitAt)
-    )
-      applicable.add(effect.id);
+  const affected = new Set(recipients);
+  const hits: { actor: Actor; action: Action; at: number; hit: Hit }[] = [];
+  const buffs: { actor: Actor; at: number; effect: PartyBuff }[] = [];
+  for (const [actor, action, offset = 0] of actions) {
+    const start = combat.time + Math.round(offset * second);
+    const actionHitsAt = actionHits(combat, actor, action);
+    const end =
+      start + Math.round(actionDuration(action, actionHitsAt) * second);
+    for (const effect of action.partyBuffsOnStart?.(combat, actor) ?? [])
+      buffs.push({ actor, at: start, effect });
+    if (action.partyBuffOnEnd)
+      buffs.push({ actor, at: end, effect: action.partyBuffOnEnd });
+    for (const [origin, group] of [
+      [start, actionHitsAt],
+      [end, action.hitsAfterEnd ?? []],
+    ] as const) {
+      for (const hit of group) {
+        const at = origin + Math.round(hit.at * second);
+        if (at >= combat.actionDeadline) continue;
+        if (hit.multiplier > 0 && affected.has(actor))
+          hits.push({ actor, action, at, hit });
+        if (hit.partyBuff) buffs.push({ actor, at, effect: hit.partyBuff });
+      }
+    }
   }
 
-  for (const { actor, action, time, duration, hits } of planned) {
-    if (actor === recipient || time >= hitAt) continue;
-    for (const effect of action.partyBuffsOnStart?.(combat, actor) ?? [])
-      include(effect, time);
-    if (action.partyBuffOnEnd)
-      include(action.partyBuffOnEnd, time + Math.round(duration * second));
-    for (const hit of hits)
-      if (hit.partyBuff)
-        include(hit.partyBuff, time + Math.round(hit.at * second));
+  const applied = new Set<string>();
+  for (const { actor: source, at: begins, effect } of buffs) {
+    const ends = begins + effect.duration * second;
+    for (const { actor, action, at, hit } of hits) {
+      const key = `${actor.id}:${effect.id}`;
+      if (
+        source !== actor &&
+        begins < at &&
+        at < ends &&
+        !applied.has(key) &&
+        affectsHit(combat, effect, action, hit) &&
+        !combat.hasPartyBuffAt(effect, at)
+      )
+        applied.add(key);
+    }
   }
-  return applicable.size;
+  return applied.size;
 }
