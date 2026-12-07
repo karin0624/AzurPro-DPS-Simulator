@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
-import { preset, scenarioWithSupports } from "../src/simulation/preset.ts";
+import {
+  battleDurations,
+  preset,
+  scenarioWithParty,
+} from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -32,14 +36,61 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
   });
   assert.equal(Math.round(combat.attackPower(actor) * 10), 35026);
 
-  const changed = scenarioWithSupports("metsa", "maple", [
-    { anima: "桃花の御札", equipment: "星月の和音" },
-  ]).members[0].character.actor;
+  const changed = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{ anima: "桃花の御札", equipment: "星月の和音" }],
+  ).members[0].character.actor;
   assert.equal(changed.baseAttack, 1592);
   assert.equal(changed.baseExStrength, 928);
   assert.equal(changed.bonuses?.exStrength, 640);
   assert.equal(changed.bonuses?.exCriticalRate, 0.1625);
   assert.equal(changed.actionBonuses?.星響スキル, 0.13);
+});
+
+test("ルビーナは寒悠悠とミィティから供給された火・雷の刻印を星極スキルで消費する", () => {
+  const scenario = {
+    ...scenarioWithParty(["rubina", "han-youyou", "mitty"]),
+    duration: battleDurations[1],
+  };
+  const result = simulate(scenario);
+  const ultimate = result.timeline.find(
+    ({ memberId, category }) =>
+      memberId === "rubina" && category === "星極スキル",
+  );
+  assert.ok(ultimate);
+  assert.deepEqual(ultimate.marks, { fire: -1, lightning: -1 });
+  const mittyOpening = result.timeline.filter(
+    ({ actor, at }) => actor.id === "mitty" && at < ultimate.at,
+  );
+  assert.ok(mittyOpening.some(({ action }) => action === "招雷の矢"));
+  assert.ok(mittyOpening.every(({ category }) => category !== "チャージ攻撃"));
+  for (const [id, element] of [
+    ["han-youyou", "fire"],
+    ["mitty", "lightning"],
+  ] as const) {
+    assert.ok(
+      result.timeline.some(
+        ({ actor, at, marks }) =>
+          actor.id === id && at < ultimate.at && (marks[element] ?? 0) > 0,
+      ),
+    );
+  }
+  assert.ok(
+    result.damageEvents.some(
+      ({ actor, category }) => actor.id === "rubina" && category === "通常攻撃",
+    ),
+  );
+});
+
+test("主力枠とサポート枠は対応するキャラクターだけ選べる", () => {
+  assert.throws(
+    () => scenarioWithParty(["mitty", "han-youyou", "maple"]),
+    /主力キャラクター/,
+  );
+  assert.throws(
+    () => scenarioWithParty(["rubina", "han-youyou", "tushan-xiaoyu"]),
+    /サポートキャラクター/,
+  );
 });
 
 test("初期編成の行動を60秒間再現する", () => {
@@ -455,7 +506,7 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
 });
 
 test("キボ特殊スキルの後に使用可能になった支援の星響を使う", () => {
-  const scenario = scenarioWithSupports("lan-xiangzi", "metsa");
+  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "metsa"]);
   const actions = simulate(scenario).timeline.filter(
     (entry) => entry.memberId === "lan-xiangzi" && entry.category,
   );
@@ -470,13 +521,16 @@ test("キボ特殊スキルの後に使用可能になった支援の星響を�
 
 test("同じサポートキャラクターを2枠に編成できない", () => {
   assert.throws(
-    () => simulate(scenarioWithSupports("lan-xiangzi", "lan-xiangzi")),
+    () =>
+      simulate(
+        scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "lan-xiangzi"]),
+      ),
     /同じキャラクターを編成できません/,
   );
 });
 
 test("2体のフログレーミが個別にスキルを使い、同名のチームバフを更新する", () => {
-  const scenario = scenarioWithSupports("metsa", "lan-xiangzi");
+  const scenario = scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]);
   const [main, metsa, lanXiangzi] = scenario.members;
 
   function fight(metsaUsesSpecial: boolean) {
@@ -519,7 +573,7 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
 });
 
 test("星極チャージが不足している蘭香子は通常攻撃4段と星閃で木棺を強化する", () => {
-  const scenario = scenarioWithSupports("lan-xiangzi", "maple");
+  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "maple"]);
   const [main, lanXiangzi] = scenario.members;
   const combat = new Combat(scenario);
   combat.switchTo(lanXiangzi);
@@ -569,7 +623,7 @@ test("星極チャージが不足している蘭香子は通常攻撃4段と星�
 });
 
 test("星響の命中で星極チャージが満タンになった蘭香子は続けて星極を使う", () => {
-  const scenario = scenarioWithSupports("lan-xiangzi", "maple");
+  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "maple"]);
   const [, lanXiangzi] = scenario.members;
   const { actor } = lanXiangzi.character;
   const combat = new Combat(scenario);
@@ -879,11 +933,10 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
 
 test("メイプルの調律1は交代先の命中に24秒間ニャンニャンラッシュを追加する", () => {
   const damageAfterSwitch = (characterStage: number) => {
-    const scenario = scenarioWithSupports("metsa", "maple", [
-      {},
-      {},
-      { characterStage },
-    ]);
+    const scenario = scenarioWithParty(
+      ["tushan-xiaoyu", "metsa", "maple"],
+      [{}, {}, { characterStage }],
+    );
     const [configured, , maple] = scenario.members;
     const main = {
       ...configured,
@@ -986,9 +1039,10 @@ test("正式版の参照式で通常・EX・真ダメージの強度補正を計
 });
 
 test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {
-  const scenario = scenarioWithSupports("metsa", "maple", [
-    { equipment: "鋒砕き", anima: "桃花の御札" },
-  ]);
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{ equipment: "鋒砕き", anima: "桃花の御札" }],
+  );
   const [configured] = scenario.members;
   const main = {
     ...configured,
@@ -1032,11 +1086,10 @@ test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす",
 });
 
 test("別ロールのアニマ指定にはキャラクターの初期アニマを使う", () => {
-  const scenario = scenarioWithSupports("metsa", "maple", [
-    { anima: "千朔の夢" },
-    { anima: "桃花の御札" },
-    { anima: "千朔の夢" },
-  ]);
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "metsa", "maple"],
+    [{ anima: "千朔の夢" }, { anima: "桃花の御札" }, { anima: "千朔の夢" }],
+  );
   assert.deepEqual(
     scenario.members.map(({ anima }) => anima),
     ["花ノ舞", "新生", "千朔の夢"],
@@ -1055,9 +1108,8 @@ test("装着できるすべてのアニマでランクを上げると効果が�
 
   for (const [slot, anima, support] of selections) {
     const damage = [0, 1, 2, 3, 4].map((animaStage) => {
-      const scenario = scenarioWithSupports(
-        "metsa",
-        support,
+      const scenario = scenarioWithParty(
+        ["tushan-xiaoyu", "metsa", support],
         Array.from({ length: 3 }, (_, index) =>
           index === slot ? { anima, animaStage } : {},
         ),

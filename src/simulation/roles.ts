@@ -11,4 +11,7 @@ export const characterRoles: Record<string, Role> = {
   metsa: "support",
   maple: "amplification",
   "lan-xiangzi": "amplification",
+  rubina: "onslaught",
+  "han-youyou": "amplification",
+  mitty: "amplification",
 };

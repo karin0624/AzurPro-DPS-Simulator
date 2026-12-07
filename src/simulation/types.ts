@@ -22,7 +22,7 @@ export type Bonuses = {
   attackRate?: number;
   flatAttack?: number;
   criticalRate?: number;
-  criticalDamage?: number;
+  criticalDamageBonus?: number;
   exStrength?: number;
   exStrengthRate?: number;
   exCriticalRate?: number;
@@ -108,6 +108,7 @@ export type Buff = {
   duration: number;
   bonuses?: Bonuses;
   elements?: readonly Element[];
+  category?: Action["category"];
   maxStacks?: number;
   onDamage?: Effect;
 };
@@ -116,6 +117,7 @@ export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
 export type Rotation = (
   combat: Combat,
   member: Member,
+  missingMarks?: Readonly<Marks>,
 ) => readonly PlannedAction[];
 export type Character = {
   actor: Actor;
@@ -124,6 +126,7 @@ export type Character = {
   normalAttack: PlannedAction;
   onEntry?: Action;
   onExit?: Action;
+  blocksSwitch?: (combat: Combat) => boolean;
   rotation: Rotation;
 };
 

@@ -1,0 +1,130 @@
+import { frameHits, intervalHits } from "../hits.ts";
+import { intervalTimes } from "../timing.ts";
+import {
+  type Action,
+  type Actor,
+  type Character,
+  partyTarget,
+} from "../types.ts";
+
+const elements = ["lightning"] as const;
+const lightningMark = { lightning: 1 };
+const ultimateMarks = { lightning: 3 };
+
+const charged: Action = {
+  id: "charged",
+  name: "チャージ攻撃（フルチャージ）",
+  category: "チャージ攻撃",
+  hits: frameHits("lightning", [78, 78, 78], 2.94, 2.5699).map(
+    (hit, index) => ({
+      ...hit,
+      grantsMarks: index === 0 ? lightningMark : undefined,
+      onHit: (combat) =>
+        combat.buff({
+          id: "追猟",
+          target: partyTarget,
+          duration: 24,
+          elements,
+          maxStacks: 3,
+          bonuses: { damageTaken: 0.06 },
+        }),
+    }),
+  ),
+  hitsAfterEnd: intervalHits("lightning", 0.165, 0.165, 12, 0.168).flatMap(
+    (hit) => [hit, hit, hit],
+  ),
+};
+
+const resonance: Action = {
+  id: "resonance",
+  name: "迅風の矢",
+  category: "星響スキル",
+  cooldown: 24,
+  grantsMarks: lightningMark,
+  hits: [
+    ...frameHits("lightning", [8, 21, 35], 0.63, 0.34),
+    ...frameHits(
+      "lightning",
+      [76, 81, 86, 94, 100, 106, 112, 118],
+      0.315,
+      0.34,
+    ),
+  ],
+  onStart: (combat) => {
+    combat.buffOnField({
+      id: "破穹の翼",
+      duration: 24,
+      bonuses: { attackRate: 0.1 },
+    });
+    combat.schedule(intervalTimes(1, 1, 10), () => {
+      for (const { character } of combat.members)
+        combat.gainFixedCharge(character.actor, 1);
+    });
+  },
+};
+
+const [lightningArrow] = frameHits("lightning", [132], 0.315);
+const ultimate: Action = {
+  id: "ultimate",
+  name: "雷電の強撃",
+  category: "星極スキル",
+  chargeCost: 100,
+  hits: [
+    { ...lightningArrow, grantsMarks: ultimateMarks },
+    ...frameHits("lightning", [132, 142, 152, 162], 1.785),
+  ],
+  onEnd: (combat) =>
+    combat.buffOnField({
+      id: ultimate.name,
+      duration: 24,
+      elements,
+      bonuses: { elementDamageBonus: 0.2 },
+    }),
+};
+
+const actor: Actor = {
+  id: "mitty",
+  name: "ミィティ",
+  level: 100,
+  chargePerSecond: { active: 0.417, reserve: 0.2084 },
+  baseAttack: 635,
+  baseHp: 3572,
+  baseExStrength: 268,
+  bonuses: { criticalRate: 0.05 },
+};
+
+export const mitty: Character = {
+  actor,
+  starBlessings: { baseAttack: 220, baseHp: 1820, baseExStrength: 423 },
+  elements,
+  normalAttack: {
+    id: "normal",
+    name: "破空の矢 1段目",
+    category: "通常攻撃",
+    hits: frameHits("lightning", [13, 19], 0.315, 0.5799),
+  },
+  onExit: {
+    id: "exit",
+    name: "招雷の矢",
+    category: "星閃スキル",
+    cooldown: 24,
+    grantsMarks: lightningMark,
+    hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27),
+  },
+  rotation: (combat, { character: { actor, onExit } }, missingMarks) => {
+    let needed = missingMarks?.lightning ?? 0;
+    if (onExit && combat.ready(actor, onExit))
+      needed -= onExit.grantsMarks?.lightning ?? 0;
+    const actions: Action[] = [];
+    if (combat.ready(actor, resonance)) {
+      actions.push(resonance);
+      needed -= lightningMark.lightning;
+    }
+    if (combat.ready(actor, ultimate) && (needed > 0 || actions.length === 0)) {
+      actions.push(ultimate);
+      needed -= ultimateMarks.lightning;
+    }
+    if (needed > 0 && actions.length) actions.push(charged);
+    return actions;
+  },
+};

@@ -5,6 +5,11 @@ import {
   animaStages,
   defaultAnimaStage,
 } from "./anima.ts";
+import {
+  hanYouyou,
+  scorchingFlames,
+  starRain,
+} from "./characters/han-youyou.ts";
 import { lanXiangzi, woodenCoffin } from "./characters/lan-xiangzi.ts";
 import {
   defaultMapleStage,
@@ -13,6 +18,8 @@ import {
   mapleTuningStats,
 } from "./characters/maple.ts";
 import { brambles, garden, metsa } from "./characters/metsa.ts";
+import { mitty } from "./characters/mitty.ts";
+import { rubina } from "./characters/rubina.ts";
 import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
 import { type EquipmentName, equipmentOptions } from "./equipment.ts";
@@ -98,15 +105,14 @@ function equip(member: PresetMember, overrides?: Partial<Loadout>): Member {
   };
 }
 
-const main: PresetMember = {
-  character: tushanXiaoyu,
-  policy: { kind: "main" },
-  kibo: "morphore",
-  anima: "花ノ舞",
-  equipment: "大空の調べ",
-};
-
-const supports = [
+const memberPresets = [
+  {
+    character: tushanXiaoyu,
+    policy: { kind: "main" },
+    kibo: "morphore",
+    anima: "花ノ舞",
+    equipment: "大空の調べ",
+  },
   {
     character: metsa,
     policy: { kind: "maintainBuff", effects: [brambles, garden] },
@@ -128,9 +134,30 @@ const supports = [
     anima: "千朔の夢",
     equipment: "破陣の勇志",
   },
+  {
+    character: rubina,
+    policy: { kind: "main" },
+    kibo: "mofline",
+    anima: "月下の秘儀",
+    equipment: "反復の楽章",
+  },
+  {
+    character: hanYouyou,
+    policy: { kind: "maintainBuff", effects: [scorchingFlames, starRain] },
+    kibo: "froglemi",
+    anima: "暴走機関鳶",
+    equipment: "破陣の勇志",
+  },
+  {
+    character: mitty,
+    policy: { kind: "supplyMarks" },
+    kibo: "mofline",
+    anima: "飛行訓練",
+    equipment: "破陣の勇志",
+  },
 ] satisfies PresetMember[];
 
-export const supportMembers = supports.map((member) => equip(member));
+export const availableMembers = memberPresets.map((member) => equip(member));
 
 export const battleDurations = [60 * second, 240 * second] as const;
 
@@ -138,23 +165,26 @@ export const preset = {
   enemy: { level: 100, defense: 1000 },
   duration: battleDurations[0],
   windCharge: { held: 0.004, consumed: 0.3 },
-  members: [equip(main), ...supportMembers.slice(0, 2)],
+  members: availableMembers.slice(0, 3),
 } satisfies Scenario;
 
-export function scenarioWithSupports(
-  firstId: string,
-  secondId: string,
+export function scenarioWithParty(
+  ids: readonly [main: string, firstSupport: string, secondSupport: string],
   loadouts: readonly Partial<Loadout>[] = [],
 ): Scenario {
-  const selected = [firstId, secondId].map((id) => {
-    const member = supports.find(({ character }) => character.actor.id === id);
-    if (!member) throw new Error("サポートキャラクターを選んでください。");
-    return member;
-  });
   return {
     ...preset,
-    members: [main, ...selected].map((member, index) =>
-      equip(member, loadouts[index]),
-    ),
+    members: ids.map((id, index) => {
+      const isMain = index === 0;
+      const member = memberPresets.find(
+        ({ character, policy }) =>
+          character.actor.id === id && (policy.kind === "main") === isMain,
+      );
+      if (!member)
+        throw new Error(
+          `${isMain ? "主力" : "サポート"}キャラクターを選んでください。`,
+        );
+      return equip(member, loadouts[index]);
+    }),
   };
 }

@@ -38,14 +38,10 @@ const loadout = [
 ---
 
 <h3>
-  {policy.kind === "main" ? (
-    <span class="character-header"><CharacterIdentity character={character} stage={characterStage ?? 0} showRole /></span>
-  ) : (
-    <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${metaId} ${metaId}-stage`}>
-      <CharacterIdentity character={character} stage={characterStage ?? 0} showRole metaId={metaId} />
-      <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
-    </button>
-  )}
+  <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${metaId} ${metaId}-stage`}>
+    <CharacterIdentity character={character} stage={characterStage ?? 0} showRole metaId={metaId} />
+    <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
+  </button>
 </h3>
 <div class="action-template">
   <TextTooltip id={descriptionId} label={label} description={description}>

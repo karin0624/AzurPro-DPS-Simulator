@@ -48,7 +48,9 @@ export function expectedDamage(
   const criticalRate = overlimit
     ? bonuses.exCriticalRate
     : bonuses.criticalRate;
-  const criticalDamage = overlimit ? 2 : (bonuses.criticalDamage ?? 1.5);
+  const criticalDamage = overlimit
+    ? 2
+    : 1.5 + (bonuses.criticalDamageBonus ?? 0);
   const criticalMultiplier =
     1 + Math.min(1, Math.max(0, criticalRate ?? 0)) * (criticalDamage - 1);
   const strength = exStrength(actor, bonuses);

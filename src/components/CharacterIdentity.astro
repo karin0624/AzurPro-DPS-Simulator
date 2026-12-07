@@ -13,10 +13,12 @@ interface Props {
 const { character, showRole, metaId, stage } = Astro.props;
 const { id, name } = character.actor;
 const role = characterRoles[id];
+const portraits = new Set(["tushan-xiaoyu", "metsa", "maple", "lan-xiangzi"]);
+const portrait = portraits.has(id) ? id : character.elements[0];
 
 ---
 
-<img class="character-portrait" src={partyImage(id)} alt="" width="54" height="54" />
+<img class="character-portrait" src={partyImage(portrait)} alt="" width="54" height="54" />
 <span class="character-copy">
   <span class="character-meta" id={metaId}>
     <span class="character-elements">

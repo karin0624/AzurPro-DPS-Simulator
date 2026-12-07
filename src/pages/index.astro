@@ -6,7 +6,7 @@ import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
 import { second } from "../simulation/combat.ts";
-import { battleDurations, preset, supportMembers } from "../simulation/preset.ts";
+import { availableMembers, battleDurations, preset } from "../simulation/preset.ts";
 import "../styles/simulator.css";
 
 const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
@@ -50,15 +50,15 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         <h2 id="party-heading">編成</h2>
         <ul class="party-list">
           {preset.members.map((member) => (
-            <li class="member" data-member={member.character.actor.id} data-support-slot={member.policy.kind !== "main" ? "" : undefined}>
+            <li class="member" data-member={member.character.actor.id} data-main-slot={member.policy.kind === "main" ? "" : undefined}>
               <MemberDetails member={member} />
             </li>
           ))}
         </ul>
         <CharacterPicker />
         <LoadoutPicker />
-        {supportMembers.map((member) => (
-          <template data-support={member.character.actor.id}><MemberDetails member={member} /></template>
+        {availableMembers.map((member) => (
+          <template data-character={member.character.actor.id}><MemberDetails member={member} /></template>
         ))}
       </section>
 
@@ -92,7 +92,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { second } from "../simulation/combat.ts";
-      import { type Loadout, preset, scenarioWithSupports } from "../simulation/preset.ts";
+      import { type Loadout, preset, scenarioWithParty } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, type TimelineEntry } from "../simulation/types.ts";
@@ -101,8 +101,8 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const time = new Intl.NumberFormat("ja", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       const party = document.querySelector<HTMLElement>(".party");
-      const supports = [...document.querySelectorAll<HTMLElement>(".member[data-support-slot]")];
-      const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-support]")];
+      const members = [...document.querySelectorAll<HTMLElement>(".member")];
+      const templates = [...document.querySelectorAll<HTMLTemplateElement>("template[data-character]")];
       const picker = document.querySelector<HTMLDialogElement>("#character-picker");
       const choices = [...(picker?.querySelectorAll<HTMLButtonElement>(".picker-character") ?? [])];
       const battleDuration = document.querySelector("#battle-duration");
@@ -188,8 +188,13 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       const characterStagePicker = picker && stagePicker(picker, choices);
       if (picker) registerPicker(picker, (trigger) => {
         const member = trigger.closest<HTMLElement>(".member");
+        const mainSlot = member?.hasAttribute("data-main-slot");
         for (const choice of choices) {
-          choice.disabled = supports.some((other) => other !== member && other.dataset.member === choice.value);
+          choice.hidden = choice.hasAttribute("data-main") !== mainSlot;
+          choice.disabled = members.some((other) => other !== member && other.dataset.member === choice.value);
+        }
+        for (const group of picker.querySelectorAll<HTMLElement>(".picker-section")) {
+          group.hidden = !group.querySelector(".picker-character:not([hidden])");
         }
         characterStagePicker?.prepare(trigger);
       }, (trigger, id) => {
@@ -198,7 +203,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
         if (member.dataset.member === id) {
           if (applyStage(trigger, characterStagePicker?.stage)) resetResult();
         } else {
-          const template = templates.find((entry) => entry.dataset.support === id);
+          const template = templates.find((entry) => entry.dataset.character === id);
           if (!template) return;
           member.replaceChildren(template.content.cloneNode(true));
           member.dataset.member = id;
@@ -305,9 +310,9 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
       }
 
       document.querySelector("#calculate")?.addEventListener("click", () => {
-        const [firstSupport, secondSupport] = supports.map((member) => member.dataset.member);
-        if (!firstSupport || !secondSupport) return;
-        const loadouts = [...document.querySelectorAll(".member")].map((member): Loadout => {
+        const [main, firstSupport, secondSupport] = members.map((member) => member.dataset.member);
+        if (!main || !firstSupport || !secondSupport) return;
+        const loadouts = members.map((member): Loadout => {
           const cards = Object.fromEntries(
             [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
               .map((button) => [button.dataset.loadout, button.value]),
@@ -321,7 +326,7 @@ const defense = new Intl.NumberFormat("ja").format(preset.enemy.defense);
           };
         });
         const duration = Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
-        const scenario = { ...scenarioWithSupports(firstSupport, secondSupport, loadouts), duration };
+        const scenario = { ...scenarioWithParty([main, firstSupport, secondSupport], loadouts), duration };
         const { totalDamage, damagePerSecond, timeline, damageEvents } = simulate(scenario);
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);

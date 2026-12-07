@@ -81,6 +81,55 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { ice: 0.36 } },
     affixes: { 1001: 4, 1002: 2, 1004: 2, 1013: 3 },
   },
+  1468111: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1002: 4, 1009: 2, 1014: 4 },
+  },
+  1461711: {
+    main: { flatHp: 3150 },
+    affixes: { 1002: 3, 1004: 2, 1017: 3 },
+  },
+  1461811: {
+    main: {},
+    affixes: { 1002: 3, 1006: 2, 1017: 3 },
+  },
+  1462111: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1004: 2, 1010: 6, 1014: 2 },
+  },
+  1462411: {
+    main: {
+      bonuses: { criticalDamageBonus: 0.29 },
+      elementBonuses: { fire: 0.36 },
+    },
+    affixes: { 1006: 2, 1009: 6, 1014: 4 },
+  },
+  1465211: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1003: 1, 1004: 3, 1006: 3, 1013: 2 },
+  },
+  1465611: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1001: 3, 1004: 3, 1013: 4 },
+  },
+  1468411: {
+    main: {
+      bonuses: { chargeRecovery: 0.3 },
+      elementBonuses: { lightning: 0.36 },
+    },
+    affixes: { 1001: 3, 1002: 4, 1009: 2 },
+  },
+  1460311: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { lightning: 0.36 } },
+    affixes: { 1003: 1, 1004: 3, 1006: 3, 1013: 2 },
+  },
+  1460611: {
+    main: {
+      bonuses: { chargeRecovery: 0.3 },
+      elementBonuses: { lightning: 0.36 },
+    },
+    affixes: { 1001: 3, 1004: 3, 1013: 4 },
+  },
 };
 
 const recommendedEquipment: Record<string, readonly number[]> = {
@@ -88,6 +137,9 @@ const recommendedEquipment: Record<string, readonly number[]> = {
   metsa: [1469011, 1465911, 1466011, 1466211, 1466511],
   maple: [1469111, 1464911, 1465011, 1465311, 1465711],
   "lan-xiangzi": [1468811, 1464911, 1465011, 1465111, 1465511],
+  rubina: [1468111, 1461711, 1461811, 1462111, 1462411],
+  "han-youyou": [1468111, 1464911, 1465011, 1465211, 1465611],
+  mitty: [1468411, 1464911, 1465011, 1460311, 1460611],
 };
 
 const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
@@ -95,14 +147,21 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
     3: { flatAttack: 70 },
     6: { flatAttack: 190 },
     7: { flatAttack: 240 },
+    9: { flatAttack: 350 },
     10: { flatAttack: 390 },
   },
   1002: {
     6: { bonuses: { attackRate: 0.15 } },
     7: { bonuses: { attackRate: 0.2 } },
+    10: { bonuses: { attackRate: 0.33 } },
   },
   1005: { 6: { flatHp: 1500 }, 10: { flatHp: 3050 } },
-  1006: { 7: { hpRate: 0.215 }, 9: { hpRate: 0.305 }, 10: { hpRate: 0.34 } },
+  1006: {
+    4: { hpRate: 0.085 },
+    7: { hpRate: 0.215 },
+    9: { hpRate: 0.305 },
+    10: { hpRate: 0.34 },
+  },
   1007: {
     4: { bonuses: { exStrength: 70 } },
     10: { bonuses: { exStrength: 270 } },
@@ -112,14 +171,24 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
     3: { bonuses: { exCriticalRate: 0.03 } },
     6: { bonuses: { exCriticalRate: 0.0825 } },
   },
+  1009: {
+    2: { bonuses: { criticalRate: 0.025 } },
+    8: { bonuses: { criticalRate: 0.16 } },
+  },
+  1010: { 6: { bonuses: { criticalDamageBonus: 0.2 } } },
   1012: { 6: { bonuses: { resonanceCooldownReduction: 0.06 } } },
   1013: {
     3: { bonuses: { chargeRecovery: 0.05 } },
     6: { bonuses: { chargeRecovery: 0.12 } },
   },
-  1014: { 6: { actionBonuses: { 通常攻撃: 0.13, チャージ攻撃: 0.13 } } },
+  1014: {
+    4: { actionBonuses: { 通常攻撃: 0.08, チャージ攻撃: 0.08 } },
+    6: { actionBonuses: { 通常攻撃: 0.13, チャージ攻撃: 0.13 } },
+    10: { actionBonuses: { 通常攻撃: 0.22, チャージ攻撃: 0.22 } },
+  },
   1015: { 6: { actionBonuses: { 星響スキル: 0.13, 星極スキル: 0.13 } } },
   1016: { 6: { hpRate: 0.09, bonuses: { attackRate: 0.175 } } },
+  1017: { 6: { bonuses: { criticalDamageBonus: 0.22 } } },
 };
 
 export const fixedEquipment = new Map(

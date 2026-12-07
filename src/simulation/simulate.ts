@@ -52,7 +52,9 @@ function supportVisit(
     );
   const wantsBuff = policy.kind === "maintainBuff" && missing(policy.effects);
   const rotation =
-    wantsBuff || demand ? character.rotation(combat, member) : [];
+    wantsBuff || demand
+      ? character.rotation(combat, member, demand?.missing)
+      : [];
   const availableSpecial =
     combat.ready(kibo.actor, kibo.special) &&
     (kiboPolicy.kind === "whileActive" ||
@@ -102,6 +104,11 @@ function nextSupport(
   combat: Combat,
   allowMarkSupply = true,
 ): Visit | undefined {
+  if (
+    combat.active === combat.main &&
+    combat.main.character.blocksSwitch?.(combat)
+  )
+    return;
   const demand = allowMarkSupply ? mainMarkDemand(combat) : undefined;
   return combat.members
     .filter((member) => member !== combat.main)

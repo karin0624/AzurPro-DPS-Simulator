@@ -150,13 +150,14 @@ export class Combat {
     }
   }
 
-  buff(effect: Buff): number {
+  buff(effect: Buff, count = 1): number {
     const key = `${effect.target}:${effect.id}`;
     const stacks =
       (this.buffs.get(key)?.expiresAt ?? 0) > this.time
         ? (this.buffs.get(key)?.stacks ?? 0)
         : 0;
-    const activeStacks = Math.min(stacks + 1, effect.maxStacks ?? 1);
+    if (count === 0) return stacks;
+    const activeStacks = Math.min(stacks + count, effect.maxStacks ?? 1);
     this.buffs.set(key, {
       ...effect,
       stacks: activeStacks,
@@ -169,7 +170,7 @@ export class Combat {
     return (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > at;
   }
 
-  buffOnField(effect: Omit<Buff, "target">, linger: number): void {
+  buffOnField(effect: Omit<Buff, "target">, linger = 0): void {
     const expiresAt = this.time + effect.duration * second;
     this.fieldBuffs.set(effect.id, { effect, expiresAt, linger });
     if (this.active) {
@@ -514,7 +515,10 @@ export class Combat {
     if (!entry) return;
     const { actor } = entry;
     const enemy = this.scenario.enemy;
-    const bonuses = this.bonuses(actor, hit.element);
+    const bonuses = this.bonuses(actor, {
+      element: hit.element,
+      category: entry.category,
+    });
     const actionBonus =
       actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
     bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
@@ -547,6 +551,19 @@ export class Combat {
         if (count === 0) continue;
         this.changeMarks(element, -count);
         this.dealOverlimit(entry, element, 0.4 * count);
+        if (element === "fire") {
+          this.schedule(intervalTimes(1, 1, 6), () =>
+            this.recordOverlimitDamage(entry, element, 0.1 * count),
+          );
+        }
+        if (element === "lightning") {
+          this.buff({
+            id: "雷嵐",
+            target: actor.id,
+            duration: 15,
+            bonuses: { defensePenetration: 0.003 * count },
+          });
+        }
         if (element === "wind" && this.active) {
           this.gainCharge(
             this.active.character.actor,
@@ -587,10 +604,10 @@ export class Combat {
       if (buff.target === actor.id && buff.expiresAt > this.time)
         buff.onDamage?.(this, actor);
     }
-    hitAnima(this, actor, hit.element);
+    hitAnima(this, actor, hit.element, entry.category);
   }
 
-  private dealOverlimit(
+  private recordOverlimitDamage(
     entry: TimelineEntry,
     element: Element,
     multiplier: number,
@@ -603,12 +620,21 @@ export class Combat {
       expectedDamage(
         actor,
         this.scenario.enemy,
-        this.bonuses(actor, element),
+        this.bonuses(actor, { element }),
         element,
         multiplier,
         true,
       ),
     );
+  }
+
+  private dealOverlimit(
+    entry: TimelineEntry,
+    element: Element,
+    multiplier: number,
+  ): void {
+    const { actor } = entry;
+    this.recordOverlimitDamage(entry, element, multiplier);
     overlimitWithEquipment(this, actor);
     overlimitAnima(this, actor, element);
     if (this.equipmentFor(actor) === "星月の和音") {
@@ -644,7 +670,7 @@ export class Combat {
   }
 
   attackPower(actor: Actor, excludeBuff?: string): number {
-    return attackPower(actor, this.bonuses(actor, undefined, excludeBuff));
+    return attackPower(actor, this.bonuses(actor, { excludeBuff }));
   }
 
   private changeMarks(element: Element, amount: number): void {
@@ -666,10 +692,26 @@ export class Combat {
 
   private bonuses(
     actor: Actor,
-    element?: Element,
-    excludeBuff?: string,
+    {
+      element,
+      excludeBuff,
+      category,
+    }: {
+      element?: Element;
+      excludeBuff?: string;
+      category?: Action["category"];
+    } = {},
   ): DamageBonuses {
     const bonuses: DamageBonuses = { ...actor.bonuses };
+    if (this.marks.fire) {
+      bonuses.attackRate = (bonuses.attackRate ?? 0) + 0.005 * this.marks.fire;
+    }
+    if (this.marks.lightning) {
+      bonuses.criticalRate =
+        (bonuses.criticalRate ?? 0) + 0.002 * this.marks.lightning;
+      bonuses.criticalDamageBonus =
+        (bonuses.criticalDamageBonus ?? 0) + 0.004 * this.marks.lightning;
+    }
     bonuses.exCriticalRate =
       (bonuses.exCriticalRate ?? 0) + 0.002 * this.marks.wood;
     if (element) {
@@ -683,6 +725,7 @@ export class Combat {
         continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;
+      if (buff.category && buff.category !== category) continue;
       const { exStrength, ...effects } = buff.bonuses ?? {};
       addBonuses(bonuses, effects, buff.stacks);
       if (exStrength !== undefined) {

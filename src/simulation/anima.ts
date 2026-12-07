@@ -38,6 +38,15 @@ const definitions = {
     bonus: { attackRate: 0.168 },
     summary: "風属性ダメージ",
   },
+  月下の秘儀: {
+    image: "onslaught",
+    role: "onslaught",
+    rarity: 5,
+    attack: 650,
+    hp: 3600,
+    bonus: { criticalDamageBonus: 0.5 },
+    summary: "通常攻撃の会心率・会心ダメージ",
+  },
   千朔の夢: {
     image: "dream",
     role: "amplification",
@@ -55,6 +64,24 @@ const definitions = {
     hp: 2808,
     hpRate: 0.225,
     summary: "星響スキルで味方の攻撃力アップ",
+  },
+  暴走機関鳶: {
+    image: "fire",
+    role: "amplification",
+    rarity: 4,
+    attack: 492,
+    hp: 2592,
+    bonus: { exStrength: 205 },
+    summary: "火の刻印獲得で味方のEX強度アップ",
+  },
+  飛行訓練: {
+    image: "lightning",
+    role: "amplification",
+    rarity: 4,
+    attack: 492,
+    hp: 2592,
+    bonus: { exStrength: 205 },
+    summary: "チャージ攻撃で味方の雷属性ダメージアップ",
   },
   新生: {
     image: "rebirth",
@@ -102,15 +129,16 @@ export function gainFlowerDance(
   const anima = combat.animaFor(actor);
   if (anima?.name !== "花ノ舞") return;
   const exCriticalRate = [0.065, 0.0813, 0.0975, 0.1138, 0.13][anima.stage];
-  for (let stack = 0; stack < stacks; stack += 1) {
-    combat.buff({
+  combat.buff(
+    {
       id: "花舞",
       target: actor.id,
       duration: 4,
       maxStacks: 3,
       bonuses: { exCriticalRate },
-    });
-  }
+    },
+    stacks,
+  );
 }
 
 export function trackAnimaMarks(
@@ -118,11 +146,23 @@ export function trackAnimaMarks(
   actor: Actor,
   element: Element,
 ): void {
-  if (
-    combat.animaFor(actor)?.name === "新生" &&
-    (element === "wind" || element === "wood")
-  ) {
+  const anima = combat.animaFor(actor);
+  if (anima?.name === "新生" && (element === "wind" || element === "wood")) {
     combat.buff({ id: markForRebirth, target: actor.id, duration: 6 });
+  }
+  if (
+    anima?.name === "暴走機関鳶" &&
+    element === "fire" &&
+    combat.active?.character.actor === actor
+  ) {
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 24,
+      bonuses: {
+        exStrengthRate: [0.07, 0.0875, 0.105, 0.1225, 0.14][anima.stage],
+      },
+    });
   }
 }
 
@@ -132,6 +172,20 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
     case "花ノ舞":
       if (action.category === "星響スキル" || action.category === "星極スキル")
         gainFlowerDance(combat, actor, 3);
+      break;
+    case "月下の秘儀":
+      if (action.category === "通常攻撃") {
+        combat.buff({
+          id: anima.name,
+          target: actor.id,
+          duration: 5,
+          maxStacks: 5,
+          category: "通常攻撃",
+          bonuses: {
+            criticalDamageBonus: [0.06, 0.075, 0.09, 0.105, 0.12][anima.stage],
+          },
+        });
+      }
       break;
     case "未来のスター":
       if (action.category === "星響スキル") {
@@ -164,7 +218,12 @@ export function castAnima(combat: Combat, actor: Actor, action: Action): void {
   }
 }
 
-export function hitAnima(combat: Combat, actor: Actor, element: Element): void {
+export function hitAnima(
+  combat: Combat,
+  actor: Actor,
+  element: Element,
+  category: Action["category"],
+): void {
   const anima = combat.animaFor(actor);
   if (
     element === "dark" &&
@@ -177,6 +236,22 @@ export function hitAnima(combat: Combat, actor: Actor, element: Element): void {
       duration: 20,
       maxStacks: 5,
       bonuses: { attackRate: [0.044, 0.055, 0.066, 0.077, 0.088][anima.stage] },
+    });
+  }
+  if (
+    anima?.name === "飛行訓練" &&
+    category === "チャージ攻撃" &&
+    combat.countMarks("lightning") >= 2
+  ) {
+    combat.buff({
+      id: anima.name,
+      target: partyTarget,
+      duration: 12,
+      maxStacks: 5,
+      elements: ["lightning"],
+      bonuses: {
+        elementDamageBonus: [0.028, 0.035, 0.042, 0.049, 0.056][anima.stage],
+      },
     });
   }
 }
@@ -195,6 +270,19 @@ export function overlimitAnima(
         duration: 8,
         bonuses: { exStrengthRate: [0.2, 0.25, 0.3, 0.35, 0.4][anima.stage] },
       });
+      break;
+    case "月下の秘儀":
+      if (element === "fire") {
+        combat.buff({
+          id: "月下の秘儀 会心率",
+          target: actor.id,
+          duration: 20,
+          category: "通常攻撃",
+          bonuses: {
+            criticalRate: [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage],
+          },
+        });
+      }
       break;
     case "桃花の御札":
       if (element === "wind") {

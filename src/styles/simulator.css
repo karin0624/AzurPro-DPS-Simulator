@@ -176,6 +176,21 @@ input:focus-visible + .battle-duration-option {
   --member-accent: #e9ecfa;
 }
 
+[data-member="rubina"] {
+  --member-ink: #973941;
+  --member-accent: #fae8eb;
+}
+
+[data-member="han-youyou"] {
+  --member-ink: #874b19;
+  --member-accent: #faecdd;
+}
+
+[data-member="mitty"] {
+  --member-ink: #394d98;
+  --member-accent: #e8edfc;
+}
+
 .result-heading span {
   margin-inline: 0.15em;
 }
@@ -406,6 +421,10 @@ button {
   border: 1px solid var(--line);
   border-radius: 0.8rem;
   background: var(--surface);
+}
+
+.picker-character[hidden] {
+  display: none;
 }
 
 .picker-character[aria-pressed="true"] {
