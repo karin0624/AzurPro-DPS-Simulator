@@ -14,7 +14,7 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
 ---
 
 <dialog id="character-picker" class="picker-dialog" aria-labelledby="character-picker-title" closedby="any">
-  <form method="dialog">
+  <div class="picker-panel">
     <header class="picker-header">
       <h2 id="character-picker-title">キャラクターを選択</h2>
       <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
@@ -26,13 +26,12 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         <section class="picker-section">
           <h3><img src={partyImage(role)} alt="" width="24" height="24" />{name}</h3>
           <div class="character-grid">
-            {members.map(({ character, characterStage, isMain }) => (
+            {members.map(({ character, isMain }) => (
               <button
                 type="button"
                 class="picker-character"
                 value={character.actor.id}
                 data-main={isMain ? "" : undefined}
-                data-default-stage={characterStage}
                 aria-label={character.actor.name}
                 aria-describedby={`choice-${character.actor.id}-elements`}
               >
@@ -43,7 +42,7 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         </section>
       ))}
     </div>
-    <StagePickerFooter stages={characterStages} confirmLabel="このキャラクターを選択">
+    <StagePickerFooter stages={characterStages}>
       <div slot="options" id="main-optimization" hidden>
         <label class="optimization-toggle">
           <input class="visually-hidden" type="checkbox" aria-describedby="main-optimization-help" checked />
@@ -53,5 +52,5 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         <p id="main-optimization-help">選択中の戦闘時間と主力に合うサポートキャラとキボに切り替えます。</p>
       </div>
     </StagePickerFooter>
-  </form>
+  </div>
 </dialog>

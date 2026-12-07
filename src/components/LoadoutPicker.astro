@@ -9,7 +9,6 @@ import { elementGlyphStyle, partyImage } from "./party.ts";
 import StagePickerFooter from "./StagePickerFooter.astro";
 
 const kibos = Object.entries(kiboOptions);
-const factorGroups = { innate: "先天因子", shiny: "輝く因子" } as const;
 type CatalogOption = {
   name: string;
   image: string;
@@ -34,7 +33,7 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
 ---
 
 <dialog id="kibo-picker" class="picker-dialog loadout-picker" aria-labelledby="kibo-picker-title" closedby="any">
-  <form method="dialog">
+  <div class="picker-panel">
     <header class="picker-header">
       <h2 id="kibo-picker-title">キボを選択</h2>
       <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
@@ -42,11 +41,10 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
       </button>
     </header>
     <div class="picker-content loadout-picker-content">
-      <fieldset class="kibo-options" aria-labelledby="kibo-picker-title">
-        <div class="kibo-grid">
-          {kibos.map(([id, { kibo, elements, summary }]) => (
-            <label class="kibo-option">
-              <input type="radio" class="visually-hidden" name="kibo" value={id} aria-labelledby={`kibo-name-${id}`} aria-describedby={`kibo-elements-${id} kibo-effect-${id}`} />
+      <div class="kibo-grid">
+        {kibos.map(([id, { kibo, elements, summary, innate, shiny }]) => (
+          <div class="kibo-entry">
+            <button type="button" value={id} class="loadout-option kibo-option" aria-labelledby={`kibo-name-${id}`} aria-describedby={`kibo-elements-${id} kibo-effect-${id}`}>
               <img class="kibo-portrait" src={partyImage(id)} alt="" width="76" height="76" />
               <span class="kibo-option-copy">
                 <span id={`kibo-name-${id}`} class="loadout-option-name">{kibo.actor.name}</span>
@@ -59,38 +57,29 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
                 <span id={`kibo-effect-${id}`} class="loadout-option-effect">{summary}</span>
               </span>
               <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div class="kibo-factors">
-        {kibos.map(([id, option]) => (
-          <div class="factor-groups" data-kibo-factors={id} hidden>
-            {Object.entries(factorGroups).map(([kind, label]) => {
-              const factor = option[kind as keyof typeof factorGroups];
-              return (
-                <section class="factor-group">
-                  <h3>{label}</h3>
-                  <details>
-                    <summary>{factor.name}<ChevronDown size={16} aria-hidden="true" /></summary>
+            </button>
+            <details class="kibo-factors">
+              <summary aria-label={`${kibo.actor.name}の因子`}>因子<ChevronDown size={16} aria-hidden="true" /></summary>
+              <div class="factor-groups">
+                {Object.entries({ 先天因子: innate, 輝く因子: shiny }).map(([label, factor]) => (
+                  <section class="factor-group">
+                    <h3>{label}</h3>
+                    <strong>{factor.name}</strong>
                     <p>{factor.description}</p>
-                  </details>
-                </section>
-              );
-            })}
+                  </section>
+                ))}
+              </div>
+            </details>
           </div>
         ))}
       </div>
     </div>
-    <footer class="picker-footer">
-      <button type="submit" class="picker-confirm" data-kibo-confirm>このキボを選択</button>
-    </footer>
-  </form>
+  </div>
 </dialog>
 
 {catalogs.map(({ kind, title, options }) => (
   <dialog id={`${kind}-picker`} class="picker-dialog loadout-picker" aria-labelledby={`${kind}-picker-title`} closedby="any">
-    <form method="dialog">
+    <div class="picker-panel">
       <header class="picker-header">
         <h2 id={`${kind}-picker-title`}>{title}</h2>
         <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
@@ -99,7 +88,7 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
       </header>
       <div class="picker-content loadout-picker-content loadout-option-grid">
         {options.map(({ name, image, rarity, role, summary, defaultStage }) => (
-          <button type={kind === "anima" ? "button" : "submit"} value={name} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${image}`}>
+          <button type="button" value={name} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${image}`}>
             <img class="loadout-option-image" src={partyImage(image)} alt="" width="44" height="44" />
             <span class="loadout-option-copy">
               <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
@@ -109,7 +98,7 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
           </button>
         ))}
       </div>
-      {kind === "anima" && <StagePickerFooter stages={animaStages} confirmLabel="このアニマを選択" />}
-    </form>
+      {kind === "anima" && <StagePickerFooter stages={animaStages} />}
+    </div>
   </dialog>
 ))}

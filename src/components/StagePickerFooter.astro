@@ -1,10 +1,9 @@
 ---
 interface Props {
   stages: readonly number[];
-  confirmLabel: string;
 }
 
-const { stages, confirmLabel } = Astro.props;
+const { stages } = Astro.props;
 ---
 
 <footer class="picker-footer">
@@ -15,5 +14,4 @@ const { stages, confirmLabel } = Astro.props;
       {stages.map((stage) => <option value={stage}>{stage}凸</option>)}
     </select>
   </label>
-  <button type="submit" class="picker-confirm" data-stage-confirm>{confirmLabel}</button>
 </footer>

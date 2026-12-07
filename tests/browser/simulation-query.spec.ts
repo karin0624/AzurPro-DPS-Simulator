@@ -17,15 +17,9 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await page.getByText("4分", { exact: true }).click();
   const beforeCharacter = page.url();
   await main.getByRole("button", { name: "塗山小玉" }).click();
-  await character.getByRole("button", { name: "シャル" }).click();
-  await character.getByRole("combobox", { name: "凸段階" }).selectOption("3");
   await expect(page).toHaveURL(beforeCharacter);
-  await character
-    .getByRole("button", { name: "このキャラクターを選択" })
-    .click();
-  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
-    "(3凸)",
-  );
+  await character.getByRole("button", { name: "シャル" }).click();
+  await expect(main.getByRole("button", { name: "シャル" })).toBeFocused();
   await expect(
     cards.nth(1).getByRole("button", { name: "星臨者" }),
   ).toBeVisible();
@@ -45,14 +39,29 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await page.goForward();
   await expect(page).toHaveURL(afterCharacter);
 
+  await main.getByRole("button", { name: "シャル" }).click();
+  await character.getByRole("combobox", { name: "凸段階" }).selectOption("3");
+  const afterStage = page.url();
+  await page.goBack();
+  await expect(page).toHaveURL(afterCharacter);
+  await expect(character).toBeHidden();
+  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+    "(0凸)",
+  );
+  await page.goForward();
+  await expect(page).toHaveURL(afterStage);
+  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+    "(3凸)",
+  );
+
   await main.getByRole("button", { name: "アマルテイア" }).click();
-  await kibo.getByText("モルフォーレ", { exact: true }).click();
-  await kibo.getByRole("button", { name: "このキボを選択" }).click();
+  await kibo.getByRole("button", { name: "モルフォーレ", exact: true }).click();
 
   await main.getByRole("button", { name: "夜に羽ばたく想い" }).click();
   await anima.getByRole("button", { name: "修行中" }).click();
+  await main.getByRole("button", { name: "修行中" }).click();
   await anima.getByRole("combobox", { name: "凸段階" }).selectOption("2");
-  await anima.getByRole("button", { name: "このアニマを選択" }).click();
+  await anima.getByRole("button", { name: "閉じる" }).click();
   await expect(main.getByRole("button", { name: "修行中" })).toBeVisible();
 
   const beforeEquipment = page.url();
