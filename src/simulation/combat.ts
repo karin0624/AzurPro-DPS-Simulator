@@ -16,10 +16,11 @@ import {
 } from "./anima.ts";
 import {
   attackPower,
+  calculateDamage,
   type DamageBonuses,
-  expectedDamage,
+  type DamageInput,
+  defensePower,
   levelReduction,
-  trueDamage,
 } from "./damage.ts";
 import {
   castEquipment,
@@ -1016,18 +1017,17 @@ export class Combat {
         : (entry.category ?? entry.action);
     this.recordDamage(
       entry,
-      actor,
       category,
-      expectedDamage(
+      {
+        kind: "normal",
         actor,
         enemy,
         bonuses,
-        hit.element,
-        hit.multiplier,
-        false,
-        hit.scalesWithDefense ? this.defensePower(actor) : undefined,
-      ),
-      { actionCategory: entry.category },
+        element: hit.element,
+        multiplier: hit.multiplier,
+        defense: hit.scalesWithDefense ? this.defenseStats(actor) : undefined,
+      },
+      entry.category,
     );
 
     if (
@@ -1394,20 +1394,14 @@ export class Combat {
           defenseReduction: currentBonuses.defenseReduction,
         }
       : currentBonuses;
-    this.recordDamage(
-      entry,
+    this.recordDamage(entry, `${elementNames[element]}属性EXダメージ`, {
+      kind: "ex",
       actor,
-      `${elementNames[element]}属性EXダメージ`,
-      expectedDamage(
-        actor,
-        this.scenario.enemy,
-        bonuses,
-        element,
-        multiplier,
-        true,
-      ),
-      { overlimit: true },
-    );
+      enemy: this.scenario.enemy,
+      bonuses,
+      element,
+      multiplier,
+    });
     if (!snapshot) this.criticalHit(actor, bonuses.exCriticalRate ?? 0);
     hitAnima(this, actor, element, undefined);
     actor.onOverlimitDamage?.(this, actor, element);
@@ -1444,40 +1438,38 @@ export class Combat {
 
   fixedDamage(actor: Actor, multiplier: number, category: string): void {
     if (!this.entry) return;
-    this.recordDamage(
-      this.entry,
+    this.recordDamage(this.entry, category, {
+      kind: "true",
       actor,
-      category,
-      trueDamage(actor, this.bonuses(actor), multiplier),
-    );
+      bonuses: this.bonuses(actor),
+      multiplier,
+    });
   }
 
   private recordDamage(
     entry: TimelineEntry,
-    actor: Actor,
     category: string,
-    damage: number,
-    {
-      overlimit = false,
-      actionCategory,
-    }: { overlimit?: boolean; actionCategory?: Action["category"] } = {},
+    input: DamageInput,
+    actionCategory?: Action["category"],
   ): void {
     const duringBreak = this.time < (this.stanceRecoveryAt ?? 0);
-    const multiplier = duringBreak
+    const breakMultiplier = duringBreak
       ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
       : 1;
-    const pursuitMultiplier =
-      duringBreak && !overlimit ? 1 + 0.1 * this.breakPursuit : 1;
-    const dealt = damage * multiplier * pursuitMultiplier;
+    const pursuitStacks =
+      duringBreak && input.kind !== "ex" ? this.breakPursuit : 0;
+    const calculation = { ...input, breakMultiplier, pursuitStacks };
+    const dealt = calculateDamage(calculation);
     entry.damage += dealt;
     if (dealt !== 0) {
       const event = {
         at: this.time,
-        actor,
+        actor: input.actor,
         category,
         actionCategory,
         damage: dealt,
         duringBreak,
+        calculation,
       };
       entry.damageEvents.push(event);
       this.damageEvents.push(event);
@@ -1489,10 +1481,14 @@ export class Combat {
   }
 
   defensePower(actor: Actor): number {
-    return (
-      (actor.defense ?? actor.baseDefense ?? 0) *
-      (1 + (this.bonuses(actor).defenseRate ?? 0))
-    );
+    return defensePower(this.defenseStats(actor));
+  }
+
+  private defenseStats(actor: Actor): { base: number; rate: number } {
+    return {
+      base: actor.defense ?? actor.baseDefense ?? 0,
+      rate: this.bonuses(actor).defenseRate ?? 0,
+    };
   }
 
   private changeMarks(element: Element, amount: number): void {

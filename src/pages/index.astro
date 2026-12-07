@@ -86,9 +86,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             </thead>
             <tbody id="actions"></tbody>
           </table>
-          <template id="timeline-toggle-template">
-            <button type="button" class="timeline-toggle" aria-expanded="false"><ChevronDown size={14} aria-hidden="true" /></button>
-          </template>
+          <template id="timeline-chevron-template"><ChevronDown size={16} aria-hidden="true" /></template>
         </div>
         <noscript><p>計算するには JavaScript を有効にしてください。</p></noscript>
       </section>
@@ -98,6 +96,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       </footer>
     </main>
     <script>
+      import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
@@ -130,7 +129,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const damageCharts = createDamageCharts();
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
       const actions = document.querySelector("#actions");
-      const timelineToggle = document.querySelector<HTMLTemplateElement>("#timeline-toggle-template")?.content.querySelector("button");
+      const timelineChevron = document.querySelector<HTMLTemplateElement>("#timeline-chevron-template");
       const status = document.querySelector("#status");
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
@@ -334,36 +333,11 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         const cell = row.insertCell();
         cell.colSpan = 4;
         cell.className = "timeline-damage-details";
-        if (!entry.damageEvents.length) {
-          cell.textContent = "ダメージなし";
-          return row;
-        }
-
-        const list = document.createElement("ul");
-        list.setAttribute("role", "list");
-        list.setAttribute("aria-label", "ダメージ内訳");
-        for (const { at, actor, category, damage, duringBreak } of entry.damageEvents) {
-          const item = document.createElement("li");
-          const hitTime = document.createElement("span");
-          hitTime.textContent = formatTime(at);
-          const hitCategory = document.createElement("span");
-          hitCategory.textContent = category;
-          const context = [actor !== entry.actor ? actor.name : "", duringBreak ? "ブレイク補正中" : ""].filter(Boolean);
-          if (context.length) {
-            const note = document.createElement("small");
-            note.textContent = context.join(" · ");
-            hitCategory.append(note);
-          }
-          const amount = document.createElement("strong");
-          amount.textContent = number.format(damage);
-          item.append(hitTime, hitCategory, amount);
-          list.append(item);
-        }
-        cell.append(list);
+        renderDamageBreakdown(entry, cell);
         return row;
       }
 
-      function timelineRow(entry: TimelineEntry, index: number, toggleTemplate: HTMLButtonElement, kibo?: string): HTMLTableRowElement {
+      function timelineRow(entry: TimelineEntry, index: number, kibo?: string): HTMLTableRowElement {
         const row = document.createElement("tr");
         row.insertCell().textContent = formatTime(entry.at);
         const source = row.insertCell();
@@ -371,24 +345,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         source.textContent = entry.actor.name;
         const action = row.insertCell();
         const category = entry.category ?? entry.action;
-        const toggle = document.importNode(toggleTemplate, true);
-        toggle.append(category);
-        action.append(toggle);
-
-        const damageRowId = `timeline-damage-${index}`;
-        let damageRow: HTMLTableRowElement | undefined;
-        toggle.addEventListener("click", () => {
-          const expanded = toggle.getAttribute("aria-expanded") === "true";
-          toggle.setAttribute("aria-expanded", String(!expanded));
-          if (expanded) {
-            damageRow?.remove();
-            toggle.removeAttribute("aria-controls");
-          } else {
-            damageRow ??= timelineDamageRow(entry, damageRowId);
-            row.after(damageRow);
-            toggle.setAttribute("aria-controls", damageRowId);
-          }
-        });
+        action.textContent = category;
         const details = [];
         if (entry.action !== category) details.push(entry.action);
         else if (category === jointAttackCategory && kibo) details.push(kibo);
@@ -401,7 +358,36 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           detail.textContent = details.join(" · ");
           action.append(detail);
         }
-        row.insertCell().textContent = entry.damage > 0 ? number.format(entry.damage) : "—";
+        const damage = row.insertCell();
+        if (entry.damageEvents.length === 0) {
+          damage.textContent = "—";
+          return row;
+        }
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "timeline-toggle";
+        toggle.setAttribute("aria-label", `${formatTime(entry.at)} ${entry.actor.name} ${entry.action} ${number.format(entry.damage)}のダメージ計算式`);
+        toggle.setAttribute("aria-expanded", "false");
+        if (timelineChevron) toggle.append(timelineChevron.content.cloneNode(true));
+        damage.append(number.format(entry.damage), toggle);
+        row.className = "timeline-action-row";
+
+        const damageRowId = `timeline-damage-${index}`;
+        let damageRow: HTMLTableRowElement | undefined;
+        row.addEventListener("click", () => {
+          const expanded = toggle.getAttribute("aria-expanded") === "true";
+          toggle.setAttribute("aria-expanded", String(!expanded));
+          row.toggleAttribute("data-expanded", !expanded);
+          if (expanded) {
+            damageRow?.remove();
+            toggle.removeAttribute("aria-controls");
+          } else {
+            damageRow ??= timelineDamageRow(entry, damageRowId);
+            row.after(damageRow);
+            toggle.setAttribute("aria-controls", damageRowId);
+          }
+        });
         return row;
       }
 
@@ -419,7 +405,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
         const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [character.actor.id, kibo.actor.name]));
-        if (timelineToggle) actions?.replaceChildren(...timeline.map((entry, index) => timelineRow(entry, index, timelineToggle, kiboNames.get(entry.memberId))));
+        actions?.replaceChildren(...timeline.map((entry, index) => timelineRow(entry, index, kiboNames.get(entry.memberId))));
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, result);

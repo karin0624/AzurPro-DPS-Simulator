@@ -123,49 +123,62 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   );
 });
 
-test("タイムラインの行ごとにダメージ内訳を開閉できる", async ({ page }) => {
+test("タイムラインの1行を開き、その行動のダメージ計算を照合できる", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("./");
-  const calculate = page.getByRole("button", { name: "計算する" });
-  await calculate.click();
+  await page.goto("?result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
-  const entry = timeline.getByRole("button", { name: "出場", exact: true });
-  const skill = timeline
-    .getByRole("row")
-    .filter({ hasText: "千重の花影" })
-    .first()
-    .getByRole("button", { name: "星響スキル", exact: true });
-  const breakdown = timeline.getByRole("list", { name: "ダメージ内訳" });
-  const empty = timeline.getByText("ダメージなし", { exact: true });
-  await expect(skill).toHaveAttribute("aria-expanded", "false");
-  await expect(breakdown).toBeHidden();
+  const row = timeline.getByRole("row").filter({ hasText: "疾る若葉" }).first();
+  const toggle = row.getByRole("button", {
+    name: /1\.00秒 メーツァ 疾る若葉 25,643/,
+  });
+  const total = timeline.getByText(/合計（丸め前） 25,643\.456357837/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(total).toBeHidden();
 
-  await skill.press("Space");
-  await expect(skill).toHaveAttribute("aria-expanded", "true");
-  const hits = breakdown.getByRole("listitem");
-  await expect(hits.first()).toHaveText(/11\.02秒\s*星響スキル\s*17,484/);
+  await row.getByText("疾る若葉", { exact: false }).last().click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(total).toBeVisible();
   await expect(
-    hits.filter({ hasText: "光属性EXダメージ" }).first(),
+    timeline.getByText(
+      /1,249\.48686346029 × 4 \+ 1,339\.5940891906 × 6 \+ 1,575\.99304610659 × 8/,
+    ),
   ).toBeVisible();
-  await expect(hits.filter({ hasText: "真ダメージ" }).first()).toBeVisible();
   await expect(
-    hits.filter({ hasText: /ニャンニャンラッシュ\s*メイプル/ }).first(),
+    timeline.getByText(/基礎攻撃力 1,907 × \(1 \+ 攻撃力増加 0\.175\)/),
+  ).toBeVisible();
+  await expect(
+    timeline.getByText(/2,599\.6995 × 0\.42 × 0\.5 × 1 × 1 × 2\.08/),
+  ).toBeVisible();
+
+  const hits = timeline.getByRole("combobox", {
+    name: "計算式を表示するヒット",
+  });
+  await hits.selectOption({ label: "5〜10ヒット目" });
+  await expect(
+    timeline
+      .getByText(/属性ダメージ増加 1\.08 \+ 属性被ダメージ増加 0\.15/)
+      .first(),
+  ).toBeVisible();
+
+  await hits.selectOption({ label: "11〜18ヒット目" });
+  await expect(
+    timeline.getByText(/3,058\.47 × 0\.42 × 0\.5 × 1 × 1 × 2\.23/),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
 
-  await entry.first().click();
-  await expect(empty).toBeVisible();
-  await expect(breakdown).toBeVisible();
-  await skill.press("Enter");
-  await expect(breakdown).toBeHidden();
-  await expect(empty).toBeVisible();
+  await toggle.press("Enter");
+  await expect(total).toBeHidden();
+  await toggle.press("Space");
+  await expect(total).toBeVisible();
 
-  await calculate.click();
-  await expect(entry.first()).toHaveAttribute("aria-expanded", "false");
-  await expect(empty).toBeHidden();
+  await page.getByRole("button", { name: "計算する" }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(total).toBeHidden();
 });
 
 test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }) => {

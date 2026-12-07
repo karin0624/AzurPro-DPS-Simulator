@@ -1,5 +1,6 @@
 import type { AnimaId, AnimaStage } from "./anima.ts";
 import type { Combat } from "./combat.ts";
+import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
 
@@ -240,6 +241,7 @@ export type DamageEvent = {
   actionCategory?: Action["category"];
   damage: number;
   duringBreak: boolean;
+  calculation: DamageCalculation;
 };
 
 export type BreakWindow = { start: number; end: number };
