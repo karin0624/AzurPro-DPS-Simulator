@@ -279,12 +279,13 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await choose("ミィティ").click();
   await confirm.click();
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
+  const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
   const defaults = [
-    ["ルビーナ", "rubina", "ドラグブレイズ", 0],
-    ["寒悠悠", "han-youyou", "夢華の九尾", 6],
-    ["ミィティ", "mitty", "ルルネフィ", 6],
+    ["ルビーナ", "rubina", "ドラグブレイズ", 0, "月下の秘儀", "gekka-no-higi"],
+    ["寒悠悠", "han-youyou", "夢華の九尾", 6, "暴走機関鳶", "bousou-kikanchou"],
+    ["ミィティ", "mitty", "ルルネフィ", 6, "飛行訓練", "hikou-kunren"],
   ] as const;
-  for (const [name, id, kibo, stage] of defaults) {
+  for (const [name, id, kibo, stage, anima, animaImage] of defaults) {
     const character = page.getByRole("button", { name, exact: true });
     await expect(character).toHaveAccessibleDescription(
       new RegExp(`\\(${stage}凸\\)`),
@@ -308,6 +309,24 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
       kiboPicker.getByRole("heading", { name: "輝く因子" }),
     ).toHaveCount(1);
     await kiboPicker.getByRole("button", { name: "閉じる" }).click();
+
+    const animaCard = card.getByRole("button", { name: anima, exact: true });
+    const animaIcon = animaCard.locator("img");
+    await expect(animaIcon).toHaveAttribute(
+      "src",
+      new RegExp(`/${animaImage}\\.webp$`),
+    );
+    const iconPath = await animaIcon.getAttribute("src");
+    const isSquareImage = (img: HTMLImageElement) =>
+      img.naturalWidth > 0 && img.naturalWidth === img.naturalHeight;
+    await expect.poll(() => animaIcon.evaluate(isSquareImage)).toBe(true);
+    await animaCard.click();
+    const animaChoiceIcon = animaPicker
+      .getByRole("button", { name: anima, exact: true })
+      .locator("img");
+    await expect(animaChoiceIcon).toHaveAttribute("src", iconPath ?? "");
+    await expect.poll(() => animaChoiceIcon.evaluate(isSquareImage)).toBe(true);
+    await animaPicker.getByRole("button", { name: "閉じる" }).click();
   }
   await page.getByRole("button", { name: "寒悠悠", exact: true }).click();
   await expect(picker.getByRole("combobox", { name: "凸段階" })).toHaveValue(

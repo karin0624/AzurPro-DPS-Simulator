@@ -78,6 +78,31 @@ test("ルビーナは寒悠悠とミィティから供給された火・雷の�
   );
 });
 
+test("退場星閃の刻印がルビーナの登場星閃を満たせば追加の補給を挟まない", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "metsa", "mitty"],
+    [{ kibo: "morphore" }, {}, { kibo: "froglemi" }],
+  );
+  const { timeline } = simulate({ ...scenario, duration: 240 * second });
+  const special = timeline.findIndex(
+    ({ at, actor, action }) =>
+      at >= 90 * second &&
+      actor.id === "mitty/froglemi" &&
+      action === "暴風の音域",
+  );
+  assert.ok(special >= 0);
+  const [kibo, swap, exit, entry, enhanced] = timeline.slice(
+    special,
+    special + 5,
+  );
+  assert.equal(swap.at - kibo.at, second);
+  assert.equal(exit.action, "招雷の矢");
+  assert.equal(exit.marks.lightning, 1);
+  assert.equal(entry.action, "刹那の灼熱");
+  assert.equal(entry.marks.lightning, -1);
+  assert.equal(enhanced.action, "強化通常攻撃");
+});
+
 test("星4の既定は6凸で、編成から調律0と推奨以外のキボを選べる", () => {
   const ids = ["rubina", "han-youyou", "mitty"] as const;
   const defaults = scenarioWithParty(ids).members;

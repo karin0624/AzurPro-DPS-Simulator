@@ -127,6 +127,11 @@ export type Character = {
   normalAttack: PlannedAction;
   onEntry?: Action;
   onExit?: Action;
+  rotationForMarkDemand?: (
+    combat: Combat,
+    member: Member,
+    entering: boolean,
+  ) => readonly PlannedAction[];
   blocksSwitch?: (combat: Combat) => boolean;
   wantsReentry?: (combat: Combat, member: Member) => boolean;
   kiboTrigger?: PlannedAction;

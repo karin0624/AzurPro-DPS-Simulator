@@ -39,7 +39,7 @@ const definitions = {
     summary: "風属性ダメージ",
   },
   月下の秘儀: {
-    image: "onslaught",
+    image: "gekka-no-higi",
     role: "onslaught",
     rarity: 5,
     attack: 650,
@@ -66,7 +66,7 @@ const definitions = {
     summary: "星響スキルで味方の攻撃力アップ",
   },
   暴走機関鳶: {
-    image: "fire",
+    image: "bousou-kikanchou",
     role: "amplification",
     rarity: 4,
     attack: 492,
@@ -75,7 +75,7 @@ const definitions = {
     summary: "火の刻印獲得で味方のEX強度アップ",
   },
   飛行訓練: {
-    image: "lightning",
+    image: "hikou-kunren",
     role: "amplification",
     rarity: 4,
     attack: 492,

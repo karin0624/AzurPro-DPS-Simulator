@@ -1,7 +1,7 @@
 import { type Combat, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, Hit } from "../types.ts";
+import type { Action, Actor, Character, Hit, Rotation } from "../types.ts";
 
 const fire = "fire";
 const lightning = "lightning";
@@ -215,12 +215,39 @@ function normalAttack(combat: Combat): Action | Action[] {
   return enhancedAttackFor(combat) ?? normalAttacks;
 }
 
+const rotation: Rotation = (combat, member) => {
+  const enhanced = enhancedAttackFor(combat);
+  if (enhanced) return [enhanced];
+
+  const memberActor = member.character.actor;
+  const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
+  const skill = [ultimate, resonance].find((action) =>
+    combat.ready(memberActor, action),
+  );
+  const fireMarks = combat.countMarks(fire);
+  if (
+    skill === ultimate &&
+    fireMarks >= 2 &&
+    combat.ready(memberActor, resonance)
+  )
+    return [resonance, ultimate];
+  if (skill) {
+    if (canGainFireMark && fireMarks === 0) return [fireMarkCharge, skill];
+    return [skill];
+  }
+  return !hasAmmo(combat) && canGainFireMark
+    ? [fireMarkCharge]
+    : [normalAttack];
+};
+
 export const rubina: Character = {
   actor,
   starBlessings: { baseAttack: 484, baseHp: 1860 },
   elements: [fire, lightning],
   normalAttack,
   onEntry: entry,
+  rotationForMarkDemand: (combat, member, entering) =>
+    entering ? [] : rotation(combat, member),
   wantsReentry: (combat, { character: { actor } }) =>
     !hasAmmo(combat) &&
     !combat.ready(actor, resonance) &&
@@ -233,28 +260,5 @@ export const rubina: Character = {
       enhancedAttackFor(combat) !== undefined
     );
   },
-  rotation: (combat, member) => {
-    const enhanced = enhancedAttackFor(combat);
-    if (enhanced) return [enhanced];
-
-    const memberActor = member.character.actor;
-    const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
-    const skill = [ultimate, resonance].find((action) =>
-      combat.ready(memberActor, action),
-    );
-    const fireMarks = combat.countMarks(fire);
-    if (
-      skill === ultimate &&
-      fireMarks >= 2 &&
-      combat.ready(memberActor, resonance)
-    )
-      return [resonance, ultimate];
-    if (skill) {
-      if (canGainFireMark && fireMarks === 0) return [fireMarkCharge, skill];
-      return [skill];
-    }
-    return !hasAmmo(combat) && canGainFireMark
-      ? [fireMarkCharge]
-      : [normalAttack];
-  },
+  rotation,
 };

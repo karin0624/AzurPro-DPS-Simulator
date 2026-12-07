@@ -30,12 +30,17 @@ function mainMarkDemand(
   reenter = false,
 ): MarkDemand | undefined {
   const main = combat.main;
-  const { actor, onEntry, rotation } = main.character;
-  const actions = plannedActions(combat, actor, rotation(combat, main));
+  const { actor, onEntry, rotation, rotationForMarkDemand } = main.character;
+  const entering =
+    !!onEntry &&
+    (reenter || combat.active !== main) &&
+    combat.ready(actor, onEntry);
+  const planned =
+    rotationForMarkDemand?.(combat, main, entering) ?? rotation(combat, main);
+  const actions = plannedActions(combat, actor, planned);
   if (main.kiboPolicy.kind === "main")
     actions.unshift([main.kibo.actor, main.kibo.special, 0]);
-  if (onEntry && (reenter || combat.active !== main))
-    actions.unshift([actor, onEntry, 0]);
+  if (entering) actions.unshift([actor, onEntry, 0]);
   if (combat.active && combat.active !== main) {
     const { actor, onExit } = combat.active.character;
     if (onExit) actions.unshift([actor, onExit, 0]);
