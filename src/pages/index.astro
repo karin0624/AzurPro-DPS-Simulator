@@ -96,7 +96,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { jointAttackLabel } from "../components/party.ts";
       import { readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
       import { type Loadout, preset, scenarioWithParty, supportPresets } from "../simulation/preset.ts";
@@ -331,14 +330,18 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         source.dataset.member = entry.memberId;
         source.textContent = entry.actor.name;
         const action = row.insertCell();
-        action.textContent = entry.action === jointAttackCategory && kibo ? jointAttackLabel(kibo) : entry.action;
+        const category = entry.category ?? entry.action;
+        action.textContent = category;
+        const details = [];
+        if (entry.action !== category) details.push(entry.action);
+        else if (category === jointAttackCategory && kibo) details.push(kibo);
         const marks = Object.entries(entry.marks)
           .filter(([, value]) => value !== 0)
           .map(([element, value]) => `${elementNames[element as Element]}${value > 0 ? "+" : "−"}${Math.abs(value)}`);
-        if (entry.category && entry.category !== entry.action || marks.length) {
+        if (marks.length) details.push(`刻印 ${marks.join("・")}`);
+        if (details.length) {
           const detail = document.createElement("small");
-          const category = entry.category !== entry.action ? entry.category : undefined;
-          detail.textContent = [category, marks.length ? `刻印 ${marks.join("・")}` : undefined].filter(Boolean).join(" · ");
+          detail.textContent = details.join(" · ");
           action.append(detail);
         }
         row.insertCell().textContent = entry.damage > 0 ? number.format(entry.damage) : "—";

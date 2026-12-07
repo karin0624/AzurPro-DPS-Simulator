@@ -24,8 +24,18 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(table.locator("tbody tr").first()).toContainText(
     "0.00秒メーツァ出場",
   );
-  await expect(table.getByText("キラキラ旋風 2段目").first()).toBeVisible();
-  await expect(table.getByText("幻惑の風").first()).toBeVisible();
+  for (const name of [
+    "通常攻撃 通常攻撃（縁結び・3段）",
+    "チャージ攻撃",
+    "星響スキル キラキラ旋風 2段目 · 刻印 光+1",
+    "特殊スキル 幻惑の風 · 刻印 風+1",
+    "スターリンク攻撃 モルフォーレ",
+    "スターリンク攻撃 霊蝶の舞",
+  ]) {
+    await expect(
+      table.getByRole("cell", { name, exact: true }).first(),
+    ).toBeVisible();
+  }
   await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
   await expect(page.locator("#dps")).toHaveText(/^[1-9][\d,]+$/);
   await expect(line).toBeVisible();
@@ -64,7 +74,9 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     characterDamage.getByText("風属性EXダメージ", { exact: true }),
   ).toBeVisible();
   await expect(
-    characterDamage.getByText("強化特殊チャージ攻撃", { exact: true }),
+    characterDamage.getByText("チャージ攻撃（強化特殊チャージ攻撃）", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     characterDamage.getByText("星響スキル", { exact: true }),
@@ -73,14 +85,6 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     characterDamage.getByText("スターリンク攻撃（モルフォーレ）", {
       exact: true,
     }),
-  ).toBeVisible();
-  await expect(
-    table
-      .getByRole("cell", {
-        name: "スターリンク攻撃（モルフォーレ）",
-        exact: true,
-      })
-      .first(),
   ).toBeVisible();
   const character = characterDamage.getByRole("combobox");
   await character.selectOption({ label: "メイプル" });
@@ -350,8 +354,8 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await choose("ミィティ").click();
   for (const [label, summary] of [
     ["主力", "チャージ攻撃で1発補給できる"],
-    ["バフ維持", "花照る夜"],
-    ["刻印供給", "足りなければ雷電の強撃"],
+    ["バフ維持", "星響スキルからチャージ攻撃を2段"],
+    ["刻印供給", "足りなければ星極スキル"],
   ]) {
     await page.getByRole("button", { name: `${label}の説明` }).click();
     await expect(page.getByRole("tooltip")).toContainText(summary);
@@ -453,13 +457,13 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   const actionNames = await rubinaActions
     .getByRole("cell")
     .and(page.locator("td:nth-child(3)"))
-    .allTextContents();
+    .allInnerTexts();
   expect(
     actionNames.some(
       (action, index) =>
         action.startsWith("チャージ攻撃") &&
         !action.includes("刻印") &&
-        actionNames[index + 1]?.startsWith("強化通常攻撃"),
+        /^通常攻撃\s+強化通常攻撃/.test(actionNames[index + 1] ?? ""),
     ),
   ).toBe(true);
   await expect(total).toHaveText(/[\d,]+/);
@@ -489,13 +493,17 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   await page.keyboard.press("Escape");
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
-  await expect(page.getByRole("tooltip")).toContainText("疾る若葉");
+  await expect(page.getByRole("tooltip")).toContainText(
+    "星響スキルが使える間に出場する",
+  );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
   await info.focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.getByRole("button", { name: "刻印供給の説明" }).click();
-  await expect(page.getByRole("tooltip")).toContainText("キラキラ旋風");
+  await expect(page.getByRole("tooltip")).toContainText(
+    "星響スキルの2段目まで",
+  );
 
   const kibo = page.getByRole("button", { name: "モルフォーレ", exact: true });
   const anima = page.getByRole("button", { name: "花ノ舞", exact: true });
@@ -909,7 +917,7 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   await expect(total).not.toHaveText(maxTuningDamage ?? "");
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   await expect(
-    timeline.getByRole("cell", { name: "旋光 星響スキル" }).first(),
+    timeline.getByRole("cell", { name: "星響スキル 旋光" }).first(),
   ).toBeVisible();
   await expect(
     timeline.getByText("ブレイク", { exact: true }).first(),

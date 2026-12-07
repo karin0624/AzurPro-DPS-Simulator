@@ -947,6 +947,7 @@ export class Combat {
         false,
         hit.scalesWithDefense ? this.defensePower(actor) : undefined,
       ),
+      { actionCategory: entry.category },
     );
 
     if (
@@ -1323,7 +1324,7 @@ export class Combat {
         multiplier,
         true,
       ),
-      true,
+      { overlimit: true },
     );
     if (!snapshot) this.criticalHit(actor, bonuses.exCriticalRate ?? 0);
     hitAnima(this, actor, element, undefined);
@@ -1373,7 +1374,10 @@ export class Combat {
     actor: Actor,
     category: string,
     damage: number,
-    overlimit = false,
+    {
+      overlimit = false,
+      actionCategory,
+    }: { overlimit?: boolean; actionCategory?: Action["category"] } = {},
   ): void {
     const duringBreak = this.time < (this.stanceRecoveryAt ?? 0);
     const multiplier = duringBreak
@@ -1388,6 +1392,7 @@ export class Combat {
         at: this.time,
         actor,
         category,
+        actionCategory,
         damage: dealt,
         duringBreak,
       });

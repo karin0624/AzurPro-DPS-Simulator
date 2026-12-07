@@ -235,6 +235,7 @@ export type DamageEvent = {
   at: number;
   actor: Actor;
   category: string;
+  actionCategory?: Action["category"];
   damage: number;
   duringBreak: boolean;
 };

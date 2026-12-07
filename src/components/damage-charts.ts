@@ -422,12 +422,15 @@ export function createDamageCharts() {
       const renderCharacter = () => {
         const member = scenario.members[select.selectedIndex];
         const categories = new Map<string, number>();
-        for (const { actor, category, damage } of damageEvents) {
-          if (actor !== member?.character.actor) continue;
-          const label =
-            category === jointAttackCategory
-              ? jointAttackLabel(member.kibo.actor.name)
-              : category;
+        for (const event of damageEvents) {
+          if (event.actor !== member?.character.actor) continue;
+          const { category, actionCategory, damage } = event;
+          let label = category;
+          if (category === jointAttackCategory) {
+            label = jointAttackLabel(member.kibo.actor.name);
+          } else if (actionCategory && !category.startsWith(actionCategory)) {
+            label = `${actionCategory}（${category}）`;
+          }
           categories.set(label, (categories.get(label) ?? 0) + damage);
         }
         const slices = [...categories]
