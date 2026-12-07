@@ -8,4 +8,4 @@
 
 技能倍率と判定は正式版データを参照する。通常攻撃とチャージ攻撃の一部は時刻を推定しているため、短い戦闘の終了直前には、起爆や後続弾が集計に入るかが推定時刻に左右される。 [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101003.json.gz)・[行動と判定の実装](../../src/simulation/characters/han-youyou.ts)
 
-[共通の計算仕様と編成比較](../simulation.md)
+[共通の計算仕様](../simulation.md)

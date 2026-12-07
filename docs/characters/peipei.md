@@ -6,7 +6,6 @@
 
 ## 根拠・近似
 
-- 星極スキルの地属性の小弾は、公表された全体倍率と単発の判定データから回数を求め、時刻を推定した。比較動画の「6ヒット」はイベントの内訳を公開していない。動画の地・光のダメージは、同動画のバフと正式版Lv.11の合計倍率から再現できるため、動画のヒット数を実装上の小弾の数には使わない。 [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101008.json.gz)・[直傷の内訳](https://www.bilibili.com/video/BV1gBCgzgECG/?t=2338)
-- 参考編成は、星響スキルから強化チャージ攻撃を4段つないだあと、星極スキルで「陰陽合一」を更新してもう1巡する。装備の育成条件や比較窓を確認する際は、参考のLv.11の倍率とシミュレーターのスキルレベルを区別する。 [参考の強化チャージ攻撃の倍率](https://www.bilibili.com/video/BV1gBCgzgECG/?t=999)・[参考の行動順](https://www.bilibili.com/video/BV1gBCgzgECG/?t=1035)
+星極スキルの地属性の小弾は、公表された全体倍率と単発の判定データから回数を求め、命中時刻を推定している。 [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101008.json.gz)
 
-[共通の計算仕様と編成比較](../simulation.md)・[行動と判定の実装](../../src/simulation/characters/peipei.ts)
+[共通の計算仕様](../simulation.md)・[行動と判定の実装](../../src/simulation/characters/peipei.ts)
