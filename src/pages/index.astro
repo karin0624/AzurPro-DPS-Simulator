@@ -35,7 +35,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             <div class="segment-options">
               {battleDurations.map((duration) => (
                 <label>
-                  <input class="visually-hidden" type="radio" name="battle-duration" value={duration} checked={duration === preset.duration} />
+                  <input class="visually-hidden" type="radio" name="battle-duration" autocomplete="off" value={duration} checked={duration === preset.duration} />
                   <span class="segment-option">{duration / (60 * second)}分</span>
                 </label>
               ))}
@@ -96,9 +96,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     </main>
     <script>
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { jointAttackLabel, partyImage } from "../components/party.ts";
+      import { jointAttackLabel } from "../components/party.ts";
+      import { readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
-      import { kiboOptions } from "../simulation/kibo.ts";
       import { type Loadout, preset, scenarioWithParty, supportPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
@@ -120,6 +120,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const optimizationToggle = mainOptimization?.querySelector("input");
       const optimizeButton = document.querySelector<HTMLButtonElement>("#optimize-supports");
       const battleDuration = document.querySelector("#battle-duration");
+      const durationChoices = [...(battleDuration?.querySelectorAll<HTMLInputElement>("input") ?? [])];
       const resultHeading = document.querySelector("#result-heading");
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
@@ -128,14 +129,22 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const actions = document.querySelector("#actions");
       const status = document.querySelector("#status");
 
+      type LoadoutOption = HTMLButtonElement | HTMLInputElement;
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
+      const loadoutOptions = new Map<string, Map<string, LoadoutOption>>();
 
-      function updateLoadout(trigger: HTMLButtonElement, id: string, name: string, image: string): void {
+      function updateLoadout(trigger: HTMLButtonElement, option?: LoadoutOption): boolean {
+        if (!option || trigger.value === option.value) return false;
+        const choice = option instanceof HTMLInputElement ? option.closest("label") : option;
+        const name = choice?.querySelector(".loadout-option-name")?.textContent;
+        const image = choice?.querySelector("img");
+        if (!name || !image) return false;
         const label = trigger.querySelector("[data-loadout-name]");
         const portrait = trigger.querySelector("img");
         if (label) label.textContent = name;
-        if (portrait) portrait.src = image;
-        trigger.value = id;
+        if (portrait) portrait.src = image.src;
+        trigger.value = option.value;
+        return true;
       }
 
       function selectMember(member: HTMLElement, id: string, retained?: Node[]) {
@@ -147,28 +156,37 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       function selectedBattleDuration(): number {
-        return Number(battleDuration?.querySelector<HTMLInputElement>("input:checked")?.value ?? preset.duration);
+        return Number(durationChoices.find((choice) => choice.checked)?.value ?? preset.duration);
       }
 
-      function currentParty() {
+      function currentSelection(): SimulationSelection | undefined {
         const [main, first, secondSupport] = members.map((member) => {
           const id = member.dataset.member;
           if (!id) return undefined;
           const cards = Object.fromEntries(
             [...member.querySelectorAll<HTMLButtonElement>(".loadout-card")]
               .map((button) => [button.dataset.loadout, button.value]),
-          ) as Loadout;
+          ) as Pick<Loadout, "kibo" | "anima" | "equipment">;
           const characterStage = member.querySelector<HTMLElement>(".character-action")?.dataset.stage;
           const animaStage = member.querySelector<HTMLElement>('[data-loadout="anima"]')?.dataset.stage;
+          if (characterStage === undefined || animaStage === undefined) return undefined;
           const loadout = {
             ...cards,
-            characterStage: characterStage === undefined ? undefined : Number(characterStage),
-            animaStage: animaStage === undefined ? undefined : Number(animaStage),
+            characterStage: Number(characterStage),
+            animaStage: Number(animaStage),
           };
           return { id, loadout };
         });
         if (!main || !first || !secondSupport) return;
-        return { main, supports: [first, secondSupport] as const, duration: selectedBattleDuration() };
+        return { members: [main, first, secondSupport], duration: selectedBattleDuration() };
+      }
+
+      function updateUrl(selection: SimulationSelection, calculated: boolean): void {
+        const url = new URL(location.href);
+        writeSimulationQuery(url.searchParams, selection, calculated);
+        if (url.href === location.href) return;
+        if (calculated) history.replaceState(null, "", url);
+        else history.pushState(null, "", url);
       }
 
       function applySupportPreset(): boolean {
@@ -184,15 +202,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             changed = true;
           }
           const kiboCard = slot.querySelector<HTMLButtonElement>('[data-loadout="kibo"]');
-          if (kiboCard && kiboCard.value !== kibo) {
-            updateLoadout(kiboCard, kibo, kiboOptions[kibo].kibo.actor.name, partyImage(kibo));
-            changed = true;
-          }
+          if (kiboCard && updateLoadout(kiboCard, loadoutOptions.get("kibo-picker")?.get(kibo))) changed = true;
         }
         return changed;
       }
 
-      function resetResult(message = "編成が変わりました。"): void {
+      function resetResult(message: string): void {
         if (resultHeading) resultHeading.textContent = "結果";
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
         if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
@@ -202,11 +217,17 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (status) status.textContent = message;
       }
 
+      function settingsChanged(message = "編成が変わりました。"): void {
+        const selection = currentSelection();
+        if (selection) updateUrl(selection, false);
+        resetResult(message);
+      }
+
       optimizeButton?.addEventListener("click", () => {
-        if (applySupportPreset()) resetResult("サポート編成を切り替えました。");
+        if (applySupportPreset()) settingsChanged("サポート編成を切り替えました。");
         else if (status) status.textContent = "サポート編成の変更はありません。";
       });
-      battleDuration?.addEventListener("change", () => resetResult("戦闘時間が変わりました。"));
+      battleDuration?.addEventListener("change", () => settingsChanged("戦闘時間が変わりました。"));
 
       function stagePicker(dialog: HTMLDialogElement, choices: readonly HTMLButtonElement[]) {
         const stage = dialog.querySelector<HTMLSelectElement>("select[data-stage]");
@@ -225,7 +246,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
 
         for (const choice of choices) choice.addEventListener("click", () => selectChoice(choice));
         return {
-          stage,
+          get stage() { return stage.disabled ? undefined : stage.value; },
           prepare(trigger: HTMLButtonElement): void {
             opener = trigger;
             confirm.value = "";
@@ -235,12 +256,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         };
       }
 
-      function applyStage(trigger: HTMLButtonElement, stage?: HTMLSelectElement): boolean {
-        if (!stage || stage.disabled || trigger.dataset.stage === stage.value) return false;
+      function applyStage(trigger: HTMLButtonElement, stage?: string): boolean {
+        if (stage === undefined || trigger.dataset.stage === stage) return false;
         const label = trigger.querySelector("[data-stage-label]");
         if (!label) return false;
-        trigger.dataset.stage = stage.value;
-        label.textContent = `(${stage.value}凸)`;
+        trigger.dataset.stage = stage;
+        label.textContent = `(${stage}凸)`;
         return true;
       }
 
@@ -284,14 +305,14 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         const choice = choices.find((entry) => entry.value === id && !entry.hidden && !entry.disabled);
         if (!member || !choice) return;
         if (member.dataset.member === id) {
-          if (applyStage(trigger, characterStagePicker?.stage)) resetResult();
+          if (applyStage(trigger, characterStagePicker?.stage)) settingsChanged();
         } else {
           const replacement = selectMember(member, id);
           if (!replacement) return;
           applyStage(replacement, characterStagePicker?.stage);
           replacement.focus({ preventScroll: true });
           if (member.hasAttribute("data-main-slot") && optimizationToggle?.checked) applySupportPreset();
-          resetResult();
+          settingsChanged();
         }
       });
 
@@ -306,7 +327,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       for (const dialog of document.querySelectorAll<HTMLDialogElement>(".loadout-picker")) {
-        const options = [...dialog.querySelectorAll<HTMLButtonElement | HTMLInputElement>(".loadout-option, input[name=kibo]")];
+        const options = [...dialog.querySelectorAll<LoadoutOption>(".loadout-option, input[name=kibo]")];
+        const optionsByValue = new Map(options.map((option) => [option.value, option]));
+        loadoutOptions.set(dialog.id, optionsByValue);
         const animaStagePicker = dialog.id === "anima-picker"
           ? stagePicker(dialog, options.filter((option) => option instanceof HTMLButtonElement))
           : undefined;
@@ -339,15 +362,11 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         }, (trigger, id) => {
           const selectionChanged = trigger.value !== id;
           if (selectionChanged) {
-            const option = options.find((entry) => entry.value === id && !entry.hidden);
-            const card = option instanceof HTMLInputElement ? option.closest("label") : option;
-            const name = card?.querySelector(".loadout-option-name")?.textContent;
-            const image = card?.querySelector("img");
-            if (!name || !image) return;
-            updateLoadout(trigger, id, name, image.src);
+            const option = optionsByValue.get(id);
+            if (option?.hidden || !updateLoadout(trigger, option)) return;
           }
           const stageChanged = applyStage(trigger, animaStagePicker?.stage);
-          if (selectionChanged || stageChanged) resetResult();
+          if (selectionChanged || stageChanged) settingsChanged();
         });
 
         dialog.addEventListener("change", (event) => {
@@ -382,10 +401,8 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         return row;
       }
 
-      document.querySelector("#calculate")?.addEventListener("click", () => {
-        const selection = currentParty();
-        if (!selection) return;
-        const { main, supports: [first, secondSupport], duration } = selection;
+      function calculate(selection: SimulationSelection): void {
+        const { members: [main, first, secondSupport], duration } = selection;
         const ids = [main.id, first.id, secondSupport.id] as const;
         const loadouts = [main.loadout, first.loadout, secondSupport.loadout];
         const scenario = { ...scenarioWithParty(ids, loadouts), duration };
@@ -402,7 +419,41 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, result);
+      }
+
+      function restoreFromUrl(): void {
+        const { selection, calculated } = readSimulationQuery(new URLSearchParams(location.search));
+        for (const radio of durationChoices) radio.checked = Number(radio.value) === selection.duration;
+        for (const [index, { id, loadout }] of selection.members.entries()) {
+          const member = members[index];
+          const character = member.dataset.member === id
+            ? member.querySelector<HTMLButtonElement>(".character-action")
+            : selectMember(member, id);
+          if (character) applyStage(character, String(loadout.characterStage));
+
+          const { kibo, anima, equipment, animaStage } = loadout;
+          for (const [kind, value] of Object.entries({ kibo, anima, equipment })) {
+            const card = member.querySelector<HTMLButtonElement>(`[data-loadout="${kind}"]`);
+            if (!card) continue;
+            updateLoadout(card, loadoutOptions.get(`${kind}-picker`)?.get(value));
+            if (kind === "anima") applyStage(card, String(animaStage));
+          }
+        }
+        if (calculated) calculate(selection);
+        else resetResult("");
+      }
+
+      document.querySelector("#calculate")?.addEventListener("click", () => {
+        const selection = currentSelection();
+        if (!selection) return;
+        calculate(selection);
+        updateUrl(selection, true);
       });
+      window.addEventListener("popstate", () => {
+        for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog[open]")) dialog.close("");
+        restoreFromUrl();
+      });
+      restoreFromUrl();
     </script>
   </body>
 </html>

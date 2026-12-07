@@ -1,0 +1,162 @@
+import { expect, test } from "@playwright/test";
+
+test("戦闘時間・編成・結果をURLから復元できる", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./?ref=test#party-heading");
+  const cards = page
+    .getByRole("region", { name: "編成" })
+    .getByRole("listitem");
+  const main = cards.first();
+  const character = page.getByRole("dialog", { name: "キャラクターを選択" });
+  const anima = page.getByRole("dialog", { name: "アニマを選択" });
+  const kibo = page.getByRole("dialog", { name: "キボを選択" });
+  const equipment = page.getByRole("dialog", { name: "装備セットを選択" });
+  const calculate = page.getByRole("button", { name: "計算する" });
+  const total = page.locator("#total");
+
+  await page.getByText("4分", { exact: true }).click();
+  const beforeCharacter = page.url();
+  await main.getByRole("button", { name: "塗山小玉" }).click();
+  await character.getByRole("button", { name: "シャル" }).click();
+  await character.getByRole("combobox", { name: "凸段階" }).selectOption("3");
+  await expect(page).toHaveURL(beforeCharacter);
+  await character
+    .getByRole("button", { name: "このキャラクターを選択" })
+    .click();
+  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+    "(3凸)",
+  );
+  await expect(
+    cards.nth(1).getByRole("button", { name: "星臨者" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "ファランタ" }),
+  ).toBeVisible();
+  const afterCharacter = page.url();
+  await page.goBack();
+  await expect(page).toHaveURL(beforeCharacter);
+  await expect(main.getByRole("button", { name: "塗山小玉" })).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "メーツァ" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "メイプル" }),
+  ).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(afterCharacter);
+
+  await main.getByRole("button", { name: "アマルテイア" }).click();
+  await kibo.getByText("モルフォーレ", { exact: true }).click();
+  await kibo.getByRole("button", { name: "このキボを選択" }).click();
+
+  await main.getByRole("button", { name: "夜に羽ばたく想い" }).click();
+  await anima.getByRole("button", { name: "修行中" }).click();
+  await anima.getByRole("combobox", { name: "凸段階" }).selectOption("2");
+  await anima.getByRole("button", { name: "このアニマを選択" }).click();
+  await expect(main.getByRole("button", { name: "修行中" })).toBeVisible();
+
+  const beforeEquipment = page.url();
+  await main.getByRole("button", { name: "秘刃の破勢" }).click();
+  await equipment.getByRole("button", { name: "星月の和音" }).click();
+  await calculate.click();
+  await expect(total).toHaveText(/^[1-9][\d,]+$/);
+  const calculatedTotal = (await total.textContent()) ?? "";
+  const calculatedUrl = page.url();
+  const url = new URL(calculatedUrl);
+  expect(url.searchParams.get("ref")).toBe("test");
+  expect(url.hash).toBe("#party-heading");
+
+  await page.goBack();
+  await expect(page).toHaveURL(beforeEquipment);
+  await expect(main.getByRole("button", { name: "秘刃の破勢" })).toBeVisible();
+  await expect(total).toHaveText("—");
+  await page.goForward();
+  await expect(page).toHaveURL(calculatedUrl);
+  await expect(total).toHaveText(calculatedTotal);
+
+  await page.getByText("1分", { exact: true }).click();
+  const uncalculatedUrl = page.url();
+  await expect(total).toHaveText("—");
+  await page.goBack();
+  await expect(page).toHaveURL(calculatedUrl);
+  await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
+  await expect(total).toHaveText(calculatedTotal);
+  await page.goForward();
+  await expect(page).toHaveURL(uncalculatedUrl);
+  await expect(page.getByRole("radio", { name: "1分" })).toBeChecked();
+  await expect(total).toHaveText("—");
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "1分" })).toBeChecked();
+  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+    "(3凸)",
+  );
+  await expect(
+    main.getByRole("button", { name: "モルフォーレ" }),
+  ).toBeVisible();
+  await expect(main.getByRole("button", { name: "修行中" })).toContainText(
+    "(2凸)",
+  );
+  await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "星臨者" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "黒白無安" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "ファランタ" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "クローネック" }),
+  ).toBeVisible();
+  await expect(total).toHaveText("—");
+
+  const shared = await context.newPage();
+  await shared.goto(calculatedUrl);
+  await expect(
+    shared.getByRole("heading", { name: "240秒の結果" }),
+  ).toBeVisible();
+  await expect(shared.locator("#total")).toHaveText(calculatedTotal);
+  await expect(
+    shared.getByRole("table", { name: "行動タイムライン" }),
+  ).toBeVisible();
+});
+
+test("無効なURL条件には選択可能な既定値を使う", async ({ page }) => {
+  const query = new URLSearchParams({
+    duration: "0",
+    main: "metsa",
+    support1: "maple",
+    support2: "maple",
+    "main.characterStage": "7",
+    "main.kibo": "constructor",
+    "main.anima": "新生",
+    "main.animaStage": "5",
+    "main.equipment": "unknown",
+    result: "1",
+  });
+  await page.goto(`./?${query}`);
+  const cards = page
+    .getByRole("region", { name: "編成" })
+    .getByRole("listitem");
+  const main = cards.first();
+  await expect(page.getByRole("radio", { name: "1分" })).toBeChecked();
+  await expect(main.getByRole("button", { name: "塗山小玉" })).toContainText(
+    "(0凸)",
+  );
+  await expect(
+    main.getByRole("button", { name: "モルフォーレ" }),
+  ).toBeVisible();
+  await expect(main.getByRole("button", { name: "花ノ舞" })).toContainText(
+    "(0凸)",
+  );
+  await expect(main.getByRole("button", { name: "大空の調べ" })).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("button", { name: "メイプル" }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: "メーツァ" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+});

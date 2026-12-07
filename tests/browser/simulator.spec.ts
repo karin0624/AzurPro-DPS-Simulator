@@ -812,7 +812,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await expect(total).toHaveText(optimizedTotal);
   const optimizedParty = await currentCards();
 
-  await page.reload();
+  await page.goto("./");
   await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
   await expect(
