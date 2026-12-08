@@ -11,9 +11,16 @@ type HitGroup = {
   count: number;
 };
 
-function groupHits(events: readonly DamageEvent[]): HitGroup[] {
-  const groups: HitGroup[] = [];
-  let previousKey: string | undefined;
+type DamageKind = DamageEvent["calculation"]["kind"];
+
+const damageKinds: Record<DamageKind, string> = {
+  normal: "通常ダメージ",
+  ex: "EXダメージ",
+  true: "真ダメージ",
+};
+
+function groupHits(events: readonly DamageEvent[]) {
+  const groups = new Map<DamageKind, Map<string, HitGroup>>();
   for (const event of events) {
     const { calculation } = event;
     const factors: DamageFactor[] = [];
@@ -25,20 +32,21 @@ function groupHits(events: readonly DamageEvent[]): HitGroup[] {
         return format(value);
       },
     });
-    const key = JSON.stringify([factors, operands]);
-    const last = groups.at(-1);
-    if (
-      last &&
-      last.event.actor === event.actor &&
-      last.event.category === event.category &&
-      last.event.damage === event.damage &&
-      previousKey === key
-    ) {
-      last.count++;
-    } else {
-      groups.push({ event, factors, count: 1 });
-      previousKey = key;
+    let kindGroups = groups.get(calculation.kind);
+    if (!kindGroups) {
+      kindGroups = new Map();
+      groups.set(calculation.kind, kindGroups);
     }
+    const key = JSON.stringify([
+      event.actor.id,
+      event.category,
+      event.damage,
+      factors,
+      operands,
+    ]);
+    const group = kindGroups.get(key);
+    if (group) group.count++;
+    else kindGroups.set(key, { event, factors, count: 1 });
   }
   return groups;
 }
@@ -88,46 +96,48 @@ export function renderDamageBreakdown(
   total.textContent = `合計（丸め前） ${entry.damage.toLocaleString("ja", { maximumFractionDigits: 20 })}`;
   cell.append(total);
 
-  if (entry.damageEvents.length > 1) {
-    const sum = document.createElement("p");
-    sum.className = "damage-substitution";
-    sum.textContent = groups
-      .map(({ event, count }) => {
-        const amount = format(event.damage);
-        return count > 1 ? `${amount} × ${count}` : amount;
-      })
-      .join(" + ");
-    cell.append(sum);
-  }
+  const cards = document.createElement("div");
+  cards.className = "damage-kind-cards";
+  for (const [kind, kindGroups] of groups) {
+    const label = damageKinds[kind];
+    const card = document.createElement("section");
+    card.className = "damage-kind-card";
+    card.setAttribute("aria-label", label);
 
-  const card = document.createElement("div");
-  card.className = "damage-formula-card";
-  const heading = document.createElement("div");
-  heading.className = "damage-formula-heading";
-  heading.textContent = "計算式";
-  const content = document.createElement("div");
-  content.append(groupFormula(groups[0]));
-  if (groups.length > 1) {
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", "計算式を表示するヒット");
-    let firstHit = 1;
-    for (const { event, count } of groups) {
-      const source = damageSource(event, entry);
-      const hitNumber =
-        count === 1 ? firstHit : `${firstHit}〜${firstHit + count - 1}`;
-      select.add(
-        new Option(`${hitNumber}ヒット目${source ? ` · ${source}` : ""}`),
-      );
-      firstHit += count;
+    const heading = document.createElement("h4");
+    let hits = 0;
+    let subtotal = 0;
+    for (const { event, count } of kindGroups.values()) {
+      hits += count;
+      subtotal += event.damage * count;
     }
-    select.addEventListener("change", () => {
-      content.replaceChildren(groupFormula(groups[select.selectedIndex]));
-    });
-    heading.append(select);
-  } else {
-    const source = damageSource(groups[0].event, entry);
-    if (source) heading.append(` · ${source}`);
+    heading.textContent = `${label}（${hits}ヒット）`;
+    const amount = document.createElement("strong");
+    amount.textContent = format(subtotal);
+    const header = document.createElement("div");
+    header.className = "damage-kind-heading";
+    header.append(heading, amount);
+    card.append(header);
+
+    for (const group of kindGroups.values()) {
+      const { event, count } = group;
+      const details = document.createElement("details");
+      details.className = "damage-hit-group";
+      details.open = groups.size === 1 && kindGroups.size === 1;
+      const summary = document.createElement("summary");
+      summary.className = "damage-hit-summary";
+      const source = damageSource(event, entry);
+      if (kindGroups.size === 1 && count === 1) {
+        summary.textContent = source ? `${source}の計算式` : "計算式";
+      } else {
+        const hitAmount = format(event.damage);
+        const expression = count > 1 ? `${hitAmount} × ${count}` : hitAmount;
+        summary.textContent = source ? `${source} · ${expression}` : expression;
+      }
+      details.append(summary, groupFormula(group));
+      card.append(details);
+    }
+    cards.append(card);
   }
-  card.append(heading, content);
-  cell.append(card);
+  cell.append(cards);
 }
