@@ -1,7 +1,13 @@
 import { type Combat, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, Rotation } from "../types.ts";
+import type {
+  Action,
+  Actor,
+  Character,
+  Rotation,
+  SupportPhase,
+} from "../types.ts";
 
 const fire = "fire";
 const lightning = "lightning";
@@ -14,6 +20,23 @@ const infiniteAmmo = "rubina:無限弾薬";
 const enhancedComboStage = "rubina:強化通常攻撃";
 const ammoLimit = 12;
 const whisperBeforeDawn = "炎は夜明けまえに囁く";
+const enhancedAttackBuff = { id: enhancedAttack, duration: 4 };
+const ultimateBuff = {
+  id: "光と影が交錯する誓い",
+  duration: 30,
+  bonuses: { attackRate: 0.1 },
+};
+const orangeVerse = {
+  id: "未完のオレンジの詩篇",
+  duration: Infinity,
+  maxStacks: 50,
+  bonuses: { defensePenetration: 0.006 },
+};
+const whisperBuff = {
+  id: whisperBeforeDawn,
+  duration: 15,
+  bonuses: { criticalDamageBonus: 0.2 },
+};
 
 function reload(combat: Combat, amount: number): void {
   combat.setResource(ammo, Math.min(ammoLimit, combat.resource(ammo) + amount));
@@ -27,30 +50,39 @@ function hasAmmo(combat: Combat): boolean {
   return hasInfiniteAmmo(combat) || combat.resource(ammo) > 0;
 }
 
-function gainRedHot(combat: Combat, actor: Actor, stacks = 1): void {
-  const tuned = combat.characterStageFor(actor) >= 4;
-  const effect = { target: actor.id, duration: 22, maxStacks: tuned ? 9 : 6 };
-  combat.buff(
+function redHotBuffs(tuned: boolean) {
+  const effect = { duration: 22, maxStacks: tuned ? 9 : 6 };
+  return [
     {
       ...effect,
       id: redHot,
       bonuses: { criticalRate: 0.04, damageBonus: tuned ? 0.02 : 0 },
     },
-    stacks,
-  );
-  combat.buff(
     {
       ...effect,
       id: talent,
       category: normalAttackCategory,
       bonuses: { damageBonus: 0.04 },
     },
+  ] as const;
+}
+
+function gainRedHot(combat: Combat, actor: Actor, stacks = 1): void {
+  for (const buff of redHotBuffs(combat.characterStageFor(actor) >= 4))
+    combat.buff({ ...buff, target: actor.id }, stacks);
+}
+
+function redHotEffects(stage: number, at: SupportPhase, stacks = 1) {
+  return redHotBuffs(stage >= 4).map((buff) => ({
+    buff,
+    at,
     stacks,
-  );
+    target: "self" as const,
+  }));
 }
 
 function enableEnhancedAttack(combat: Combat, actor: Actor): void {
-  combat.buff({ id: enhancedAttack, target: actor.id, duration: 4 });
+  combat.buff({ ...enhancedAttackBuff, target: actor.id });
 }
 
 function startEnhancedCombo(combat: Combat, actor: Actor): void {
@@ -60,10 +92,16 @@ function startEnhancedCombo(combat: Combat, actor: Actor): void {
 
 const normalAttacks: Action[] = [
   { id: "normal-1", hits: frameHits(fire, [17], 0.336, 0.5, 0.125) },
-  { id: "normal-2", hits: frameHits(fire, [19], 0.546, 0.7699, 0.1916) },
+  {
+    id: "normal-2",
+    hits: frameHits(fire, [19], 0.546, 0.7699, 0.1916),
+  },
   {
     id: "normal-3",
     hits: frameHits(fire, [26, 31], 0.504, 0.6299, 0.1583),
+    supportEffects: [
+      { buff: enhancedAttackBuff, target: "self", at: "end" },
+    ] as const,
     onEnd: startEnhancedCombo,
   },
 ].map((action) => ({
@@ -86,43 +124,53 @@ const enhancedAttacks: Action[] = [
   [19, 24, 29, 34],
   [26, 31, 36, 40],
   [29, 33, 39, 45],
-].map((frames, stage, stages) => ({
-  id: `enhanced-normal-${stage + 1}`,
-  name: enhancedAttack,
-  category: normalAttackCategory,
-  hits: (combat, actor) =>
-    frameHits(
-      fire,
-      frames,
-      (stage === stages.length - 1 ? 0.84 : 0.42) *
-        (combat.characterStageFor(actor) >= 6 ? 1.15 : 1),
-      0.2599,
-      0.0648,
-    ),
-  onStart: (combat, actor) => {
-    if (!hasInfiniteAmmo(combat))
-      combat.setResource(ammo, combat.resource(ammo) - 1);
-    combat.setResource(enhancedComboStage, stage + 1);
-    enableEnhancedAttack(combat, actor);
-    gainRedHot(combat, actor);
-  },
-  onEnd: (combat, actor) => {
-    if (combat.characterStageFor(actor) >= 6)
-      combat.buff({
-        id: "未完のオレンジの詩篇",
-        target: actor.id,
-        duration: Infinity,
-        maxStacks: 50,
-        bonuses: { defensePenetration: 0.006 },
-      });
-  },
-}));
+].map(
+  (frames, stage, stages): Action => ({
+    id: `enhanced-normal-${stage + 1}`,
+    name: enhancedAttack,
+    category: normalAttackCategory,
+    hits: (combat, actor) =>
+      frameHits(
+        fire,
+        frames,
+        (stage === stages.length - 1 ? 0.84 : 0.42) *
+          (combat.characterStageFor(actor) >= 6 ? 1.15 : 1),
+        0.2599,
+        0.0648,
+      ),
+    supportEffects: (combat, actor) => {
+      const stage = combat.characterStageFor(actor);
+      return [
+        ...redHotEffects(stage, "start"),
+        { buff: enhancedAttackBuff, target: "self" },
+        ...(stage >= 6
+          ? [{ buff: orangeVerse, target: "self", at: "end" } as const]
+          : []),
+      ];
+    },
+    onStart: (combat, actor) => {
+      if (!hasInfiniteAmmo(combat))
+        combat.setResource(ammo, combat.resource(ammo) - 1);
+      combat.setResource(enhancedComboStage, stage + 1);
+      enableEnhancedAttack(combat, actor);
+      gainRedHot(combat, actor);
+    },
+    onEnd: (combat, actor) => {
+      if (combat.characterStageFor(actor) >= 6)
+        combat.buff({ ...orangeVerse, target: actor.id });
+    },
+  }),
+);
 
 const chargedAttack = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   effectDuration: 0.25,
+  supportEffects: (combat, actor) => [
+    ...redHotEffects(combat.characterStageFor(actor), "end"),
+    { buff: enhancedAttackBuff, target: "self", at: "end" },
+  ],
   onEnd: (combat, actor) => {
     reload(combat, 1);
     startEnhancedCombo(combat, actor);
@@ -148,6 +196,7 @@ const resonance: Action = {
     ],
     { consumes: { fire: 1 } },
   ),
+  supportEffects: [{ buff: enhancedAttackBuff, target: "self" }],
   onStart: startEnhancedCombo,
 };
 
@@ -186,20 +235,25 @@ const ultimate: Action = {
   id: "ultimate",
   name: "封印解除！",
   category: "星極スキル",
-  battleClockPause: 1.5,
+  battleClockPause: 1.9,
   chargeCost: 100,
   transitionReference: lastHitTime(ultimateHits),
   hits: ultimateHits,
+  supportEffects: (combat, actor) => {
+    const stage = combat.characterStageFor(actor);
+    return [
+      ...redHotEffects(stage, "start", 9),
+      { buff: enhancedAttackBuff, target: "self", at: "end" },
+      ...(stage >= 2
+        ? [{ buff: ultimateBuff, target: "self", at: "end" } as const]
+        : []),
+    ];
+  },
   onStart: (combat, actor) => gainRedHot(combat, actor, 9),
   onEnd: (combat, actor) => {
     startEnhancedCombo(combat, actor);
     if (combat.characterStageFor(actor) >= 2)
-      combat.buff({
-        id: "光と影が交錯する誓い",
-        target: actor.id,
-        duration: 30,
-        bonuses: { attackRate: 0.1 },
-      });
+      combat.buff({ ...ultimateBuff, target: actor.id });
   },
 };
 
@@ -215,6 +269,7 @@ const entry: Action = {
     ],
     { consumes: { lightning: 1 } },
   ),
+  supportEffects: [{ buff: enhancedAttackBuff, target: "self" }],
   onStart: startEnhancedCombo,
 };
 
@@ -231,13 +286,12 @@ const actor: Actor = {
   onConsumeMarks: (combat, actor) => {
     reload(combat, ammoLimit);
     if (combat.characterStageFor(actor) >= 1)
-      combat.buff({
-        id: whisperBeforeDawn,
-        target: actor.id,
-        duration: 15,
-        bonuses: { criticalDamageBonus: 0.2 },
-      });
+      combat.buff({ ...whisperBuff, target: actor.id });
   },
+  damageSupportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 1
+      ? [{ buff: whisperBuff, target: "self", consumes: true }]
+      : [],
 };
 
 function enhancedAttackFor(combat: Combat): Action | undefined {
@@ -258,12 +312,6 @@ function enhancedComboInProgress(combat: Combat): boolean {
   return stage > 0 && stage < enhancedAttacks.length;
 }
 
-function canUseUltimate(combat: Combat, actor: Actor): boolean {
-  return (
-    combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
-  );
-}
-
 function canReloadWithResonance(combat: Combat, actor: Actor): boolean {
   return (
     combat.ready(actor, resonance) &&
@@ -278,15 +326,13 @@ function resumeEnhancedAttack(combat: Combat): Action | [] {
 const rotation: Rotation = (combat, member) => {
   const memberActor = member.character.actor;
   const enhanced = enhancedAttackFor(combat);
-  const useUltimate = canUseUltimate(combat, memberActor);
+  const useUltimate = combat.ready(memberActor, ultimate);
   if (enhanced && (enhancedComboInProgress(combat) || !useUltimate))
     return [enhanced];
 
   const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
   const fireMarks = combat.countMarks(fire);
   const prioritizeUltimate = combat.readyDuringBreak(memberActor, ultimate);
-  const useQueuedUltimate = (combat: Combat) =>
-    canUseUltimate(combat, memberActor) ? ultimate : [];
   const skill = useUltimate
     ? ultimate
     : combat.ready(memberActor, resonance)
@@ -298,7 +344,7 @@ const rotation: Rotation = (combat, member) => {
     fireMarks >= 2 &&
     combat.ready(memberActor, resonance)
   )
-    return [resonance, useQueuedUltimate];
+    return [resonance, ultimate];
   if (skill) {
     const chargeFirst =
       canGainFireMark &&
@@ -314,11 +360,7 @@ const rotation: Rotation = (combat, member) => {
         ? [fireMarkCharge, resonance, resumeEnhancedAttack]
         : [resonance, resumeEnhancedAttack];
     }
-    if (chargeFirst)
-      return [
-        fireMarkCharge,
-        skill === ultimate ? useQueuedUltimate : resonance,
-      ];
+    if (chargeFirst) return [fireMarkCharge, skill];
     return [skill];
   }
   if (!hasAmmo(combat))
@@ -335,7 +377,7 @@ export const rubina: Character = {
   normalAttack,
   onEntry: entry,
   rotationForMarkDemand: (combat, member, entering) =>
-    entering && !canUseUltimate(combat, member.character.actor)
+    entering && !combat.ready(member.character.actor, ultimate)
       ? []
       : rotation(combat, member),
   wantsReentry: (combat, { character: { actor } }) =>
@@ -352,7 +394,7 @@ export const rubina: Character = {
     const memberActor = combat.main.character.actor;
     return (
       canReloadWithResonance(combat, memberActor) &&
-      !canUseUltimate(combat, memberActor)
+      !combat.ready(memberActor, ultimate)
     );
   },
   protectsFollowUp: (previous, next) =>

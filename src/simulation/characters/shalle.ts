@@ -2,28 +2,51 @@ import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character } from "../types.ts";
+import type { Action, Actor, Character, SupportEffect } from "../types.ts";
 
 const courage = "勇毅";
 const skillWindow = "shalle:投げ槍";
 const fifthNormal = "shalle:流水穿";
 const heldMarks = { water: 2, light: 2 };
+const courageBuff = { id: courage, duration: 8 };
+const spearBuff = { id: skillWindow, duration: 8 };
+const loyalty = {
+  id: "忠誠の冠を戴き",
+  duration: 15,
+  elements: ["light"],
+  bonuses: { elementDamageBonus: 0.1 },
+} as const;
+const pegasus = {
+  id: "ペガサスナイト",
+  duration: 16,
+  bonuses: { attackRate: 0.2 },
+};
+
+function courageEffects(combat: Combat, actor: Actor): SupportEffect[] {
+  return [
+    { buff: courageBuff, target: "self" },
+    ...(combat.characterStageFor(actor) >= 2
+      ? [{ buff: loyalty, target: "self" } as const]
+      : []),
+  ];
+}
+
+function spearEffects(combat: Combat, actor: Actor): SupportEffect[] {
+  return [
+    ...courageEffects(combat, actor),
+    { buff: spearBuff, target: "self" },
+  ];
+}
 
 function grantCourage(combat: Combat, actor: Actor): void {
-  combat.buff({ id: courage, target: actor.id, duration: 8 });
+  combat.buff({ ...courageBuff, target: actor.id });
   if (combat.characterStageFor(actor) >= 2)
-    combat.buff({
-      id: "忠誠の冠を戴き",
-      target: actor.id,
-      duration: 15,
-      elements: ["light"],
-      bonuses: { elementDamageBonus: 0.1 },
-    });
+    combat.buff({ ...loyalty, target: actor.id });
 }
 
 function enableSpear(combat: Combat, actor: Actor): void {
   grantCourage(combat, actor);
-  combat.buff({ id: skillWindow, target: actor.id, duration: 8 });
+  combat.buff({ ...spearBuff, target: actor.id });
 }
 
 const normals: Action[] = [
@@ -51,7 +74,11 @@ const normals: Action[] = [
   category: "通常攻撃",
   hits:
     index === 5
-      ? withFirstHit(hits, { grantsMarks: { water: 1 }, onHit: grantCourage })
+      ? withFirstHit(hits, {
+          grantsMarks: { water: 1 },
+          supportEffects: courageEffects,
+          onHit: grantCourage,
+        })
       : hits,
 }));
 
@@ -60,26 +87,26 @@ const resonance: Action = {
   name: "旋光",
   category: "星響スキル",
   cooldown: 16,
+  supportEffects: (combat, actor) => [
+    ...spearEffects(combat, actor),
+    { buff: pegasus, target: "self", at: "end" },
+  ],
   onStart: enableSpear,
   hits: [
     ...frameHits("light", [11, 17, 22, 27, 32, 37], 0.84, 0.2599, 0.0651),
     ...frameHits("light", [70], 1.26, 0.2599, 0.0651),
     ...frameHits("light", [75, 80, 85, 90], 0.84, 0.2599, 0.0651),
   ],
-  onEnd: (combat, actor) =>
-    combat.buff({
-      id: "ペガサスナイト",
-      target: actor.id,
-      duration: 16,
-      bonuses: { attackRate: 0.2 },
-    }),
+  onEnd: (combat, actor) => combat.buff({ ...pegasus, target: actor.id }),
 };
 
 const ultimate: Action = {
   id: "ultimate",
   name: "永世の槍",
   category: "星極スキル",
+  battleClockPause: 2.03,
   chargeCost: 100,
+  supportEffects: spearEffects,
   hits: withFirstHit(
     [
       ...frameHits("light", [134, 141, 149, 156], 2.1, 0, 0.1727),
@@ -136,7 +163,10 @@ const spear: Action = {
   },
 };
 
-const skillSpear = { ...spear, heldMarkAlternatives: heldMarks };
+const skillSpear = {
+  ...spear,
+  heldMarkAlternatives: heldMarks,
+};
 
 const actor: Actor = {
   id: "shalle",

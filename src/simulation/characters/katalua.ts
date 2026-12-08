@@ -10,18 +10,42 @@ import {
 const shield = "カタルのシールド";
 const resonanceName = "隠れ身の猛攻";
 const exitName = "不屈の信念";
+const frontlineOath = { id: "先陣の誓い", duration: 10 };
+
+const shieldDuration = (stage: number) => (stage >= 1 ? Infinity : 24);
+const fieldShield = (stage: number) => ({
+  id: shield,
+  duration: shieldDuration(stage),
+  bonuses: { breakEfficiency: 0.1, damageBonus: stage >= 2 ? 0.1 : 0 },
+});
+const shieldEffects: NonNullable<Action["supportEffects"]> = (
+  combat,
+  actor,
+) => {
+  const stage = combat.characterStageFor(actor);
+  return [
+    { buff: { id: shield, duration: shieldDuration(stage) }, at: "end" },
+    {
+      buff: { id: frontlineOath.id, duration: 0 },
+      at: "end",
+      cooldown: frontlineOath,
+      resonanceCooldownReduction: 1,
+    },
+    ...(stage >= 1
+      ? [{ buff: fieldShield(stage), target: "field", at: "end" } as const]
+      : []),
+  ];
+};
 
 function grantShield(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
-  const duration = stage >= 1 ? Infinity : 24;
-  combat.buff({ id: shield, target: partyTarget, duration });
-  if (stage >= 1)
-    combat.buffOnField({
-      id: shield,
-      duration,
-      bonuses: { breakEfficiency: 0.1, damageBonus: stage >= 2 ? 0.1 : 0 },
-    });
-  if (combat.tryEffectCooldown({ id: "先陣の誓い", duration: 10 }))
+  combat.buff({
+    id: shield,
+    target: partyTarget,
+    duration: shieldDuration(stage),
+  });
+  if (stage >= 1) combat.buffOnField(fieldShield(stage));
+  if (combat.tryEffectCooldown(frontlineOath))
     combat.reduceResonanceCooldowns(1);
   combat.shieldParty();
 }
@@ -42,8 +66,16 @@ const charge: Action = {
     ...frameHits("fire", [205, 225, 245], 0.378, 0.5, 0.125),
     ...frameHits("fire", [264, 271, 277, 283, 289], 0.168, 0.5, 0.125),
   ],
+  shieldsParty: ["end"],
+  supportEffects: shieldEffects,
   onEnd: grantShield,
 };
+
+const resonanceBuff = (stage: number) => ({
+  id: resonanceName,
+  duration: 24,
+  bonuses: { damageTaken: stage >= 6 ? 0.2 : 0.1 },
+});
 
 const resonance: Action = {
   id: "resonance",
@@ -51,6 +83,14 @@ const resonance: Action = {
   category: "星響スキル",
   cooldown: 24,
   grantsMarks: { earth: 1 },
+  supportEffects: (combat, actor) => [
+    {
+      buff: resonanceBuff(combat.characterStageFor(actor)),
+      at: 148 / 60,
+      consumes: combat.hasBuff(shield),
+      requiresBuff: { id: shield },
+    },
+  ],
   hits: (combat) => {
     const hits = frameHits(
       "earth",
@@ -70,12 +110,8 @@ const resonance: Action = {
           (marks.fire ?? 0) > (marks.earth ?? 0) ? { fire: 1 } : { earth: 1 },
         onConsumeMarks: (combat, actor) =>
           combat.buff({
-            id: resonanceName,
+            ...resonanceBuff(combat.characterStageFor(actor)),
             target: partyTarget,
-            duration: 24,
-            bonuses: {
-              damageTaken: combat.characterStageFor(actor) >= 6 ? 0.2 : 0.1,
-            },
           }),
       },
     ];
@@ -86,6 +122,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "角曲がりの意志",
   category: "星極スキル",
+  battleClockPause: 2,
   chargeCost: 100,
   transitionReference: 248 / 60,
   grantsMarks: { earth: 1 },
@@ -94,8 +131,19 @@ const ultimate: Action = {
     ...frameHits("earth", [204, 210], 2.1, 0, 0.3),
     ...frameHits("earth", [230, 236, 242, 248], 1.05, 0, 0.3),
   ].map((hit) => ({ ...hit, scalesWithDefense: true })),
+  shieldsParty: ["end"],
+  supportEffects: shieldEffects,
   onEnd: grantShield,
 };
+
+function exitBuff(combat: Combat, actor: Actor) {
+  const stage = combat.characterStageFor(actor);
+  const attack =
+    stage >= 6
+      ? (actor.baseDefense ?? 0) * 0.4
+      : combat.defensePower(actor) * 0.2;
+  return { id: exitName, duration: 24, bonuses: { flatAttack: attack } };
+}
 
 const onExit: Action = {
   id: "exit",
@@ -106,18 +154,17 @@ const onExit: Action = {
     ...hit,
     scalesWithDefense: true,
   })),
+  supportEffects: (combat, actor) => [
+    {
+      buff: exitBuff(combat, actor),
+      target: "field",
+      at: "end",
+      requiresBuff: { id: shield },
+    },
+  ],
   onEnd: (combat, actor) => {
     if (!combat.hasBuff(shield)) return;
-    const stage = combat.characterStageFor(actor);
-    const attack =
-      stage >= 6
-        ? (actor.baseDefense ?? 0) * 0.4
-        : combat.defensePower(actor) * 0.2;
-    combat.buffOnField({
-      id: exitName,
-      duration: 24,
-      bonuses: { flatAttack: attack },
-    });
+    combat.buffOnField(exitBuff(combat, actor));
   },
 };
 

@@ -86,22 +86,26 @@ test("ペイペイは戦闘終了までに最終撃が間に合うよう星極�
         },
       ],
     });
-    assert.equal(
-      result.damageEvents
-        .filter(
-          ({ actor, category }) =>
-            actor === main.character.actor && category === "星極スキル",
-        )
-        .slice(0, 11).length,
-      11,
+    const firstUltimate = result.timeline.find(
+      ({ actor, category }) =>
+        actor === main.character.actor && category === "星極スキル",
     );
+    const hits = result.damageEvents
+      .filter(
+        ({ actor, category }) =>
+          actor === main.character.actor && category === "星極スキル",
+      )
+      .slice(0, 11);
+    assert.equal(hits.length, 11);
+    assert.ok(firstUltimate);
+    assert.equal(hits[10].at - firstUltimate.at, 1_067);
     return result.timeline
       .filter(
         ({ actor, category }) => actor === main.character.actor && category,
       )
       .map(({ action }) => action);
   }
-  assert.equal(opening(4_800, 100)[0], "ペイペイ大気弾");
+  assert.equal(opening(2_200, 100)[0], "ペイペイ大気弾");
   for (const charge of [99, 100])
     assert.deepEqual(opening(8_000, charge).slice(0, 3), [
       "陰陽巡気",

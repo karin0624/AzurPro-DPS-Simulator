@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Combat, second } from "../src/simulation/combat.ts";
+import { actionDuration, Combat, second } from "../src/simulation/combat.ts";
+import { actionHits } from "../src/simulation/hits.ts";
+import { resolveActions } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
@@ -261,18 +263,30 @@ test("星臨者がアビィの最初の攻撃を強化し、餓竜のブレス�
   );
 });
 
-test("ルビーナが雷の刻印を必要とする場合、星臨者をキャスベルのために先行させない", () => {
+test("ルビーナの攻撃が雷の刻印を消費できる場合も、先にキャスベルの追い打ちを準備する", () => {
   const scenario = scenarioWithParty(["rubina", "cathbelle", "starborn"]);
   const members = withFullStartingCharge(scenario.members);
-  const { timeline } = simulate({ ...scenario, members });
+  const { timeline, damageEvents } = simulate({ ...scenario, members });
   assert.equal(
     timeline.find(({ action }) => action === "出場")?.memberId,
-    "cathbelle",
+    "starborn",
+  );
+  const cathbelleUltimate = timeline.find(
+    ({ memberId, action }) =>
+      memberId === "cathbelle" && action === "メイドのお見送り",
   );
   const entry = timeline.find(
     ({ memberId, action }) => memberId === "rubina" && action === "刹那の灼熱",
   );
-  assert.equal(entry?.marks.lightning, -1);
+  assert.ok(cathbelleUltimate && entry && cathbelleUltimate.at < entry.at);
+  assert.equal(cathbelleUltimate.marks.lightning, -2);
+  const firstBoostedHit = damageEvents.find(
+    ({ actor, duringBreak, calculation }) =>
+      actor === members[0].character.actor &&
+      duringBreak &&
+      calculation.kind === "normal",
+  );
+  assert.equal(firstBoostedHit?.calculation.pursuitStacks, 4);
 });
 
 function assertShalleHasTwoLightMarksForFirstSpear(
@@ -296,6 +310,45 @@ function assertShalleHasTwoLightMarksForFirstSpear(
     .reduce((count, { marks }) => count + (marks.light ?? 0), 0);
   assert.equal(lightBeforeSpear, 2);
 }
+
+test("ルビーナは支援のバフを更新できるときも強化通常攻撃の12段と補弾をつなぐ", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "cathbelle", "lan-xiangzi"],
+    [{ kibo: "dragblaze" }, { kibo: "dream-nine-tail" }, { kibo: "cloneck" }],
+  );
+  const { timeline } = simulate({
+    ...scenario,
+    duration: 29_070,
+    members: withFullStartingCharge(scenario.members),
+  });
+  const first = timeline.findIndex(
+    ({ memberId, action }) =>
+      memberId === "rubina" && action === "強化通常攻撃",
+  );
+  const reload = timeline.findIndex(
+    ({ memberId, action, marks }, index) =>
+      index > first &&
+      memberId === "rubina" &&
+      action === "芸術の舞曲" &&
+      marks.fire === -1,
+  );
+  const combo = timeline.slice(first, reload < 0 ? undefined : reload);
+  assert.ok(first >= 0);
+  assert.equal(combo.filter(({ action }) => action === "交代").length, 0);
+  assert.equal(
+    combo.filter(({ action }) => action === "強化通常攻撃").length,
+    12,
+  );
+  assert.ok(reload > first);
+  const resumed = timeline.findIndex(
+    ({ memberId, action }, index) =>
+      index > reload && memberId === "rubina" && action === "強化通常攻撃",
+  );
+  assert.ok(resumed > reload);
+  assert.ok(
+    !timeline.slice(reload, resumed).some(({ action }) => action === "交代"),
+  );
+});
 
 test("キャスベルが5段階の追い打ちを準備し、シャルは光の刻印2つで最初の槍を投げる", () => {
   const scenario = scenarioWithParty(
@@ -383,6 +436,91 @@ test("星臨者がファランタに先行して雷の刻印を補い、シャ�
   assert.ok(supply && storm && supply.at < storm.at);
   assert.equal(storm.marks.lightning, -2);
   assertShalleHasTwoLightMarksForFirstSpear(result, shalle.character.actor);
+});
+
+test("ファランタの追加の追撃は星極が使った刻印を引いた後に判定する", () => {
+  const scenario = scenarioWithParty(["rubina", "faridah", "starborn"]);
+  const [, member] = scenario.members;
+  const { actor, ultimate, rotation } = member.character;
+  assert.ok(ultimate);
+  for (const startingMarks of [3, 4]) {
+    const combat = new Combat(scenario);
+    combat.switchTo(member);
+    combat.gainFixedCharge(actor, 100);
+    combat.gainMarks("lightning", startingMarks);
+    const followUps = rotation(combat, member).at(-1);
+    assert.ok(followUps);
+    const ultimateDuration = actionDuration(
+      ultimate,
+      actionHits(combat, actor, ultimate),
+    );
+    const followUpAt = combat.time + Math.round(ultimateDuration * second);
+    const projected = resolveActions(combat, followUps, {
+      actions: [[actor, ultimate, 0]],
+      inputReadyAt: () => followUpAt,
+      deadline: combat.actionDeadline,
+    });
+    combat.perform(member, actor, ultimate);
+    const actual = resolveActions(combat, followUps);
+    assert.deepEqual(projected, actual);
+    assert.equal(actual.length, startingMarks === 3 ? 0 : 4);
+  }
+});
+
+test("予約済みの雷の刻印が追い打ちに必要なときはキボの特殊スキルを着弾後に使う", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "faridah", "starborn"],
+    [
+      { kibo: "dragblaze" },
+      { kibo: "dream-nine-tail" },
+      { kibo: "radiva", characterStage: 4 },
+    ],
+  );
+  const [main, faridah, starborn] = withFullStartingCharge(scenario.members);
+  const members = [
+    {
+      ...main,
+      character: {
+        ...main.character,
+        onBattleStart: (combat: Combat, actor: Actor) => {
+          main.character.onBattleStart?.(combat, actor);
+          combat.gainMarks("ice", 5);
+          combat.schedule(3.5, () => combat.gainMarks("ice", 1), {
+            grantsMarks: { ice: 1 },
+          });
+        },
+      },
+    },
+    faridah,
+    starborn,
+  ];
+  const { timeline } = simulate({ ...scenario, members, duration: 31_030 });
+  const entry = timeline.find(
+    ({ action, actor }) =>
+      action === "交代" && actor === faridah.character.actor,
+  );
+  const supply = timeline.find(
+    ({ category, actor }) =>
+      category === "星極スキル" && actor === starborn.character.actor,
+  );
+  const special = timeline.find(
+    ({ action, actor }) =>
+      action === faridah.kibo.special.name && actor === faridah.kibo.actor,
+  );
+  const lastHit = supply?.damageEvents.at(-1);
+  assert.ok(entry && supply && special && lastHit);
+  assert.ok(entry.at < lastHit.at);
+  assert.equal(special.at, lastHit.at);
+  assert.deepEqual(supply.marks, { lightning: 1 });
+  assert.deepEqual(special.marks, { fire: 1 });
+  const repeat = timeline.filter(
+    ({ actor, marks }) =>
+      actor === faridah.character.actor && marks.lightning === -1,
+  );
+  assert.deepEqual(
+    repeat.slice(0, 2).map(({ action }) => action),
+    ["追撃 2段目", "追撃 3段目"],
+  );
 });
 
 test("ポンポンが先に地の刻印を供給し、ノノが主力の出場前に星極とチャージ攻撃で使う", () => {

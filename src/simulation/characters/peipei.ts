@@ -12,6 +12,36 @@ import {
 
 const yinYang = "陰陽合一";
 const heldMarks = { earth: 2, light: 2 };
+const yinYangBuff = (stage: number) => ({
+  id: yinYang,
+  duration: 15,
+  bonuses:
+    stage >= 4 ? { criticalDamageBonus: 0.5, defenseRate: 0.3 } : undefined,
+});
+const penetration = {
+  id: "侠気充溢",
+  duration: 15,
+  maxStacks: 3,
+  bonuses: { defensePenetration: 0.08 },
+};
+const bambooDebuff = {
+  id: "竹の呼吸",
+  duration: 10,
+  bonuses: { defenseReduction: 0.2 },
+};
+const bambooBuff = {
+  ...bambooDebuff,
+  bonuses: { attackRate: 0.2 },
+};
+const entryBuff = {
+  id: "気よ、巡れ！",
+  duration: 10,
+  bonuses: { criticalRate: 0.2 },
+};
+const yinYangEffects: NonNullable<Action["supportEffects"]> = (
+  combat,
+  actor,
+) => [{ buff: yinYangBuff(combat.characterStageFor(actor)), target: "self" }];
 
 function holdsMarks(combat: Combat): boolean {
   return holdsAnyMarks(heldMarks, (element) => combat.countMarks(element));
@@ -19,24 +49,13 @@ function holdsMarks(combat: Combat): boolean {
 
 function grantYinYang(combat: Combat, actor: Actor): void {
   combat.buff({
-    id: yinYang,
+    ...yinYangBuff(combat.characterStageFor(actor)),
     target: actor.id,
-    duration: 15,
-    bonuses:
-      combat.characterStageFor(actor) >= 4
-        ? { criticalDamageBonus: 0.5, defenseRate: 0.3 }
-        : undefined,
   });
 }
 
 function gainPenetration(combat: Combat, actor: Actor): void {
-  combat.buff({
-    id: "侠気充溢",
-    target: actor.id,
-    duration: 15,
-    maxStacks: 3,
-    bonuses: { defensePenetration: 0.08 },
-  });
+  combat.buff({ ...penetration, target: actor.id });
 }
 
 const resonance: Action = {
@@ -44,6 +63,7 @@ const resonance: Action = {
   name: "陰陽巡気",
   category: "星響スキル",
   cooldown: 12,
+  supportEffects: yinYangEffects,
   onStart: grantYinYang,
   hits: withFirstHit(
     [
@@ -53,20 +73,17 @@ const resonance: Action = {
       ...frameHits("light", [75, 81, 87], 0.84, 0.3, 0.0757),
     ].map((hit) => ({
       ...hit,
+      supportEffects: (combat: Combat, actor: Actor) =>
+        combat.characterStageFor(actor) >= 1
+          ? [
+              { buff: bambooDebuff },
+              { buff: bambooBuff, target: "self" } as const,
+            ]
+          : [],
       onHit: (combat: Combat, actor: Actor) => {
         if (combat.characterStageFor(actor) < 1) return;
-        combat.buff({
-          id: "竹の呼吸",
-          target: partyTarget,
-          duration: 10,
-          bonuses: { defenseReduction: 0.2 },
-        });
-        combat.buff({
-          id: "竹の呼吸",
-          target: actor.id,
-          duration: 10,
-          bonuses: { attackRate: 0.2 },
-        });
+        combat.buff({ ...bambooDebuff, target: partyTarget });
+        combat.buff({ ...bambooBuff, target: actor.id });
       },
     })),
     { grantsMarks: { earth: 1 } },
@@ -77,8 +94,10 @@ const ultimate: Action = {
   id: "ultimate",
   name: "ペイペイ大気弾",
   category: "星極スキル",
+  battleClockPause: 2.7,
   chargeCost: 100,
   heldMarkAlternatives: heldMarks,
+  supportEffects: yinYangEffects,
   onStart: grantYinYang,
   hits: (combat) => [
     ...frameHits(
@@ -120,6 +139,7 @@ function chargedStage(
           (enhanced && hit.at === markedHitFrame / framesPerSecond
             ? markedMultiplier
             : hit.multiplier),
+        supportEffects: [{ buff: penetration, target: "self" }],
         onHit: gainPenetration,
       }));
     },
@@ -218,15 +238,19 @@ export const peipei: Character = {
       ],
       { grantsMarks: { earth: 1 } },
     ),
+    supportEffects: (combat, actor) => {
+      const stage = combat.characterStageFor(actor);
+      return stage >= 2
+        ? [
+            { buff: yinYangBuff(stage), target: "self" },
+            { buff: entryBuff, target: "self" },
+          ]
+        : [];
+    },
     onStart: (combat, actor) => {
       if (combat.characterStageFor(actor) < 2) return;
       grantYinYang(combat, actor);
-      combat.buff({
-        id: "気よ、巡れ！",
-        target: actor.id,
-        duration: 10,
-        bonuses: { criticalRate: 0.2 },
-      });
+      combat.buff({ ...entryBuff, target: actor.id });
     },
   },
   protectsFollowUp: (previous, next) =>

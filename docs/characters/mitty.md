@@ -8,4 +8,6 @@
 
 フルチャージ、星極、星閃の一部の判定時刻は推定値。短縮フルチャージは通常の半分の39フレームと置く。静止した単体にチャージ矢3本と雷球が当たり、星極の雷矢は1本が当たる条件で集計する。 [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/108003.json.gz)・[行動と判定の実装](../../src/simulation/characters/mitty.ts)
 
+「雷電の強撃」の演出は前後で戦闘時計が同じ秒を示す。時計が隠れた区間から確認できる停止時間の下限を使う。同じ演出の長さは別の実戦でも確認できる。 [戦闘時計の観測](https://www.bilibili.com/video/BV1Urk4z7Eum/?t=101)・[別の実戦](https://www.bilibili.com/video/BV1tj19zcE3b/?t=1)
+
 [共通の計算仕様](../simulation.md)

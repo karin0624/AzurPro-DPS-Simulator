@@ -1,4 +1,18 @@
+import type { ActionTiming } from "./types.ts";
+
+export const second = 1_000;
 export const framesPerSecond = 60;
+type ClockAction = ActionTiming & { name: string };
+
+function uncountedTime(action: ClockAction): number {
+  if (action.category !== "星極スキル") return 0;
+  const pause = Math.round(action.battleClockPause * second);
+  if (!Number.isFinite(pause) || pause <= 0)
+    throw new RangeError(
+      `${action.name}の戦闘時計の停止時間が正しく設定されていません`,
+    );
+  return pause;
+}
 
 export class BattleClock {
   private readonly duration: number;
@@ -13,22 +27,30 @@ export class BattleClock {
     return this.duration + this.paused;
   }
 
-  projectPauses(): Pick<BattleClock, "deadline" | "pause"> {
+  projectPauses(): Pick<
+    BattleClock,
+    "deadline" | "applyAction" | "deadlineAfterAction"
+  > {
     const projected = new BattleClock(this.deadline);
     const last = this.pauses.at(-1);
     if (last) projected.pauses.push({ ...last });
     return projected;
   }
 
-  deadlineAfterPause(at: number, length: number): number {
-    if (at >= this.deadline) return this.deadline;
-    const previous = this.pauses.at(-1);
-    const start = Math.max(at, previous?.end ?? 0);
-    return this.deadline + Math.max(0, at + length - start);
+  deadlineAfterAction(at: number, action: ClockAction): number {
+    return this.deadline + this.pauseExtension(at, uncountedTime(action));
   }
 
-  pause(at: number, length: number): void {
-    const added = this.deadlineAfterPause(at, length) - this.deadline;
+  private pauseExtension(at: number, length: number): number {
+    if (length <= 0 || at >= this.deadline) return 0;
+    const previous = this.pauses.at(-1);
+    const start = Math.max(at, previous?.end ?? 0);
+    return Math.max(0, at + length - start);
+  }
+
+  applyAction(at: number, action: ClockAction): void {
+    const length = uncountedTime(action);
+    const added = this.pauseExtension(at, length);
     if (!added) return;
     this.paused += added;
     const end = at + length;

@@ -6,6 +6,23 @@ import {
   partyTarget,
 } from "../types.ts";
 
+const chargedBuff = {
+  id: "キラキラ",
+  category: "チャージ攻撃",
+  duration: 15,
+  bonuses: { damageBonus: 0.15 },
+} as const;
+const entryBuff = {
+  id: "ずっしり",
+  duration: 15,
+  bonuses: { breakEfficiency: 0.2 },
+};
+const overlimitBuff = {
+  id: "キラキラの黄金",
+  duration: 24,
+  maxStacks: 3,
+  bonuses: { attackRate: 0.05 },
+};
 const charged: Action = {
   id: "charged",
   name: "チャージ攻撃 3段階目",
@@ -27,16 +44,14 @@ const charged: Action = {
       ...frameHits("earth", [85, 90, 95], 0.735 * factor, 1.35, 0.3366),
     ];
   },
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 4
+      ? [{ buff: chargedBuff, target: "self" }]
+      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 4) return;
     combat.reduceActionCooldown(actor, resonance, 1);
-    combat.buff({
-      id: "キラキラ",
-      target: actor.id,
-      category: "チャージ攻撃",
-      duration: 15,
-      bonuses: { damageBonus: 0.15 },
-    });
+    combat.buff({ ...chargedBuff, target: actor.id });
   },
 };
 
@@ -56,6 +71,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "ドンドンハンマー",
   category: "星極スキル",
+  battleClockPause: 1.1,
   chargeCost: 100,
   hits: [
     {
@@ -82,14 +98,13 @@ const entry: Action = {
     ...frameHits("earth", [88], 0.945, 0.79, 0.1966),
     ...frameHits("earth", [93, 98, 103], 0.315, 0.79, 0.1966),
   ],
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 2
+      ? [{ buff: entryBuff, target: "self" }]
+      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 2) return;
-    combat.buff({
-      id: "ずっしり",
-      target: actor.id,
-      duration: 15,
-      bonuses: { breakEfficiency: 0.2 },
-    });
+    combat.buff({ ...entryBuff, target: actor.id });
   },
 };
 
@@ -105,14 +120,12 @@ const actor: Actor = {
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   onOverlimitDamage: (combat, actor) => {
     if (combat.characterStageFor(actor) < 6) return;
-    combat.buff({
-      id: "キラキラの黄金",
-      target: partyTarget,
-      duration: 24,
-      maxStacks: 3,
-      bonuses: { attackRate: 0.05 },
-    });
+    combat.buff({ ...overlimitBuff, target: partyTarget });
   },
+  damageSupportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 6
+      ? [{ buff: overlimitBuff, consumes: true }]
+      : [],
 };
 
 const normalAttack: Action = {

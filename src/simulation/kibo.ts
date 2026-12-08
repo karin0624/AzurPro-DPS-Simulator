@@ -1,13 +1,17 @@
+import type { Combat } from "./combat.ts";
 import { attackPower } from "./damage.ts";
 import { evenHits, frameHits, intervalHits } from "./hits.ts";
 import { equipActor, type StatSource } from "./stats.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
 import {
   type Actor,
+  type Buff,
   type Effect,
   type Element,
   type Kibo,
+  type PartyBuff,
   partyTarget,
+  type SupportEffect,
 } from "./types.ts";
 
 const supportExpert = "応援上手・卓越";
@@ -23,13 +27,37 @@ const shrewdFactor = {
   name: "抜け目ない",
   description: "自身の防御貫通が21%上昇する。",
 };
+const clearMindBuff: PartyBuff = {
+  id: clearMind,
+  duration: 10,
+  bonuses: { elementDamageTaken: 0.15 },
+};
 const applyClearMind: Effect = (combat) =>
-  combat.buff({
-    id: clearMind,
-    target: partyTarget,
-    duration: 10,
-    bonuses: { elementDamageTaken: 0.15 },
-  });
+  combat.buff({ ...clearMindBuff, target: partyTarget });
+const clearMindEffects = {
+  onDamage: applyClearMind,
+  damageSupportEffects: [{ buff: clearMindBuff }],
+} satisfies Pick<Actor, "onDamage" | "damageSupportEffects">;
+
+function targetedSupportEffects(effects: readonly Buff[]): SupportEffect[] {
+  return effects.map(({ target, ...buff }) => ({ buff, targets: [target] }));
+}
+
+function targetedBuffsOnStart(
+  buffs: (combat: Combat, actor: Actor) => readonly Buff[],
+) {
+  return {
+    onStart(combat: Combat, actor: Actor) {
+      for (const buff of buffs(combat, actor)) combat.buff(buff);
+    },
+    supportEffects: (combat: Combat, actor: Actor) =>
+      targetedSupportEffects(buffs(combat, actor)),
+  };
+}
+
+function partnerFor(combat: Combat, actor: Actor) {
+  return combat.members.find(({ kibo }) => kibo.actor === actor)?.character;
+}
 
 export const maxKiboBondStats: StatSource = {
   flatAttack: 100,
@@ -136,12 +164,11 @@ const morphoreKibo: Kibo = {
     cooldown: 24,
     hits: evenHits("wind", 0.4, 3.2, 8, 4.654, 0, 0.202),
     grantsMarks: { wind: 1 },
-    onStart: (combat, actor) => {
-      const partner = combat.members.find(
-        (member) => member.kibo.actor === actor,
-      )?.character;
+    ...targetedBuffsOnStart((combat, actor) => {
+      const partner = partnerFor(combat, actor);
+      const buffs: Buff[] = [];
       if (partner?.elements.includes("wind")) {
-        combat.buff({
+        buffs.push({
           id: "幻惑の風",
           target: partner.actor.id,
           duration: 16,
@@ -155,7 +182,7 @@ const morphoreKibo: Kibo = {
       }
       for (const target of [actor.id, partner?.actor.id]) {
         if (target) {
-          combat.buff({
+          buffs.push({
             id: "活性燐粉",
             target,
             duration: 30,
@@ -164,7 +191,8 @@ const morphoreKibo: Kibo = {
           });
         }
       }
-    },
+      return buffs;
+    }),
   },
   skills: [
     {
@@ -199,12 +227,18 @@ const froglemi: Actor = developedKiboActor(
     baseExStrength: 215.2288,
     breakValue: 160,
     criticalRate: 0.1668,
-    onDamage: applyClearMind,
+    ...clearMindEffects,
   },
   criticalPulse,
   defenseSurvey,
 );
 
+const performanceBuff: PartyBuff = {
+  id: "演奏家",
+  duration: 24,
+  maxStacks: 2,
+  bonuses: { attackRate: 0.02 },
+};
 const froglemiKibo: Kibo = {
   jointAttack: {
     name: "フログレーミの跳躍",
@@ -221,24 +255,26 @@ const froglemiKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { wind: 1 },
-    onStart: (combat) => {
-      combat.buff({
+    partyBuffsOnStart: () => [
+      {
         id: supportExpert,
-        target: partyTarget,
         duration: 10,
         bonuses: { exStrengthRate: 0.05, exCriticalRate: 0.06 },
-      });
+      },
+    ],
+    supportEffects: [
+      { buff: performanceBuff, target: "self" },
+      { buff: performanceBuff, target: "partner" },
+    ],
+    onStart: (combat) => {
       if (combat.active) {
         for (const target of [
           combat.active.character.actor.id,
           combat.active.kibo.actor.id,
         ]) {
           combat.buff({
-            id: "演奏家",
+            ...performanceBuff,
             target,
-            duration: 24,
-            maxStacks: 2,
-            bonuses: { attackRate: 0.02 },
           });
         }
       }
@@ -289,6 +325,12 @@ const mofline: Actor = developedKiboActor(
 
 const chargedLight = "チャージ耀星";
 const impatience = 1.21;
+const burstingSweetnessBuff: PartyBuff = {
+  id: burstingSweetness,
+  duration: 16,
+  maxStacks: 20,
+  bonuses: { attackRate: 0.008 },
+};
 const moflineKibo: Kibo = {
   jointAttack: {
     name: "もふもふハンマー",
@@ -310,14 +352,9 @@ const moflineKibo: Kibo = {
       ...evenHits("light", 1, 1.6, 4, 1, 0, 0.081),
     ].map((hit) => ({
       ...hit,
+      supportEffects: [{ buff: burstingSweetnessBuff, target: "self" }],
       onHit: (combat, actor) =>
-        combat.buff({
-          id: burstingSweetness,
-          target: actor.id,
-          duration: 16,
-          maxStacks: 20,
-          bonuses: { attackRate: 0.008 },
-        }),
+        combat.buff({ ...burstingSweetnessBuff, target: actor.id }),
     })),
     grantsMarks: { light: 2 },
   },
@@ -390,22 +427,18 @@ const dragblazeKibo: Kibo = {
       ...frameHits("fire", [112, 186], 10.861 / 2, 0, 2 * 0.162),
       ...frameHits("fire", [288], 8.144, 0, 2 * 0.081 + 3 * 0.108),
     ],
-    onStart: (combat, actor) => {
-      const partner = combat.members.find(
-        ({ kibo }) => kibo.actor === actor,
-      )?.character;
+    ...targetedBuffsOnStart((combat, actor) => {
+      const partner = partnerFor(combat, actor);
       const targets = partner?.elements.includes("fire")
         ? [actor, partner.actor]
         : [actor];
-      for (const target of targets) {
-        combat.buff({
-          id: blazingFlames,
-          target: target.id,
-          duration: 16,
-          bonuses: { criticalRate: 0.16, criticalDamageBonus: 0.3 },
-        });
-      }
-    },
+      return targets.map(({ id: target }) => ({
+        id: blazingFlames,
+        target,
+        duration: 16,
+        bonuses: { criticalRate: 0.16, criticalDamageBonus: 0.3 },
+      }));
+    }),
   },
   skills: [
     {
@@ -433,6 +466,27 @@ const dragblazeKibo: Kibo = {
 const fate = "縁";
 const connectedFate = "繋がる縁";
 const blazingSun = "烈日";
+const fateDuration = 16;
+const fateMaxStacks = 9;
+const fateStacks = 3;
+const fateBuff = (actor: Actor): PartyBuff => ({
+  id: fate,
+  duration: fateDuration,
+  maxStacks: fateMaxStacks,
+  elements: ["fire"],
+  bonuses: {
+    elementDamageBonus: Math.min(
+      0.03,
+      0.003 + (0.002 * (actor.baseExStrength ?? 0)) / 100,
+    ),
+  },
+});
+const connectedFateBuff: PartyBuff = {
+  id: connectedFate,
+  duration: fateDuration,
+  elements: ["fire"],
+  bonuses: { elementDamageBonus: 0.05 },
+};
 const dreamNineTailKibo: Kibo = {
   resonanceInputAfterSpecial: { "lan-xiangzi": 1 / 3, luruka: 0.2 },
   jointAttack: {
@@ -484,33 +538,20 @@ const dreamNineTailKibo: Kibo = {
         ? evenHits("fire", 2.2, 2.6, 3, 5.026, 0, 0.202)
         : []),
     ],
+    supportEffects: (_combat, actor) => [
+      { buff: fateBuff(actor), stacks: fateStacks },
+      {
+        buff: connectedFateBuff,
+        requiresBuff: { id: fate, stacks: fateMaxStacks },
+      },
+    ],
     onStart: (combat, actor) => {
-      const duration = 16;
       const stacks = combat.buff(
-        {
-          id: fate,
-          target: partyTarget,
-          duration,
-          maxStacks: 9,
-          elements: ["fire"],
-          bonuses: {
-            elementDamageBonus: Math.min(
-              0.03,
-              0.003 + (0.002 * (actor.baseExStrength ?? 0)) / 100,
-            ),
-          },
-        },
-        3,
+        { ...fateBuff(actor), target: partyTarget },
+        fateStacks,
       );
-      if (stacks === 9) {
-        combat.buff({
-          id: connectedFate,
-          target: partyTarget,
-          duration,
-          elements: ["fire"],
-          bonuses: { elementDamageBonus: 0.05 },
-        });
-      }
+      if (stacks === fateMaxStacks)
+        combat.buff({ ...connectedFateBuff, target: partyTarget });
     },
   },
   skills: [
@@ -566,7 +607,7 @@ const lulunefiKibo: Kibo = {
       baseExStrength: 192.5688,
       breakValue: 160,
       criticalRate: 0.1543,
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     defenseSurvey,
@@ -584,24 +625,22 @@ const lulunefiKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { lightning: 1 },
-    onStart: (combat, actor) => {
+    ...targetedBuffsOnStart((combat, actor) => {
       const elementDamageBonus = Math.min(
         0.15,
         0.015 + (0.009 * (actor.baseExStrength ?? 0)) / 100,
       );
-      for (const member of combat.members) {
-        for (const ally of [member.character.actor, member.kibo.actor]) {
-          if (ally === actor) continue;
-          combat.buff({
-            id: lulunefiMovement,
-            target: ally.id,
-            duration: 16,
-            elements: ["lightning"],
-            bonuses: { elementDamageBonus },
-          });
-        }
-      }
-    },
+      return combat.members
+        .flatMap(({ character, kibo }) => [character.actor, kibo.actor])
+        .filter((ally) => ally !== actor)
+        .map(({ id: target }) => ({
+          id: lulunefiMovement,
+          target,
+          duration: 16,
+          elements: ["lightning"],
+          bonuses: { elementDamageBonus },
+        }));
+    }),
   },
   skills: [
     {
@@ -644,6 +683,23 @@ const fierceFactor = {
 
 const shiningSpring = "輝光の甘露";
 const waterLight: readonly Element[] = ["water", "light"];
+const heavyWaveBuff: PartyBuff = {
+  id: "重波",
+  duration: 5,
+  maxStacks: 10,
+  bonuses: { damageBonus: 0.007 },
+};
+function heavyWaveTargets(combat: Combat): string[] {
+  return combat.members
+    .flatMap(({ character, kibo }) => [
+      { actor: character.actor, elements: character.elements },
+      { actor: kibo.actor, elements: kibo.elements ?? [] },
+    ])
+    .filter(({ elements }) =>
+      waterLight.some((element) => elements.includes(element)),
+    )
+    .map(({ actor }) => actor.id);
+}
 const amaltheiaKibo: Kibo = {
   actor: developedKiboActor(
     {
@@ -655,25 +711,14 @@ const amaltheiaKibo: Kibo = {
       baseExStrength: 244.728,
       breakValue: 160,
       criticalRate: 0.1454,
+      damageSupportEffects: (combat) => [
+        ...clearMindEffects.damageSupportEffects,
+        { buff: heavyWaveBuff, targets: heavyWaveTargets(combat) },
+      ],
       onDamage: (combat, actor) => {
         applyClearMind(combat, actor);
-        for (const { character, kibo } of combat.members) {
-          const allies = [
-            { actor: character.actor, elements: character.elements },
-            { actor: kibo.actor, elements: kibo.elements ?? [] },
-          ];
-          for (const ally of allies) {
-            if (waterLight.some((element) => ally.elements.includes(element))) {
-              combat.buff({
-                id: "重波",
-                target: ally.actor.id,
-                duration: 5,
-                maxStacks: 10,
-                bonuses: { damageBonus: 0.007 },
-              });
-            }
-          }
-        }
+        for (const target of heavyWaveTargets(combat))
+          combat.buff({ ...heavyWaveBuff, target });
       },
     },
     exPulse,
@@ -693,10 +738,9 @@ const amaltheiaKibo: Kibo = {
     name: shiningSpring,
     category: "特殊スキル",
     cooldown: 18,
-    onStart: (combat, actor) => {
-      combat.buff({
+    partyBuffsOnStart: (_combat, actor) => [
+      {
         id: shiningSpring,
-        target: partyTarget,
         duration: 16,
         elements: waterLight,
         bonuses: {
@@ -705,9 +749,9 @@ const amaltheiaKibo: Kibo = {
             0.027 + 0.00694 * ((actor.baseHp ?? 0) / 1_000),
           ),
         },
-      });
-      combat.healParty(actor, "特殊スキル");
-    },
+      },
+    ],
+    onStart: (combat, actor) => combat.healParty(actor, "特殊スキル"),
   },
   skills: [
     {
@@ -815,7 +859,7 @@ const blackWhiteWuanKibo: Kibo = {
       baseExStrength: 215.2288,
       breakValue: 240,
       criticalRate: 0.1668,
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     defenseSurvey,
@@ -922,27 +966,23 @@ const giganshauraKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     hits: frameHits("earth", [80, 90, 105], 13.302, 0, 0.539),
-    onStart: (combat, actor) => {
-      const partner = combat.members.find(
-        ({ kibo }) => kibo.actor === actor,
-      )?.character;
+    ...targetedBuffsOnStart((combat, actor) => {
+      const partner = partnerFor(combat, actor);
       const targets = partner?.elements.includes("earth")
         ? [actor, partner.actor]
         : [actor];
-      for (const target of targets) {
-        combat.buff({
-          id: gigandSmash,
-          target: target.id,
-          duration: 16,
-          bonuses: {
-            attackRate: Math.min(
-              0.15,
-              0.015 + 0.005192 * (actor.baseAttack / 100),
-            ),
-          },
-        });
-      }
-    },
+      return targets.map(({ id: target }) => ({
+        id: gigandSmash,
+        target,
+        duration: 16,
+        bonuses: {
+          attackRate: Math.min(
+            0.15,
+            0.015 + 0.005192 * (actor.baseAttack / 100),
+          ),
+        },
+      }));
+    }),
   },
   skills: [
     {
@@ -976,7 +1016,7 @@ const cloneckKibo: Kibo = {
       baseExStrength: 226.5588,
       breakValue: 160,
       criticalRate: 0.3156,
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     attackSurvey,
@@ -997,10 +1037,9 @@ const cloneckKibo: Kibo = {
     cooldown: 24,
     hits: evenHits("wood", 0.5, 1.2, 3, 0.486, 0, 1.616),
     grantsMarks: { wood: 1 },
-    onStart: (combat, actor) => {
-      combat.buff({
+    partyBuffsOnStart: (_combat, actor) => [
+      {
         id: greenBreath,
-        target: partyTarget,
         duration: 16,
         bonuses: {
           criticalRate: Math.min(
@@ -1008,14 +1047,13 @@ const cloneckKibo: Kibo = {
             0.009 + 0.01157 * ((actor.bonuses?.criticalRate ?? 0) / 0.1),
           ),
         },
-      });
-      combat.buff({
+      },
+      {
         id: "豪奢な毛皮",
-        target: partyTarget,
         duration: 15,
         bonuses: { criticalDamageBonus: 0.065, exCriticalRate: 0.065 },
-      });
-    },
+      },
+    ],
   },
   skills: [
     {
@@ -1059,7 +1097,7 @@ const radivaKibo: Kibo = {
       breakValue: 160,
       criticalRate: 0.3156,
       bonuses: { damageBonus: 0.07 },
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     attackSurvey,
@@ -1111,6 +1149,16 @@ const radivaKibo: Kibo = {
 };
 
 const guardianField = "守護の領域";
+const guardianFieldBuff = (actor: Actor): PartyBuff => ({
+  id: guardianField,
+  duration: 15,
+  bonuses: {
+    defenseRate: Math.min(
+      0.36,
+      0.036 + 0.0405 * ((actor.baseDefense ?? 0) / 100),
+    ),
+  },
+});
 const gayakuKibo: Kibo = {
   actor: developedKiboActor(
     {
@@ -1122,7 +1170,7 @@ const gayakuKibo: Kibo = {
       baseExStrength: 203.8988,
       breakValue: 160,
       criticalRate: 0.1275,
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     defenseSurvey,
@@ -1142,17 +1190,10 @@ const gayakuKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { earth: 1 },
-    onStart: (combat, actor) =>
-      combat.buffOnField({
-        id: guardianField,
-        duration: 15,
-        bonuses: {
-          defenseRate: Math.min(
-            0.36,
-            0.036 + 0.0405 * ((actor.baseDefense ?? 0) / 100),
-          ),
-        },
-      }),
+    supportEffects: (_combat, actor) => [
+      { buff: guardianFieldBuff(actor), target: "field", scaledDefense: true },
+    ],
+    onStart: (combat, actor) => combat.buffOnField(guardianFieldBuff(actor)),
   },
   skills: [
     {
@@ -1182,14 +1223,17 @@ const goodFierceFactor = {
   description:
     "自身がキボ特殊スキルを発動した時、攻撃力が15%上昇する（効果時間：8秒）。",
 };
-const applyBurnout: Effect = (combat) =>
-  combat.buff({
-    id: burnout,
-    target: partyTarget,
-    duration: 16,
-    maxStacks: 10,
-    bonuses: { defenseReduction: 0.016 },
-  });
+const burnoutBuff: PartyBuff = {
+  id: burnout,
+  duration: 16,
+  maxStacks: 10,
+  bonuses: { defenseReduction: 0.016 },
+};
+const goodFierceBuff: PartyBuff = {
+  id: goodFierceFactor.name,
+  duration: 8,
+  bonuses: { attackRate: 0.15 },
+};
 const dyingLightStarmieKibo: Kibo = {
   actor: developedKiboActor(
     {
@@ -1201,7 +1245,7 @@ const dyingLightStarmieKibo: Kibo = {
       baseExStrength: 215.2288,
       breakValue: 160,
       criticalRate: 0.3042,
-      onDamage: applyClearMind,
+      ...clearMindEffects,
     },
     criticalPulse,
     defenseSurvey,
@@ -1231,7 +1275,7 @@ const dyingLightStarmieKibo: Kibo = {
         ...intervalHits("dark", 0.5, 0.15, count, 0.892, 0, 0.057).map(
           (hit) => ({
             ...hit,
-            onHit: applyBurnout,
+            partyBuff: burnoutBuff,
           }),
         ),
         {
@@ -1242,14 +1286,10 @@ const dyingLightStarmieKibo: Kibo = {
         },
       ];
     },
+    supportEffects: [{ buff: goodFierceBuff, target: "self" }],
     onStart: (combat, actor) => {
       combat.setResource(`${actor.id}/${starlight}`, 0);
-      combat.buff({
-        id: goodFierceFactor.name,
-        target: actor.id,
-        duration: 8,
-        bonuses: { attackRate: 0.15 },
-      });
+      combat.buff({ ...goodFierceBuff, target: actor.id });
     },
   },
   skills: [
@@ -1294,6 +1334,22 @@ const dyingLightStarmieKibo: Kibo = {
 };
 
 const burnedOut = "燃え尽きた";
+const fieryBuff: PartyBuff = {
+  id: fierceFactor.name,
+  duration: 8,
+  bonuses: { attackRate: 0.2 },
+};
+const burnedOutBuff = (actor: Actor): PartyBuff => ({
+  id: burnedOut,
+  duration: 16,
+  elements: ["fire"],
+  bonuses: {
+    elementDamageTaken: Math.min(
+      0.15,
+      0.015 + 0.009 * ((actor.baseExStrength ?? 0) / 100),
+    ),
+  },
+});
 const karabirdKibo: Kibo = {
   actor: developedKiboActor(
     {
@@ -1323,26 +1379,13 @@ const karabirdKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 18,
     hits: frameHits("fire", [120], 19.731, 0, 1.212),
-    onStart: (combat, actor) =>
-      combat.buff({
-        id: fierceFactor.name,
-        target: actor.id,
-        duration: 8,
-        bonuses: { attackRate: 0.2 },
-      }),
+    supportEffects: (_combat, actor) => [
+      { buff: fieryBuff, target: "self" },
+      { buff: burnedOutBuff(actor), at: "end" },
+    ],
+    onStart: (combat, actor) => combat.buff({ ...fieryBuff, target: actor.id }),
     onEnd: (combat, actor) =>
-      combat.buff({
-        id: burnedOut,
-        target: partyTarget,
-        duration: 16,
-        elements: ["fire"],
-        bonuses: {
-          elementDamageTaken: Math.min(
-            0.15,
-            0.015 + 0.009 * ((actor.baseExStrength ?? 0) / 100),
-          ),
-        },
-      }),
+      combat.buff({ ...burnedOutBuff(actor), target: partyTarget }),
   },
   skills: [
     {

@@ -17,12 +17,49 @@ const brambles = {
 };
 const garden = "ガーデンの風";
 const seed = "霊木の種";
+const seedSupply = { id: seed, duration: Infinity };
 const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
+const ultimateHealTimes = frameTimes(ultimateFrames);
 const exitHealTimes = frameTimes([46, 61, 79, 98]);
 const quickCharge = "渇望に伸びゆく枝葉";
+const quickChargeBuff = {
+  id: quickCharge,
+  duration: 24,
+  elements,
+  bonuses: { elementDamageTaken: 0.15 },
+};
+const fruitBuff = {
+  id: "歳月が運ぶ果実",
+  duration: 24,
+  maxStacks: 6,
+  elements,
+  bonuses: { elementDamageBonus: 0.04 },
+};
+const gardenBuff = (actor: Actor) => ({
+  id: garden,
+  duration: 24,
+  maxStacks: 4,
+  elements,
+  bonuses: {
+    elementDamageBonus: Math.min(
+      0.08,
+      0.04 + 0.01 * Math.floor((actor.baseHp ?? 0) / 4000),
+    ),
+  },
+});
+const ultimateBuff = (actor: Actor, stage: number) => ({
+  id: "翠緑の祈り",
+  duration: 24,
+  elements,
+  bonuses: {
+    elementDamageBonus:
+      Math.min(0.32, 0.16 + 0.01 * Math.floor((actor.baseHp ?? 0) / 1_000)) +
+      (stage >= 4 ? 0.16 : 0),
+  },
+});
 const chargeFrames = [48, 51, 63, 69, 76, 83, 90];
 const chargeHits = frameHits("wood", chargeFrames, 0.315, 0.46, 0.1142);
 const quickChargeHits = frameHits(
@@ -44,16 +81,27 @@ const charge: Action = {
         maxStacks: combat.characterStageFor(actor) >= 1 ? 2 : 1,
       },
     }),
+  supportEffects: (combat, actor) => {
+    const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
+    const seeds = chargeSeeds + combat.resource(healingSeed);
+    return [
+      {
+        buff: gardenBuff(actor),
+        at: "end",
+        stacks: Math.min(4, seeds || 4),
+        charge: chargeSeeds * (combat.characterStageFor(actor) >= 6 ? 2 : 1),
+        requiresBuff: seeds ? undefined : { id: seed, target: "self" },
+      },
+      ...(combat.characterStageFor(actor) >= 2
+        ? [{ buff: quickChargeBuff }]
+        : []),
+    ];
+  },
+  healsParty: (combat) => (combat.resource(healingSeed) ? ["end"] : []),
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 2) return;
     combat.setResource(quickCharge, 0);
-    combat.buff({
-      id: quickCharge,
-      target: partyTarget,
-      duration: 24,
-      elements,
-      bonuses: { elementDamageTaken: 0.15 },
-    });
+    combat.buff({ ...quickChargeBuff, target: partyTarget });
   },
   onEnd: (combat, actor) => {
     const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
@@ -68,19 +116,7 @@ const charge: Action = {
         combat.gainFixedCharge(character.actor, chargeSeeds * chargePerSeed);
     }
     combat.buff(
-      {
-        id: garden,
-        target: partyTarget,
-        duration: 24,
-        maxStacks: 4,
-        elements,
-        bonuses: {
-          elementDamageBonus: Math.min(
-            0.08,
-            0.04 + 0.01 * Math.floor((actor.baseHp ?? 0) / 4000),
-          ),
-        },
-      },
+      { ...gardenBuff(actor), target: partyTarget },
       chargeSeeds + healingSeeds,
     );
   },
@@ -104,6 +140,7 @@ const resonance: Action = {
         0.0666,
       ),
       {
+        supportEffects: [{ buff: seedSupply, target: "self" }],
         onHit: (combat) =>
           combat.setResource(seed, Math.min(6, combat.resource(seed) + 4)),
       },
@@ -119,20 +156,14 @@ function skillHeal(
 ) {
   combat.healParty(actor, category);
   if (combat.characterStageFor(actor) >= 6)
-    combat.buff({
-      id: "歳月が運ぶ果実",
-      target: partyTarget,
-      duration: 24,
-      maxStacks: 6,
-      elements,
-      bonuses: { elementDamageBonus: 0.04 },
-    });
+    combat.buff({ ...fruitBuff, target: partyTarget });
 }
 
 const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
   category: "星極スキル",
+  battleClockPause: 1.73,
   chargeCost: 100,
   hits: (combat, actor) => {
     const multiplier =
@@ -141,28 +172,32 @@ const ultimate: Action = {
       frameHits("wood", ultimateFrames, multiplier, 0, 0.36),
       {
         consumes: (marks) => (marks.wood ? { wood: 1 } : { wind: 1 }),
+        supportEffects: [
+          {
+            buff: ultimateBuff(actor, combat.characterStageFor(actor)),
+            consumes: true,
+          },
+        ],
         onConsumeMarks: (combat, actor) =>
           combat.buff({
-            id: "翠緑の祈り",
+            ...ultimateBuff(actor, combat.characterStageFor(actor)),
             target: partyTarget,
-            duration: 24,
-            elements,
-            bonuses: {
-              elementDamageBonus:
-                Math.min(
-                  0.32,
-                  0.16 + 0.01 * Math.floor((actor.baseHp ?? 0) / 1_000),
-                ) + (combat.characterStageFor(actor) >= 4 ? 0.16 : 0),
-            },
           }),
       },
     );
   },
   grantsMarks: { wood: 1, wind: 1 },
+  healsParty: ultimateHealTimes,
+  supportEffects: (combat, actor) => [
+    { buff: seedSupply, target: "self", at: "end" },
+    ...(combat.characterStageFor(actor) >= 6
+      ? ultimateHealTimes.map((at) => ({ buff: fruitBuff, at }))
+      : []),
+  ],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       combat.setResource(quickCharge, 1);
-    combat.schedule(frameTimes(ultimateFrames), () =>
+    combat.schedule(ultimateHealTimes, () =>
       skillHeal(combat, actor, "星極スキル"),
     );
   },
@@ -208,6 +243,11 @@ export const metsa: Character = {
     category: "星閃スキル",
     effectDuration: exitHealTimes.at(-1),
     cooldown: 24,
+    healsParty: exitHealTimes,
+    supportEffects: (combat, actor) =>
+      combat.characterStageFor(actor) >= 6
+        ? exitHealTimes.map((at) => ({ buff: fruitBuff, at }))
+        : [],
     onStart: (combat, actor) =>
       combat.schedule(exitHealTimes, () =>
         skillHeal(combat, actor, "星閃スキル"),

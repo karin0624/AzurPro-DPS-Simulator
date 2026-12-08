@@ -11,6 +11,36 @@ import {
 const healingTime = "治療の時間";
 const noMischief = "邪魔しちゃメッ！";
 const secondForm = "チャージ攻撃の第二形態";
+const ultimateHealTimes = intervalTimes(2, 2, 10);
+const grassland = {
+  id: "大草原のルビッツ",
+  category: "チャージ攻撃",
+  duration: 24,
+  bonuses: { damageBonus: 0.1 },
+} as const;
+const detective = {
+  id: "シィグナ探偵",
+  elements: ["light"],
+  duration: 24,
+  bonuses: { elementDamageTaken: 0.08 },
+} as const;
+const attackBuff = (stage: number) => ({
+  id: noMischief,
+  duration: 24,
+  bonuses: { attackRate: stage >= 1 ? 0.16 : 0.08 },
+});
+const healingBuff = (tuned: boolean) =>
+  ({
+    id: healingTime,
+    category: "チャージ攻撃",
+    duration: 24,
+    bonuses: { damageBonus: tuned ? 0.3 : 0.15 },
+  }) as const;
+const exitBuff = {
+  id: "後方支援",
+  duration: 24,
+  bonuses: { attackRate: 0.08 },
+};
 
 function heal(
   combat: Combat,
@@ -19,13 +49,7 @@ function heal(
 ): void {
   combat.healParty(actor, category);
   if (combat.characterStageFor(actor) >= 4)
-    combat.buff({
-      id: "大草原のルビッツ",
-      target: partyTarget,
-      category: "チャージ攻撃",
-      duration: 24,
-      bonuses: { damageBonus: 0.1 },
-    });
+    combat.buff({ ...grassland, target: partyTarget });
 }
 
 function chargeParty(combat: Combat, charge: number): void {
@@ -38,21 +62,25 @@ const resonance: Action = {
   name: noMischief,
   category: "星響スキル",
   cooldown: 24,
+  healsParty: ["start"],
   grantsMarks: { light: 1 },
   hits: [
     ...frameHits("light", [22], 0.315, 0.37, 0.0916),
     ...frameHits("light", [32], 0.84, 0.37, 0.0916),
     ...frameHits("light", [38, 44, 50], 0.567, 0.37, 0.0916),
   ],
+  supportEffects: (combat, actor) => {
+    const stage = combat.characterStageFor(actor);
+    return [
+      { buff: attackBuff(stage) },
+      ...(stage >= 4 ? [{ buff: grassland }] : []),
+    ];
+  },
   onStart: (combat, actor) => {
     heal(combat, actor, "星響スキル");
     combat.buff({
-      id: noMischief,
+      ...attackBuff(combat.characterStageFor(actor)),
       target: partyTarget,
-      duration: 24,
-      bonuses: {
-        attackRate: combat.characterStageFor(actor) >= 1 ? 0.16 : 0.08,
-      },
     });
   },
 };
@@ -65,15 +93,14 @@ const charged: Action = {
   hits: withFirstHit(
     intervalHits("light", 0.4, 0.1, 14, 0.336, 0.2399, 0.0595),
     {
+      healsParty: ["hit"],
+      supportEffects: (combat, actor) =>
+        combat.characterStageFor(actor) >= 4
+          ? [{ buff: detective }, { buff: grassland }]
+          : [{ buff: detective }],
       onHit: (combat, actor) => {
         heal(combat, actor, "チャージ攻撃");
-        combat.buff({
-          id: "シィグナ探偵",
-          target: partyTarget,
-          elements: ["light"],
-          duration: 24,
-          bonuses: { elementDamageTaken: 0.08 },
-        });
+        combat.buff({ ...detective, target: partyTarget });
       },
     },
   ),
@@ -83,6 +110,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: healingTime,
   category: "星極スキル",
+  battleClockPause: 1.7,
   chargeCost: 100,
   hits: withFirstHit(
     frameHits(
@@ -94,23 +122,29 @@ const ultimate: Action = {
     ),
     {
       consumes: (marks) => (marks.light ? { light: 1 } : { earth: 1 }),
+      supportEffects: (combat, actor) => [
+        {
+          buff: healingBuff(combat.characterStageFor(actor) >= 6),
+          consumes: true,
+          charge: combat.characterStageFor(actor) >= 6 ? 8 : undefined,
+        },
+      ],
       onConsumeMarks: (combat, actor) => {
         const tuned = combat.characterStageFor(actor) >= 6;
-        combat.buff({
-          id: healingTime,
-          target: partyTarget,
-          category: "チャージ攻撃",
-          duration: 24,
-          bonuses: { damageBonus: tuned ? 0.3 : 0.15 },
-        });
+        combat.buff({ ...healingBuff(tuned), target: partyTarget });
         if (tuned) chargeParty(combat, 8);
       },
     },
   ),
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 4
+      ? ultimateHealTimes.map((at) => ({ buff: grassland, at: 212 / 60 + at }))
+      : [],
+  healsParty: ultimateHealTimes.map((at) => 212 / 60 + at),
   onEnd: (combat, actor) => {
     const castAt = combat.time;
     combat.setResource(healingTime, castAt);
-    combat.schedule(intervalTimes(2, 2, 10), () => {
+    combat.schedule(ultimateHealTimes, () => {
       if (combat.resource(healingTime) !== castAt) return;
       heal(combat, actor, "星極スキル");
       chargeParty(combat, 1);
@@ -145,12 +179,8 @@ export const anais: Character = {
     name: "後方支援",
     category: "星閃スキル",
     cooldown: 24,
-    onStart: (combat) =>
-      combat.buffOnField({
-        id: "後方支援",
-        duration: 24,
-        bonuses: { attackRate: 0.08 },
-      }),
+    supportEffects: [{ buff: exitBuff, target: "field" }],
+    onStart: (combat) => combat.buffOnField(exitBuff),
   },
   wantsFieldTime: (combat, { character: { actor } }) =>
     !combat.hasBuff(noMischief) || combat.ready(actor, ultimate),

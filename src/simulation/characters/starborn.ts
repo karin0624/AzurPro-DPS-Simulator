@@ -6,14 +6,14 @@ const radiance = "輝映";
 const starResonance = "星の鳴響";
 const starbornMoment = "星臨の刻";
 const starRing = "星輝の環";
+const momentBuff = {
+  id: starbornMoment,
+  duration: 24,
+  bonuses: { elementDamageBonus: 0.15 },
+};
 
 function grantStarbornMoment(combat: Combat, actor: Actor): void {
-  combat.buff({
-    id: starbornMoment,
-    target: actor.id,
-    duration: 24,
-    bonuses: { elementDamageBonus: 0.15 },
-  });
+  combat.buff({ ...momentBuff, target: actor.id });
 }
 
 const resonance: Action = {
@@ -55,6 +55,10 @@ const resonance: Action = {
       },
     },
   ],
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 2
+      ? [{ buff: momentBuff, target: "self" }]
+      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       grantStarbornMoment(combat, actor);
@@ -70,6 +74,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "遥かなる星の導き",
   category: "星極スキル",
+  battleClockPause: 0.6,
   chargeCost: 100,
   hits: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
@@ -83,6 +88,18 @@ const ultimate: Action = {
           : undefined,
     }));
   },
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 6
+      ? [
+          {
+            buff: momentBuff,
+            targets: combat.members.flatMap(({ character, kibo }) => [
+              character.actor.id,
+              kibo.actor.id,
+            ]),
+          },
+        ]
+      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 6) return;
     for (const { character, kibo } of combat.members) {

@@ -7,6 +7,22 @@ import {
 } from "../types.ts";
 import { destructionMarks } from "./destruction.ts";
 
+const appetite = {
+  id: "大食いアビィ",
+  category: "チャージ攻撃",
+  duration: 24,
+  bonuses: { damageBonus: 0.18 },
+} as const;
+const appetiteEffects: NonNullable<Action["supportEffects"]> = (
+  combat,
+  actor,
+) => (combat.characterStageFor(actor) >= 6 ? [{ buff: appetite }] : []);
+const pounce = {
+  id: "アビィが飛びかかる",
+  duration: 10,
+  bonuses: { damageBonus: 0.12 },
+};
+const pounceCooldown = { id: pounce.id, duration: 15 };
 const spiritDragonBreath = {
   id: "霊竜の息吹",
   duration: 24,
@@ -17,6 +33,7 @@ const secondCharge: Action = {
   id: "charged-2",
   name: "特殊チャージ攻撃 第二形態",
   category: "チャージ攻撃",
+  supportEffects: appetiteEffects,
   hits: (combat, actor) =>
     frameHits(
       "water",
@@ -32,6 +49,7 @@ const thirdCharge: Action = {
   id: "charged-3",
   name: "特殊チャージ攻撃 第三形態",
   category: "チャージ攻撃",
+  supportEffects: appetiteEffects,
   hits: (combat, actor) => {
     const factor = combat.characterStageFor(actor) >= 4 ? 1.1 : 1;
     return [
@@ -71,7 +89,9 @@ const ultimate: Action = {
   id: "ultimate",
   name: "餓竜のブレス",
   category: "星極スキル",
+  battleClockPause: 2.53,
   chargeCost: 100,
+  supportEffects: appetiteEffects,
   hits: [
     {
       ...frameHits("water", [151], 1.47, 0, 0.184)[0],
@@ -123,13 +143,7 @@ const actor: Actor = {
       (action.category !== "チャージ攻撃" && action !== ultimate)
     )
       return;
-    combat.buff({
-      id: "大食いアビィ",
-      target: partyTarget,
-      category: "チャージ攻撃",
-      duration: 24,
-      bonuses: { damageBonus: 0.18 },
-    });
+    combat.buff({ ...appetite, target: partyTarget });
   },
   onDamage: (combat, actor) => {
     if (
@@ -144,20 +158,23 @@ const actor: Actor = {
   onOverlimitDamage: (combat, actor) => {
     if (
       combat.characterStageFor(actor) < 2 ||
-      !combat.tryEffectCooldown({
-        id: "アビィが飛びかかる",
-        duration: 15,
-      })
+      !combat.tryEffectCooldown(pounceCooldown)
     )
       return;
     combat.reduceActionCooldown(actor, resonance, 3);
-    combat.buff({
-      id: "アビィが飛びかかる",
-      target: actor.id,
-      duration: 10,
-      bonuses: { damageBonus: 0.12 },
-    });
+    combat.buff({ ...pounce, target: actor.id });
   },
+  damageSupportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 2
+      ? [
+          {
+            buff: pounce,
+            target: "self",
+            consumes: true,
+            cooldown: pounceCooldown,
+          },
+        ]
+      : [],
 };
 
 const normalAttack: Action = {

@@ -1,87 +1,447 @@
-import { actionDuration, type Combat, second } from "./combat.ts";
+import { animaSupportEffects } from "./anima.ts";
+import {
+  actionDuration,
+  type Combat,
+  lightOverlimitCooldown,
+  second,
+} from "./combat.ts";
+import {
+  equipmentEntrySupportEffects,
+  equipmentSupportEffects,
+} from "./equipment.ts";
 import { actionHits } from "./hits.ts";
-import type { MarkDemand } from "./marks.ts";
-import type { Action, Actor, Hit, PartyBuff } from "./types.ts";
+import { holdsAnyMarks, type MarkObservation, projectMarks } from "./marks.ts";
+import {
+  type Action,
+  type Actor,
+  type DamageElement,
+  type Element,
+  elements,
+  type Hit,
+  type Member,
+  partyTarget,
+  type SupportEffect,
+  type SupportEffects,
+  type TimedAction,
+} from "./types.ts";
+
+export type ActionEffect = SupportEffect & { delay: number };
+export const supportEntry: Action = { id: "", name: "" };
+
+function effects(
+  source: SupportEffects | undefined,
+  combat: Combat,
+  actor: Actor,
+): readonly SupportEffect[] {
+  return (typeof source === "function" ? source(combat, actor) : source) ?? [];
+}
+
+export function actionSupportEffects(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+  starflash?: "entry" | "exit",
+  hits = actionHits(combat, actor, action),
+): ActionEffect[] {
+  const end = actionDuration(action, hits);
+  const timed = [
+    ...effects(action.supportEffects, combat, actor),
+    ...(action.partyBuffsOnStart?.(combat, actor) ?? []).map((buff) => ({
+      buff,
+    })),
+    ...(action.partyBuffOnEnd
+      ? [{ buff: action.partyBuffOnEnd, at: "end" as const }]
+      : []),
+    ...equipmentSupportEffects(combat, actor, action, starflash, hits),
+    ...animaSupportEffects(combat, actor, action, starflash, hits),
+  ];
+  const result: ActionEffect[] = [];
+  const append = (effect: SupportEffect, hit?: Hit, offset = 0) => {
+    const at = effect.at ?? (hit ? "hit" : "start");
+    const matchedHit =
+      hit ??
+      effect.hit ??
+      (at === "hit"
+        ? hits[0]
+        : typeof at === "number"
+          ? hits.find((h) => h.at === at)
+          : undefined);
+    if (at === "hit" && !matchedHit) return;
+    const delay =
+      at === "end"
+        ? end
+        : at === "hit"
+          ? (Math.round(offset * second) +
+              Math.round((matchedHit?.at ?? 0) * second)) /
+            second
+          : typeof at === "number"
+            ? at + offset
+            : 0;
+    result.push({ ...effect, at, hit: matchedHit, delay });
+  };
+  for (const effect of timed) append(effect);
+  const hitEffects = effects(actor.damageSupportEffects, combat, actor);
+  for (const [offset, group] of [
+    [0, hits],
+    [end, action.hitsAfterEnd ?? []],
+  ] as const) {
+    for (const hit of group) {
+      if (hit.partyBuff) append({ buff: hit.partyBuff }, hit, offset);
+      for (const effect of effects(hit.supportEffects, combat, actor))
+        append(effect, hit, offset);
+      for (const effect of hitEffects) append(effect, hit, offset);
+    }
+  }
+  return result;
+}
+
+export function markConsumptionBuff(
+  combat: Combat,
+  actor: Actor,
+  element: Element,
+  count: number,
+) {
+  if (element === "water" || element === "dark") {
+    const effect = element === "water" ? "浸没" : "崩壊";
+    return {
+      id: `${effect}/${combat.resource(effect)}`,
+      target: partyTarget,
+      duration: 15,
+      bonuses:
+        element === "water"
+          ? { defenseReduction: 0.005 * count }
+          : { elementDamageTaken: 0.004 * count },
+    };
+  }
+  if (element === "lightning")
+    return {
+      id: "雷嵐",
+      target: actor.id,
+      duration: 15,
+      bonuses: { defensePenetration: 0.003 * count },
+    };
+  if (element === "wood")
+    return {
+      id: "木のEX",
+      target: partyTarget,
+      duration: 15,
+      bonuses: { exStrengthRate: 0.03 * count },
+    };
+}
+
+export function supportTargets(
+  effect: SupportEffect,
+  actor: Actor,
+  member: Member,
+) {
+  if (effect.targets) return effect.targets;
+  switch (effect.target) {
+    case "self":
+      return [actor.id];
+    case "field":
+      return ["field"];
+    case "partner":
+      return [member.character.actor.id];
+    default:
+      return [partyTarget];
+  }
+}
+
+type Damage = {
+  actor: Actor;
+  hit: Hit;
+  category?: Action["category"];
+  element: DamageElement;
+  ex?: boolean;
+};
 
 function affectsHit(
-  combat: Combat,
-  effect: PartyBuff,
-  action: Action,
-  hit: Hit,
+  { buff }: SupportEffect,
+  { actor, category, hit, element, ex }: Damage,
+  canDamageStance: boolean,
+  broken: boolean,
 ) {
-  if (effect.category && effect.category !== action.category) return false;
-  if (effect.elements && !effect.elements.includes(hit.element)) return false;
-  if (effect.duringBreak && !combat.isEnemyBroken) return false;
+  if (buff.category && buff.category !== category) return false;
+  if (buff.elements && !buff.elements.includes(element)) return false;
+  if (buff.duringBreak && !broken) return false;
+  if (!ex && hit.multiplier <= 0)
+    return (
+      canDamageStance &&
+      ((buff.bonuses?.breakEfficiency ?? 0) > 0 ||
+        (buff.bonuses?.breakTaken ?? 0) > 0)
+    );
+  if (buff.onDamage && !ex) return true;
   const {
-    breakEfficiency,
-    breakTaken,
+    attackRate = 0,
+    flatAttack = 0,
+    defenseRate = 0,
+    criticalRate = 0,
+    criticalDamageBonus = 0,
+    exCriticalRate = 0,
+    exDamageBonus = 0,
+    breakEfficiency = 0,
+    breakTaken = 0,
     chargeRecovery: _chargeRecovery,
     cooldownReduction: _cooldownReduction,
     resonanceCooldownReduction: _resonanceCooldownReduction,
     ...damage
-  } = effect.bonuses ?? {};
+  } = buff.bonuses ?? {};
+  if (Object.values(damage).some((bonus) => bonus > 0)) return true;
+  if (ex)
+    return (
+      exCriticalRate > 0 ||
+      exDamageBonus > 0 ||
+      attackRate > 0 ||
+      flatAttack > 0
+    );
   return (
-    Object.values(damage).some((bonus) => bonus > 0) ||
-    (combat.hasBreakBonus &&
-      !combat.isEnemyBroken &&
-      (hit.breakMultiplier ?? 0) > 0 &&
-      ((breakEfficiency ?? 0) > 0 || (breakTaken ?? 0) > 0))
+    (hit.scalesWithDefense
+      ? defenseRate > 0
+      : attackRate > 0 || flatAttack > 0) ||
+    criticalRate > 0 ||
+    (criticalDamageBonus > 0 && (actor.bonuses?.criticalRate ?? 0) > 0) ||
+    (canDamageStance && (breakEfficiency > 0 || breakTaken > 0))
   );
+}
+
+function satisfiesMarks(effect: SupportEffect, marks?: MarkObservation) {
+  const required = effect.marks ?? effect.markAlternatives;
+  if (effect.grants || effect.consumes) {
+    const changed = effect.grants ? marks?.granted : marks?.consumed;
+    if (!changed) return false;
+    return required
+      ? holdsAnyMarks(required, (element) => changed[element] ?? 0)
+      : elements.some((element) => (changed[element] ?? 0) > 0);
+  }
+  if (!required) return true;
+  const stock = effect.appliesToHit ? marks?.before : marks?.after;
+  return stock && holdsAnyMarks(required, (element) => stock[element]);
 }
 
 export function supportEffectsBeforeHit(
   combat: Combat,
-  actions: MarkDemand["actions"],
+  actions: readonly TimedAction[],
   recipients: readonly Actor[],
   deadline = combat.actionDeadline,
+  providers?: readonly Actor[],
 ): number {
+  if (!actions.length || !recipients.length) return 0;
+  const observed = new Map<
+    number,
+    Map<number | "start" | "end", MarkObservation>
+  >();
+  projectMarks(combat, actions, {
+    deadline,
+    pursuitThrough: 0,
+    recipient: combat.main,
+    observe: ({ cast, phase }, marks) => {
+      if (cast === undefined || phase === undefined) return;
+      if (!observed.has(cast)) observed.set(cast, new Map());
+      observed.get(cast)?.set(phase, marks);
+    },
+  });
+
   const affected = new Set(recipients);
   const hits: {
     cast: number;
-    actor: Actor;
-    action: Action;
     at: number;
-    hit: Hit;
+    damage: Damage;
+    marks?: MarkObservation;
+  }[] = combat
+    .pendingDamageHits(deadline)
+    .filter(({ actor }) => affected.has(actor))
+    .map(({ at, actor, action, hit }, index) => ({
+      cast: -index - 1,
+      at,
+      damage: { actor, category: action.category, hit, element: hit.element },
+    }));
+  const effects: {
+    cast: number;
+    at: number;
+    source: Actor;
+    effect: SupportEffect;
+    targets: readonly string[];
   }[] = [];
-  const buffs: { actor: Actor; at: number; effect: PartyBuff }[] = [];
-  for (const [cast, [actor, action, offset = 0]] of actions.entries()) {
-    const start = combat.time + Math.round(offset * second);
-    const actionHitsAt = actionHits(combat, actor, action);
-    const end =
-      start + Math.round(actionDuration(action, actionHitsAt) * second);
-    for (const effect of action.partyBuffsOnStart?.(combat, actor) ?? [])
-      buffs.push({ actor, at: start, effect });
-    if (action.partyBuffOnEnd)
-      buffs.push({ actor, at: end, effect: action.partyBuffOnEnd });
-    for (const [origin, group] of [
-      [start, actionHitsAt],
-      [end, action.hitsAfterEnd ?? []],
-    ] as const) {
-      for (const hit of group) {
-        const at = origin + Math.round(hit.at * second);
-        if (at >= deadline) continue;
-        if (hit.multiplier > 0 && affected.has(actor))
-          hits.push({ cast, actor, action, at, hit });
-        if (hit.partyBuff) buffs.push({ actor, at, effect: hit.partyBuff });
+  const swaps: { cast: number; at: number; member: Member }[] = [];
+  const activeAt = (at: number, cast: number) =>
+    swaps.findLast(
+      (swap) => swap.at < at || (swap.at === at && swap.cast <= cast),
+    )?.member ?? combat.active;
+  let nextStart = combat.time;
+  for (const [cast, [actor, action, offset, , , active]] of actions.entries()) {
+    const member = combat.members.find(
+      ({ character, kibo }) =>
+        actor === character.actor || actor === kibo.actor,
+    );
+    if (!member || !combat.ready(actor, action)) continue;
+    const start =
+      offset === undefined
+        ? nextStart
+        : combat.time + Math.round(offset * second);
+    if (start >= deadline) continue;
+    const actionHitList = actionHits(combat, actor, action);
+    const duration = Math.round(actionDuration(action, actionHitList) * second);
+    const allHits = [...actionHitList, ...(action.hitsAfterEnd ?? [])];
+    const mark = (phase: number | "start" | "end") =>
+      observed.get(cast)?.get(phase);
+    const starflash =
+      action === member.character.onEntry
+        ? "entry"
+        : action === member.character.onExit
+          ? "exit"
+          : undefined;
+    swaps.push({ cast, at: start, member: active ?? member });
+    const add = (effect: SupportEffect, at: number) => {
+      effects.push({
+        cast,
+        at,
+        source: actor,
+        effect,
+        targets: supportTargets(effect, actor, member),
+      });
+    };
+    for (const [index, hit] of allHits.entries()) {
+      const at =
+        start +
+        (index >= actionHitList.length ? duration : 0) +
+        Math.round(hit.at * second);
+      const marks = mark(index);
+      if (
+        affected.has(actor) &&
+        (hit.multiplier > 0 || (hit.breakMultiplier ?? 0) > 0 || hit.consumes)
+      )
+        hits.push({
+          cast,
+          at,
+          marks,
+          damage: {
+            actor,
+            category: action.category,
+            hit,
+            element: hit.element,
+          },
+        });
+      for (const element of elements) {
+        const count = marks?.consumed[element];
+        const buff =
+          count && markConsumptionBuff(combat, actor, element, count);
+        if (buff) add({ buff, targets: [buff.target], at: "hit" }, at);
       }
     }
-  }
-
-  hits.sort((a, b) => a.at - b.at);
-  const applied = new Set<string>();
-  for (const { actor: source, at: begins, effect } of buffs) {
-    const ends = begins + effect.duration * second;
-    const firstHits = new Set<number>();
-    for (const { cast, actor, action, at, hit } of hits) {
+    const descriptors =
+      action === supportEntry
+        ? equipmentEntrySupportEffects(combat, actor).map((effect) => ({
+            ...effect,
+            at: "start" as const,
+            delay: 0,
+          }))
+        : actionSupportEffects(combat, actor, action, starflash, actionHitList);
+    for (const effect of descriptors) {
       if (
-        source === actor ||
-        firstHits.has(cast) ||
-        !affectsHit(combat, effect, action, hit)
+        effect.at === "break" ||
+        effect.requiresOwnBreak ||
+        effect.cooldown === lightOverlimitCooldown ||
+        effect.criticalHit
       )
         continue;
-      firstHits.add(cast);
-      if (begins < at && at < ends && !combat.hasPartyBuffAt(effect, at))
-        applied.add(`${cast}:${effect.id}`);
+      const index = effect.hit ? allHits.indexOf(effect.hit) : -1;
+      const phase =
+        index >= 0
+          ? index
+          : effect.at === "start" || effect.at === "end"
+            ? effect.at
+            : undefined;
+      if (satisfiesMarks(effect, phase === undefined ? undefined : mark(phase)))
+        add(effect, start + Math.round(effect.delay * second));
+    }
+    nextStart = Math.max(nextStart, start + duration);
+  }
+
+  const applied = new Set<string>();
+  const qualified: typeof effects = [];
+  const breakEnd = combat.breakEnd;
+  const brokenAt = (at: number) => combat.isEnemyBroken && at < breakEnd;
+  const priorStacks = (id: string, target: string, at: number) =>
+    combat.supportBuffStacksAt(id, target, at, false);
+  for (const current of effects.sort(
+    (a, b) => a.at - b.at || a.cast - b.cast,
+  )) {
+    const { at, cast, source, targets, effect } = current;
+    const { buff, cooldown, requiresBuff } = effect;
+    const active = activeAt(at, cast)?.character.actor;
+    if (
+      at > deadline ||
+      (effect.requiresField && active !== source) ||
+      (effect.requiresBreak && !brokenAt(at)) ||
+      (cooldown && !combat.effectReady(cooldown, at))
+    )
+      continue;
+    if (requiresBuff) {
+      const target = requiresBuff.target === "self" ? source.id : partyTarget;
+      const required = requiresBuff.stacks ?? 1;
+      const belongs = (id: string) =>
+        id === target || (id === "field" && active?.id === target);
+      if (
+        priorStacks(requiresBuff.id, target, at) < required &&
+        !qualified.some(
+          (known) =>
+            known.at < at &&
+            known.effect.buff.id === requiresBuff.id &&
+            known.targets.some(belongs) &&
+            (known.effect.stacks ?? 1) >= required &&
+            at < known.at + known.effect.buff.duration * second,
+        )
+      )
+        continue;
+    }
+    qualified.push(current);
+    if (providers && !providers.includes(source)) continue;
+    for (const { cast: recipient, at: impact, damage, marks } of hits) {
+      if (impact > deadline || impact < at) continue;
+      if (effect.appliesToHit) {
+        if (cast !== recipient || effect.hit !== damage.hit) continue;
+      } else if (
+        impact >= at + buff.duration * second ||
+        (impact === at &&
+          (recipient < cast || (recipient === cast && effect.at !== "start")))
+      ) {
+        continue;
+      }
+      if (
+        !targets.some(
+          (target) =>
+            (target === partyTarget ||
+              target === damage.actor.id ||
+              (target === "field" &&
+                activeAt(impact, recipient)?.character.actor ===
+                  damage.actor)) &&
+            priorStacks(buff.id, target, impact) < (buff.maxStacks ?? 1),
+        )
+      )
+        continue;
+      const broken = brokenAt(impact);
+      const canDamageStance =
+        combat.hasBreakBonus &&
+        !broken &&
+        (damage.actor.breakValue ?? 0) > 0 &&
+        ((damage.hit.breakMultiplier ?? 0) > 0 ||
+          (((damage.hit.breakMultiplierPerMark ?? 0) > 0 ||
+            (damage.hit.breakMultiplierOnConsume ?? 0) > 0) &&
+            elements.some((element) => marks?.consumed[element])));
+      if (
+        affectsHit(effect, damage, Boolean(canDamageStance), broken) ||
+        elements.some(
+          (element) =>
+            marks?.consumed[element] &&
+            affectsHit(
+              effect,
+              { ...damage, element, category: undefined, ex: true },
+              false,
+              broken,
+            ),
+        )
+      )
+        applied.add(JSON.stringify([recipient, buff.id]));
     }
   }
   return applied.size;

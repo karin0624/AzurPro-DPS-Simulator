@@ -10,4 +10,6 @@
 
 敵からの攻撃を受けない条件では、被弾によるシールドの消耗やジャストガードでの獲得は発生しない。 [正式版の技能説明](https://promilia.wiki/hero/108005)・[行動と判定の実装](../../src/simulation/characters/katalua.ts)
 
+星極の演出前後で戦闘時計が同じ秒を示す。時計が隠れた区間から確認できる停止時間の下限を使う。 [1回目の星極](https://www.bilibili.com/video/BV1hQk2zGEad/?t=53)・[2回目の星極](https://www.bilibili.com/video/BV1hQk2zGEad/?t=154)
+
 [共通の計算仕様](../simulation.md)

@@ -8,4 +8,6 @@
 
 技能倍率と判定は正式版データを参照する。通常攻撃とチャージ攻撃の一部は時刻を推定しているため、短い戦闘の終了直前には、起爆や後続弾が集計に入るかが推定時刻に左右される。 [正式版の判定データ](https://promilia.wiki/content/v2/details/hero/101003.json.gz)・[行動と判定の実装](../../src/simulation/characters/han-youyou.ts)
 
+「沐星雨」の演出前から時計が再表示されるまで、残り06:28の表示を約2.73秒にわたり確認できる。秒単位の表示から確認できる停止時間の下限を計測から除く。 [星極の実戦](https://www.bilibili.com/video/BV1VdCwzREyv/?t=266)
+
 [共通の計算仕様](../simulation.md)

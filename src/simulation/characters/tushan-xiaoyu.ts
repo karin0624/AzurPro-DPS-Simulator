@@ -9,26 +9,75 @@ import {
   withFirstHit,
 } from "../hits.ts";
 import { attackInputDelay, framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, Hit } from "../types.ts";
+import type { Action, Actor, Character, Hit, SupportEffect } from "../types.ts";
 
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
 const firstNormalHitFrame = 12;
+const overlimitBuff = {
+  id: "千里の彼方に想い寄せ",
+  duration: 15,
+  bonuses: { exCriticalRate: 0.15 },
+};
+const attackBuff = (tuned: boolean) => ({
+  id: "玉光尽きず",
+  duration: 8,
+  maxStacks: 4,
+  bonuses: { attackRate: tuned ? 0.12 : 0.04 },
+});
+const bondBuff = (stage: number) => ({
+  id: bond,
+  duration: 10,
+  bonuses: {
+    exStrengthRate: 0.25,
+    damageBonus: stage >= 1 ? 0.2 : 0,
+    exDamageBonus: stage >= 6 ? 0.3 : 0,
+  },
+});
+
+function attackEffect(stage: number, entry = false): SupportEffect {
+  const tuned = stage >= 2;
+  return {
+    buff: attackBuff(tuned),
+    target: "self",
+    stacks: tuned && entry ? 4 : 1,
+  };
+}
+
+const chargedEffects: NonNullable<Action["supportEffects"]> = (
+  combat,
+  actor,
+) => [attackEffect(combat.characterStageFor(actor))];
+
+function chargeWithBond(
+  combat: Combat,
+  actor: Actor,
+  hits: readonly Hit[],
+  amount: number,
+): readonly Hit[] {
+  if (combat.hasBuff(bond, actor.id)) return hits;
+  const index = Math.ceil((100 - combat.resource(bondValue)) / amount) - 1;
+  if (index < 0 || index >= hits.length) return hits;
+  return hits.map((hit, hitIndex) =>
+    hitIndex === index
+      ? {
+          ...hit,
+          supportEffects: [
+            { buff: bondBuff(combat.characterStageFor(actor)), target: "self" },
+          ],
+        }
+      : hit,
+  );
+}
 
 function grantBond(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
   const wasBonded = combat.hasBuff(bond, actor.id);
   combat.setResource(bondValue, 0);
   combat.buff({
-    id: bond,
+    ...bondBuff(stage),
     target: actor.id,
-    duration: 10,
-    bonuses: {
-      exStrengthRate: 0.25,
-      damageBonus: stage >= 1 ? 0.2 : 0,
-      exDamageBonus: stage >= 6 ? 0.3 : 0,
-    },
   });
   if (stage >= 4 && !wasBonded) {
     const start = combat.time;
@@ -164,24 +213,35 @@ const chargedAttack: Action = {
   id: "charged",
   name: "チャージ攻撃",
   category: "チャージ攻撃",
-  hits: chargeHits,
+  supportEffects: chargedEffects,
+  hits: (combat, actor) =>
+    chargeWithBond(
+      combat,
+      actor,
+      chargeHits,
+      combat.characterStageFor(actor) >= 1 ? 8 : 5,
+    ),
 };
 
 const enhancedChargedAttack: Action = {
   id: "enhanced-charged",
   name: "強化チャージ攻撃",
   category: "チャージ攻撃",
+  supportEffects: chargedEffects,
   hits: frameHits(wind, [20, 31, 36, 41, 46], 0.567, 0.43, 0.1066),
 };
 
-function specialChargeHits(hits: Hit[]): Action["hits"] {
+function specialChargeHits(hits: Hit[], fillsBond = false): Action["hits"] {
   const baseHits = withFirstHit(hits, { consumes: { wind: 1 } });
   const tunedHits = withFirstHit(hits, {
     consumes: { wind: 2 },
     refundsMarks: { wind: 1 },
   });
-  return (combat, actor) =>
-    combat.characterStageFor(actor) >= 6 ? tunedHits : baseHits;
+  return (combat, actor) => {
+    const selected =
+      combat.characterStageFor(actor) >= 6 ? tunedHits : baseHits;
+    return fillsBond ? chargeWithBond(combat, actor, selected, 5) : selected;
+  };
 }
 
 const specialChargedAttack: Action = {
@@ -189,11 +249,13 @@ const specialChargedAttack: Action = {
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
   holdForBreak: true,
+  supportEffects: chargedEffects,
   hits: specialChargeHits(
     evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37, 0.0927).map((hit) => ({
       ...hit,
       onHit: (combat, actor) => gainBondValue(combat, actor, 5),
     })),
+    true,
   ),
 };
 
@@ -202,6 +264,7 @@ const enhancedSpecialChargedAttack: Action = {
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
   holdForBreak: true,
+  supportEffects: chargedEffects,
   hits: specialChargeHits(evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416)),
 };
 
@@ -236,10 +299,15 @@ const ultimate: Action = {
   id: "ultimate",
   name: "俗世の縁",
   category: "星極スキル",
+  battleClockPause: 2.12,
   chargeCost: 100,
   grantsMarks: (combat, actor) => ({
     light: combat.characterStageFor(actor) >= 4 ? 1 : 0,
   }),
+  supportEffects: (combat, actor) => {
+    const stage = combat.characterStageFor(actor);
+    return [attackEffect(stage), { buff: bondBuff(stage), target: "self" }];
+  },
   onStart: grantBond,
   hits: ultimateHits,
 };
@@ -252,6 +320,9 @@ const entry: Action = {
   grantsMarks: (combat, actor) => ({
     wind: combat.characterStageFor(actor) >= 2 ? 1 : 0,
   }),
+  supportEffects: (combat, actor) => [
+    attackEffect(combat.characterStageFor(actor), true),
+  ],
   hits: evenHits(wind, 0.25, 1, 8, 0.525, 0.4, 0.0989).map((hit, index) =>
     index === 7 ? { ...hit, consumes: { wind: 1 } } : hit,
   ),
@@ -270,28 +341,21 @@ const actor: Actor = {
   onCast: (combat, actor, action) => {
     const isChargedAttack = action.category === "チャージ攻撃";
     if (isChargedAttack || action === ultimate || action === entry) {
-      const tuned = combat.characterStageFor(actor) >= 2;
-      combat.buff(
-        {
-          id: "玉光尽きず",
-          target: actor.id,
-          duration: 8,
-          maxStacks: 4,
-          bonuses: { attackRate: tuned ? 0.12 : 0.04 },
-        },
-        tuned && action === entry ? 4 : 1,
+      const { buff, stacks } = attackEffect(
+        combat.characterStageFor(actor),
+        action === entry,
       );
+      combat.buff({ ...buff, target: actor.id }, stacks);
     }
   },
   onOverlimitDamage: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 6)
-      combat.buff({
-        id: "千里の彼方に想い寄せ",
-        target: actor.id,
-        duration: 15,
-        bonuses: { exCriticalRate: 0.15 },
-      });
+      combat.buff({ ...overlimitBuff, target: actor.id });
   },
+  damageSupportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 6
+      ? [{ buff: overlimitBuff, target: "self", consumes: true }]
+      : [],
 };
 
 export const tushanXiaoyu: Character = {

@@ -64,6 +64,7 @@ export type Actor = {
   bonuses?: Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
+  damageSupportEffects?: SupportEffects;
   onOverlimitDamage?: (combat: Combat, actor: Actor, element: Element) => void;
   onConsumeMarks?: Effect;
   onBreak?: Effect;
@@ -103,28 +104,36 @@ export type Hit = {
   consumes?: Marks | ((marks: Readonly<Marks>) => Marks);
   refundsMarks?: Marks;
   grantsMarks?: MarkGrant;
+  grantsMarksOnConsume?: Marks;
   partyBuff?: Omit<Buff, "target">;
   onConsumeMarks?: Effect;
   onHit?: Effect;
+  supportEffects?: SupportEffects;
+  healsParty?: SupportPhases;
+  shieldsParty?: SupportPhases;
 };
 
 export const jointAttackCategory = "スターリンク攻撃";
 
-export type Action = {
+export type ActionTiming =
+  | { category: "星極スキル"; battleClockPause: number }
+  | {
+      category?:
+        | "通常攻撃"
+        | "チャージ攻撃"
+        | "星響スキル"
+        | "星閃スキル"
+        | typeof jointAttackCategory
+        | "スキル"
+        | "特殊スキル";
+      battleClockPause?: never;
+    };
+
+export type Action = ActionTiming & {
   id: string;
   name: string;
-  category?:
-    | "通常攻撃"
-    | "チャージ攻撃"
-    | "星響スキル"
-    | "星極スキル"
-    | "星閃スキル"
-    | typeof jointAttackCategory
-    | "スキル"
-    | "特殊スキル";
   effectDuration?: number;
   transitionReference?: number;
-  battleClockPause?: number;
   cooldown?: number;
   maxCharges?: number;
   sharedCooldown?: Cooldown;
@@ -139,6 +148,9 @@ export type Action = {
   partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;
   onEnd?: Effect;
+  supportEffects?: SupportEffects;
+  healsParty?: SupportPhases;
+  shieldsParty?: SupportPhases;
 };
 
 export const partyTarget = "party";
@@ -158,7 +170,73 @@ export type Buff = {
 
 export type PartyBuff = Omit<Buff, "target">;
 
-export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
+export type SupportPhase = "start" | "hit" | "end" | "break" | number;
+type SupportPhases =
+  | readonly SupportPhase[]
+  | ((combat: Combat, actor: Actor) => readonly SupportPhase[]);
+
+export type SupportEffect = {
+  buff: PartyBuff;
+  target?: "self" | "field" | "partner" | "party";
+  targets?: readonly string[];
+  at?: SupportPhase;
+  hit?: Hit;
+  marks?: Marks;
+  markAlternatives?: Marks;
+  consumes?: boolean;
+  requiresBuff?: {
+    id: string;
+    target?: "self" | "party";
+    stacks?: number;
+    consume?: boolean;
+  };
+  stacks?: number;
+  cooldown?: Cooldown;
+  scaledDefense?: boolean;
+  requiresBreak?: boolean;
+  requiresOwnBreak?: boolean;
+  requiresField?: boolean;
+  criticalHit?: boolean;
+  grants?: boolean;
+  charge?: number;
+  resonanceCooldownReduction?: number;
+  appliesToHit?: boolean;
+};
+
+export type SupportEffects =
+  | readonly SupportEffect[]
+  | ((combat: Combat, actor: Actor) => readonly SupportEffect[]);
+
+export type TimedAction = readonly [
+  Actor,
+  Action,
+  startsAt?: number,
+  trackMissing?: boolean,
+  withExit?: boolean,
+  active?: Member,
+];
+
+export type MarkRequest = {
+  at: number;
+  missing: Marks;
+  consumed: number;
+  attack?: Action;
+  phase?: "start" | "end" | number;
+  occurrence: number;
+  pendingOrder?: number;
+  cast?: number;
+};
+
+export type ActionProjection = {
+  actions: readonly TimedAction[];
+  inputReadyAt: (action: Action) => number;
+  deadline: number;
+  requestMarks?: (requests: readonly MarkRequest[]) => void;
+};
+
+export type PlannedAction =
+  | Action
+  | ((combat: Combat, projection?: ActionProjection) => Action | Action[]);
 export type Rotation = (
   combat: Combat,
   member: Member,
@@ -167,7 +245,7 @@ export type Rotation = (
 
 export type Character = {
   actor: Actor;
-  ultimate?: Action;
+  ultimate?: Extract<Action, { category: "星極スキル" }>;
   starBlessings?: StatSource;
   elements: readonly DamageElement[];
   onBattleStart?: Effect;

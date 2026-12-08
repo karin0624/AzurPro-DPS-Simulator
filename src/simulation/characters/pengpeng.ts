@@ -13,30 +13,30 @@ const earthMark = { earth: 1 };
 const enhancedResonance = "ポンポン/蛟龍戯珠";
 const chargedAttackBuff = "連珠拳！";
 const buffDuration = 24;
+const comboBuff = {
+  id: chargedAttackBuff,
+  category: "チャージ攻撃",
+  duration: buffDuration,
+  maxStacks: 3,
+  bonuses: { damageBonus: 0.06 },
+} as const;
+const comboDebuff = {
+  id: "進退自在",
+  elements,
+  duration: buffDuration,
+  maxStacks: 8,
+  bonuses: { elementDamageTaken: 0.02 },
+};
+const ultimateBuff = {
+  id: "陰陽調和",
+  duration: buffDuration,
+  bonuses: { attackRate: 0.15 },
+};
 
 function normalFourthHit(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
-  combat.buff(
-    {
-      id: chargedAttackBuff,
-      target: partyTarget,
-      category: "チャージ攻撃",
-      duration: buffDuration,
-      maxStacks: 3,
-      bonuses: { damageBonus: 0.06 },
-    },
-    stage >= 1 ? 2 : 1,
-  );
-  if (stage >= 4) {
-    combat.buff({
-      id: "進退自在",
-      target: partyTarget,
-      elements,
-      duration: buffDuration,
-      maxStacks: 8,
-      bonuses: { elementDamageTaken: 0.02 },
-    });
-  }
+  combat.buff({ ...comboBuff, target: partyTarget }, stage >= 1 ? 2 : 1);
+  if (stage >= 4) combat.buff({ ...comboDebuff, target: partyTarget });
 }
 
 const normalCombo = [
@@ -48,7 +48,19 @@ const normalCombo = [
   [
     ...frameHits("fire", [7, 10], 0.063, 0.2199, 0.0541),
     ...frameHits("fire", [18, 24, 30, 36, 42, 45], 0.105, 0.2199, 0.0541),
-  ].map((hit) => ({ ...hit, onHit: normalFourthHit })),
+  ].map(
+    (hit): Hit => ({
+      ...hit,
+      supportEffects: (combat, actor) => {
+        const stage = combat.characterStageFor(actor);
+        return [
+          { buff: comboBuff, stacks: stage >= 1 ? 2 : 1 },
+          ...(stage >= 4 ? [{ buff: comboDebuff }] : []),
+        ];
+      },
+      onHit: normalFourthHit,
+    }),
+  ),
 ].map(
   (hits, index): Action => ({
     id: `normal-${index + 1}`,
@@ -115,6 +127,9 @@ const derivedCharge: Action = {
   id: "derived-charge",
   name: "派生チャージ攻撃",
   category: "チャージ攻撃",
+  supportEffects: [
+    { buff: { id: "派生チャージ攻撃", duration: 0 }, charge: 2 },
+  ],
   hits: [
     ...withFirstHit(frameHits("fire", [22], 0.63, 0.5699, 0.1433), {
       onHit: (combat, actor) =>
@@ -147,20 +162,16 @@ const tunedUltimateHits = [
   ...ultimateHits,
   ...withFirstHit(ultimateFinalHit, {
     grantsMarks: earthMark,
-    onHit: (combat, actor) => {
-      combat.buff({
-        id: "陰陽調和",
-        target: actor.id,
-        duration: buffDuration,
-        bonuses: { attackRate: 0.15 },
-      });
-    },
+    supportEffects: [{ buff: ultimateBuff, target: "self" }],
+    onHit: (combat, actor) =>
+      combat.buff({ ...ultimateBuff, target: actor.id }),
   }),
 ];
 const ultimate: Action = {
   id: "ultimate",
   name: "猛虎撲食",
   category: "星極スキル",
+  battleClockPause: 2.5,
   chargeCost: 100,
   holdForBreak: true,
   hits: (combat, actor) =>

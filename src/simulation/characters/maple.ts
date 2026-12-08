@@ -5,14 +5,43 @@ import {
   type Actor,
   type Character,
   partyTarget,
+  type SupportEffect,
 } from "../types.ts";
 
 const rush = "ニャンニャンラッシュ";
 const encore = "躍動！夢幻の舞台";
+const ultimateBuff = {
+  id: "肉球インパクト",
+  duration: 10,
+  bonuses: { exStrengthRate: 0.06 },
+};
+const exitBuff = {
+  id: "にゃにゃ！しっぽのメロディ",
+  duration: 24,
+  elements: ["light"],
+  bonuses: { elementDamageTaken: 0.08 },
+} as const;
+const resonanceBuff = {
+  id: "繋がれ！星々の絆",
+  duration: 20,
+  maxStacks: 2,
+  bonuses: { exStrengthRate: 0.06 },
+};
+const fightingSpirit = {
+  id: "ニャオの闘志",
+  duration: 24,
+  maxStacks: 3,
+  elements: ["light", "wood"],
+  bonuses: { elementDamageBonus: 0.06 },
+} as const;
+const fightingSpiritEffect: SupportEffect = {
+  buff: fightingSpirit,
+  requiresBuff: { id: rush, target: "self" },
+};
 
-function grantRush(combat: Combat, actor: Actor): void {
+function rushBuff(combat: Combat, actor: Actor) {
   const stage = combat.characterStageFor(actor);
-  const effect = {
+  return {
     id: rush,
     duration: stage >= 1 ? 24 : 10,
     bonuses:
@@ -25,8 +54,25 @@ function grantRush(combat: Combat, actor: Actor): void {
         combat.fixedDamage(actor, 2.5, encore);
     },
   };
-  if (stage >= 1) combat.buffOnField(effect, 0);
-  else combat.buff({ ...effect, target: actor.id });
+}
+
+function rushEffect(combat: Combat, actor: Actor): SupportEffect {
+  return {
+    buff: rushBuff(combat, actor),
+    target: combat.characterStageFor(actor) >= 1 ? "field" : "self",
+  };
+}
+
+function grantRush(combat: Combat, actor: Actor): void {
+  const { buff, target } = rushEffect(combat, actor);
+  if (target === "field") combat.buffOnField(buff);
+  else combat.buff({ ...buff, target: actor.id });
+}
+
+function resonanceEffects(combat: Combat, actor: Actor): SupportEffect[] {
+  return combat.characterStageFor(actor) >= 6
+    ? [fightingSpiritEffect, { buff: resonanceBuff }]
+    : [fightingSpiritEffect];
 }
 
 const charge: Action = {
@@ -34,6 +80,7 @@ const charge: Action = {
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43, 0.05),
+  supportEffects: (combat, actor) => [rushEffect(combat, actor)],
   onStart: grantRush,
 };
 
@@ -45,6 +92,7 @@ const resonance: Action = {
   transitionReference: 0,
   cooldown: 24,
   grantsMarks: { light: 1 },
+  supportEffects: resonanceEffects,
   partyBuffOnEnd: {
     id: "キラキラ旋風 1段目",
     duration: 24,
@@ -58,6 +106,7 @@ const secondResonance: Action = {
   category: "星響スキル",
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599, 0.1904),
   grantsMarks: { light: 1 },
+  supportEffects: resonanceEffects,
   partyBuffOnEnd: {
     id: "キラキラ旋風 2段目",
     duration: 24,
@@ -67,8 +116,9 @@ const secondResonance: Action = {
 
 const ultimate: Action = {
   id: "ultimate",
-  name: "肉球インパクト",
+  name: ultimateBuff.id,
   category: "星極スキル",
+  battleClockPause: 1.84,
   chargeCost: 100,
   hits: [
     ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63, 0, 0.2261),
@@ -76,12 +126,14 @@ const ultimate: Action = {
   ],
   hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2, 0, 0.1583),
   grantsMarks: { light: 2, wood: 1 },
+  supportEffects: (combat, actor) => [
+    fightingSpiritEffect,
+    { ...rushEffect(combat, actor), at: "end" },
+    { buff: ultimateBuff, target: "field", at: "end" },
+  ],
   onEnd: (combat, actor) => {
     grantRush(combat, actor);
-    combat.buffOnField(
-      { id: "肉球インパクト", duration: 10, bonuses: { exStrengthRate: 0.06 } },
-      10,
-    );
+    combat.buffOnField(ultimateBuff, 10);
   },
 };
 
@@ -92,15 +144,11 @@ const exit: Action = {
   cooldown: 24,
   hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2, 0.1083).map((hit) => ({
     ...hit,
+    supportEffects: (combat, actor) =>
+      combat.characterStageFor(actor) >= 4 ? [{ buff: exitBuff }] : [],
     onHit: (combat, actor) => {
       if (combat.characterStageFor(actor) < 4) return;
-      combat.buff({
-        id: "にゃにゃ！しっぽのメロディ",
-        target: partyTarget,
-        duration: 24,
-        elements: ["light"],
-        bonuses: { elementDamageTaken: 0.08 },
-      });
+      combat.buff({ ...exitBuff, target: partyTarget });
     },
   })),
   grantsMarks: { light: 1 },
@@ -120,28 +168,14 @@ const actor: Actor = {
     if (
       action.category === "星響スキル" &&
       combat.characterStageFor(actor) >= 6
-    ) {
-      combat.buff({
-        id: "繋がれ！星々の絆",
-        target: partyTarget,
-        duration: 20,
-        maxStacks: 2,
-        bonuses: { exStrengthRate: 0.06 },
-      });
-    }
+    )
+      combat.buff({ ...resonanceBuff, target: partyTarget });
     if (
       ![resonance, secondResonance, ultimate].includes(action) ||
       !combat.hasBuff(rush, actor.id)
     )
       return;
-    combat.buff({
-      id: "ニャオの闘志",
-      target: partyTarget,
-      duration: 24,
-      maxStacks: 3,
-      elements: ["light", "wood"],
-      bonuses: { elementDamageBonus: 0.06 },
-    });
+    combat.buff({ ...fightingSpirit, target: partyTarget });
   },
 };
 

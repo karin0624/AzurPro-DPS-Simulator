@@ -5,6 +5,7 @@ import {
   type Actor,
   type Character,
   partyTarget,
+  type SupportEffect,
 } from "../types.ts";
 
 const fireworks = "焔火";
@@ -14,37 +15,41 @@ const scorchingFlames = "灼炎";
 const starRain = "沐星雨";
 const fireworkDamageTaken = "秘宝の道標";
 const treasureDebut = "宝物発見！";
+const fireworkBuff = { id: fireworks, duration: 10 };
+const scorchingBuff = {
+  id: scorchingFlames,
+  duration: 24,
+  maxStacks: 2,
+  bonuses: { exStrengthRate: 0.08 },
+};
+const detonationFieldBuff = {
+  id: "遊んじゃおうよ！",
+  duration: 24,
+  elements: ["fire"],
+  bonuses: { elementDamageBonus: 0.1 },
+} as const;
+const detonationDebuff = {
+  id: fireworkDamageTaken,
+  duration: 24,
+  elements: ["fire"],
+  bonuses: { elementDamageTaken: 0.12 },
+} as const;
+const treasureBuff = {
+  id: treasureDebut,
+  duration: 24,
+  elements: ["fire"],
+  bonuses: { elementDamageBonus: 0.16 },
+} as const;
 
 function grantScorchingFlames(combat: Combat, count = 1): void {
-  combat.buff(
-    {
-      id: scorchingFlames,
-      target: partyTarget,
-      duration: 24,
-      maxStacks: 2,
-      bonuses: { exStrengthRate: 0.08 },
-    },
-    count,
-  );
+  combat.buff({ ...scorchingBuff, target: partyTarget }, count);
 }
 
 function detonateFireworks(combat: Combat, actor: Actor): void {
   grantScorchingFlames(combat);
-  combat.buffOnField({
-    id: "遊んじゃおうよ！",
-    duration: 24,
-    elements: ["fire"],
-    bonuses: { elementDamageBonus: 0.1 },
-  });
-  if (combat.characterStageFor(actor) >= 1) {
-    combat.buff({
-      id: fireworkDamageTaken,
-      target: partyTarget,
-      duration: 24,
-      elements: ["fire"],
-      bonuses: { elementDamageTaken: 0.12 },
-    });
-  }
+  combat.buffOnField(detonationFieldBuff);
+  if (combat.characterStageFor(actor) >= 1)
+    combat.buff({ ...detonationDebuff, target: partyTarget });
 }
 
 const [firstFirework, ...remainingFireworks] = frameHits(
@@ -58,8 +63,9 @@ const resonanceHits = [
   {
     ...firstFirework,
     grantsMarks: { fire: 1 },
+    supportEffects: [{ buff: fireworkBuff, target: "self" }] as const,
     onHit: (combat: Combat, actor: Actor) =>
-      combat.buff({ id: fireworks, target: actor.id, duration: 10 }),
+      combat.buff({ ...fireworkBuff, target: actor.id }),
   },
   ...remainingFireworks,
 ];
@@ -78,6 +84,8 @@ const tunedResonance: Action = {
     ...hit,
     multiplier: hit.multiplier * 1.08,
   })),
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 4 ? [{ buff: scorchingBuff }] : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 4) grantScorchingFlames(combat);
   },
@@ -125,6 +133,20 @@ const chargedAttacks = [
       name: `チャージ攻撃 ${index + 1}段目`,
       category: "チャージ攻撃",
       grantsMarks: index === 1 ? { fire: 1 } : undefined,
+      supportEffects: (combat, actor) => {
+        const at = hits[0].at;
+        const effects: SupportEffect[] = [
+          { buff: scorchingBuff },
+          { buff: detonationFieldBuff, target: "field" },
+        ];
+        if (combat.characterStageFor(actor) >= 1)
+          effects.push({ buff: detonationDebuff });
+        return effects.map((effect) => ({
+          ...effect,
+          at,
+          requiresBuff: { id: fireworks, target: "self" },
+        }));
+      },
       hits: (combat, actor) =>
         combat.hasBuff(
           fireworks,
@@ -151,28 +173,33 @@ const ultimate: Action = {
   id: "ultimate",
   name: starRain,
   category: "星極スキル",
+  battleClockPause: 1.73,
   chargeCost: ultimateCharge,
   hits: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
     if (stage < 4) return ultimateHits;
     let granted = false;
-    return ultimateHits.map((hit) => ({
+    return ultimateHits.map((hit, index) => ({
       ...hit,
       multiplier: hit.multiplier * 1.1,
+      supportEffects:
+        stage >= 6 && index === 0
+          ? [
+              {
+                buff: treasureBuff,
+                requiresBuff: { id: fireworks, target: "self" },
+              },
+            ]
+          : undefined,
       onHit: (combat, actor) => {
         if (stage < 6 || granted || !combat.hasBuff(fireworks, actor.id))
           return;
         granted = true;
-        combat.buff({
-          id: treasureDebut,
-          target: partyTarget,
-          duration: 24,
-          elements: ["fire"],
-          bonuses: { elementDamageBonus: 0.16 },
-        });
+        combat.buff({ ...treasureBuff, target: partyTarget });
       },
     }));
   },
+  supportEffects: [{ buff: scorchingBuff, at: "end", stacks: 2 }],
   onEnd: (combat) => grantScorchingFlames(combat, 2),
   partyBuffOnEnd: {
     id: starRain,

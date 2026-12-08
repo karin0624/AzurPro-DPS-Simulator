@@ -15,17 +15,41 @@ const chargedPower = "蓄電";
 const swiftCharge = "迷霧を抜ける疾風";
 const fullChargeFrame = 78;
 const swiftChargeFrame = 39;
+const swiftBuff = { id: swiftCharge, duration: 10 };
+const pursuit = "追猟";
+const swiftChargeBuff = {
+  id: "迷霧を抜けて",
+  duration: 24,
+  bonuses: { exStrengthRate: 0.15 },
+};
+const resonanceBuff = {
+  id: "破穹の翼",
+  duration: 24,
+  bonuses: { attackRate: 0.1 },
+};
+const ultimateBuff = {
+  id: "雷電の強撃",
+  duration: 24,
+  elements,
+  bonuses: { elementDamageBonus: 0.2 },
+};
+const exitBuff = {
+  id: "ドキドキ",
+  duration: 24,
+  elements,
+  bonuses: { elementDamageTaken: 0.15 },
+};
+const chargedPowerBuff = (stage: number) => ({
+  id: chargedPower,
+  duration: 24,
+  elements,
+  bonuses: stage >= 6 ? { elementDamageBonus: 0.2 } : undefined,
+});
 
 function grantChargedPower(combat: Combat, actor: Actor): void {
   combat.buff({
-    id: chargedPower,
+    ...chargedPowerBuff(combat.characterStageFor(actor)),
     target: actor.id,
-    duration: 24,
-    elements,
-    bonuses:
-      combat.characterStageFor(actor) >= 6
-        ? { elementDamageBonus: 0.2 }
-        : undefined,
   });
 }
 
@@ -62,7 +86,7 @@ const charged: Action = {
           combat.gainFixedCharge(actor, 2);
       },
       partyBuff: {
-        id: "追猟",
+        id: pursuit,
         duration: 24,
         elements,
         maxStacks: 3,
@@ -79,16 +103,18 @@ const charged: Action = {
     0,
     0.0833,
   ).flatMap((hit) => [hit, hit, hit]),
+  supportEffects: [
+    {
+      buff: swiftChargeBuff,
+      at: "end",
+      requiresBuff: { id: swiftCharge, target: "self" },
+    },
+  ],
   onEnd: (combat, actor) => {
     combat.buff({ id: chargedPower, target: actor.id, duration: 0 });
     if (!combat.hasBuff(swiftCharge, actor.id)) return;
     combat.buff({ id: swiftCharge, target: actor.id, duration: 0 });
-    combat.buff({
-      id: "迷霧を抜けて",
-      target: partyTarget,
-      duration: 24,
-      bonuses: { exStrengthRate: 0.15 },
-    });
+    combat.buff({ ...swiftChargeBuff, target: partyTarget });
   },
 };
 
@@ -116,13 +142,13 @@ const resonance: Action = {
           multiplier: hit.multiplier * 1.08,
         }))
       : resonanceHits,
+  supportEffects: (combat, actor) => [
+    { buff: chargedPowerBuff(combat.characterStageFor(actor)), target: "self" },
+    { buff: resonanceBuff, target: "field" },
+  ],
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
-    combat.buffOnField({
-      id: "破穹の翼",
-      duration: 24,
-      bonuses: { attackRate: 0.1 },
-    });
+    combat.buffOnField(resonanceBuff);
     combat.schedule(intervalTimes(1, 1, 10), () => {
       for (const { character } of combat.members)
         combat.gainFixedCharge(character.actor, 1);
@@ -135,23 +161,26 @@ const ultimate: Action = {
   id: "ultimate",
   name: "雷電の強撃",
   category: "星極スキル",
+  battleClockPause: 0.85,
   chargeCost: 100,
   hits: [
     { ...lightningArrow, grantsMarks: ultimateMarks },
     ...frameHits("lightning", [132, 142, 152, 162], 1.785, 0, 0.4166),
   ],
+  supportEffects: (combat, actor) => {
+    const stage = combat.characterStageFor(actor);
+    return [
+      { buff: chargedPowerBuff(stage), target: "self" },
+      { buff: ultimateBuff, target: "field", at: "end" },
+      ...(stage >= 4 ? [{ buff: swiftBuff, target: "self" } as const] : []),
+    ];
+  },
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
     if (combat.characterStageFor(actor) >= 4)
-      combat.buff({ id: swiftCharge, target: actor.id, duration: 10 });
+      combat.buff({ ...swiftBuff, target: actor.id });
   },
-  onEnd: (combat) =>
-    combat.buffOnField({
-      id: ultimate.name,
-      duration: 24,
-      elements,
-      bonuses: { elementDamageBonus: 0.2 },
-    }),
+  onEnd: (combat) => combat.buffOnField(ultimateBuff),
 };
 
 const actor: Actor = {
@@ -194,15 +223,11 @@ export const mitty: Character = {
     hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27, 0.0681).map(
       (hit) => ({
         ...hit,
+        supportEffects: (combat, actor) =>
+          combat.characterStageFor(actor) >= 2 ? [{ buff: exitBuff }] : [],
         onHit: (combat, actor) => {
           if (combat.characterStageFor(actor) < 2) return;
-          combat.buff({
-            id: "ドキドキ",
-            target: partyTarget,
-            duration: 24,
-            elements,
-            bonuses: { elementDamageTaken: 0.15 },
-          });
+          combat.buff({ ...exitBuff, target: partyTarget });
         },
       }),
     ),

@@ -4,22 +4,48 @@ import {
   type Action,
   type Actor,
   type Character,
+  type Hit,
   partyTarget,
 } from "../types.ts";
 import { destructionMarks } from "./destruction.ts";
 
 const ultimateBreakDeadline = "キャスベル/メイドのお見送り";
+const lightningBuff = {
+  id: "なにかお手伝いいたしましょうか？",
+  duration: 15,
+  maxStacks: 3,
+  elements: ["lightning"],
+  bonuses: { elementDamageBonus: 0.09 },
+} as const;
+const lightningEffects: NonNullable<Hit["supportEffects"]> = (combat, actor) =>
+  combat.characterStageFor(actor) >= 2
+    ? [{ buff: lightningBuff, target: "self" }]
+    : [];
+const ultimateBuff = {
+  id: "メイドのお見送り",
+  duration: 15,
+  bonuses: { attackRate: 0.32 },
+};
+const serveBuff = {
+  id: "めしあがれ",
+  duration: 24,
+  bonuses: { criticalRate: 0.08, criticalDamageBonus: 0.16 },
+};
+const entryBuff = {
+  id: "あなたにご挨拶を",
+  duration: 15,
+  bonuses: { breakEfficiency: 0.2 },
+};
+const overlimitBuff = {
+  id: "後始末はわたしが",
+  duration: 24,
+  maxStacks: 3,
+  bonuses: { breakTaken: 0.06 },
+};
 
 function enhanceLightningDamage(combat: Combat, actor: Actor): void {
   if (combat.characterStageFor(actor) < 2) return;
-  combat.buff({
-    id: "なにかお手伝いいたしましょうか？",
-    target: actor.id,
-    duration: 15,
-    maxStacks: 3,
-    elements: ["lightning"],
-    bonuses: { elementDamageBonus: 0.09 },
-  });
+  combat.buff({ ...lightningBuff, target: actor.id });
 }
 
 function derivedCharge(form: 2 | 3): Action {
@@ -42,6 +68,7 @@ function derivedCharge(form: 2 | 3): Action {
           duration: 12,
           bonuses: { breakEfficiency: 0.3 },
         },
+        supportEffects: lightningEffects,
         onHit: (combat, actor) => {
           combat.reduceActionCooldown(actor, resonance, 3);
           enhanceLightningDamage(combat, actor);
@@ -64,6 +91,7 @@ const resonance: Action = {
     {
       ...frameHits("lightning", [49], 2.31, 0.4799, 0.1194)[0],
       grantsMarks: { lightning: 1, dark: 1 },
+      supportEffects: lightningEffects,
       onHit: enhanceLightningDamage,
     },
   ],
@@ -71,9 +99,11 @@ const resonance: Action = {
 
 const ultimate: Action = {
   id: "ultimate",
-  name: "メイドのお見送り",
+  name: ultimateBuff.id,
   category: "星極スキル",
+  battleClockPause: 2.77,
   chargeCost: 100,
+  supportEffects: [{ buff: ultimateBuff, at: "break" }],
   hits: [
     {
       ...frameHits("lightning", [175], 2.1, 0, 0.2175)[0],
@@ -87,14 +117,13 @@ const ultimate: Action = {
       consumes: destructionMarks("lightning", "dark", 2),
       breakMultiplierOnConsume: 1.0118,
       overlimitHitsPerMark: true,
+      supportEffects: (combat, actor) =>
+        combat.characterStageFor(actor) >= 6
+          ? [{ buff: serveBuff, consumes: true }]
+          : [],
       onConsumeMarks: (combat, actor) => {
         if (combat.characterStageFor(actor) < 6) return;
-        combat.buff({
-          id: "めしあがれ",
-          target: partyTarget,
-          duration: 24,
-          bonuses: { criticalRate: 0.08, criticalDamageBonus: 0.16 },
-        });
+        combat.buff({ ...serveBuff, target: partyTarget });
       },
     },
     ...frameHits("lightning", [246, 253, 259], 1.89, 0, 0.2175),
@@ -116,17 +145,17 @@ const entry: Action = {
     ),
     {
       ...frameHits("lightning", [37], 1.26, 1.2, 0.37)[0],
+      supportEffects: lightningEffects,
       onHit: enhanceLightningDamage,
     },
   ],
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 1
+      ? [{ buff: entryBuff, target: "self" }]
+      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 1) return;
-    combat.buff({
-      id: "あなたにご挨拶を",
-      target: actor.id,
-      duration: 15,
-      bonuses: { breakEfficiency: 0.2 },
-    });
+    combat.buff({ ...entryBuff, target: actor.id });
   },
 };
 
@@ -142,23 +171,16 @@ const actor: Actor = {
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   onOverlimitDamage: (combat, actor) => {
     if (combat.characterStageFor(actor) < 4) return;
-    combat.buff({
-      id: "後始末はわたしが",
-      target: partyTarget,
-      duration: 24,
-      maxStacks: 3,
-      bonuses: { breakTaken: 0.06 },
-    });
+    combat.buff({ ...overlimitBuff, target: partyTarget });
   },
+  damageSupportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 4
+      ? [{ buff: overlimitBuff, consumes: true }]
+      : [],
   onBreak: (combat) => {
     if (combat.resource(ultimateBreakDeadline) <= combat.time) return;
     combat.setResource(ultimateBreakDeadline, 0);
-    combat.buff({
-      id: ultimate.name,
-      target: partyTarget,
-      duration: 15,
-      bonuses: { attackRate: 0.32 },
-    });
+    combat.buff({ ...ultimateBuff, target: partyTarget });
   },
 };
 

@@ -6,6 +6,7 @@ import {
   type Actor,
   type Character,
   partyTarget,
+  type SupportEffect,
 } from "../types.ts";
 
 const woodenCoffin = "木棺";
@@ -18,40 +19,56 @@ const coffinHits = [
   { multiplier: 0.756, charge: 1.02, breakMultiplier: 6 * 0.0429 },
   { multiplier: 1.701, breakMultiplier: 12 * 0.0361 },
 ] as const;
+const coffin = { id: woodenCoffin, duration: coffinDuration };
+const peacefulSoul = {
+  id: "魂魄安寧",
+  duration: 24,
+  bonuses: { elementDamageBonus: 0.1 },
+};
+const soulShadow = {
+  id: "魂魄安寧/魂の影",
+  duration: 24,
+  maxStacks: 3,
+  bonuses: { defenseReduction: 0.04 },
+};
+const immunity = {
+  id: "免疫",
+  duration: 24,
+  bonuses: { exCriticalRate: 0.15 },
+};
+const courageBuff = (actor: Actor) => ({
+  id: courage,
+  duration: 24,
+  maxStacks: 3,
+  bonuses: {
+    elementDamageBonus:
+      Math.min(10, 5 + Math.floor((actor.baseExStrength ?? 0) / 240)) / 100,
+  },
+});
+const courageEffects = (actor: Actor, stage: number): SupportEffect[] => [
+  { buff: courageBuff(actor), at: "end" },
+  ...(stage >= 6 ? [{ buff: peacefulSoul, at: "end" } as const] : []),
+];
+
+function upgradeEffects(combat: Combat, actor: Actor): SupportEffect[] {
+  if (combat.resource(woodenCoffin) >= 3) return [];
+  return courageEffects(actor, combat.characterStageFor(actor)).map(
+    (effect) => ({
+      ...effect,
+      requiresBuff: { id: woodenCoffin, target: "self" },
+    }),
+  );
+}
 
 function applyCourage(combat: Combat, actor: Actor): void {
-  const baseExStrength = actor.baseExStrength ?? 0;
-  combat.buff({
-    id: courage,
-    target: partyTarget,
-    duration: 24,
-    maxStacks: 3,
-    bonuses: {
-      elementDamageBonus:
-        Math.min(10, 5 + Math.floor(baseExStrength / 240)) / 100,
-    },
-  });
+  combat.buff({ ...courageBuff(actor), target: partyTarget });
   if (combat.characterStageFor(actor) >= 6)
-    combat.buff({
-      id: "魂魄安寧",
-      target: partyTarget,
-      duration: 24,
-      bonuses: { elementDamageBonus: 0.1 },
-    });
+    combat.buff({ ...peacefulSoul, target: partyTarget });
 }
 
 function hitWithSoulShadow(combat: Combat, actor: Actor, count = 1): void {
   if (combat.characterStageFor(actor) >= 6)
-    combat.buff(
-      {
-        id: "魂魄安寧/魂の影",
-        target: partyTarget,
-        duration: 24,
-        maxStacks: 3,
-        bonuses: { defenseReduction: 0.04 },
-      },
-      count,
-    );
+    combat.buff({ ...soulShadow, target: partyTarget }, count);
 }
 
 function releaseShockWave(combat: Combat, actor: Actor): void {
@@ -84,7 +101,7 @@ function summonWoodenCoffin(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
   combat.setResource(woodenCoffin, stage >= 4 ? 2 : 1);
   combat.setResource(shockWave, 0);
-  combat.buff({ id: woodenCoffin, target: actor.id, duration: coffinDuration });
+  combat.buff({ ...coffin, target: actor.id });
   applyCourage(combat, actor);
   if (stage >= 2) {
     combat.hit({
@@ -94,12 +111,7 @@ function summonWoodenCoffin(combat: Combat, actor: Actor): void {
       breakMultiplier: 3 * 0.0361,
     });
     releaseShockWave(combat, actor);
-    combat.buff({
-      id: "免疫",
-      target: partyTarget,
-      duration: 24,
-      bonuses: { exCriticalRate: 0.15 },
-    });
+    combat.buff({ ...immunity, target: partyTarget });
   }
   combat.schedule(
     intervalTimes(
@@ -141,6 +153,7 @@ const normalAttacks = [
     name: `湮魂 ${index + 1}段目`,
     category: "通常攻撃",
     hits,
+    supportEffects: index === 3 ? upgradeEffects : undefined,
     onEnd:
       index === 3
         ? (combat, actor) => upgradeWoodenCoffin(combat, actor, 1)
@@ -166,6 +179,16 @@ const resonance: Action = {
   grantsMarks: (combat, actor) => ({
     ice: combat.characterStageFor(actor) >= 4 ? 2 : 1,
   }),
+  supportEffects: (combat, actor) => {
+    if (combat.hasBuff(woodenCoffin, actor.id))
+      return upgradeEffects(combat, actor);
+    const stage = combat.characterStageFor(actor);
+    return [
+      { buff: coffin, target: "self", at: "end" },
+      ...courageEffects(actor, stage),
+      ...(stage >= 2 ? [{ buff: immunity, at: "end" } as const] : []),
+    ];
+  },
   onEnd: (combat, actor) => {
     if (combat.hasBuff(woodenCoffin, actor.id))
       upgradeWoodenCoffin(combat, actor, 1);
@@ -191,6 +214,7 @@ const ultimate: Action = {
     ...frameHits("dark", [246, 251, 256], 0.42, 0, 0.1654),
   ],
   grantsMarksOnEnd: { dark: 2 },
+  supportEffects: upgradeEffects,
   onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 2),
   partyBuffOnEnd: {
     id: "深窟の幽蘭",
@@ -218,9 +242,12 @@ const exit: Action = {
   cooldown: 24,
   hits: frameHits("ice", [20], 1.701, 3.97, 0.9916).map((hit) => ({
     ...hit,
+    supportEffects: (combat, actor) =>
+      combat.characterStageFor(actor) >= 6 ? [{ buff: soulShadow }] : [],
     onHit: hitWithSoulShadow,
   })),
   grantsMarks: { ice: 1 },
+  supportEffects: upgradeEffects,
   onEnd: (combat, actor) => upgradeWoodenCoffin(combat, actor, 1),
 };
 

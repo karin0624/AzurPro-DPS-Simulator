@@ -13,6 +13,26 @@ const runningWater = "流水のアウラ";
 const courage = "勇気のアウラ";
 const oath = "万霊の誓約";
 const prayer = "シャーマンの祈り";
+const exitHealTimes = intervalTimes(2, 2, 6);
+const courageBuff = {
+  id: courage,
+  duration: 6,
+  bonuses: { defenseReduction: 0.2 },
+};
+const oathBuff = {
+  id: oath,
+  duration: 24,
+  bonuses: { criticalRate: 0.21 },
+};
+const prayerBuff = (actor: Actor, stage: number) => ({
+  id: prayer,
+  duration: 24,
+  bonuses: {
+    criticalDamageBonus:
+      Math.min(0.3, (15 + Math.floor((actor.baseHp ?? 0) / 1000)) / 100) +
+      (stage >= 6 ? 0.3 : 0),
+  },
+});
 
 const waterMark = {
   grantsMarks: { water: 1 },
@@ -86,31 +106,26 @@ function hitWithCourage(
 ): void {
   combat.hit({ element: "ice", multiplier });
   if (combat.characterStageFor(actor) >= 6)
-    combat.buff({
-      id: courage,
-      target: partyTarget,
-      duration: 6,
-      bonuses: { defenseReduction: 0.2 },
-    });
+    combat.buff({ ...courageBuff, target: partyTarget });
 }
 
 const ultimate: Action = {
   id: "ultimate",
   name: oath,
   category: "星極スキル",
-  battleClockPause: 1.76,
+  battleClockPause: 2.63,
   chargeCost: 100,
   hits: withFirstHit(frameHits("water", [192], 3.15, 0, 1.9416), {
     consumes: (marks) => (marks.water ? { water: 1 } : { ice: 1 }),
+    supportEffects: [{ buff: oathBuff, consumes: true }],
     onConsumeMarks: (combat) =>
-      combat.buff({
-        id: oath,
-        target: partyTarget,
-        duration: 24,
-        bonuses: { criticalRate: 0.21 },
-      }),
+      combat.buff({ ...oathBuff, target: partyTarget }),
   }),
   grantsMarksOnEnd: { ice: 1 },
+  supportEffects: (combat, actor) =>
+    combat.characterStageFor(actor) >= 6
+      ? [{ buff: courageBuff, at: "end" }]
+      : [],
   onEnd: (combat, actor) => {
     const summonedAt = combat.time;
     combat.setResource(courage, summonedAt);
@@ -129,23 +144,32 @@ const exit: Action = {
   name: "幽浪の囁き",
   category: "星閃スキル",
   cooldown: 24,
+  healsParty: exitHealTimes,
+  supportEffects: (combat, actor) =>
+    exitHealTimes.flatMap((at) => {
+      const stage = combat.characterStageFor(actor);
+      return [
+        { buff: prayerBuff(actor, stage), at },
+        ...(stage >= 2
+          ? [
+              {
+                buff: { id: "幽浪の囁き", duration: 0 },
+                at,
+                target: "field" as const,
+                charge: 5,
+              },
+            ]
+          : []),
+      ];
+    }),
   onStart: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
-    combat.schedule(intervalTimes(2, 2, 6), () => {
+    combat.schedule(exitHealTimes, () => {
       combat.healParty(actor, "星閃スキル");
       if (stage >= 2 && combat.active)
         combat.gainFixedCharge(combat.active.character.actor, 5);
       if (stage >= 4) combat.gainFixedCharge(actor, 1);
-      combat.buff({
-        id: prayer,
-        target: partyTarget,
-        duration: 24,
-        bonuses: {
-          criticalDamageBonus:
-            Math.min(0.3, (15 + Math.floor((actor.baseHp ?? 0) / 1000)) / 100) +
-            (stage >= 6 ? 0.3 : 0),
-        },
-      });
+      combat.buff({ ...prayerBuff(actor, stage), target: partyTarget });
     });
   },
 };

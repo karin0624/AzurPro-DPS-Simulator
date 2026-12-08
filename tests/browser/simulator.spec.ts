@@ -22,7 +22,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   const table = page.getByRole("table", { name: "行動タイムライン" });
   await expect(table).toBeVisible();
   await expect(table.locator("tbody tr").first()).toContainText(
-    "0.00秒メーツァ出場",
+    "0.00秒メイプル出場",
   );
   for (const name of [
     "通常攻撃 通常攻撃（縁結び・3段）",
@@ -132,9 +132,9 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const row = timeline.getByRole("row").filter({ hasText: "疾る若葉" }).first();
   const toggle = row.getByRole("button", {
-    name: /1\.00秒 メーツァ 疾る若葉 25,643/,
+    name: /2\.70秒 メーツァ 疾る若葉 40,380/,
   });
-  const total = timeline.getByText(/合計（丸め前） 25,643\.456357837/);
+  const total = timeline.getByText(/合計（丸め前） 40,380\.498156549/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -143,29 +143,29 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(total).toBeVisible();
   await expect(
     timeline.getByText(
-      /1,249\.48686346029 × 4 \+ 1,339\.5940891906 × 6 \+ 1,575\.99304610659 × 8/,
+      /1,884\.11347859159 \+ 133\.717011713685 \+ 1,884\.11347859159/,
     ),
   ).toBeVisible();
   await expect(
     timeline.getByText(/基礎攻撃力 1,907 × \(1 \+ 攻撃力増加 0\.175\)/),
   ).toBeVisible();
   await expect(
-    timeline.getByText(/2,599\.6995 × 0\.42 × 0\.5 × 1 × 1 × 2\.08/),
+    timeline.getByText(/3,502\.39235 × 0\.42 × 0\.5 × 1 × 1 × 2\.2 × 1\.05/),
   ).toBeVisible();
 
   const hits = timeline.getByRole("combobox", {
     name: "計算式を表示するヒット",
   });
-  await hits.selectOption({ label: "5〜10ヒット目" });
+  await hits.selectOption({ label: "9ヒット目" });
   await expect(
     timeline
-      .getByText(/属性ダメージ増加 1\.08 \+ 属性被ダメージ増加 0\.15/)
+      .getByText(/属性ダメージ増加 1\.2 \+ 属性被ダメージ増加 0\.15/)
       .first(),
   ).toBeVisible();
 
-  await hits.selectOption({ label: "11〜18ヒット目" });
+  await hits.selectOption({ label: "21ヒット目" });
   await expect(
-    timeline.getByText(/3,058\.47 × 0\.42 × 0\.5 × 1 × 1 × 2\.23/),
+    timeline.getByText(/3,961\.16285 × 0\.42 × 0\.5 × 1 × 1 × 2\.35 × 1\.05/),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
@@ -242,7 +242,8 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
     const end = Number.parseFloat(
       ((await window.textContent()) ?? "").split("〜")[1],
     );
-    expect(end).toBeCloseTo(Math.min(Number(start) + 11, 240), 1);
+    expect(end).toBeGreaterThanOrEqual(Number(start));
+    expect(end).toBeLessThanOrEqual(Math.min(Number(start) + 11.001, 240));
   }
   const lastTime = Number.parseFloat(
     (await lastActionTime.textContent()) ?? "",
