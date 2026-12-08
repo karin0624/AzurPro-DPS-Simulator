@@ -126,13 +126,13 @@ export function renderDamageBreakdown(
       details.open = groups.size === 1 && kindGroups.size === 1;
       const summary = document.createElement("summary");
       summary.className = "damage-hit-summary";
+      summary.textContent = `${format(event.damage)} × ${count}`;
       const source = damageSource(event, entry);
-      if (kindGroups.size === 1 && count === 1) {
-        summary.textContent = source ? `${source}の計算式` : "計算式";
-      } else {
-        const hitAmount = format(event.damage);
-        const expression = count > 1 ? `${hitAmount} × ${count}` : hitAmount;
-        summary.textContent = source ? `${source} · ${expression}` : expression;
+      if (source) {
+        const sourceLabel = document.createElement("span");
+        sourceLabel.className = "damage-hit-source";
+        sourceLabel.textContent = source;
+        summary.append(" ", sourceLabel);
       }
       details.append(summary, groupFormula(group));
       card.append(details);
