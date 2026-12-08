@@ -676,14 +676,14 @@ td.timeline-damage-details {
   overflow-wrap: anywhere;
 }
 
-.damage-hit-summary:hover,
-.damage-hit-group[open] .damage-hit-summary {
-  background: #f0edf9;
-}
-
 .damage-hit-summary:focus-visible {
   outline: 3px solid #9374d9;
   outline-offset: -3px;
+}
+
+.damage-hit-summary:hover,
+.damage-hit-group[open] .damage-hit-summary {
+  background: #f0edf9;
 }
 
 .damage-formula {
