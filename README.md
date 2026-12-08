@@ -1,6 +1,6 @@
 # アズールプロミリア DPSシミュレーター
 
-[Web版](https://karin0624.github.io/AzurPro-DPS-Simulator/) · [計算条件と出典](docs/simulation.md)
+[Web版](https://karin0624.github.io/AzurPro-DPS-Simulator/) · [計算仕様](docs/simulation.md) · [正当性検証](docs/validation/README.md)
 
 ## ローカルで計算する
 
