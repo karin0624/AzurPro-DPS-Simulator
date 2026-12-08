@@ -98,9 +98,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     <script>
       import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
+      import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, scenarioFromSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
-      import { type Loadout, preset, scenarioWithParty, supportPresets } from "../simulation/preset.ts";
+      import { type Loadout, preset, supportPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
@@ -392,10 +392,8 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       function calculate(selection: SimulationSelection): void {
-        const { members: [main, first, secondSupport], duration } = selection;
-        const ids = [main.id, first.id, secondSupport.id] as const;
-        const loadouts = [main.loadout, first.loadout, secondSupport.loadout];
-        const scenario = { ...scenarioWithParty(ids, loadouts), duration };
+        const scenario = scenarioFromSelection(selection);
+        const { duration } = scenario;
         const result = simulate(scenario);
         const { totalDamage, damagePerSecond, timeline, breakWindows } = result;
         const total = number.format(totalDamage);

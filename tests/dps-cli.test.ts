@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { readSimulationQuery } from "../src/components/simulation-query.ts";
+import { second } from "../src/simulation/combat.ts";
+import {
+  availableMembers,
+  scenarioWithParty,
+} from "../src/simulation/preset.ts";
+import { simulate } from "../src/simulation/simulate.ts";
+
+const script = fileURLToPath(new URL("../scripts/dps.ts", import.meta.url));
+
+function run(...args: string[]) {
+  return execFileSync(process.execPath, [script, ...args], {
+    encoding: "utf8",
+  });
+}
+
+test("全キャラを計算し、同じ編成の保存済みDPSから増減を表示する", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "azurpro-dps-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const baseline = join(directory, "before.json");
+  const snapshot: {
+    runs: {
+      query: string;
+      members: string[];
+      teamDps: number;
+      memberDps: number[];
+    }[];
+  } = JSON.parse(run("--roster", "--json", "--jobs", "2"));
+
+  assert.deepEqual(
+    new Set(snapshot.runs.flatMap(({ members }) => members)),
+    new Set(availableMembers.map(({ character }) => character.actor.id)),
+  );
+  const first = snapshot.runs[0];
+  const { selection } = readSimulationQuery(new URLSearchParams(first.query));
+  const [main, support1, support2] = selection.members;
+  const scenario = scenarioWithParty(
+    [main.id, support1.id, support2.id],
+    selection.members.map(({ loadout }) => loadout),
+  );
+  const expected = simulate(scenario);
+  assert.equal(first.teamDps, expected.damagePerSecond);
+  assert.deepEqual(
+    first.memberDps,
+    scenario.members.map(
+      ({ character, kibo }) =>
+        expected.timeline
+          .filter(
+            ({ actor }) =>
+              actor.id === character.actor.id || actor.id === kibo.actor.id,
+          )
+          .reduce((damage, entry) => damage + entry.damage, 0) /
+        (scenario.duration / second),
+    ),
+  );
+
+  for (const entry of snapshot.runs) {
+    entry.teamDps /= 2;
+    entry.memberDps = entry.memberDps.map((value) => value / 2);
+  }
+  writeFileSync(baseline, JSON.stringify(snapshot));
+
+  const comparison = run("--baseline", baseline, "--jobs", "1");
+  for (const { character } of availableMembers) {
+    const row = comparison
+      .split("\n")
+      .find((line) => line.startsWith(`| ${character.actor.name} |`));
+    assert.equal(row?.match(/\(\+100%\)/g)?.length, 2);
+  }
+});
+
+test("共有URLとクエリのケースを一括計算する", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "azurpro-dps-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cases = join(directory, "cases.txt");
+  const query = "main=rubina&support1=han-youyou&support2=mitty";
+  writeFileSync(
+    cases,
+    [
+      `https://karin0624.github.io/AzurPro-DPS-Simulator/?${query}&duration=240&result=1`,
+      `${query}&main.characterStage=1`,
+    ].join("\n"),
+  );
+
+  const output = run("--cases", cases);
+  assert.match(output, /\| 1 \| 240 \| ルビーナ \/ 寒悠悠 \/ ミィティ \|/);
+  assert.match(output, /\| 2 \| 60 \| ルビーナ \/ 寒悠悠 \/ ミィティ \|/);
+  const invalid = spawnSync(
+    process.execPath,
+    [
+      script,
+      `https://karin0624.github.io/AzurPro-DPS-Simulator/?${query}&main.charaterStage=1`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /ケース 1 の main\.charaterStage/);
+});

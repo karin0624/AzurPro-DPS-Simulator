@@ -15,6 +15,7 @@ import {
   characterStages,
   type Loadout,
   preset,
+  scenarioWithParty,
 } from "../simulation/preset.ts";
 
 type PartyMember = { id: string; loadout: Required<Loadout> };
@@ -23,6 +24,19 @@ export type SimulationSelection = {
   members: readonly [PartyMember, PartyMember, PartyMember];
   duration: number;
 };
+
+export function scenarioFromSelection({
+  members: [main, first, secondSupport],
+  duration,
+}: SimulationSelection) {
+  return {
+    ...scenarioWithParty(
+      [main.id, first.id, secondSupport.id],
+      [main.loadout, first.loadout, secondSupport.loadout],
+    ),
+    duration,
+  };
+}
 
 const slots = ["main", "support1", "support2"] as const;
 const loadoutFields = [
