@@ -154,10 +154,10 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(normal.locator("details")).toHaveCount(2);
   await expect(trueDamage.locator("details")).toHaveCount(2);
   await expect(
-    trueDamage.getByText(/ニャンニャンラッシュ · 144\.4989454488 × 10/),
+    trueDamage.getByText(/144\.4989454488 × 10 .*ニャンニャンラッシュ/),
   ).toBeVisible();
   await expect(
-    trueDamage.getByText(/ニャンニャンラッシュ · 125\.651256912 × 8/),
+    trueDamage.getByText(/125\.651256912 × 8 .*ニャンニャンラッシュ/),
   ).toBeVisible();
   const firstFormula = normal.getByText("2,703.79067061673 × 10", {
     exact: true,
@@ -206,11 +206,23 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   await page.goto("?result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
+  const normal = timeline.getByRole("region", { name: "通常ダメージ" });
+  const ex = timeline.getByRole("region", { name: "EXダメージ" });
+  const singleEx = timeline.getByRole("button", {
+    name: /11\.52秒 塗山小玉 強化特殊チャージ攻撃/,
+  });
+  await singleEx.click();
+  await expect(
+    normal.getByText("6,713.41719982715 × 9", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    ex.getByText("200,813.954532048 × 1 風属性EXダメージ", { exact: true }),
+  ).toBeVisible();
+  await singleEx.click();
+
   await timeline
     .getByRole("button", { name: /18\.21秒 塗山小玉 強化特殊チャージ攻撃/ })
     .click();
-  const normal = timeline.getByRole("region", { name: "通常ダメージ" });
-  const ex = timeline.getByRole("region", { name: "EXダメージ" });
   await expect(
     normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
   ).toBeVisible();
@@ -220,12 +232,12 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   await expect(normal.locator("details")).toHaveCount(3);
   await expect(ex.locator("details")).toHaveCount(2);
   await expect(
-    ex.getByText("光属性EXダメージ · 8,418.02734730283", { exact: true }),
+    ex.getByText("8,418.02734730283 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
 
   await normal.getByText("6,713.41719982715 × 4", { exact: true }).click();
   await ex
-    .getByText("風属性EXダメージ · 214,090.910203589", { exact: true })
+    .getByText("214,090.910203589 × 1 風属性EXダメージ", { exact: true })
     .click();
   await expect(
     normal.getByText(/÷ 4,000$/).filter({ visible: true }),
