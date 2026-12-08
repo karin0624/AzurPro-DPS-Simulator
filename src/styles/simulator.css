@@ -361,10 +361,6 @@ button {
   color: var(--muted);
 }
 
-.picker-stages .stage-label {
-  margin-inline-start: 0.35rem;
-}
-
 .icon-button {
   display: grid;
   place-items: center;

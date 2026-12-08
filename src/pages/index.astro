@@ -246,18 +246,16 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         prepare: (trigger: HTMLButtonElement) => void,
         replaceChoice: (trigger: HTMLButtonElement, choice: HTMLButtonElement) => HTMLButtonElement | undefined,
       ): void {
-        const stages = dialog.querySelector("[data-picker-stages]");
-        const defaultStageChoice = stages?.querySelector<HTMLInputElement>("input[checked]");
-        const currentStage = stages?.querySelector("[data-current-stage]");
+        const stages = [...dialog.querySelectorAll<HTMLInputElement>("[data-picker-stages] input")];
         let opener: HTMLButtonElement | undefined;
         openPicker.set(dialog.id, (trigger) => {
           prepare(trigger);
           opener = trigger;
-          if (defaultStageChoice) defaultStageChoice.checked = true;
-          if (currentStage) currentStage.textContent = `現在 ${trigger.dataset.stage}凸`;
+          const currentStage = stages.find((stage) => stage.value === trigger.dataset.stage);
+          if (currentStage) currentStage.checked = true;
           trigger.focus({ preventScroll: true });
           dialog.showModal();
-          defaultStageChoice?.focus({ preventScroll: true });
+          currentStage?.focus({ preventScroll: true });
           dialog.scrollTo(0, 0);
           dialog.querySelector(".picker-content")?.scrollTo(0, 0);
         });
@@ -267,13 +265,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           if (!dialog.open || !trigger || !(event.target instanceof Element)) return;
           const choice = event.target.closest<HTMLButtonElement>(".picker-character, .loadout-option");
           if (!choice || choice.hidden || choice.disabled) return;
-          const chosenStage = stages?.querySelector<HTMLInputElement>("input:checked")?.value;
+          const chosenStage = stages.find((stage) => stage.checked)?.value;
           dialog.close();
           const choiceChanged = choice.value !== trigger.value;
           const target = choiceChanged ? replaceChoice(trigger, choice) : trigger;
           if (!target) return;
-          const nextStage = chosenStage || (choiceChanged ? choice.dataset.defaultStage : undefined);
-          const stageChanged = nextStage !== undefined && applyStage(target, nextStage);
+          const stageChanged = chosenStage !== undefined && applyStage(target, chosenStage);
           if (choiceChanged || stageChanged) settingsChanged();
         });
       }

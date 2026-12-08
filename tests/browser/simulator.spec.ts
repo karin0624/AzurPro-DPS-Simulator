@@ -473,6 +473,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
 
   await page.getByRole("button", { name: "メーツァ", exact: true }).click();
   await expect(choose("ルビーナ")).toHaveCount(0);
+  await picker.getByText("6凸", { exact: true }).click();
   await choose("寒悠悠").click();
   await page.getByRole("button", { name: "メイプル", exact: true }).click();
   await expect(choose("寒悠悠")).toBeDisabled();
@@ -488,12 +489,12 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   }
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
-  const defaults = [
+  const members = [
     ["ルビーナ", "rubina", "ドラグブレイズ", 0, "月下の秘儀", "gekka-no-higi"],
     ["寒悠悠", "han-youyou", "夢華の九尾", 6, "暴走機関鳶", "bousou-kikanchou"],
     ["ミィティ", "mitty", "ルルネフィ", 6, "飛行訓練", "hikou-kunren"],
   ] as const;
-  for (const [name, id, kibo, stage, anima, animaImage] of defaults) {
+  for (const [name, id, kibo, stage, anima, animaImage] of members) {
     const character = page.getByRole("button", { name, exact: true });
     await expect(character).toHaveAccessibleDescription(
       new RegExp(`\\(${stage}凸\\)`),
@@ -535,7 +536,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
     await animaPicker.getByRole("button", { name: "閉じる" }).click();
   }
   await page.getByRole("button", { name: "寒悠悠", exact: true }).click();
-  await expect(picker.getByText("現在 6凸", { exact: true })).toBeVisible();
+  await expect(picker.getByRole("radio", { name: "6凸" })).toBeChecked();
   await picker.getByRole("button", { name: "閉じる" }).click();
   await page.getByText("4分", { exact: true }).click();
   await calculate.click();
@@ -1085,11 +1086,18 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await calculate.click();
   const initial = await total.textContent();
   await maple.click();
-  await expect(character.getByText("現在 6凸")).toBeVisible();
-  const defaultStage = character.getByRole("radio", { name: "既定" });
-  await expect(defaultStage).toBeFocused();
-  await defaultStage.press("ArrowRight");
-  await expect(character.getByRole("radio", { name: "0凸" })).toBeChecked();
+  const characterStages = character.getByRole("group", {
+    name: "凸段階",
+    exact: true,
+  });
+  await expect(characterStages.getByRole("radio")).toHaveCount(7);
+  const stageSix = characterStages.getByRole("radio", { name: "6凸" });
+  await expect(stageSix).toBeChecked();
+  await expect(stageSix).toBeFocused();
+  await stageSix.press("ArrowLeft");
+  await expect(
+    characterStages.getByRole("radio", { name: "5凸" }),
+  ).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(
     character.getByRole("button", { name: "キャスベル" }),
@@ -1100,7 +1108,7 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await expect(total).toHaveText(initial ?? "");
 
   await maple.click();
-  await expect(defaultStage).toBeChecked();
+  await expect(stageSix).toBeChecked();
   await character.getByText("4凸", { exact: true }).click();
   await character.getByRole("button", { name: "蘭香子", exact: true }).click();
   const lan = page.getByRole("button", { name: "蘭香子", exact: true });
@@ -1108,21 +1116,27 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await expect(total).toHaveText("—");
 
   await lan.click();
-  await expect(defaultStage).toBeChecked();
+  await expect(
+    characterStages.getByRole("radio", { name: "4凸" }),
+  ).toBeChecked();
   await character
     .getByRole("button", { name: "メイプル", exact: true })
     .click();
-  await expect(maple).toContainText("(6凸)");
+  await expect(maple).toContainText("(4凸)");
+  await calculate.click();
+  const beforeAnima = await total.textContent();
 
   const futureStar = support.getByRole("button", { name: "未来のスター" });
   await futureStar.click();
-  await expect(anima.getByText("現在 4凸")).toBeVisible();
+  const animaStages = anima.getByRole("group", { name: "凸段階", exact: true });
+  await expect(animaStages.getByRole("radio")).toHaveCount(5);
+  await expect(animaStages.getByRole("radio", { name: "4凸" })).toBeChecked();
   await anima.getByText("3凸", { exact: true }).click();
   await anima.getByRole("button", { name: "千朔の夢" }).click();
   const dream = support.getByRole("button", { name: "千朔の夢" });
   await expect(dream).toHaveText("千朔の夢 (3凸)");
   await calculate.click();
-  await expect(total).not.toHaveText(initial ?? "");
+  await expect(total).not.toHaveText(beforeAnima ?? "");
 
   await dream.click();
   await anima.getByText("0凸", { exact: true }).click();
@@ -1131,7 +1145,7 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await expect(total).toHaveText("—");
 
   await dream.click();
-  await expect(anima.getByRole("radio", { name: "既定" })).toBeChecked();
+  await expect(animaStages.getByRole("radio", { name: "0凸" })).toBeChecked();
   await anima.getByRole("button", { name: "未来のスター" }).click();
-  await expect(futureStar).toHaveText("未来のスター (4凸)");
+  await expect(futureStar).toHaveText("未来のスター (0凸)");
 });

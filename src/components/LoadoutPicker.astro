@@ -1,6 +1,6 @@
 ---
 import { Check, ChevronDown, X } from "@lucide/astro";
-import { type AnimaId, animaOptions, animaStages, defaultAnimaStage } from "../simulation/anima.ts";
+import { animaOptions, animaStages } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import { kiboOptions } from "../simulation/kibo.ts";
 import type { Role } from "../simulation/roles.ts";
@@ -10,24 +10,22 @@ import StagePicker from "./StagePicker.astro";
 
 const kibos = Object.entries(kiboOptions);
 type CatalogOption = {
-  id: string;
   name: string;
   summary: string;
   rarity?: 4 | 5;
   role?: Role;
-  defaultStage?: number;
 };
 
-const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
+const catalogs: { kind: string; title: string; options: Record<string, CatalogOption> }[] = [
   {
     kind: "anima",
     title: "アニマを選択",
-    options: (Object.keys(animaOptions) as AnimaId[]).map((id) => ({ ...animaOptions[id], id, defaultStage: defaultAnimaStage(id) })),
+    options: animaOptions,
   },
   {
     kind: "equipment",
     title: "装備セットを選択",
-    options: Object.entries(equipmentOptions).map(([id, option]) => ({ ...option, id })),
+    options: equipmentOptions,
   },
 ];
 ---
@@ -88,8 +86,8 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
       </header>
       {kind === "anima" && <StagePicker name="anima-stage" stages={animaStages} />}
       <div class="picker-content loadout-picker-content loadout-option-grid">
-        {options.map(({ id, name, rarity, role, summary, defaultStage }) => (
-          <button type="button" value={id} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${id}`}>
+        {Object.entries(options).map(([id, { name, rarity, role, summary }]) => (
+          <button type="button" value={id} class="loadout-option" data-anima-role={role} aria-label={name} aria-describedby={`effect-${id}`}>
             <img class="loadout-option-image" src={partyImage(id)} alt="" width="44" height="44" />
             <span class="loadout-option-copy">
               <span><span class="loadout-option-name">{name}</span>{rarity && <span class="loadout-rarity" aria-hidden="true">★{rarity}</span>}</span>
