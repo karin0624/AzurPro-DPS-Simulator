@@ -254,6 +254,7 @@ const exit: Action = {
 export const lanXiangzi: Character = {
   jointAttack: { element: "ice", multiplier: 0.84, breakMultiplier: 0.4166 },
   actor,
+  ultimate,
   starBlessings: {
     baseAttack: 224,
     baseHp: 1820,

@@ -589,7 +589,7 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
   await expect(page.getByRole("tooltip")).toContainText(
-    "星響スキルが使える間に出場する",
+    "星響スキルが再使用待ちでも",
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();

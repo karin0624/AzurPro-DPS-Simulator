@@ -222,6 +222,7 @@ const actor: Actor = {
 export const metsa: Character = {
   jointAttack: { element: "wood", multiplier: 0.84, breakMultiplier: 0.7083 },
   actor,
+  ultimate,
   starBlessings: { baseAttack: 420, baseHp: 2100 },
   elements,
   normalAttack: {

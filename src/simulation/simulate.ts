@@ -202,6 +202,15 @@ function supportVisit(
       ? character.rotation(combat, member, missing)
       : [];
   const requestsFieldTime = wantsFieldTime && rotation.length > 0;
+  const { actor, ultimate } = character;
+  const standaloneUltimateRotation =
+    member !== combat.main &&
+    !rotation.length &&
+    (missing || requestsBuff) &&
+    ultimate &&
+    combat.ready(actor, ultimate)
+      ? [ultimate]
+      : undefined;
   const kiboPlan = kibo.planSupport?.(combat, member);
   const kiboRequestsFieldTime = kiboPlan?.special === "requestFieldTime";
   const readySpecial = combat.ready(kibo.actor, kibo.special)
@@ -220,20 +229,53 @@ function supportVisit(
     priority: 0,
     wantsSkill,
   };
-  const suppliesMarks = !!(
+  const markSupplier =
+    standaloneUltimateRotation && !candidate.special
+      ? { ...candidate, rotation: [character.normalAttack] }
+      : candidate;
+  const markPlan =
     !requestsFieldTime &&
     demand &&
     missing &&
     (candidate.rotation ||
       candidate.special ||
-      (combat.active !== member && (character.onEntry || character.onExit))) &&
-    improvesConsumption(combat, candidate, demand)
+      (combat.active !== member && (character.onEntry || character.onExit)))
+      ? projectSupportOrder(combat, [markSupplier], demand)
+      : undefined;
+  const suppliesMarks = !!(
+    demand &&
+    markPlan &&
+    improvesConsumption(combat, markSupplier, demand, markPlan)
   );
+  const supplied =
+    standaloneUltimateRotation && demand && markPlan && suppliesMarks
+      ? projectedMarkRequest(markPlan, demand)
+      : undefined;
+  const remainingDemand =
+    demand && supplied
+      ? {
+          ...demand,
+          missing: supplied.missing,
+          consumed: supplied.consumed,
+          consumption: markPlan?.consumption,
+        }
+      : demand;
+  const ultimateRotationForMarks =
+    standaloneUltimateRotation &&
+    remainingDemand &&
+    Object.keys(remainingDemand.missing).length &&
+    improvesConsumption(
+      combat,
+      { ...candidate, rotation: standaloneUltimateRotation },
+      remainingDemand,
+    )
+      ? standaloneUltimateRotation
+      : undefined;
   const needsMarks = !!(
     missing &&
     !requestsFieldTime &&
     !suppliesMarks &&
-    plannedActions(combat, character.actor, rotation).some(([actor, action]) =>
+    plannedActions(combat, actor, rotation).some(([actor, action]) =>
       [
         ...actionHits(combat, actor, action),
         ...(action.hitsAfterEnd ?? []),
@@ -244,18 +286,17 @@ function supportVisit(
       ),
     )
   );
-  const visitsForMarks = suppliesMarks || needsMarks;
+  const visitsForMarks =
+    suppliesMarks || needsMarks || ultimateRotationForMarks !== undefined;
   const hasRotation = requestsFieldTime || visitsForMarks;
   const special =
     hasRotation || combat.active === member || kiboRequestsFieldTime
       ? availableSpecial
       : undefined;
   const plannedRotation =
-    hasRotation && rotation.length
-      ? rotation
-      : visitsForMarks && !special
-        ? [character.normalAttack]
-        : undefined;
+    ultimateRotationForMarks ??
+    (hasRotation ? candidate.rotation : undefined) ??
+    (visitsForMarks && !special ? [character.normalAttack] : undefined);
 
   const ordinary: Visit | undefined =
     special || wantsSkill || hasRotation
@@ -285,7 +326,19 @@ function supportVisit(
       }
     );
   };
-  if (ordinary) return withBuffPriority(ordinary) ?? ordinary;
+  if (ordinary) {
+    return (
+      withBuffPriority(ordinary) ??
+      (standaloneUltimateRotation &&
+      ordinary.rotation !== standaloneUltimateRotation
+        ? withBuffPriority({
+            ...ordinary,
+            rotation: standaloneUltimateRotation,
+          })
+        : undefined) ??
+      ordinary
+    );
+  }
 
   const request = { member, priority: buffPriority, wantsSkill: false };
   if (combat.active !== member) {
@@ -296,7 +349,9 @@ function supportVisit(
     const visit = withBuffPriority({ ...request, special: readySpecial });
     if (visit) return visit;
   }
-  if (rotation.length) return withBuffPriority({ ...request, rotation });
+  const supportRotation = candidate.rotation ?? standaloneUltimateRotation;
+  if (supportRotation)
+    return withBuffPriority({ ...request, rotation: supportRotation });
 }
 
 function projectSupportOrder(

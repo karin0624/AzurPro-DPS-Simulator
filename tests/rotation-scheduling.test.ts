@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { second } from "../src/simulation/combat.ts";
-import { preset } from "../src/simulation/preset.ts";
+import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import {
   type Action,
@@ -92,6 +92,125 @@ test("命中前に切れる防御力低下を出場要求のない支援が更�
     timeline[attackIndex].damageEvents[0]?.calculation.bonuses.defenseReduction,
     0.2,
   );
+});
+
+const resonanceOnCooldown = action("星響の再使用待ち", {
+  id: "resonance",
+  category: "星響スキル",
+  hits: [],
+});
+
+for (const [id, ultimate, bonus] of [
+  ["maple", "肉球インパクト", "temporaryFlatAttack"],
+  ["metsa", "翠緑の祈り", "elementDamageBonus"],
+  ["lan-xiangzi", "深窟の幽蘭", "damageBonus"],
+  ["katalua", "角曲がりの意志", "damageBonus"],
+] as const) {
+  test(`星響が再使用待ちでも${ultimate}で主力の攻撃を支援する`, () => {
+    const attack = action("主力の攻撃", {
+      hits: [{ at: 0.9, element: "wind", multiplier: 1 }],
+    });
+    const main = member("main", () => [attack]);
+    const scenario = scenarioWithParty(
+      ["tushan-xiaoyu", id, "mitty"],
+      [{}, { characterStage: 6 }],
+    );
+    const support = scenario.members[1];
+    const { kibo } = member(
+      "support",
+      () => [],
+      {},
+      id === "maple"
+        ? {
+            special: action("キボの特殊スキル", { hits: [] }),
+            planSupport: () => ({ special: "requestFieldTime" }),
+          }
+        : {},
+    );
+    const run = (charge: number) => {
+      const waiting: Member = {
+        ...support,
+        character: {
+          ...support.character,
+          onBattleStart(combat, actor) {
+            combat.gainFixedCharge(actor, charge);
+            combat.startAction(waiting, resonanceOnCooldown);
+          },
+        },
+        kibo,
+      };
+      return simulate({
+        ...scenario,
+        members: [main, waiting],
+        duration: 8 * second,
+        enemy: { level: 100, defense: 100 },
+      });
+    };
+    const charged = run(100);
+    const uncharged = run(0);
+    const cast = charged.timeline.find(({ action }) => action === ultimate);
+    const firstHit = (result: typeof charged) =>
+      result.damageEvents.find(({ actor }) => actor === main.character.actor);
+    const supported = firstHit(charged);
+    const unsupported = firstHit(uncharged);
+    assert.ok(cast && supported && unsupported && cast.at < supported.at);
+    assert.ok(
+      (supported.calculation.bonuses[bonus] ?? 0) >
+        (unsupported.calculation.bonuses[bonus] ?? 0),
+    );
+    assert.ok(!uncharged.timeline.some(({ action }) => action === ultimate));
+  });
+}
+
+test("退場星閃だけでは足りない刻印をメイプルの星極で命中前に補う", () => {
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "maple", "mitty"],
+    [{}, { characterStage: 0, equipment: "hijin-no-hasei" }],
+  );
+  const maple = scenario.members[1];
+  const support: Member = {
+    ...maple,
+    character: {
+      ...maple.character,
+      onBattleStart(combat, actor) {
+        combat.gainFixedCharge(actor, 100);
+        combat.buffOnField({
+          id: "肉球インパクト",
+          duration: 10,
+          bonuses: { exStrengthRate: 0.06 },
+        });
+        combat.startAction(support, resonanceOnCooldown);
+      },
+    },
+    kibo: member("maple", () => []).kibo,
+  };
+  const usesUltimate = (at: number) => {
+    const pendingHit = action("予約済みの主力攻撃", {
+      category: "星響スキル",
+      transitionReference: 0,
+      hits: [
+        {
+          at,
+          element: "wind",
+          multiplier: 1,
+          consumes: { light: 2 },
+          minimumMarks: 2,
+        },
+      ],
+    });
+    const main = member("main", () => [action("次の主力攻撃")], {
+      onBattleStart(combat) {
+        combat.gainMarks("light", 1);
+        combat.startAction(main, pendingHit);
+      },
+    });
+    const { timeline } = simulateRotation([main, support]);
+    const hit = timeline.find(({ action }) => action === pendingHit.name);
+    assert.equal(hit?.marks.light, -2);
+    return timeline.some(({ action }) => action === "肉球インパクト");
+  };
+  assert.equal(usesUltimate(0.25), true);
+  assert.equal(usesUltimate(0.4), false);
 });
 
 test("交代できるときはスターリンク攻撃より刻印供給とバフ更新を優先する", () => {

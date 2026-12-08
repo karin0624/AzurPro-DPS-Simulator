@@ -183,6 +183,7 @@ const actor: Actor = {
 
 export const katalua: Character = {
   actor,
+  ultimate,
   elements: ["earth", "fire"],
   starBlessings: { baseAttack: 420, baseDefense: 91, baseHp: 2100 },
   jointAttack: { element: "earth", multiplier: 0.84, breakMultiplier: 0.4166 },

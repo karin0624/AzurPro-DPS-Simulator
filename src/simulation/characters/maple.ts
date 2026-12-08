@@ -182,6 +182,7 @@ const actor: Actor = {
 export const maple: Character = {
   jointAttack: { element: "light", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor,
+  ultimate,
   starBlessings: {
     baseAttack: 224,
     baseHp: 1820,
