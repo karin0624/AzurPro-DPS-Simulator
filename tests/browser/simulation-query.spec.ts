@@ -22,12 +22,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await expect(page).toHaveURL(beforeCharacter);
   await character.getByRole("button", { name: "シャル" }).click();
   await expect(main.getByRole("button", { name: "シャル" })).toBeFocused();
-  await expect(
-    cards.nth(1).getByRole("button", { name: "ファランタ" }),
-  ).toBeVisible();
-  await expect(
-    cards.nth(2).getByRole("button", { name: "ルルカ" }),
-  ).toBeVisible();
+  const optimizedSupports = (await cards.allInnerTexts()).slice(1);
   const afterCharacter = page.url();
   await page.goBack();
   await expect(page).toHaveURL(beforeCharacter);
@@ -56,8 +51,10 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
     "(3凸)",
   );
 
-  await main.getByRole("button", { name: "ラディーバ" }).click();
-  await kibo.getByRole("button", { name: "モルフォーレ", exact: true }).click();
+  await main.getByTitle("キボを変更").click();
+  await kibo
+    .getByRole("button", { name: "ギガンシャウラ", exact: true })
+    .click();
 
   await main.getByRole("button", { name: "夜に羽ばたく想い" }).click();
   await anima.getByText("2凸", { exact: true }).click();
@@ -105,24 +102,15 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
     "(3凸)",
   );
   await expect(
-    main.getByRole("button", { name: "モルフォーレ" }),
+    main.getByRole("button", { name: "ギガンシャウラ" }),
   ).toBeVisible();
   await expect(main.getByRole("button", { name: "修行中" })).toContainText(
     "(2凸)",
   );
   await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
-  await expect(
-    cards.nth(1).getByRole("button", { name: "ファランタ" }),
-  ).toBeVisible();
-  await expect(
-    cards.nth(1).getByRole("button", { name: "モルフォーレ" }),
-  ).toBeVisible();
-  await expect(
-    cards.nth(2).getByRole("button", { name: "ルルカ" }),
-  ).toBeVisible();
-  await expect(
-    cards.nth(2).getByRole("button", { name: "夢華の九尾" }),
-  ).toBeVisible();
+  await expect(cards).toHaveText([/シャル/, ...optimizedSupports], {
+    useInnerText: true,
+  });
   await expect(total).toHaveText("—");
 
   const shared = await context.newPage();

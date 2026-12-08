@@ -942,16 +942,16 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   ).toBeVisible();
   await expect(mainKibo).toHaveText("モルフォーレ");
   await expect(
-    cards.nth(1).getByRole("button", { name: "ルルカ", exact: true }),
+    cards.nth(1).getByRole("button", { name: "ファランタ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
+    cards.nth(1).getByRole("button", { name: "ラディーバ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ルルカ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ラディーバ", exact: true }),
+    cards.nth(2).getByRole("button", { name: "クローネック", exact: true }),
   ).toBeVisible();
   await expect(total).toHaveText("—");
   await calculate.click();
@@ -963,18 +963,18 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await page.goto("./");
   await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
-  await expect(mainKibo).toHaveText("ラディーバ");
+  await expect(mainKibo).toHaveText("モルフォーレ");
   await expect(
-    cards.nth(1).getByRole("button", { name: "ファランタ", exact: true }),
+    cards.nth(1).getByRole("button", { name: "ルルカ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "モルフォーレ", exact: true }),
+    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ルルカ", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "夢華の九尾", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ラディーバ", exact: true }),
   ).toBeVisible();
   const fourMinuteParty = await currentCards();
 
@@ -1001,17 +1001,16 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await optimize.press("Enter");
   expect(await currentCards()).toEqual(fourMinuteParty);
 
-  await cards
-    .nth(1)
-    .getByRole("button", { name: "ファランタ", exact: true })
-    .click();
+  const faridah = party.getByRole("button", {
+    name: "ファランタ",
+    exact: true,
+  });
+  await faridah.click();
   await picker.getByText("1凸", { exact: true }).click();
   await picker.getByRole("button", { name: "ファランタ", exact: true }).click();
   await page.getByText("1分", { exact: true }).click();
   await optimize.press("Enter");
-  await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
-  ).toHaveAccessibleDescription(/\(1凸\)/);
+  await expect(faridah).toHaveAccessibleDescription(/\(1凸\)/);
 });
 
 test("手動で装備やキャラクターを変更しても別の枠の装備を維持する", async ({
