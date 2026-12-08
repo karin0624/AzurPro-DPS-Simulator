@@ -1,11 +1,22 @@
-import { frameHits } from "../hits.ts";
+import {
+  actionDuration,
+  actionInputDelays,
+  type Combat,
+  second,
+} from "../combat.ts";
+import { actionHits, frameHits } from "../hits.ts";
+import { projectMarks } from "../marks.ts";
 import {
   type Action,
+  type ActionProjection,
   type Actor,
   type Character,
+  type Member,
   partyTarget,
 } from "../types.ts";
 
+const chargedMarkCount = 1;
+const ultimateMarkCount = 3;
 const chargedBuff = {
   id: "キラキラ",
   category: "チャージ攻撃",
@@ -33,7 +44,7 @@ const charged: Action = {
       ...frameHits("earth", [28], 0.63 * factor, 1.35, 0.3366),
       {
         ...frameHits("earth", [80], 1.26 * factor, 1.35, 0.3366)[0],
-        consumes: { earth: 1 },
+        consumes: { earth: chargedMarkCount },
         breakMultiplierOnConsume: 0.627,
         partyBuff: {
           id: "カンカンカン！",
@@ -76,7 +87,7 @@ const ultimate: Action = {
   hits: [
     {
       ...frameHits("earth", [94], 1.575, 0, 0.2145)[0],
-      consumes: { earth: 3 },
+      consumes: { earth: ultimateMarkCount },
       breakMultiplierOnConsume: 2.8786,
     },
     ...frameHits("earth", [104, 113, 143, 156, 162], 1.575, 0, 0.2145),
@@ -135,6 +146,50 @@ const normalAttack: Action = {
   hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
 };
 
+function chargeBeforeUltimate(
+  combat: Combat,
+  member: Member,
+  projection?: ActionProjection,
+): Action[] {
+  const { actor } = member.character;
+  const chargeAt =
+    projection?.inputReadyAt(charged) ??
+    Math.max(
+      combat.time,
+      combat.inputReadyAt(charged),
+      combat.inputReadyAt(ultimate),
+    );
+  const hits = actionHits(combat, actor, charged);
+  const ultimateAt =
+    chargeAt +
+    actionInputDelays(charged, hits, actionDuration(charged, hits)).skill;
+  const preceding = projection?.actions ?? [];
+  const clock = projection?.clock ?? combat.projectBattleClock();
+  const { consumption } = projectMarks(
+    combat,
+    [
+      ...preceding,
+      [actor, charged, (chargeAt - combat.time) / second],
+      [actor, ultimate, (ultimateAt - combat.time) / second],
+    ],
+    {
+      deadline: clock.deadlineAfterAction(ultimateAt, ultimate),
+      pursuitThrough: 0,
+      recipient: member,
+    },
+  );
+  return consumption.some(
+    ({ cast, count }) =>
+      cast === preceding.length && count === chargedMarkCount,
+  ) &&
+    consumption.some(
+      ({ cast, count }) =>
+        cast === preceding.length + 1 && count === ultimateMarkCount,
+    )
+    ? [charged, ultimate]
+    : [ultimate];
+}
+
 export const nono: Character = {
   actor,
   ultimate,
@@ -152,7 +207,12 @@ export const nono: Character = {
     const { actor } = member.character;
     if (combat.ready(actor, ultimate)) {
       if (combat.ready(actor, resonance) && combat.countMarks("earth") < 3)
-        return [resonance, ultimate, charged];
+        return [
+          resonance,
+          (combat, projection) =>
+            chargeBeforeUltimate(combat, member, projection),
+          charged,
+        ];
       return [ultimate, charged];
     }
     if (combat.ready(actor, resonance)) return [resonance, charged];

@@ -625,19 +625,56 @@ test("主力に必要な準備が残っていなければサポートの途中�
 });
 
 test("ブレイクが近くてもルビーナは星極を温存しない", () => {
-  const scenario = {
-    ...scenarioWithParty(
-      ["rubina", "mitty", "maple"],
-      [{}, {}, { kibo: "dream-nine-tail" }],
-    ),
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 22_000 } },
+  const base = scenarioWithParty(["rubina", "mitty", "maple"]);
+  const [rubina] = base.members;
+  const { ultimate: skill } = rubina.character;
+  assert.ok(skill);
+  const main: Member = {
+    ...rubina,
+    character: {
+      ...rubina.character,
+      onEntry: undefined,
+      onBattleStart(combat, actor) {
+        combat.gainFixedCharge(actor, 100);
+        combat.gainMarks("fire", 1);
+        combat.perform(main, main.kibo.actor, {
+          id: "reserved-break-hit",
+          name: "体勢を削り切る予約済みの攻撃",
+          hits: [
+            { at: 0, element: "fire", multiplier: 1, breakMultiplier: 0.5 },
+            { at: 3, element: "fire", multiplier: 1, breakMultiplier: 0.5 },
+          ],
+        });
+      },
+    },
+    kibo: {
+      ...rubina.kibo,
+      actor: { ...rubina.kibo.actor, breakValue: 100 },
+      special: { ...rubina.kibo.special, chargeCost: 1000 },
+      skills: [],
+    },
   };
+  const scenario = {
+    ...base,
+    duration: 10 * second,
+    members: [main],
+    enemy: {
+      ...base.enemy,
+      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
+    },
+  };
+  const start = new Combat(scenario);
+  start.switchTo(main, { waitForEffects: false });
+  assert.ok(start.ready(main.character.actor, skill));
+  assert.ok(start.shouldHoldForBreak(main.character.actor, skill));
+
   const result = simulate(scenario);
-  const firstBreak = result.breakWindows[0];
-  assert.ok(firstBreak);
   const ultimate = mainUltimate(result, scenario);
-  assert.ok(ultimate.at < firstBreak.start);
-  assert.ok(firstBreak.start - ultimate.at < 4 * second);
+  const breakIndex = result.timeline.findIndex(
+    ({ action }) => action === "ブレイク",
+  );
+  assert.ok(breakIndex > result.timeline.indexOf(ultimate));
+  assert.equal(ultimate.at, 0);
 });
 
 test("体勢を削り切る見込みが薄い敵では星極を通常どおり使う", () => {
@@ -713,17 +750,78 @@ test("4分戦は一度だけ開始し、ルビーナがブレイク前半に星�
 });
 
 test("ブレイクで交代した小玉は星極が使えないときも再交代の前に攻撃する", () => {
-  const scenario = {
-    ...scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "lan-xiangzi"],
-      [{}, {}, { kibo: "mofline" }],
-    ),
-    duration: 240 * second,
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 10_750 } },
+  const base = scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]);
+  const [xiaoyu, metsa, lan] = base.members;
+  const main: Member = {
+    ...xiaoyu,
+    character: {
+      ...xiaoyu.character,
+      onBattleStart(combat, actor) {
+        combat.buff({
+          id: "縁結び",
+          target: actor.id,
+          duration: 6,
+          bonuses: {},
+        });
+      },
+    },
   };
-  const { breakWindows, timeline } = simulate(scenario);
-  const { start, end } = breakWindows[1];
-  const duringBreak = timeline.filter(({ at }) => at >= start && at < end);
+  const breakAttack: Action = {
+    id: "break-attack",
+    name: "体勢を削り切る攻撃",
+    cooldown: 10,
+    hits: [{ at: 0.05, element: "wood", multiplier: 1, breakMultiplier: 2 }],
+  };
+  const supportBuff: Action = {
+    id: "support-buff",
+    name: "攻撃力上昇",
+    cooldown: 10,
+    partyBuffsOnStart: () => [
+      { id: "攻撃力上昇", duration: 3, bonuses: { attackRate: 0.2 } },
+    ],
+  };
+  const breaker: Member = {
+    ...metsa,
+    character: {
+      ...metsa.character,
+      actor: { ...metsa.character.actor, breakValue: 100 },
+      onEntry: undefined,
+      onExit: undefined,
+      wantsFieldTime: (combat, { character: { actor } }) =>
+        combat.ready(actor, breakAttack),
+      rotation: (combat) => (combat.isEnemyBroken ? [] : [breakAttack]),
+    },
+  };
+  const buffer: Member = {
+    ...lan,
+    kibo: {
+      ...lan.kibo,
+      special: { ...lan.kibo.special, chargeCost: 1000 },
+      skills: [],
+      planSupport: undefined,
+    },
+    character: {
+      ...lan.character,
+      onEntry: undefined,
+      onExit: undefined,
+      wantsFieldTime: undefined,
+      rotation: (combat) =>
+        combat.active === main && combat.isEnemyBroken ? [supportBuff] : [],
+    },
+  };
+  const scenario = {
+    ...base,
+    members: [main, breaker, buffer],
+    duration: 6 * second,
+    enemy: {
+      ...base.enemy,
+      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
+    },
+  };
+  const { timeline } = simulate(scenario);
+  const breakIndex = timeline.findIndex(({ action }) => action === "ブレイク");
+  assert.equal(timeline[breakIndex]?.memberId, "metsa");
+  const duringBreak = timeline.slice(breakIndex + 1);
   const firstSwitch = duringBreak.findIndex(({ action }) => action === "交代");
   const secondSwitch = duringBreak.findIndex(
     ({ action }, index) => index > firstSwitch && action === "交代",

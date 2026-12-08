@@ -207,6 +207,75 @@ test("次の命中までに切れる頭脳明晰を通常キボスキルで更�
   }
 });
 
+test("通常キボスキルを起動できる初撃だけを支援のために追加する", () => {
+  const { main, support, scenario } = setup("gayaku");
+  const trigger: Action = {
+    ...attack,
+    id: "normal",
+    name: "支援の通常攻撃",
+    hits: [{ at: 0.1, element: "wind", multiplier: 1 }],
+  };
+  const skill: Action = {
+    id: "automatic",
+    name: "通常キボスキル",
+    cooldown: 2,
+    sharedCooldown: { id: "shared", duration: 2 },
+    hits: [{ at: 0.01, element: "wind", multiplier: 1 }],
+  };
+  for (const { cooldown, explicit, entry } of [
+    { cooldown: 0.05, explicit: false, entry: false },
+    { cooldown: 0.2, explicit: false, entry: false },
+    { cooldown: 0.2, explicit: true, entry: false },
+    { cooldown: 0, explicit: false, entry: true },
+  ]) {
+    const member: Member = {
+      ...support,
+      equipment: "hokosudaki",
+      character: {
+        ...support.character,
+        normalAttack: trigger,
+        onEntry: entry
+          ? {
+              ...trigger,
+              id: "entry",
+              name: "登場攻撃",
+              category: "星閃スキル",
+            }
+          : undefined,
+        onBattleStart(combat) {
+          if (!cooldown) return;
+          combat.perform(member, member.kibo.actor, {
+            ...skill,
+            name: "再使用待ちの設定",
+            cooldown: 0,
+            sharedCooldown: { id: "shared", duration: cooldown },
+            hits: [],
+          });
+        },
+        rotation: () => (explicit ? [trigger] : []),
+        wantsFieldTime: explicit
+          ? (combat) => combat.ready(support.character.actor, trigger)
+          : undefined,
+      },
+      kibo: {
+        ...support.kibo,
+        special: { ...support.kibo.special, chargeCost: 1000 },
+        skills: [skill],
+      },
+    };
+    const { timeline } = simulate(scenario(main, member));
+    const first = timeline.findIndex(({ action }) => action === attack.name);
+    assert.ok(first >= 0);
+    const preparation = timeline.slice(0, first);
+    const usesNormal = preparation.some(
+      ({ action }) => action === trigger.name,
+    );
+    const usesKibo = preparation.some(({ action }) => action === skill.name);
+    assert.equal(usesNormal, explicit || cooldown === 0.05);
+    assert.equal(usesKibo, entry || cooldown === 0.05);
+  }
+});
+
 test("予約済みの初撃で出場者が変わっていなければキボの効果を見積もる", () => {
   const { main, support, scenario } = setup("gayaku");
   const trigger: Action = {

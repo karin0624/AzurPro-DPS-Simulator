@@ -117,6 +117,49 @@ test("主力に渡したスターリンク攻撃の後はブレイクで変わ�
   assert.ok(!timeline.some(({ action }) => action === before.name));
 });
 
+test("最後のスターリンク攻撃の後も未入力の攻撃より支援を優先できる", () => {
+  const attack: Action = {
+    id: "attack",
+    name: "主力の攻撃",
+    cooldown: 10,
+    hits: [hit(0.8)],
+  };
+  const buff: Action = {
+    id: "buff",
+    name: "攻撃力上昇",
+    cooldown: 10,
+    partyBuffsOnStart: () => [
+      { id: "攻撃力上昇", duration: 3, bonuses: { attackRate: 0.2 } },
+    ],
+  };
+  const main = member(
+    "main",
+    () => [attack],
+    {},
+    { onBreak: (combat) => combat.setResource("ブレイク発生", 1) },
+  );
+  const support = member("support", () => [supportAttack], {
+    wantsFieldTime: (combat, { character: { actor } }) =>
+      combat.ready(actor, supportAttack),
+  });
+  const buffer = member("buffer", (combat) =>
+    combat.resource("ブレイク発生") ? [buff] : [],
+  );
+  const { timeline } = simulate(battle([main, support, buffer]));
+  const inputs = timeline.filter(({ action }) =>
+    [jointAttack.name, buff.name, attack.name].includes(action),
+  );
+  assert.deepEqual(
+    inputs.map(({ action }) => action),
+    [jointAttack.name, buff.name, attack.name],
+  );
+  assert.equal(inputs[0]?.memberId, "main");
+  assert.equal(
+    inputs[2]?.damageEvents[0]?.calculation.bonuses.temporaryAttackRate,
+    0.2,
+  );
+});
+
 test("最後のスターリンク攻撃の後は成立済みの派生を終えて次の技を選び直す", () => {
   const opener: Action = {
     id: "opener",

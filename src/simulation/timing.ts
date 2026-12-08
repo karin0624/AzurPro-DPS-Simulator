@@ -27,13 +27,10 @@ export class BattleClock {
     return this.duration + this.paused;
   }
 
-  projectPauses(): Pick<
-    BattleClock,
-    "deadline" | "applyAction" | "deadlineAfterAction"
-  > {
-    const projected = new BattleClock(this.deadline);
-    const last = this.pauses.at(-1);
-    if (last) projected.pauses.push({ ...last });
+  projectPauses(): BattleClock {
+    const projected = new BattleClock(this.duration);
+    projected.paused = this.paused;
+    projected.pauses.push(...this.pauses);
     return projected;
   }
 
@@ -55,7 +52,8 @@ export class BattleClock {
     this.paused += added;
     const end = at + length;
     const previous = this.pauses.at(-1);
-    if (previous && previous.end >= at) previous.end = end;
+    if (previous && previous.end >= at)
+      this.pauses[this.pauses.length - 1] = { start: previous.start, end };
     else this.pauses.push({ start: at, end });
   }
 
@@ -65,6 +63,22 @@ export class BattleClock {
       0,
     );
     return at - paused;
+  }
+
+  elapsedAfterAction(at: number, action: ClockAction, eventAt: number): number {
+    const length = Math.min(uncountedTime(action), eventAt - at);
+    const elapsed = this.elapsedAt(eventAt);
+    if (length <= 0 || at >= this.deadline) return elapsed;
+    return elapsed - (this.elapsedAt(at + length) - this.elapsedAt(at));
+  }
+
+  actionAt(elapsed: number): number {
+    let at = elapsed;
+    for (const { start, end } of this.pauses) {
+      if (at <= start) break;
+      at += end - start;
+    }
+    return at;
   }
 }
 

@@ -110,7 +110,7 @@ test("予約済みの属性指定の付与と複製を合わせて刻印の不�
   assert.equal(pendingMarkConflict(combat, kibo.actor, input, [request]), 400);
 });
 
-test("必要な複製が二つなら最初の着弾ではキボの特殊スキルの保留を解除しない", () => {
+test("必要な複製が二つなら両方を待ち、主力のバフが切れる場合は先に入力する", () => {
   const scenario = scenarioWithParty(
     ["rubina", "faridah", "starborn"],
     [{ kibo: "dragblaze" }, { kibo: "dream-nine-tail" }, { kibo: "radiva" }],
@@ -220,12 +220,13 @@ test("必要な複製が二つなら最初の着弾ではキボの特殊スキ�
       ],
     },
   };
-  const { timeline } = simulate({
+  const fixture = {
     ...scenario,
     members: [mainSlot, supportSlot],
     duration: 3000,
     enemy: { level: 100, defense: 100 },
-  });
+  };
+  const { timeline } = simulate(fixture);
   assert.equal(timeline.find(({ action }) => action === special.name)?.at, 400);
   assert.equal(
     timeline.find(({ action }) => action === reservedAttack.name)?.marks
@@ -237,4 +238,33 @@ test("必要な複製が二つなら最初の着弾ではキボの特殊スキ�
       .lightning,
     -3,
   );
+
+  const mainWithBuff: Member = {
+    ...mainSlot,
+    character: {
+      ...mainSlot.character,
+      onBattleStart(combat, actor) {
+        mainSlot.character.onBattleStart?.(combat, actor);
+        combat.buff({
+          id: "attack-buff",
+          target: "party",
+          duration: 2.1,
+          bonuses: { attackRate: 0.2 },
+        });
+      },
+    },
+  };
+  const protectedTiming = simulate({
+    ...fixture,
+    members: [mainWithBuff, supportSlot],
+  });
+  assert.equal(
+    protectedTiming.timeline.find(({ action }) => action === special.name)?.at,
+    0,
+  );
+  const baseHit = timeline.find(({ action }) => action === mainAttack.name);
+  const protectedHit = protectedTiming.timeline.find(
+    ({ action }) => action === mainAttack.name,
+  );
+  assert.ok(baseHit && protectedHit && protectedHit.damage > baseHit.damage);
 });

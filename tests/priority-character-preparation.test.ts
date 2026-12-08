@@ -187,7 +187,7 @@ test("ルルカは攻撃に間に合わず切れるアウラを更新する", ()
   };
   const main = withoutKibo(scenario.members[0]);
   const support = withoutKibo(scenario.members[1]);
-  for (const duration of [0.1, 20]) {
+  for (const duration of [0.1, 1, 20]) {
     const result = simulate({
       ...scenario,
       members: [
@@ -229,7 +229,10 @@ test("ルルカは攻撃に間に合わず切れるアウラを更新する", ()
     const mainHit = result.damageEvents.find(
       ({ actor }) => actor === main.character.actor,
     );
-    assert.equal(!!renewal, duration === 0.1);
+    assert.equal(
+      !!(renewal && mainHit && renewal.at < mainHit.at),
+      duration === 0.1,
+    );
     assert.equal(mainHit?.calculation.bonuses.defenseReduction, 0.21);
   }
 });

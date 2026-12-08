@@ -240,12 +240,12 @@ const normalAttacks = [
 );
 
 const ultimateFirstHit = Math.round(firstHitTime(ultimateHits) * second);
-const canHitFireworks = (combat: Combat, actor: Actor) =>
-  combat.hasBuff(
-    fireworks,
-    actor.id,
-    combat.inputReadyAt(ultimate) + ultimateFirstHit,
-  );
+const canHitFireworks = (combat: Combat, actor: Actor) => {
+  const start = Math.max(combat.time, combat.inputReadyAt(ultimate));
+  const clock = combat.projectBattleClock();
+  clock.applyAction(start, ultimate);
+  return combat.hasBuff(fireworks, actor.id, start + ultimateFirstHit, clock);
+};
 const ultimateAfterNormalAttacks = {
   ...ultimate,
   chargeCost: ultimateCharge - fifthAttackCharge * fifthAttackHits.length,

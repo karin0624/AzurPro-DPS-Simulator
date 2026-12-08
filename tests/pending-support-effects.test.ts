@@ -31,7 +31,7 @@ function member(id: string, character: Partial<Character>): Member {
 }
 
 for (const element of ["wind", "water"] as const) {
-  test(`刻印が間に合う場合だけ発動済みの支援技のために供給する（${element}）`, () => {
+  test(`発動済みの支援技には先に予約された刻印供給を反映する（${element}）`, () => {
     const buff = {
       id: "防御力低下",
       duration: 3,
@@ -69,7 +69,7 @@ for (const element of ["wind", "water"] as const) {
       onBattleStart: (combat) => combat.startAction(caster, deferred),
     });
 
-    const run = (at: number, amount: number) => {
+    const run = (at: number, amount: number, scheduled = false) => {
       const grant: Action = {
         id: "grant",
         name: "刻印供給",
@@ -83,7 +83,12 @@ for (const element of ["wind", "water"] as const) {
           },
         ],
       };
-      const supplier = member("supplier", { rotation: () => [grant] });
+      const supplier = member("supplier", {
+        rotation: () => [grant],
+        onBattleStart: scheduled
+          ? (combat) => combat.startAction(supplier, grant)
+          : undefined,
+      });
       const { damageEvents, timeline } = simulate({
         ...preset,
         members: [main, caster, supplier],
@@ -98,11 +103,12 @@ for (const element of ["wind", "water"] as const) {
         defenseReduction: hit?.calculation.bonuses.defenseReduction ?? 0,
       };
     };
-    assert.deepEqual(run(0.1, 2), {
+    assert.deepEqual(run(0.1, 2), { cast: false, defenseReduction: 0 });
+    assert.deepEqual(run(0.1, 2, true), {
       cast: true,
       defenseReduction: element === "wind" ? 0.2 : 0.01,
     });
-    assert.deepEqual(run(0.25, 2), { cast: false, defenseReduction: 0 });
-    assert.deepEqual(run(0.1, 1), { cast: false, defenseReduction: 0 });
+    assert.deepEqual(run(0.25, 2, true), { cast: true, defenseReduction: 0 });
+    assert.deepEqual(run(0.1, 1, true), { cast: true, defenseReduction: 0 });
   });
 }

@@ -3,7 +3,8 @@ import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
-import type { Action } from "../src/simulation/types.ts";
+import { supportEffectsBeforeHit } from "../src/simulation/support-effects.ts";
+import { type Action, partyTarget } from "../src/simulation/types.ts";
 
 test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘時計で集計する", () => {
   const party = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
@@ -89,6 +90,152 @@ test("直前の星極演出を除いた戦闘時計で次の攻撃が終了ま�
     false,
   );
   assert.equal(combat.actionDeadline, 1_000);
+  const clock = combat.projectBattleClock();
+  clock.applyAction(0, ultimate);
+  for (const [start, fits] of [
+    [1_800, true],
+    [1_801, false],
+  ] as const) {
+    assert.equal(
+      combat.canFinishAction(actor, followUp, [], Infinity, {
+        clock,
+        inputReadyAt: () => start,
+      }),
+      fits,
+    );
+  }
+});
+
+test("星極演出をまたぐ予約命中では強化・弱体とブレイクが計測時間の期限まで有効", () => {
+  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const [main] = scenario.members;
+  const member = {
+    ...main,
+    character: { ...main.character, onEntry: undefined },
+    kibo: { ...main.kibo, skills: [] },
+  };
+  const { actor } = member.character;
+  const combat = new Combat({
+    ...scenario,
+    members: [member],
+    duration: 3_000,
+    enemy: {
+      ...scenario.enemy,
+      stance: {
+        max: 1,
+        breakDuration: 900,
+        breakEndDuration: 100,
+        damageMultiplier: 1.5,
+      },
+    },
+  });
+  combat.switchTo(member);
+  combat.startAction(member, {
+    id: "break",
+    name: "体勢削り",
+    hits: [{ at: 0, element: "fire", multiplier: 0, breakMultiplier: 1 }],
+  });
+  combat.buff({
+    id: "attack-buff",
+    target: actor.id,
+    duration: 1,
+    bonuses: { exStrength: 50 },
+  });
+  combat.buff({
+    id: "enemy-debuff",
+    target: partyTarget,
+    duration: 1,
+    bonuses: { defenseReduction: 0.2 },
+  });
+  const impact = { element: "wind", multiplier: 1 } as const;
+  combat.startAction(member, {
+    id: "pending",
+    name: "予約命中",
+    hitsAfterEnd: [0.8, 1.4, 1.95, 2].map((at) => ({ at, ...impact })),
+  });
+  while (combat.time < 400) combat.wait(400);
+  const ultimate = {
+    id: "ultimate",
+    name: "星極スキル",
+    category: "星極スキル",
+    battleClockPause: 1,
+    hits: [{ at: 0.6, ...impact }],
+  } satisfies Action;
+  assert.equal(
+    combat.canFinishAction(actor, ultimate, [], combat.breakDamageEnd),
+    true,
+  );
+  assert.equal(
+    combat.canFinishAction(
+      actor,
+      { id: "attack", name: "通常攻撃", hits: ultimate.hits },
+      [],
+      combat.breakDamageEnd,
+    ),
+    false,
+  );
+  combat.startAction(member, ultimate);
+  while (combat.time < 2_000) combat.wait(2_000);
+
+  const result = combat.result();
+  const pending = result.timeline.find((event) => event.action === "予約命中");
+  assert.ok(pending);
+  assert.deepEqual(
+    pending.damageEvents.map(({ at, calculation, duringBreak }) => [
+      at,
+      calculation.bonuses.temporaryExStrength ?? 0,
+      calculation.bonuses.defenseReduction ?? 0,
+      duringBreak,
+    ]),
+    [
+      [400, 50, 0.2, true],
+      [400, 50, 0.2, true],
+      [950, 50, 0.2, true],
+      [1_000, 0, 0, false],
+    ],
+  );
+  assert.deepEqual(result.breakWindows, [{ start: 0, end: 900 }]);
+});
+
+test("支援の事前判定でも星極演出をまたぐ付与の期限を計測時間で比較する", () => {
+  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const [main, support] = scenario.members;
+  const actor = main.character.actor;
+  const supplier = support.character.actor;
+  const combat = new Combat(scenario);
+  const buff = {
+    id: "attack-buff",
+    duration: 0.6,
+    bonuses: { damageBonus: 0.2 },
+  };
+  const supportAction = {
+    id: "support",
+    name: "支援",
+    partyBuffsOnStart: () => [buff],
+  } satisfies Action;
+  const attack = {
+    id: "attack",
+    name: "攻撃",
+    hits: [{ at: 0.7, element: "fire", multiplier: 1 }],
+  } satisfies Action;
+  for (const [action, expected] of [
+    [attack, 0],
+    [{ ...attack, category: "星極スキル", battleClockPause: 1 }, 1],
+  ] as const) {
+    assert.equal(
+      supportEffectsBeforeHit(
+        combat,
+        [
+          [supplier, supportAction, 0],
+          [actor, action, 0.4],
+        ],
+        [actor],
+        combat.actionDeadline,
+        [supplier],
+      ),
+      expected,
+    );
+  }
 });
 
 test("停止時間が0以下または無効な星極を計算に使えない", () => {

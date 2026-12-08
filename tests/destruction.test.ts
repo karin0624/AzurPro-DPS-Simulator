@@ -533,14 +533,16 @@ test("ポンポンが先に地の刻印を供給し、ノノがブレイク前�
   const scenario = scenarioWithParty(["peipei", "nono", "pengpeng"]);
   const members = withFullStartingCharge(scenario.members);
   const { timeline, damageEvents } = simulate({ ...scenario, members });
-  const turns = timeline
-    .filter(({ action }) => action === "出場" || action === "交代")
-    .slice(0, 3);
-  assert.deepEqual(
-    turns.map(({ memberId }) => memberId),
-    ["pengpeng", "nono", "peipei"],
+  const turns = timeline.filter(
+    ({ action }) => action === "出場" || action === "交代",
   );
-  const [, nonoEntry, peipeiEntry] = turns;
+  assert.deepEqual(
+    turns.slice(0, 2).map(({ memberId }) => memberId),
+    ["pengpeng", "nono"],
+  );
+  const [, nonoEntry] = turns;
+  const peipeiEntry = turns.find(({ memberId }) => memberId === "peipei");
+  assert.ok(peipeiEntry);
   const earthSupplied = timeline
     .filter(({ memberId, at }) => memberId === "pengpeng" && at < nonoEntry.at)
     .reduce((count, { marks }) => count + (marks.earth ?? 0), 0);
@@ -566,11 +568,114 @@ test("ポンポンが先に地の刻印を供給し、ノノがブレイク前�
   assert.equal(
     damageEvents.filter(
       ({ at, actor, category }) =>
-        at < peipeiEntry.at &&
+        at <= firstBreak.at &&
         actor === nono.character.actor &&
         category === "地属性EXダメージ",
     ).length,
     3,
+  );
+  const firstBreakHit = damageEvents.find(
+    ({ actor, duringBreak, calculation }) =>
+      actor === nono.character.actor &&
+      duringBreak &&
+      calculation?.kind === "normal",
+  );
+  assert.equal(firstBreakHit?.calculation?.pursuitStacks, 5);
+});
+
+test("星臨者の退場とノノの登場で地の刻印がそろうと、ノノは星響の後にチャージ攻撃を挟む", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "nono", "starborn"],
+    [
+      { kibo: "dragblaze" },
+      {
+        kibo: "dream-nine-tail",
+        anima: "king-of-destruction",
+        equipment: "hokosudaki",
+      },
+      { kibo: "gayaku", characterStage: 4 },
+    ],
+  );
+  const members = withFullStartingCharge(scenario.members);
+  const { timeline } = simulate({
+    ...scenario,
+    members,
+    duration: 30 * second,
+  });
+  const entry = timeline.find(
+    ({ memberId, action }) => memberId === "nono" && action === "交代",
+  );
+  assert.ok(entry);
+  assert.equal(
+    timeline
+      .filter(({ at }) => at < entry.at)
+      .reduce((count, { marks }) => count + (marks.earth ?? 0), 0),
+    2,
+  );
+  assert.equal(
+    timeline
+      .filter(({ at }) => at === entry.at)
+      .reduce((count, { marks }) => count + (marks.earth ?? 0), 0),
+    3,
+  );
+  assert.deepEqual(
+    timeline
+      .filter(
+        ({ actor, category }) =>
+          actor === members[1].character.actor &&
+          (category === "星響スキル" ||
+            category === "星極スキル" ||
+            category === "チャージ攻撃"),
+      )
+      .slice(0, 4)
+      .map(({ action, marks }) => [action, marks.earth ?? 0]),
+    [
+      ["ヘビースマッシュ", 0],
+      ["チャージ攻撃 3段階目", -1],
+      ["ドンドンハンマー", -3],
+      ["チャージ攻撃 3段階目", -1],
+    ],
+  );
+});
+
+test("星響の後に地の刻印が3枚だけならノノは星極を先に使う", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "nono", "mitty"],
+    [{}, { characterStage: 0 }],
+  );
+  const [main, nono] = withFullStartingCharge(scenario.members);
+  const { timeline } = simulate({
+    ...scenario,
+    members: [
+      {
+        ...main,
+        character: {
+          ...main.character,
+          onBattleStart(combat, actor) {
+            main.character.onBattleStart?.(combat, actor);
+            combat.gainMarks("earth", 2);
+          },
+        },
+      },
+      nono,
+    ],
+    duration: 15 * second,
+  });
+  assert.deepEqual(
+    timeline
+      .filter(
+        ({ actor, category }) =>
+          actor === nono.character.actor &&
+          (category === "星響スキル" ||
+            category === "星極スキル" ||
+            category === "チャージ攻撃"),
+      )
+      .slice(0, 2)
+      .map(({ action, marks }) => [action, marks.earth]),
+    [
+      ["ヘビースマッシュ", 1],
+      ["ドンドンハンマー", -3],
+    ],
   );
 });
 

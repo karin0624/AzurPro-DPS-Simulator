@@ -122,6 +122,66 @@ test("ペイペイは戦闘終了までに最終撃が間に合うよう星極�
   ]);
 });
 
+test("ペイペイはブレイクに収まる段までチャージして星極を挟み、1段目からつなぐ", () => {
+  const scenario = scenarioWithParty(["peipei", "maple", "mitty"]);
+  const [main] = scenario.members;
+  const { stance } = scenario.enemy;
+  assert.ok(stance);
+  const charges = [1, 2, 3, 4].map((stage) => `強化チャージ攻撃 ${stage}段目`);
+  for (const [breakDuration, beforeUltimate] of [
+    [2_000, 1],
+    [4_000, 2],
+    [9_000, 4],
+  ]) {
+    const { timeline, damageEvents } = simulate({
+      ...scenario,
+      duration: 18_000,
+      members: [
+        {
+          ...main,
+          kibo: {
+            ...main.kibo,
+            skills: [],
+            special: { ...main.kibo.special, chargeCost: 100 },
+          },
+          character: {
+            ...main.character,
+            onEntry: undefined,
+            onBattleStart: (combat, actor) =>
+              combat.gainFixedCharge(actor, 100),
+          },
+        },
+      ],
+      enemy: {
+        ...scenario.enemy,
+        stance: {
+          ...stance,
+          max: 100,
+          breakDuration,
+          jointAttackPoints: [],
+        },
+      },
+    });
+    const actions = timeline
+      .filter(
+        ({ actor, category }) => actor === main.character.actor && category,
+      )
+      .map(({ action }) => action);
+    assert.deepEqual(actions.slice(0, beforeUltimate + 6), [
+      "陰陽巡気",
+      ...charges.slice(0, beforeUltimate),
+      "ペイペイ大気弾",
+      ...charges,
+    ]);
+    const ultimateHits = damageEvents.filter(
+      ({ actor, category }) =>
+        actor === main.character.actor && category === "星極スキル",
+    );
+    assert.equal(ultimateHits.length, 11);
+    assert.ok(ultimateHits.every(({ duringBreak }) => duringBreak));
+  }
+});
+
 test("ルビーナは火の刻印が待ち時間中でもリロードして強化通常攻撃を撃つ", () => {
   const scenario = scenarioWithParty(["rubina", "maple", "mitty"]);
   const [main] = scenario.members;

@@ -235,12 +235,21 @@ export const shalle: Character = {
       combat.ready(actor, ultimate) &&
       combat.canFinishAction(actor, ultimate, [], breakEnd)
     ) {
+      const start = Math.max(combat.time, combat.inputReadyAt(ultimate));
       const lastHit =
-        combat.inputReadyAt(ultimate) +
+        start +
         Math.round(lastHitTime(actionHits(combat, actor, ultimate)) * second);
+      const clock = combat.projectBattleClock();
+      clock.applyAction(start, ultimate);
       if (
         combat.ready(actor, resonance) &&
-        !combat.supportBuffStacksAt(pegasus.id, actor.id, lastHit, false) &&
+        !combat.supportBuffStacksAt(
+          pegasus.id,
+          actor.id,
+          lastHit,
+          false,
+          clock,
+        ) &&
         combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
       )
         return [...resonanceCombo, ultimate, skillSpear];

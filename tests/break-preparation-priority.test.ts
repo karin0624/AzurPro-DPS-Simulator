@@ -68,11 +68,18 @@ const ultimate = {
   ],
 } satisfies Action;
 
-function simulateBreak(breakDuration: number) {
+function simulateBreak(
+  breakDuration: number,
+  hasWindMark = false,
+  bufferActions = [debuff],
+) {
   const breakStarted = "ブレイク済み";
   const main = member("main", {
     ultimate,
     rotation: (combat) => (combat.resource(breakStarted) ? [ultimate] : []),
+    onBattleStart: (combat) => {
+      if (hasWindMark) combat.gainMarks("wind", 1);
+    },
   });
   main.character.actor.onBreak = (combat, actor) => {
     combat.setResource(breakStarted, 1);
@@ -88,7 +95,8 @@ function simulateBreak(breakDuration: number) {
     rotation: (combat) => (combat.resource(breakStarted) ? [supply] : []),
   });
   const buffer = member("buffer", {
-    rotation: (combat) => (combat.resource(breakStarted) ? [debuff] : [opener]),
+    rotation: (combat) =>
+      combat.resource(breakStarted) ? bufferActions : [opener],
     wantsFieldTime: (combat) => !combat.resource(breakStarted),
   });
   const { timeline } = simulate({
@@ -113,16 +121,48 @@ function simulateBreak(breakDuration: number) {
   return { cast, actions };
 }
 
-test("支援がブレイクさせた後も間に合う刻印供給から防御力低下を入れる", () => {
+test("支援がブレイクさせた後に刻印供給だけの交代を追加しない", () => {
   const { cast, actions } = simulateBreak(2500);
+  assert.equal(actions[0]?.action, "交代");
+  assert.equal(actions[0]?.memberId, "main");
+  assert.ok(
+    !actions
+      .slice(0, actions.indexOf(cast))
+      .some(({ action }) => action === supply.name || action === debuff.name),
+  );
+});
+
+test("支援がブレイクさせた後も手持ちの刻印で間に合う防御力低下を入れる", () => {
+  const { cast, actions } = simulateBreak(2500, true);
   const preparation = actions.filter(({ action }) =>
     [supply.name, debuff.name, ultimate.name].includes(action),
   );
   assert.deepEqual(
     preparation.map(({ action }) => action),
-    [supply.name, debuff.name, ultimate.name],
+    [debuff.name, ultimate.name],
   );
-  assert.equal(preparation[1]?.marks.wind, -1);
+  assert.equal(preparation[0]?.marks.wind, -1);
+  assert.deepEqual(
+    cast.damageEvents.map(
+      ({ calculation }) => calculation.bonuses.defenseReduction,
+    ),
+    [0.2, 0.2],
+  );
+});
+
+test("ブレイク中の支援は自分で刻印を付与して防御力低下を入れられる", () => {
+  const { cast, actions } = simulateBreak(2500, false, [supply, debuff]);
+  const preparation = actions.filter(({ action }) =>
+    [supply.name, debuff.name, ultimate.name].includes(action),
+  );
+  assert.deepEqual(
+    preparation.map(({ action, memberId }) => [action, memberId]),
+    [
+      [supply.name, "buffer"],
+      [debuff.name, "buffer"],
+      [ultimate.name, "main"],
+    ],
+  );
   assert.deepEqual(
     cast.damageEvents.map(
       ({ calculation }) => calculation.bonuses.defenseReduction,
@@ -132,7 +172,7 @@ test("支援がブレイクさせた後も間に合う刻印供給から防御�
 });
 
 test("ブレイク中の支援を待つと星極の最終撃が間に合わない場合は主力へ戻す", () => {
-  const { cast, actions } = simulateBreak(1210);
+  const { cast, actions } = simulateBreak(1210, true);
   assert.equal(actions[0]?.action, "交代");
   assert.equal(actions[0]?.memberId, "main");
   assert.ok(

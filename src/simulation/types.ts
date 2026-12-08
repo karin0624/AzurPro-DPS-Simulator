@@ -3,6 +3,7 @@ import type { Combat } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
+import type { BattleClock } from "./timing.ts";
 
 const markElementNames = {
   fire: "火",
@@ -229,6 +230,7 @@ export type MarkRequest = {
 
 export type ActionProjection = {
   actions: readonly TimedAction[];
+  clock?: BattleClock;
   inputReadyAt: (action: Action) => number;
   deadline: number;
   requestMarks?: (requests: readonly MarkRequest[]) => void;

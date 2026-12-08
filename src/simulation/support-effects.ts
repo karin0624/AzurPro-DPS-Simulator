@@ -11,12 +11,7 @@ import {
   equipmentSupportEffects,
 } from "./equipment.ts";
 import { actionHits } from "./hits.ts";
-import {
-  holdsAnyMarks,
-  type MarkDemand,
-  type MarkObservation,
-  projectMarks,
-} from "./marks.ts";
+import { holdsAnyMarks, type MarkObservation, projectMarks } from "./marks.ts";
 import {
   type Action,
   type Actor,
@@ -24,6 +19,7 @@ import {
   type Element,
   elements,
   type Hit,
+  jointAttackCategory,
   type Member,
   partyTarget,
   type SupportEffect,
@@ -184,7 +180,7 @@ function* automaticKiboActions(
         continue;
       for (const { id, duration } of cooldowns)
         cooldownEnds.set(id, at + Math.round(duration * second));
-      yield { action, actor, at, cast: cast + 0.5, member };
+      yield { action, actor, at, cast: cast + 0.5, member, triggerCast: cast };
     }
   }
 }
@@ -261,89 +257,64 @@ function satisfiesMarks(effect: SupportEffect, marks?: MarkObservation) {
   return stock && holdsAnyMarks(required, (element) => stock[element]);
 }
 
-export function pendingSupportMarkDemands(combat: Combat, deadline: number) {
-  const providers = new Map<
-    Member,
-    Map<number, { actor: Actor; conditional: boolean }>
-  >();
-  for (const {
-    member,
-    actor,
-    hit,
-    conditionalEffects,
-    pendingOrder,
-  } of combat.pendingHits(deadline)) {
-    const { consumes } = hit;
-    if (!consumes) continue;
-    const conditional = Boolean(conditionalEffects?.length);
-    if (
-      !conditional &&
-      typeof consumes !== "function" &&
-      !elements.some(
-        (element) =>
-          consumes[element] && markConsumptionBuff(combat, actor, element, 1),
-      )
-    )
-      continue;
-    const orders = providers.get(member);
-    const provider = { actor, conditional };
-    if (orders) orders.set(pendingOrder, provider);
-    else providers.set(member, new Map([[pendingOrder, provider]]));
-  }
-  const demands: MarkDemand[] = [];
-  for (const [recipient, orders] of providers) {
-    const { requests, consumption } = projectMarks(combat, [], {
-      deadline,
-      pursuitThrough: 0,
-      recipient,
-      allRequests: true,
-    });
-    for (const request of requests) {
-      const { pendingOrder, missing } = request;
-      if (pendingOrder === undefined) continue;
-      const provider = orders.get(pendingOrder);
-      if (!provider || !Object.keys(missing).length) continue;
-      if (
-        provider.conditional ||
-        elements.some(
-          (element) =>
-            missing[element] &&
-            markConsumptionBuff(combat, provider.actor, element, 1),
-        )
-      )
-        demands.push({
-          ...request,
-          request,
-          recipient,
-          actions: [],
-          consumption,
-        });
-    }
-  }
-  return demands;
-}
-
-function includesSupportEffect(
-  selection: number | readonly number[] | undefined,
-  pendingOrder?: number,
-): boolean {
-  return typeof selection === "number"
-    ? selection === pendingOrder
-    : pendingOrder === undefined ||
-        (selection?.includes(pendingOrder) ?? false);
-}
-
 export function supportEffectsBeforeHit(
   combat: Combat,
   actions: readonly TimedAction[],
   recipients: readonly Actor[],
   deadline = combat.actionDeadline,
   providers?: readonly Actor[],
-  pendingSelection?: number | readonly number[],
 ): number {
   if (!recipients.length) return 0;
+  return projectSupportEffects(combat, actions, recipients, deadline).score(
+    providers,
+  );
+}
+
+export type SupportEffectCoverage = (
+  hit: string,
+  effect: SupportEffect,
+  targets: readonly string[],
+) => boolean;
+
+type SupportEffectStacks = (
+  hit: string,
+  effect: SupportEffect,
+  targets: readonly string[],
+) => number;
+
+export function preservesSupportCoverage(
+  combat: Combat,
+  baselineActions: readonly TimedAction[],
+  delayedActions: readonly TimedAction[],
+  recipients: readonly Actor[],
+  baselineDeadline: number,
+  delayedDeadline: number,
+): boolean {
+  const baseline = projectSupportEffects(
+    combat,
+    baselineActions,
+    recipients,
+    baselineDeadline,
+  );
+  let delayed: ReturnType<typeof projectSupportEffects> | undefined;
+  return baseline.isPreservedBy((hit, effect, targets) => {
+    delayed ??= projectSupportEffects(
+      combat,
+      delayedActions,
+      recipients,
+      delayedDeadline,
+    );
+    return delayed.stacksAtHit(hit, effect, targets);
+  });
+}
+
+export function projectSupportEffects(
+  combat: Combat,
+  actions: readonly TimedAction[],
+  recipients: readonly Actor[],
+  deadline: number,
+) {
   const pending = [...combat.pendingHits(deadline)];
-  if (!actions.length && !pending.length) return 0;
   const observed = new Map<
     number,
     Map<number | "start" | "end", MarkObservation>
@@ -363,6 +334,7 @@ export function supportEffectsBeforeHit(
 
   const affected = new Set(recipients);
   const hits: {
+    id: string;
     cast: number;
     at: number;
     damage: Damage;
@@ -375,7 +347,15 @@ export function supportEffectsBeforeHit(
     effect: SupportEffect;
     targets: readonly string[];
     pendingOrder?: number;
+    triggerCast?: number;
   }[] = [];
+  const occurrences = new Map<string, number>();
+  const nextActionKey = (actor: Actor, action: Action) => {
+    const id = JSON.stringify([actor.id, action.id]);
+    const occurrence = occurrences.get(id) ?? 0;
+    occurrences.set(id, occurrence + 1);
+    return `${id}/${occurrence}`;
+  };
   const triggers: KiboTrigger[] = [];
   for (const [index, event] of pending.entries()) {
     const { actor, action, at, hit, member, pendingOrder } = event;
@@ -385,12 +365,13 @@ export function supportEffectsBeforeHit(
       triggers.push({ at, cast, member });
     if (affected.has(actor) && hit.multiplier > 0)
       hits.push({
+        id: `pending/${pendingOrder}`,
         cast,
         at,
         marks,
         damage: { actor, category: action.category, hit, element: hit.element },
       });
-    if (marks && includesSupportEffect(pendingSelection, pendingOrder)) {
+    if (marks) {
       for (const element of elements) {
         const count = marks.consumed[element];
         const buff =
@@ -429,6 +410,7 @@ export function supportEffectsBeforeHit(
     swaps.findLast(
       (swap) => swap.at < at || (swap.at === at && swap.cast <= cast),
     )?.member ?? combat.active;
+  const clock = combat.projectBattleClock();
   let nextStart = combat.time;
   for (const [cast, [actor, action, offset, , , active]] of actions.entries()) {
     const member = combat.members.find(
@@ -441,9 +423,11 @@ export function supportEffectsBeforeHit(
         ? nextStart
         : combat.time + Math.round(offset * second);
     if (start >= deadline) continue;
+    clock.applyAction(start, action);
     const actionHitList = actionHits(combat, actor, action);
     const duration = Math.round(actionDuration(action, actionHitList) * second);
     const allHits = [...actionHitList, ...(action.hitsAfterEnd ?? [])];
+    const actionKey = affected.has(actor) ? nextActionKey(actor, action) : "";
     const mark = (phase: number | "start" | "end") =>
       observed.get(cast)?.get(phase);
     const starflash =
@@ -456,6 +440,7 @@ export function supportEffectsBeforeHit(
     const firstHit = actionHitList[0];
     if (
       actor === member.character.actor &&
+      action.category !== jointAttackCategory &&
       starflash !== "exit" &&
       firstHit &&
       member.kibo.skills.length
@@ -481,10 +466,11 @@ export function supportEffectsBeforeHit(
         Math.round(hit.at * second);
       const marks = mark(index);
       if (
-        affected.has(actor) &&
+        actionKey &&
         (hit.multiplier > 0 || (hit.breakMultiplier ?? 0) > 0 || hit.consumes)
       )
         hits.push({
+          id: `${actionKey}/${index}`,
           cast,
           at,
           marks,
@@ -525,34 +511,41 @@ export function supportEffectsBeforeHit(
     nextStart = Math.max(nextStart, start + duration);
   }
 
-  for (const { action, actor, at, cast, member } of automaticKiboActions(
-    combat,
-    triggers,
-    activeAt,
-    deadline,
-  )) {
+  for (const {
+    action,
+    actor,
+    at,
+    cast,
+    member,
+    triggerCast,
+  } of automaticKiboActions(combat, triggers, activeAt, deadline)) {
     const actionHitList = actionHits(combat, actor, action);
     const lastIssued = swaps.findLast(
       (swap) => swap.at < at || (swap.at === at && swap.cast < cast),
     )?.cast;
     const hitCast = Math.max(cast, (lastIssued ?? -1) + 0.5);
     if (affected.has(actor)) {
+      const actionKey = nextActionKey(actor, action);
+      let index = 0;
       for (const [offset, group] of [
         [0, actionHitList],
         [actionDuration(action, actionHitList), action.hitsAfterEnd ?? []],
       ] as const) {
         for (const hit of group) {
-          if (hit.multiplier <= 0 && !hit.breakMultiplier) continue;
-          hits.push({
-            cast: hitCast,
-            at: at + Math.round(offset * second) + Math.round(hit.at * second),
-            damage: {
-              actor,
-              category: action.category,
-              hit,
-              element: hit.element,
-            },
-          });
+          if (hit.multiplier > 0 || hit.breakMultiplier)
+            hits.push({
+              id: `${actionKey}/${index}`,
+              cast: hitCast,
+              at:
+                at + Math.round(offset * second) + Math.round(hit.at * second),
+              damage: {
+                actor,
+                category: action.category,
+                hit,
+                element: hit.element,
+              },
+            });
+          index++;
         }
       }
     }
@@ -570,20 +563,20 @@ export function supportEffectsBeforeHit(
         source: actor,
         effect,
         targets: supportTargets(effect, actor, member),
+        triggerCast,
       });
     }
   }
 
-  const applied = new Set<string>();
   const qualified: typeof effects = [];
-  const breakEnd = combat.breakEnd;
-  const brokenAt = (at: number) => combat.isEnemyBroken && at < breakEnd;
+  const qualifiedByBuff = new Map<string, typeof effects>();
+  const brokenAt = (at: number) => combat.isBrokenAt(at, clock);
   const priorStacks = (id: string, target: string, at: number) =>
-    combat.supportBuffStacksAt(id, target, at, false);
+    combat.supportBuffStacksAt(id, target, at, false, clock);
   for (const current of effects.sort(
     (a, b) => a.at - b.at || a.cast - b.cast,
   )) {
-    const { at, cast, source, targets, effect } = current;
+    const { at, cast, source, effect } = current;
     const { buff, cooldown, requiresBuff } = effect;
     const active = activeAt(at, cast)?.character.actor;
     if (
@@ -600,87 +593,178 @@ export function supportEffectsBeforeHit(
         id === target || (id === "field" && active?.id === target);
       let stacks = 0;
       let expiresAt = 0;
-      for (const known of qualified) {
-        if (
-          known.effect.appliesToHit ||
-          known.effect.buff.id !== requiresBuff.id ||
-          !known.targets.some(belongs)
-        )
-          continue;
+      for (const known of qualifiedByBuff.get(requiresBuff.id) ?? []) {
+        if (known.effect.appliesToHit || !known.targets.some(belongs)) continue;
+        const elapsed = clock.elapsedAt(known.at);
         const prior = Math.max(
-          known.at < expiresAt ? stacks : 0,
+          elapsed < expiresAt ? stacks : 0,
           priorStacks(requiresBuff.id, target, known.at),
         );
         stacks = Math.min(
           prior + (known.effect.stacks ?? 1),
           known.effect.buff.maxStacks ?? 1,
         );
-        expiresAt = known.at + known.effect.buff.duration * second;
+        expiresAt = elapsed + known.effect.buff.duration * second;
       }
       if (
         Math.max(
-          at < expiresAt ? stacks : 0,
+          clock.elapsedAt(at) < expiresAt ? stacks : 0,
           priorStacks(requiresBuff.id, target, at),
         ) < required
       )
         continue;
     }
     qualified.push(current);
-    if (
-      current.pendingOrder === undefined &&
-      providers &&
-      !providers.includes(source)
-    )
-      continue;
-    if (!includesSupportEffect(pendingSelection, current.pendingOrder))
-      continue;
-    for (const { cast: recipient, at: impact, damage, marks } of hits) {
-      if (impact > deadline || impact < at) continue;
-      if (effect.appliesToHit) {
-        if (cast !== recipient || effect.hit !== damage.hit) continue;
-      } else if (
-        impact >= at + buff.duration * second ||
-        (impact === at &&
-          (recipient < cast || (recipient === cast && effect.at !== "start")))
-      ) {
-        continue;
-      }
-      if (
-        !targets.some(
-          (target) =>
-            (target === partyTarget ||
-              target === damage.actor.id ||
-              (target === "field" &&
-                activeAt(impact, recipient)?.character.actor ===
-                  damage.actor)) &&
-            priorStacks(buff.id, target, impact) < (buff.maxStacks ?? 1),
-        )
-      )
-        continue;
-      const broken = brokenAt(impact);
-      const canDamageStance =
-        combat.hasBreakBonus &&
-        !broken &&
-        (damage.actor.breakValue ?? 0) > 0 &&
-        ((damage.hit.breakMultiplier ?? 0) > 0 ||
-          (((damage.hit.breakMultiplierPerMark ?? 0) > 0 ||
-            (damage.hit.breakMultiplierOnConsume ?? 0) > 0) &&
-            elements.some((element) => marks?.consumed[element])));
-      if (
-        affectsHit(effect, damage, Boolean(canDamageStance), broken) ||
-        elements.some(
-          (element) =>
-            marks?.consumed[element] &&
-            affectsHit(
-              effect,
-              { ...damage, element, category: undefined, ex: true },
-              false,
-              broken,
-            ),
-        )
-      )
-        applied.add(JSON.stringify([recipient, buff.id]));
-    }
+    const sameBuff = qualifiedByBuff.get(buff.id);
+    if (sameBuff) sameBuff.push(current);
+    else qualifiedByBuff.set(buff.id, [current]);
   }
-  return applied.size;
+
+  type ProjectedHit = (typeof hits)[number];
+  const targetsHit = (target: string, { at, cast, damage }: ProjectedHit) =>
+    target === partyTarget ||
+    target === damage.actor.id ||
+    (target === "field" &&
+      activeAt(at, cast)?.character.actor === damage.actor);
+  const affectsDamage = (effect: SupportEffect, hit: ProjectedHit) => {
+    const { at, damage, marks } = hit;
+    const broken = brokenAt(at);
+    const canDamageStance =
+      combat.hasBreakBonus &&
+      !broken &&
+      (damage.actor.breakValue ?? 0) > 0 &&
+      ((damage.hit.breakMultiplier ?? 0) > 0 ||
+        (((damage.hit.breakMultiplierPerMark ?? 0) > 0 ||
+          (damage.hit.breakMultiplierOnConsume ?? 0) > 0) &&
+          elements.some((element) => marks?.consumed[element])));
+    return (
+      affectsHit(effect, damage, canDamageStance, broken) ||
+      elements.some(
+        (element) =>
+          marks?.consumed[element] &&
+          affectsHit(
+            effect,
+            { ...damage, element, category: undefined, ex: true },
+            false,
+            broken,
+          ),
+      )
+    );
+  };
+  const reachesHit = (
+    { at, cast, effect, targets }: (typeof effects)[number],
+    hit: ProjectedHit,
+  ) => {
+    if (hit.at > deadline || hit.at < at) return false;
+    const { buff } = effect;
+    if (effect.appliesToHit) {
+      if (cast !== hit.cast || effect.hit !== hit.damage.hit) return false;
+    } else if (
+      clock.elapsedAt(hit.at) >= clock.elapsedAt(at) + buff.duration * second ||
+      (hit.at === at &&
+        (hit.cast < cast || (hit.cast === cast && effect.at !== "start")))
+    ) {
+      return false;
+    }
+    return (
+      targets.some((target) => targetsHit(target, hit)) &&
+      affectsDamage(effect, hit)
+    );
+  };
+
+  const hitsById = new Map(hits.map((hit) => [hit.id, hit]));
+  const isRelevant = (
+    hit: ProjectedHit,
+    effect: SupportEffect,
+    targets: readonly string[],
+  ) =>
+    targets.some((target) => targetsHit(target, hit)) &&
+    affectsDamage(effect, hit);
+  const appliedStacks = (
+    hit: ProjectedHit,
+    effect: SupportEffect,
+    targets: readonly string[],
+  ) => {
+    const { buff } = effect;
+    let stacks = Math.max(
+      0,
+      ...targets
+        .filter((target) => targetsHit(target, hit))
+        .map((target) => priorStacks(buff.id, target, hit.at)),
+    );
+    const maxStacks = buff.maxStacks ?? 1;
+    for (const other of qualifiedByBuff.get(buff.id) ?? []) {
+      if (stacks >= maxStacks) break;
+      if (!reachesHit(other, hit)) continue;
+      stacks += other.effect.stacks ?? 1;
+    }
+    return Math.min(stacks, maxStacks);
+  };
+  const stacksAtHit: SupportEffectStacks = (id, effect, targets) => {
+    const hit = hitsById.get(id);
+    return hit && hit.at <= deadline && isRelevant(hit, effect, targets)
+      ? appliedStacks(hit, effect, targets)
+      : 0;
+  };
+  const covers: SupportEffectCoverage = (id, effect, targets) => {
+    const hit = hitsById.get(id);
+    return (
+      !!hit &&
+      (!isRelevant(hit, effect, targets) ||
+        (hit.at <= deadline ? appliedStacks(hit, effect, targets) : 0) >=
+          (effect.buff.maxStacks ?? 1))
+    );
+  };
+  const isPreservedBy = (delayed: SupportEffectStacks) => {
+    const buffs = [
+      ...Array.from(combat.supportBuffs(), (buff) => ({
+        effect: { buff },
+        targets: [buff.target],
+      })),
+      ...qualified,
+    ];
+    return hits.every(({ id }) =>
+      buffs.every(({ effect, targets }) => {
+        const stacks = stacksAtHit(id, effect, targets);
+        return !stacks || delayed(id, effect, targets) >= stacks;
+      }),
+    );
+  };
+  function score(
+    providers?: readonly Actor[],
+    reference?: SupportEffectCoverage,
+    kiboTrigger?: {
+      casts: readonly number[];
+      withoutTrigger: SupportEffectCoverage;
+    },
+  ): number {
+    const applied = new Set<string>();
+    for (const current of qualified) {
+      const { effect, source, targets, pendingOrder, triggerCast } = current;
+      if (
+        (providers &&
+          (pendingOrder !== undefined || !providers.includes(source))) ||
+        (kiboTrigger &&
+          (triggerCast === undefined ||
+            !kiboTrigger.casts.includes(triggerCast)))
+      )
+        continue;
+      const { buff } = effect;
+      for (const hit of hits) {
+        if (
+          reachesHit(current, hit) &&
+          targets.some(
+            (target) =>
+              targetsHit(target, hit) &&
+              priorStacks(buff.id, target, hit.at) < (buff.maxStacks ?? 1),
+          ) &&
+          !reference?.(hit.id, effect, targets) &&
+          !kiboTrigger?.withoutTrigger(hit.id, effect, targets)
+        )
+          applied.add(JSON.stringify([hit.cast, buff.id]));
+      }
+    }
+    return applied.size;
+  }
+  return { score, covers, stacksAtHit, isPreservedBy };
 }

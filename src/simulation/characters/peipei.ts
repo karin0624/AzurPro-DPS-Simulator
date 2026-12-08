@@ -1,12 +1,14 @@
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
-import { framesPerSecond } from "../timing.ts";
+import { framesPerSecond, second } from "../timing.ts";
 import {
   type Action,
+  type ActionProjection,
   type Actor,
   type Character,
   type Hit,
+  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 
@@ -98,7 +100,10 @@ const ultimate: Action = {
   chargeCost: 100,
   heldMarkAlternatives: heldMarks,
   supportEffects: yinYangEffects,
-  onStart: grantYinYang,
+  onStart: (combat, actor) => {
+    grantYinYang(combat, actor);
+    combat.setResource(ultimate.name, combat.resource(ultimate.name) + 1);
+  },
   hits: (combat) => [
     ...frameHits(
       "earth",
@@ -187,16 +192,92 @@ const chargedStages = [
   ),
 ];
 
-const chargedCombo = chargedStages.map((action, index) =>
-  index === 0
-    ? action
-    : (combat: Combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
+function hasYinYang(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+  projection?: ActionProjection,
+): boolean {
+  const clock = projection?.clock;
+  const at = projection?.inputReadyAt(action) ?? combat.time;
+  if (combat.hasBuff(yinYang, actor.id, at, clock)) return true;
+  const grant = projection?.actions.findLast(
+    ([source, planned]) =>
+      source.id === actor.id && (planned === resonance || planned === ultimate),
+  );
+  if (!grant || !clock) return false;
+  const grantAt = combat.time + Math.round((grant[2] ?? 0) * second);
+  return (
+    clock.elapsedAt(at) - clock.elapsedAt(grantAt) <
+    yinYangBuff(combat.characterStageFor(actor)).duration * second
+  );
+}
+
+const chargedCombo = chargedStages.map(
+  (action, index): PlannedAction =>
+    index === 0
+      ? action
+      : (combat, projection) =>
+          hasYinYang(combat, actor, action, projection) ? action : [],
 );
 
 function canUseUltimate(combat: Combat, actor: Actor): boolean {
   return (
     combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
   );
+}
+
+function canUseBreakWindow(
+  combat: Combat,
+  projection?: ActionProjection,
+): boolean {
+  return (
+    (projection?.inputReadyAt(ultimate) ?? combat.time) <
+    combat.breakDamageEndAt(projection?.clock)
+  );
+}
+
+function needsUltimateBefore(
+  combat: Combat,
+  actor: Actor,
+  preceding: readonly Action[],
+  projection?: ActionProjection,
+): boolean {
+  const deadline = canUseBreakWindow(combat, projection)
+    ? combat.breakDamageEnd
+    : Infinity;
+  const timing = projection?.clock
+    ? { clock: projection.clock, inputReadyAt: projection.inputReadyAt }
+    : undefined;
+  return (
+    canUseUltimate(combat, actor) &&
+    combat.canFinishAction(actor, ultimate, [], deadline, timing) &&
+    !combat.canFinishAction(actor, ultimate, preceding, deadline, timing)
+  );
+}
+
+function chargesBeforeUltimate(combat: Combat, actor: Actor): PlannedAction[] {
+  const ultimateUses = combat.resource(ultimate.name);
+  return chargedStages.map((action, index) => (combat, projection) => {
+    if (index !== 0 && !hasYinYang(combat, actor, action, projection))
+      return [];
+    if (
+      combat.resource(ultimate.name) !== ultimateUses ||
+      projection?.actions.some(
+        ([plannedActor, planned]) =>
+          plannedActor === actor && planned === ultimate,
+      )
+    )
+      return action;
+    const preceding = canUseBreakWindow(combat, projection)
+      ? [action]
+      : index === 0
+        ? chargedStages
+        : undefined;
+    if (preceding && needsUltimateBefore(combat, actor, preceding, projection))
+      return [ultimate, ...chargedStages.slice(0, index + 1)];
+    return action;
+  });
 }
 
 const normalAttack: Action = {
@@ -254,36 +335,21 @@ export const peipei: Character = {
     },
   },
   protectsFollowUp: (previous, next) =>
-    chargedStages.includes(next) &&
-    (previous === ultimate ||
-      previous === resonance ||
-      chargedStages.includes(previous)),
+    next === ultimate
+      ? chargedStages.includes(previous)
+      : chargedStages.includes(next) &&
+        (previous === ultimate ||
+          previous === resonance ||
+          chargedStages.includes(previous)),
   rotation: (combat, { character: { actor } }) => {
-    if (combat.readyDuringBreak(actor, ultimate))
-      return [ultimate, ...chargedCombo];
-    if (combat.ready(actor, resonance)) {
-      if (
-        canUseUltimate(combat, actor) &&
-        !combat.canFinishAction(actor, ultimate, [resonance]) &&
-        combat.canFinishAction(actor, ultimate)
-      )
-        return [ultimate, ...chargedCombo];
+    if (combat.ready(actor, resonance))
       return [
-        resonance,
-        (combat) => {
-          const firstCharge = chargedStages[0];
-          if (
-            combat.readyDuringBreak(actor, ultimate) ||
-            (canUseUltimate(combat, actor) &&
-              !combat.canFinishAction(actor, ultimate, chargedStages) &&
-              combat.canFinishAction(actor, ultimate))
-          )
-            return [ultimate, firstCharge];
-          return firstCharge;
-        },
-        ...chargedCombo.slice(1),
+        (combat, projection) =>
+          needsUltimateBefore(combat, actor, [resonance], projection)
+            ? ultimate
+            : resonance,
+        ...chargesBeforeUltimate(combat, actor),
       ];
-    }
     if (canUseUltimate(combat, actor)) return [ultimate, ...chargedCombo];
     if (combat.hasBuff(yinYang, actor.id)) return chargedCombo;
     return [normalAttack];
