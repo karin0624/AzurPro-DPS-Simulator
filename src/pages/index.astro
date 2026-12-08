@@ -6,7 +6,7 @@ import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
 import MemberDetails from "../components/MemberDetails.astro";
 import { second } from "../simulation/combat.ts";
-import { availableMembers, battleDurations, preset } from "../simulation/preset.ts";
+import { availableMembers, battleDurations, fourMinutes, preset } from "../simulation/preset.ts";
 import "../styles/simulator.css";
 
 const formatNumber = new Intl.NumberFormat("ja");
@@ -35,7 +35,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             <div class="segment-options">
               {battleDurations.map((duration) => (
                 <label>
-                  <input class="visually-hidden" type="radio" name="battle-duration" autocomplete="off" value={duration} checked={duration === preset.duration} />
+                  <input class="visually-hidden" type="radio" name="battle-duration" autocomplete="off" value={duration} checked={duration === fourMinutes} />
                   <span class="segment-option">{duration / (60 * second)}分</span>
                 </label>
               ))}
@@ -100,7 +100,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, scenarioFromSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import { second } from "../simulation/combat.ts";
-      import { type Loadout, partyPresets, preset } from "../simulation/preset.ts";
+      import { fourMinutes, type Loadout, partyPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
@@ -156,7 +156,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       function selectedBattleDuration(): number {
-        return Number(durationChoices.find((choice) => choice.checked)?.value ?? preset.duration);
+        return Number(durationChoices.find((choice) => choice.checked)?.value ?? fourMinutes);
       }
 
       function currentSelection(): SimulationSelection | undefined {
@@ -415,7 +415,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       function restoreFromUrl(): void {
         const url = new URL(location.href);
         if (migrateSimulationQuery(url.searchParams)) history.replaceState(history.state, "", url);
-        const { selection, calculated } = readSimulationQuery(url.searchParams);
+        const { selection, calculated } = readSimulationQuery(url.searchParams, fourMinutes);
         for (const radio of durationChoices) radio.checked = Number(radio.value) === selection.duration;
         for (const [index, { id, loadout }] of selection.members.entries()) {
           const member = members[index];

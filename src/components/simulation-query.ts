@@ -115,7 +115,10 @@ function option<T extends string>(
     : undefined;
 }
 
-export function readSimulationQuery(query: URLSearchParams) {
+export function readSimulationQuery(
+  query: URLSearchParams,
+  defaultDuration = preset.duration,
+) {
   const [defaultMain, defaultFirst, defaultSecond] = preset.members;
   const [main, first, secondSupport] = slots.map((slot, index) => {
     const member = membersById.get(query.get(slot) ?? "");
@@ -180,7 +183,7 @@ export function readSimulationQuery(query: URLSearchParams) {
     ],
     duration:
       battleDurations.find((value) => String(value / second) === duration) ??
-      preset.duration,
+      defaultDuration,
   };
   return { selection, calculated: query.get("result") === "1" };
 }

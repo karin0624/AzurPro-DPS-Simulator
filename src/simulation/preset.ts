@@ -59,7 +59,7 @@ type PartyPreset = {
 type PartyPresets = Readonly<Partial<Record<string, PartyPreset>>>;
 
 const oneMinute = 60 * second;
-const fourMinutes = 240 * second;
+export const fourMinutes = 240 * second;
 export const battleDurations = [oneMinute, fourMinutes] as const;
 
 export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {

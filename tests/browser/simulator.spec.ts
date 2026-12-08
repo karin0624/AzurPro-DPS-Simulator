@@ -263,6 +263,14 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
     .locator("td")
     .first();
 
+  await expect(fourMinutes).toBeChecked();
+  await calculate.click();
+  await expect(
+    page.getByRole("heading", { name: "240秒の結果" }),
+  ).toBeVisible();
+
+  await fourMinutes.focus();
+  await fourMinutes.press("ArrowLeft");
   await expect(oneMinute).toBeChecked();
   await calculate.click();
   await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
@@ -893,7 +901,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 600 });
-  await page.goto("./");
+  await page.goto("./?duration=60");
   const party = page.getByRole("region", { name: "編成", exact: true });
   const cards = party.getByRole("listitem");
   const currentCards = async () =>
@@ -961,7 +969,6 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   const optimizedParty = await currentCards();
 
   await page.goto("./");
-  await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
   await expect(mainKibo).toHaveText("モルフォーレ");
   await expect(

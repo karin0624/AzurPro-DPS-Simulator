@@ -14,7 +14,6 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
 
-  await page.getByText("4分", { exact: true }).click();
   const beforeCharacter = page.url();
   await main.getByRole("button", { name: "塗山小玉" }).click();
   await expect(page).toHaveURL(beforeCharacter);
@@ -26,6 +25,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const afterCharacter = page.url();
   await page.goBack();
   await expect(page).toHaveURL(beforeCharacter);
+  await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
   await expect(main.getByRole("button", { name: "塗山小玉" })).toBeVisible();
   await expect(
     cards.nth(1).getByRole("button", { name: "メーツァ" }),
@@ -183,7 +183,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
     .getByRole("region", { name: "編成" })
     .getByRole("listitem");
   const main = cards.first();
-  await expect(page.getByRole("radio", { name: "1分" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
   await expect(main.getByRole("button", { name: "塗山小玉" })).toContainText(
     "(0凸)",
   );
@@ -200,5 +200,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
   await expect(
     cards.nth(2).getByRole("button", { name: "メーツァ" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "240秒の結果" }),
+  ).toBeVisible();
 });
