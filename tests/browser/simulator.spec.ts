@@ -141,29 +141,36 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await row.getByText("疾る若葉", { exact: false }).last().click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(total).toBeVisible();
+  const normal = timeline.getByRole("region", { name: "通常ダメージ" });
+  const trueDamage = timeline.getByRole("region", { name: "真ダメージ" });
   await expect(
-    timeline.getByText(
-      /1,884\.11347859159 \+ 133\.717011713685 \+ 1,884\.11347859159/,
-    ),
+    normal.getByRole("heading", { name: "通常ダメージ（18ヒット）" }),
   ).toBeVisible();
   await expect(
-    timeline.getByText(/基礎攻撃力 1,907 × \(1 \+ 攻撃力増加 0\.175\)/),
+    trueDamage.getByText(/ニャンニャンラッシュ · 133\.717011713685 × 10/),
+  ).toBeVisible();
+  const firstFormula = normal.getByText("1,884.11347859159 × 4", {
+    exact: true,
+  });
+  await firstFormula.press("Enter");
+  await expect(
+    normal
+      .getByText(/基礎攻撃力 1,907 × \(1 \+ 攻撃力増加 0\.175\)/)
+      .filter({ visible: true }),
   ).toBeVisible();
   await expect(
     timeline.getByText(/3,502\.39235 × 0\.42 × 0\.5 × 1 × 1 × 2\.2 × 1\.05/),
   ).toBeVisible();
 
-  const hits = timeline.getByRole("combobox", {
-    name: "計算式を表示するヒット",
-  });
-  await hits.selectOption({ label: "9ヒット目" });
+  await firstFormula.press("Space");
+  await normal.getByText("2,012.57576122284 × 6", { exact: true }).click();
   await expect(
-    timeline
+    normal
       .getByText(/属性ダメージ増加 1\.2 \+ 属性被ダメージ増加 0\.15/)
-      .first(),
+      .filter({ visible: true }),
   ).toBeVisible();
 
-  await hits.selectOption({ label: "21ヒット目" });
+  await normal.getByText("2,276.19853559992 × 8", { exact: true }).click();
   await expect(
     timeline.getByText(/3,961\.16285 × 0\.42 × 0\.5 × 1 × 1 × 2\.35 × 1\.05/),
   ).toBeVisible();
@@ -179,6 +186,35 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await page.getByRole("button", { name: "計算する" }).click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
+});
+
+test("同じ行の通常ダメージとEXダメージの計算式を比較できる", async ({
+  page,
+}) => {
+  await page.goto("?result=1");
+
+  const timeline = page.getByRole("table", { name: "行動タイムライン" });
+  await timeline
+    .getByRole("button", { name: /塗山小玉 強化特殊チャージ攻撃/ })
+    .first()
+    .click();
+  const normal = timeline.getByRole("region", { name: "通常ダメージ" });
+  const ex = timeline.getByRole("region", { name: "EXダメージ" });
+  await expect(
+    normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
+  ).toBeVisible();
+  await expect(
+    ex.getByRole("heading", { name: "EXダメージ（2ヒット）" }),
+  ).toBeVisible();
+
+  await normal.getByText("6,753.07069747152 × 7", { exact: true }).click();
+  await ex.getByText("風属性EXダメージ · 213,170.495204429").click();
+  await expect(
+    normal.getByText(/÷ 4,000$/).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    ex.getByText(/÷ 100\)$/).filter({ visible: true }),
+  ).toBeVisible();
 });
 
 test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }) => {
