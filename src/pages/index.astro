@@ -244,29 +244,37 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       function registerPicker(
         dialog: HTMLDialogElement,
         prepare: (trigger: HTMLButtonElement) => void,
-        commit: (trigger: HTMLButtonElement, choice: HTMLButtonElement) => void,
+        replaceChoice: (trigger: HTMLButtonElement, choice: HTMLButtonElement) => HTMLButtonElement | undefined,
       ): void {
-        const stage = dialog.querySelector<HTMLSelectElement>("select[data-stage]");
+        const stages = dialog.querySelector("[data-picker-stages]");
+        const defaultStageChoice = stages?.querySelector<HTMLInputElement>("input[checked]");
+        const currentStage = stages?.querySelector("[data-current-stage]");
         let opener: HTMLButtonElement | undefined;
         openPicker.set(dialog.id, (trigger) => {
           prepare(trigger);
           opener = trigger;
-          if (stage) stage.value = trigger.dataset.stage ?? "";
+          if (defaultStageChoice) defaultStageChoice.checked = true;
+          if (currentStage) currentStage.textContent = `現在 ${trigger.dataset.stage}凸`;
           trigger.focus({ preventScroll: true });
           dialog.showModal();
+          defaultStageChoice?.focus({ preventScroll: true });
+          dialog.scrollTo(0, 0);
           dialog.querySelector(".picker-content")?.scrollTo(0, 0);
         });
 
-        stage?.addEventListener("change", () => {
-          if (dialog.open && opener && applyStage(opener, stage.value)) settingsChanged();
-        });
         dialog.addEventListener("click", (event) => {
           const trigger = opener;
           if (!dialog.open || !trigger || !(event.target instanceof Element)) return;
           const choice = event.target.closest<HTMLButtonElement>(".picker-character, .loadout-option");
           if (!choice || choice.hidden || choice.disabled) return;
+          const chosenStage = stages?.querySelector<HTMLInputElement>("input:checked")?.value;
           dialog.close();
-          if (choice.value !== trigger.value) commit(trigger, choice);
+          const choiceChanged = choice.value !== trigger.value;
+          const target = choiceChanged ? replaceChoice(trigger, choice) : trigger;
+          if (!target) return;
+          const nextStage = chosenStage || (choiceChanged ? choice.dataset.defaultStage : undefined);
+          const stageChanged = nextStage !== undefined && applyStage(target, nextStage);
+          if (choiceChanged || stageChanged) settingsChanged();
         });
       }
 
@@ -290,7 +298,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (!replacement) return;
         replacement.focus({ preventScroll: true });
         if (member.hasAttribute("data-main-slot") && optimizationToggle?.checked) applyPartyPreset();
-        settingsChanged();
+        return replacement;
       });
 
       for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog")) {
@@ -316,11 +324,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             option.setAttribute("aria-pressed", String(option.value === trigger.value));
           }
           for (const details of dialog.querySelectorAll<HTMLDetailsElement>(".kibo-factors[open]")) details.open = false;
-        }, (trigger, choice) => {
-          if (!updateLoadout(trigger, choice)) return;
-          if (choice.dataset.defaultStage !== undefined) applyStage(trigger, choice.dataset.defaultStage);
-          settingsChanged();
-        });
+        }, (trigger, choice) => updateLoadout(trigger, choice) ? trigger : undefined);
       }
 
       party?.addEventListener("click", (event) => {

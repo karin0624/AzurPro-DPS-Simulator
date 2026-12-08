@@ -535,9 +535,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
     await animaPicker.getByRole("button", { name: "閉じる" }).click();
   }
   await page.getByRole("button", { name: "寒悠悠", exact: true }).click();
-  await expect(picker.getByRole("combobox", { name: "凸段階" })).toHaveValue(
-    "6",
-  );
+  await expect(picker.getByText("現在 6凸", { exact: true })).toBeVisible();
   await picker.getByRole("button", { name: "閉じる" }).click();
   await page.getByText("4分", { exact: true }).click();
   await calculate.click();
@@ -977,8 +975,8 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
     .nth(1)
     .getByRole("button", { name: "ファランタ", exact: true })
     .click();
-  await picker.getByRole("combobox", { name: "凸段階" }).selectOption("1");
-  await picker.getByRole("button", { name: "閉じる" }).click();
+  await picker.getByText("1凸", { exact: true }).click();
+  await picker.getByRole("button", { name: "ファランタ", exact: true }).click();
   await page.getByText("1分", { exact: true }).click();
   await optimize.press("Enter");
   await expect(
@@ -1021,7 +1019,6 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   await page.setViewportSize({ width: 390, height: 720 });
   await page.goto("./");
   const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
-  const stages = picker.getByRole("combobox", { name: "凸段階" });
 
   for (const [previous, next, stage] of [
     ["塗山小玉", "シャル", "0"],
@@ -1053,9 +1050,9 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   await expect(total).toHaveText(/\d/);
   const maxTuningDamage = await total.textContent();
   await starborn.click();
-  await stages.selectOption("0");
+  await picker.getByText("0凸", { exact: true }).click();
+  await picker.getByRole("button", { name: "星臨者", exact: true }).click();
   await expect(total).toHaveText("—");
-  await page.keyboard.press("Escape");
   await calculate.click();
   await expect(total).toHaveText(/\d/);
   await expect(total).not.toHaveText(maxTuningDamage ?? "");
@@ -1068,123 +1065,73 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   ).toBeVisible();
 });
 
-test("キャラとアニマの凸段階をその場で変更して再計算できる", async ({
+test("凸段階を選んでからキャラとアニマを確定し、再計算できる", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 400 });
+  await page.setViewportSize({ width: 320, height: 400 });
   await page.goto("./");
-  const card = (name: string) =>
-    page.getByRole("listitem").filter({ hasText: name });
-  const maple = card("メイプル");
-  const character = maple.getByRole("button", {
-    name: "メイプル",
-    exact: true,
+  const cards = page
+    .getByRole("region", { name: "編成" })
+    .getByRole("listitem");
+  const support = cards.filter({
+    has: page.getByRole("button", { name: "メイプル", exact: true }),
   });
-  const futureStar = maple.getByRole("button", {
-    name: "未来のスター",
-    exact: true,
-  });
-  const characterPicker = page.getByRole("dialog", {
-    name: "キャラクターを選択",
-  });
-  const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
-  const tuning = characterPicker.getByRole("combobox", { name: "凸段階" });
-  const rank = animaPicker.getByRole("combobox", { name: "凸段階" });
+  const maple = support.getByRole("button", { name: "メイプル", exact: true });
+  const character = page.getByRole("dialog", { name: "キャラクターを選択" });
+  const anima = page.getByRole("dialog", { name: "アニマを選択" });
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
 
-  await expect(character).toContainText("メイプル (6凸)");
-  await expect(futureStar).toHaveText("未来のスター (4凸)");
-  await expect(page.getByRole("combobox")).toHaveCount(0);
-  const metsa = card("メーツァ").getByRole("button", {
-    name: "メーツァ",
-    exact: true,
-  });
   await calculate.click();
-  const untunedMetsa = await total.textContent();
-  await metsa.click();
-  await expect(tuning).toHaveValue("0");
-  await tuning.selectOption("2");
-  await expect(total).toHaveText("—");
-  await page.keyboard.press("Escape");
-  await expect(metsa).toContainText("メーツァ (2凸)");
-  await calculate.click();
-  await expect(total).not.toHaveText(untunedMetsa ?? "");
   const initial = await total.textContent();
-
-  await character.click();
-  await characterPicker.getByRole("button", { name: "メイプル" }).click();
-  await expect(characterPicker).toBeHidden();
+  await maple.click();
+  await expect(character.getByText("現在 6凸")).toBeVisible();
+  const defaultStage = character.getByRole("radio", { name: "既定" });
+  await expect(defaultStage).toBeFocused();
+  await defaultStage.press("ArrowRight");
+  await expect(character.getByRole("radio", { name: "0凸" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(
+    character.getByRole("button", { name: "キャスベル" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(maple).toBeFocused();
+  await expect(maple).toContainText("(6凸)");
   await expect(total).toHaveText(initial ?? "");
 
-  await character.click();
-  await expect(tuning).toHaveValue("6");
-  await expect(tuning.getByRole("option")).toHaveText([
-    "0凸",
-    "1凸",
-    "2凸",
-    "3凸",
-    "4凸",
-    "5凸",
-    "6凸",
-  ]);
-  await tuning.selectOption("1");
-  await page.keyboard.press("Escape");
-  await expect(character).toContainText("メイプル (1凸)");
-
-  await character.click();
-  await expect(tuning).toHaveValue("1");
-  await tuning.selectOption("0");
-  await characterPicker.getByRole("button", { name: "閉じる" }).click();
-  await expect(character).toContainText("メイプル (0凸)");
+  await maple.click();
+  await expect(defaultStage).toBeChecked();
+  await character.getByText("4凸", { exact: true }).click();
+  await character.getByRole("button", { name: "蘭香子", exact: true }).click();
+  const lan = page.getByRole("button", { name: "蘭香子", exact: true });
+  await expect(lan).toContainText("(4凸)");
   await expect(total).toHaveText("—");
-  await calculate.click();
-  const untuned = await total.textContent();
-  expect(untuned).not.toBe(initial);
 
-  await futureStar.click();
-  await expect(rank).toHaveValue("4");
-  await expect(rank.getByRole("option")).toHaveText([
-    "0凸",
-    "1凸",
-    "2凸",
-    "3凸",
-    "4凸",
-  ]);
-  await rank.selectOption("0");
-  await expect(total).toHaveText("—");
-  await animaPicker.getByRole("button", { name: "閉じる" }).click();
-  await expect(futureStar).toHaveText("未来のスター (0凸)");
-  await calculate.click();
-  await expect(total).not.toHaveText(untuned ?? "");
+  await lan.click();
+  await expect(defaultStage).toBeChecked();
+  await character
+    .getByRole("button", { name: "メイプル", exact: true })
+    .click();
+  await expect(maple).toContainText("(6凸)");
 
+  const futureStar = support.getByRole("button", { name: "未来のスター" });
   await futureStar.click();
-  await expect(rank).toHaveValue("0");
-  await animaPicker.getByRole("button", { name: "千朔の夢" }).click();
-  const dream = maple.getByRole("button", { name: "千朔の夢" });
+  await expect(anima.getByText("現在 4凸")).toBeVisible();
+  await anima.getByText("3凸", { exact: true }).click();
+  await anima.getByRole("button", { name: "千朔の夢" }).click();
+  const dream = support.getByRole("button", { name: "千朔の夢" });
+  await expect(dream).toHaveText("千朔の夢 (3凸)");
+  await calculate.click();
+  await expect(total).not.toHaveText(initial ?? "");
+
+  await dream.click();
+  await anima.getByText("0凸", { exact: true }).click();
+  await anima.getByRole("button", { name: "千朔の夢" }).click();
   await expect(dream).toHaveText("千朔の夢 (0凸)");
-  await dream.click();
-  await expect(rank).toHaveValue("0");
-  await rank.selectOption("2");
-  await page.keyboard.press("Escape");
-  await expect(dream).toHaveText("千朔の夢 (2凸)");
-  await dream.click();
-  await expect(rank).toHaveValue("2");
-  await animaPicker.getByRole("button", { name: "未来のスター" }).click();
-  await expect(futureStar).toHaveText("未来のスター (4凸)");
+  await expect(total).toHaveText("—");
 
-  await character.click();
-  await expect(tuning).toHaveValue("0");
-  await characterPicker.getByRole("button", { name: "蘭香子" }).click();
-  const lan = card("蘭香子").getByRole("button", { name: "蘭香子" });
-  await expect(lan).toContainText("蘭香子 (0凸)");
-  await lan.click();
-  await expect(tuning).toHaveValue("0");
-  await tuning.selectOption("4");
-  await page.keyboard.press("Escape");
-  await expect(lan).toContainText("蘭香子 (4凸)");
-  await lan.click();
-  await expect(tuning).toHaveValue("4");
-  await characterPicker.getByRole("button", { name: "メイプル" }).click();
-  await expect(character).toContainText("メイプル (6凸)");
+  await dream.click();
+  await expect(anima.getByRole("radio", { name: "既定" })).toBeChecked();
+  await anima.getByRole("button", { name: "未来のスター" }).click();
+  await expect(futureStar).toHaveText("未来のスター (4凸)");
 });

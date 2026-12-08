@@ -6,7 +6,7 @@ import { kiboOptions } from "../simulation/kibo.ts";
 import type { Role } from "../simulation/roles.ts";
 import { elementNames } from "../simulation/types.ts";
 import { elementGlyphStyle, partyImage } from "./party.ts";
-import StagePickerFooter from "./StagePickerFooter.astro";
+import StagePicker from "./StagePicker.astro";
 
 const kibos = Object.entries(kiboOptions);
 type CatalogOption = {
@@ -82,10 +82,11 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
     <div class="picker-panel">
       <header class="picker-header">
         <h2 id={`${kind}-picker-title`}>{title}</h2>
-        <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
+        <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus={kind !== "anima"}>
           <X size={22} aria-hidden="true" />
         </button>
       </header>
+      {kind === "anima" && <StagePicker name="anima-stage" stages={animaStages} />}
       <div class="picker-content loadout-picker-content loadout-option-grid">
         {options.map(({ id, name, rarity, role, summary, defaultStage }) => (
           <button type="button" value={id} class="loadout-option" data-anima-role={role} data-default-stage={defaultStage} aria-label={name} aria-describedby={`effect-${id}`}>
@@ -98,7 +99,6 @@ const catalogs: { kind: string; title: string; options: CatalogOption[] }[] = [
           </button>
         ))}
       </div>
-      {kind === "anima" && <StagePickerFooter stages={animaStages} />}
     </div>
   </dialog>
 ))}

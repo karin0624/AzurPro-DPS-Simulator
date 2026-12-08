@@ -18,6 +18,8 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const beforeCharacter = page.url();
   await main.getByRole("button", { name: "塗山小玉" }).click();
   await expect(page).toHaveURL(beforeCharacter);
+  await character.getByText("1凸", { exact: true }).click();
+  await expect(page).toHaveURL(beforeCharacter);
   await character.getByRole("button", { name: "シャル" }).click();
   await expect(main.getByRole("button", { name: "シャル" })).toBeFocused();
   await expect(
@@ -40,13 +42,13 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await expect(page).toHaveURL(afterCharacter);
 
   await main.getByRole("button", { name: "シャル" }).click();
-  await character.getByRole("combobox", { name: "凸段階" }).selectOption("3");
+  await character.getByText("3凸", { exact: true }).click();
+  await character.getByRole("button", { name: "シャル" }).click();
   const afterStage = page.url();
   await page.goBack();
   await expect(page).toHaveURL(afterCharacter);
-  await expect(character).toBeHidden();
   await expect(main.getByRole("button", { name: "シャル" })).toContainText(
-    "(0凸)",
+    "(1凸)",
   );
   await page.goForward();
   await expect(page).toHaveURL(afterStage);
@@ -58,11 +60,11 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await kibo.getByRole("button", { name: "モルフォーレ", exact: true }).click();
 
   await main.getByRole("button", { name: "夜に羽ばたく想い" }).click();
+  await anima.getByText("2凸", { exact: true }).click();
   await anima.getByRole("button", { name: "修行中" }).click();
-  await main.getByRole("button", { name: "修行中" }).click();
-  await anima.getByRole("combobox", { name: "凸段階" }).selectOption("2");
-  await anima.getByRole("button", { name: "閉じる" }).click();
-  await expect(main.getByRole("button", { name: "修行中" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "修行中" })).toHaveText(
+    "修行中 (2凸)",
+  );
 
   const beforeEquipment = page.url();
   await main.getByRole("button", { name: "秘刃の破勢" }).click();

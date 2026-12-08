@@ -76,6 +76,12 @@ h3 {
   border: 0;
 }
 
+.picker-stages legend {
+  padding: 0 0 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
 #battle-duration legend {
   padding: 0 0 0.2rem 0.25rem;
   color: var(--muted);
@@ -91,6 +97,12 @@ h3 {
   background: var(--surface);
 }
 
+.picker-stages .segment-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 .segment-option {
   display: grid;
   place-items: center;
@@ -101,6 +113,12 @@ h3 {
   color: var(--muted);
   font-size: 0.9rem;
   cursor: pointer;
+}
+
+.picker-stages .segment-option {
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: 0.8rem;
 }
 
 input:checked + .segment-option {
@@ -343,6 +361,10 @@ button {
   color: var(--muted);
 }
 
+.picker-stages .stage-label {
+  margin-inline-start: 0.35rem;
+}
+
 .icon-button {
   display: grid;
   place-items: center;
@@ -438,6 +460,20 @@ button {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+@media (max-height: 24rem) {
+  .picker-dialog:has(.picker-settings) {
+    overscroll-behavior: contain;
+  }
+
+  .picker-panel:has(.picker-settings) {
+    max-height: none;
+  }
+
+  .picker-settings + .picker-content {
+    overflow: visible;
+  }
 }
 
 .picker-section h3 {
@@ -1251,21 +1287,15 @@ a:focus-visible {
   rotate: 180deg;
 }
 
-.picker-footer {
-  display: flex;
-  align-items: center;
+.picker-settings {
   flex: none;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   padding: 0.65rem 1.25rem;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  background: #f8f7fc;
 }
 
 #main-optimization {
-  flex-basis: 100%;
-  padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--line);
+  margin-top: 0.35rem;
 }
 
 .optimization-toggle {
@@ -1312,27 +1342,8 @@ a:focus-visible {
 }
 
 #main-optimization-help {
-  margin-bottom: 0.25rem;
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.picker-stage {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-
-.picker-stage select {
-  min-height: 2.75rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
-  color: #242237;
-  font: inherit;
 }
 
 @media (max-width: 38rem) {
@@ -1377,7 +1388,7 @@ a:focus-visible {
   }
 
   .loadout-picker .picker-content,
-  .picker-footer {
+  .picker-settings {
     padding-inline: 0.75rem;
   }
 }

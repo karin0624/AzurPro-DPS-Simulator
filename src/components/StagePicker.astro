@@ -1,0 +1,27 @@
+---
+interface Props {
+  name: string;
+  stages: readonly number[];
+}
+
+const { name, stages } = Astro.props;
+---
+
+<div class="picker-settings">
+  <fieldset class="segment-control picker-stages" data-picker-stages>
+    <legend>凸段階 <span class="stage-label" data-current-stage></span></legend>
+    <div class="segment-options">
+      <label>
+        <input class="visually-hidden" type="radio" name={name} value="" autocomplete="off" checked />
+        <span class="segment-option">既定</span>
+      </label>
+      {stages.map((stage) => (
+        <label>
+          <input class="visually-hidden" type="radio" name={name} value={stage} autocomplete="off" />
+          <span class="segment-option">{stage}凸</span>
+        </label>
+      ))}
+    </div>
+  </fieldset>
+  <slot />
+</div>

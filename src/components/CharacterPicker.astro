@@ -4,7 +4,7 @@ import { availableMembers, characterStages } from "../simulation/preset.ts";
 import { characterRoles, roleNames } from "../simulation/roles.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
-import StagePickerFooter from "./StagePickerFooter.astro";
+import StagePicker from "./StagePicker.astro";
 
 const groups = Object.entries(roleNames).map(([role, name]) => ({
   role,
@@ -17,10 +17,20 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
   <div class="picker-panel">
     <header class="picker-header">
       <h2 id="character-picker-title">キャラクターを選択</h2>
-      <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
+      <button type="button" class="icon-button" data-dismiss aria-label="閉じる">
         <X size={22} aria-hidden="true" />
       </button>
     </header>
+    <StagePicker name="character-stage" stages={characterStages}>
+      <div id="main-optimization" hidden>
+        <label class="optimization-toggle">
+          <input class="visually-hidden" type="checkbox" aria-describedby="main-optimization-help" checked />
+          <span aria-hidden="true"></span>
+          編成の最適化
+        </label>
+        <p id="main-optimization-help">既定の育成・装備を基準に、戦闘時間に合うサポートと全員のキボを選びます。</p>
+      </div>
+    </StagePicker>
     <div class="picker-content">
       {groups.map(({ role, name, members }) => (
         <section class="picker-section">
@@ -42,15 +52,5 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
         </section>
       ))}
     </div>
-    <StagePickerFooter stages={characterStages}>
-      <div slot="options" id="main-optimization" hidden>
-        <label class="optimization-toggle">
-          <input class="visually-hidden" type="checkbox" aria-describedby="main-optimization-help" checked />
-          <span aria-hidden="true"></span>
-          編成の最適化
-        </label>
-        <p id="main-optimization-help">既定の育成・装備での計算結果をもとに、戦闘時間に合うサポートキャラと全員のキボに切り替えます。</p>
-      </div>
-    </StagePickerFooter>
   </div>
 </dialog>
