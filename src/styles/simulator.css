@@ -193,8 +193,10 @@ input:focus-visible + .segment-option {
 
 .member {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
 }
 
 .member[data-main-slot] {
@@ -269,6 +271,7 @@ button {
 
 .character-header {
   min-height: 5.75rem;
+  height: 100%;
   padding: 1rem;
   border: 0;
   border-radius: 1rem 1rem 0 0;
@@ -344,7 +347,7 @@ button {
 }
 
 .action-guide {
-  margin: auto 1rem 0.5rem;
+  margin: 0 1rem 0.5rem;
   padding-top: 0.25rem;
   border-top: 1px solid var(--line);
   font-size: 0.8rem;

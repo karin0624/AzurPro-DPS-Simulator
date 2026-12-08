@@ -860,6 +860,35 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   }
 });
 
+test("主力をシャルに変更しても横並びの編成カードの罫線がそろう", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("./");
+  const party = page.getByRole("region", { name: "編成", exact: true });
+  await party.getByRole("button", { name: "塗山小玉", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "キャラクターを選択" })
+    .getByRole("button", { name: "シャル", exact: true })
+    .click();
+  await expect(party.getByRole("button", { name: "シャル" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const cards = party.getByRole("listitem");
+  for (const row of [
+    cards.locator(".action-guide"),
+    cards.getByTitle("キボを変更"),
+  ]) {
+    const edges = await row.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+    expect(edges).toEqual([edges[0], edges[0], edges[0]]);
+  }
+});
+
 test("主力変更と編成ボタンから選択中の戦闘時間に合う編成を適用する", async ({
   page,
 }) => {
