@@ -371,7 +371,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
 
   await metsa.click({ position: { x: 8, y: 20 } });
   await expect(
-    picker.getByRole("checkbox", { name: "他キャラの最適化" }),
+    picker.getByRole("checkbox", { name: "編成の最適化" }),
   ).toHaveCount(0);
   await expect(picker.getByRole("heading", { name: "増幅" })).toBeVisible();
   await expect(picker.getByRole("heading", { name: "支援" })).toBeVisible();
@@ -456,7 +456,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await expect(choose("塗山小玉")).toHaveAttribute("aria-pressed", "true");
   await expect(choose("寒悠悠")).toHaveCount(0);
   const optimization = picker.getByRole("checkbox", {
-    name: "他キャラの最適化",
+    name: "編成の最適化",
   });
   await expect(optimization).toBeChecked();
   await optimization.press("Enter");
@@ -875,9 +875,9 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
       ),
     );
   const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
-  const toggle = picker.getByRole("checkbox", { name: "他キャラの最適化" });
+  const toggle = picker.getByRole("checkbox", { name: "編成の最適化" });
   const optimize = party.getByRole("button", {
-    name: "サポートキャラを最適化",
+    name: "編成を最適化",
   });
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
@@ -904,21 +904,26 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await selectShalle(false);
   expect((await currentCards()).slice(1)).toEqual(initialSupports);
   await calculate.click();
-  const [mainCard] = await currentCards();
+  const mainCard = cards.first();
+  const mainKibo = mainCard.getByTitle("キボを変更");
+  await expect(mainKibo).toHaveText("アマルテイア");
 
   await optimize.press("Enter");
-  expect((await currentCards())[0]).toEqual(mainCard);
   await expect(
-    cards.nth(1).getByRole("button", { name: "ノノ", exact: true }),
+    mainCard.getByRole("button", { name: "シャル", exact: true }),
+  ).toBeVisible();
+  await expect(mainKibo).toHaveText("モルフォーレ");
+  await expect(
+    cards.nth(1).getByRole("button", { name: "ルルカ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "トランゴ", exact: true }),
+    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ルルカ", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "黒白無安", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ラディーバ", exact: true }),
   ).toBeVisible();
   await expect(total).toHaveText("—");
   await calculate.click();
@@ -930,17 +935,18 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await page.goto("./");
   await page.getByText("4分", { exact: true }).click();
   await selectShalle(true);
+  await expect(mainKibo).toHaveText("ラディーバ");
   await expect(
-    cards.nth(1).getByRole("button", { name: "星臨者", exact: true }),
+    cards.nth(1).getByRole("button", { name: "ファランタ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
+    cards.nth(1).getByRole("button", { name: "モルフォーレ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ルルカ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "クローネック", exact: true }),
+    cards.nth(2).getByRole("button", { name: "夢華の九尾", exact: true }),
   ).toBeVisible();
   const fourMinuteParty = await currentCards();
 
@@ -953,14 +959,12 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   );
 
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
-  const nono = cards.nth(1);
-  await nono.getByRole("button", { name: "トランゴ", exact: true }).click();
+  await mainKibo.click();
   await kiboPicker
-    .getByRole("button", { name: "クローネック", exact: true })
+    .getByRole("button", { name: "ギガンシャウラ", exact: true })
     .click();
-  await expect(
-    nono.getByRole("button", { name: "クローネック", exact: true }),
-  ).toBeVisible();
+  await expect(mainKibo).toHaveText("ギガンシャウラ");
+  expect((await currentCards()).slice(1)).toEqual(optimizedParty.slice(1));
   await optimize.press("Enter");
   expect(await currentCards()).toEqual(optimizedParty);
 
@@ -968,6 +972,18 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   expect(await currentCards()).toEqual(optimizedParty);
   await optimize.press("Enter");
   expect(await currentCards()).toEqual(fourMinuteParty);
+
+  await cards
+    .nth(1)
+    .getByRole("button", { name: "ファランタ", exact: true })
+    .click();
+  await picker.getByRole("combobox", { name: "凸段階" }).selectOption("1");
+  await picker.getByRole("button", { name: "閉じる" }).click();
+  await page.getByText("1分", { exact: true }).click();
+  await optimize.press("Enter");
+  await expect(
+    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
+  ).toHaveAccessibleDescription(/\(1凸\)/);
 });
 
 test("手動で装備やキャラクターを変更しても別の枠の装備を維持する", async ({
@@ -1015,7 +1031,7 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
     await page.getByRole("button", { name: previous, exact: true }).click();
     if (next === "シャル") {
       await picker
-        .getByRole("checkbox", { name: "他キャラの最適化" })
+        .getByRole("checkbox", { name: "編成の最適化" })
         .press("Space");
     }
     await picker.getByRole("button", { name: next, exact: true }).click();

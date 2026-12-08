@@ -52,53 +52,78 @@ type PartyIds = readonly [
 type PartyLoadout = Pick<Loadout, "kibo" | "equipment">;
 
 type SupportPreset = { id: string; kibo: KiboId };
-type SupportPresets = Readonly<
-  Partial<Record<string, readonly [SupportPreset, SupportPreset]>>
->;
+type PartyPreset = {
+  mainKibo: KiboId;
+  supports: readonly [SupportPreset, SupportPreset];
+};
+type PartyPresets = Readonly<Partial<Record<string, PartyPreset>>>;
 
 const oneMinute = 60 * second;
 const fourMinutes = 240 * second;
 export const battleDurations = [oneMinute, fourMinutes] as const;
 
-export const supportPresets: Readonly<Partial<Record<number, SupportPresets>>> =
-  {
-    [oneMinute]: {
-      "tushan-xiaoyu": [
+export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
+  [oneMinute]: {
+    "tushan-xiaoyu": {
+      mainKibo: "morphore",
+      supports: [
         { id: "faridah", kibo: "cloneck" },
-        { id: "nono", kibo: "mofline" },
-      ],
-      rubina: [
-        { id: "faridah", kibo: "dream-nine-tail" },
-        { id: "nono", kibo: "cloneck" },
-      ],
-      shalle: [
-        { id: "nono", kibo: "trango" },
-        { id: "luruka", kibo: "black-white-wuan" },
-      ],
-      peipei: [
-        { id: "nono", kibo: "cloneck" },
-        { id: "starborn", kibo: "black-white-wuan" },
+        { id: "metsa", kibo: "radiva" },
       ],
     },
-    [fourMinutes]: {
-      "tushan-xiaoyu": [
-        { id: "faridah", kibo: "cloneck" },
-        { id: "starborn", kibo: "froglemi" },
+    rubina: {
+      mainKibo: "dragblaze",
+      supports: [
+        { id: "luruka", kibo: "radiva" },
+        { id: "nono", kibo: "dream-nine-tail" },
       ],
-      rubina: [
+    },
+    shalle: {
+      mainKibo: "morphore",
+      supports: [
+        { id: "luruka", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "radiva" },
+      ],
+    },
+    peipei: {
+      mainKibo: "morphore",
+      supports: [
+        { id: "luruka", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "radiva" },
+      ],
+    },
+  },
+  [fourMinutes]: {
+    "tushan-xiaoyu": {
+      mainKibo: "morphore",
+      supports: [
+        { id: "cathbelle", kibo: "morphore" },
+        { id: "starborn", kibo: "radiva" },
+      ],
+    },
+    rubina: {
+      mainKibo: "dragblaze",
+      supports: [
+        { id: "luruka", kibo: "morphore" },
+        { id: "faridah", kibo: "radiva" },
+      ],
+    },
+    shalle: {
+      mainKibo: "radiva",
+      supports: [
+        { id: "faridah", kibo: "morphore" },
         { id: "luruka", kibo: "dream-nine-tail" },
-        { id: "nono", kibo: "cloneck" },
-      ],
-      shalle: [
-        { id: "starborn", kibo: "black-white-wuan" },
-        { id: "faridah", kibo: "cloneck" },
-      ],
-      peipei: [
-        { id: "luruka", kibo: "black-white-wuan" },
-        { id: "faridah", kibo: "cloneck" },
       ],
     },
-  };
+    peipei: {
+      mainKibo: "radiva",
+      supports: [
+        { id: "luruka", kibo: "lulunefi" },
+        { id: "faridah", kibo: "black-white-wuan" },
+      ],
+    },
+  },
+};
 
 export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 

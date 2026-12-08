@@ -18,8 +18,8 @@ import { second } from "../src/simulation/combat.ts";
 import {
   availableMembers,
   battleDurations,
+  partyPresets,
   preset,
-  supportPresets,
 } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 
@@ -37,8 +37,8 @@ function rosterCases(duration: number): string[] {
     .filter(({ isMain }) => isMain)
     .flatMap(({ character }) => {
       const main = character.actor.id;
-      const fixed = supportPresets[duration * second]?.[main]?.[0];
-      const support1 = fixed?.id ?? supports[0];
+      const recommended = partyPresets[duration * second]?.[main];
+      const support1 = recommended?.supports[0].id ?? supports[0];
       return supports
         .filter((support2) => support2 !== support1)
         .map((support2) =>
@@ -47,7 +47,12 @@ function rosterCases(duration: number): string[] {
             support1,
             support2,
             duration: String(duration),
-            ...(fixed ? { "support1.kibo": fixed.kibo } : {}),
+            ...(recommended
+              ? {
+                  "main.kibo": recommended.mainKibo,
+                  "support1.kibo": recommended.supports[0].kibo,
+                }
+              : {}),
           }).toString(),
         );
     });

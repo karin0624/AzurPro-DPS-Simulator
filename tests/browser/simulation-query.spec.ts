@@ -21,10 +21,10 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await character.getByRole("button", { name: "シャル" }).click();
   await expect(main.getByRole("button", { name: "シャル" })).toBeFocused();
   await expect(
-    cards.nth(1).getByRole("button", { name: "星臨者" }),
+    cards.nth(1).getByRole("button", { name: "ファランタ" }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ" }),
+    cards.nth(2).getByRole("button", { name: "ルルカ" }),
   ).toBeVisible();
   const afterCharacter = page.url();
   await page.goBack();
@@ -54,7 +54,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
     "(3凸)",
   );
 
-  await main.getByRole("button", { name: "アマルテイア" }).click();
+  await main.getByRole("button", { name: "ラディーバ" }).click();
   await kibo.getByRole("button", { name: "モルフォーレ", exact: true }).click();
 
   await main.getByRole("button", { name: "夜に羽ばたく想い" }).click();
@@ -110,16 +110,16 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   );
   await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "星臨者" }),
+    cards.nth(1).getByRole("button", { name: "ファランタ" }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "黒白無安" }),
+    cards.nth(1).getByRole("button", { name: "モルフォーレ" }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ" }),
+    cards.nth(2).getByRole("button", { name: "ルルカ" }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "クローネック" }),
+    cards.nth(2).getByRole("button", { name: "夢華の九尾" }),
   ).toBeVisible();
   await expect(total).toHaveText("—");
 
