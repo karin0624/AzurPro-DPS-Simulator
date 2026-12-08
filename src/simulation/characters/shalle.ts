@@ -1,5 +1,5 @@
-import type { Combat } from "../combat.ts";
-import { frameHits, withFirstHit } from "../hits.ts";
+import { type Combat, second } from "../combat.ts";
+import { actionHits, frameHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character, SupportEffect } from "../types.ts";
@@ -167,6 +167,7 @@ const skillSpear = {
   ...spear,
   heldMarkAlternatives: heldMarks,
 };
+const resonanceCombo = [resonance, skillSpear];
 
 const actor: Actor = {
   id: "shalle",
@@ -228,13 +229,29 @@ export const shalle: Character = {
   protectsFollowUp: (previous, next) =>
     next === skillSpear && (previous === resonance || previous === ultimate),
   rotation: (combat, { character: { actor } }) => {
-    if (combat.readyDuringBreak(actor, ultimate)) return [ultimate, skillSpear];
+    const breakEnd = combat.breakDamageEnd;
+    if (
+      combat.time < breakEnd &&
+      combat.ready(actor, ultimate) &&
+      combat.canFinishAction(actor, ultimate, [], breakEnd)
+    ) {
+      const lastHit =
+        combat.inputReadyAt(ultimate) +
+        Math.round(lastHitTime(actionHits(combat, actor, ultimate)) * second);
+      if (
+        combat.ready(actor, resonance) &&
+        !combat.supportBuffStacksAt(pegasus.id, actor.id, lastHit, false) &&
+        combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
+      )
+        return [...resonanceCombo, ultimate, skillSpear];
+      return [ultimate, skillSpear];
+    }
     if (
       combat.hasBuff(courage, actor.id) &&
       combat.hasBuff(skillWindow, actor.id)
     )
       return [skillSpear];
-    if (combat.ready(actor, resonance)) return [resonance, skillSpear];
+    if (combat.ready(actor, resonance)) return resonanceCombo;
     if (
       combat.ready(actor, ultimate) &&
       !combat.shouldHoldForBreak(actor, ultimate)

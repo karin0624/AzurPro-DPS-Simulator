@@ -35,6 +35,7 @@ import {
 import { actionHits, firstHitTime, lastHitTime } from "./hits.ts";
 import { addBonuses } from "./stats.ts";
 import {
+  type ActionEffect,
   actionSupportEffects,
   markConsumptionBuff,
   supportTargets,
@@ -86,17 +87,28 @@ type ScheduledEvent = {
   order: number;
   run: () => void;
   marks?: MarkEffect;
-  hit?: { member: Member; actor: Actor; action: Action; hit: Hit };
+  hit?: {
+    member: Member;
+    actor: Actor;
+    action: Action;
+    hit: Hit;
+    conditionalEffects?: readonly ActionEffect[];
+    triggersKibo?: boolean;
+  };
 };
 type Stance = NonNullable<Scenario["enemy"]["stance"]>;
 type FinalJointHandoff = {
   pressAt: number;
+  immediateAt: number;
   action: Action;
+};
+type FinalJointRotation = {
+  inputs: readonly PlannedAction[];
+  protectedAfter?: Action;
 };
 export type JointAttackInput = {
   member: Member;
   readyAt: number;
-  rotation?: readonly PlannedAction[];
   handoff?: FinalJointHandoff;
 };
 type CooldownScope = "action" | "effect";
@@ -177,7 +189,7 @@ export const lightOverlimitCooldown: Cooldown = {
   duration: 5,
 };
 
-function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
+export function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   const cooldowns: Cooldown[] = [];
   if (action.cooldown) {
     const reduction =
@@ -292,10 +304,13 @@ export class Combat {
   private breaksOnEntry = 0;
   private nextJointAttackPoint = 0;
   private heldFinalJoint?: FinalJointHandoff;
-  private mainFollowUps: readonly PlannedAction[] = [];
-  private finalJointRotation?: readonly PlannedAction[];
+  private mainFollowUps?: {
+    previous: Action;
+    inputs: readonly PlannedAction[];
+  };
+  private finalJointRotation?: FinalJointRotation;
   private resumeAfterSpecial = 0;
-  private pendingJoint?: { reachedAt: number; immediateAt: number };
+  private pendingJoint?: { reachedAt: number };
   private pendingBuffs: PendingBuff[] = [];
 
   constructor(scenario: Scenario) {
@@ -518,10 +533,10 @@ export class Combat {
     this.charges.set(actor.id, Math.min(fullCharge, charge + amount));
   }
 
-  ready(actor: Actor, action: Action): boolean {
+  ready(actor: Actor, action: Action, at = this.time): boolean {
     return (
       actionCooldowns(actor, action).every((cooldown) =>
-        this.cooldownReady("action", cooldown),
+        this.cooldownReady("action", cooldown, at),
       ) && (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
     );
   }
@@ -579,6 +594,12 @@ export class Combat {
     return this.hasBreakBonus ? this.brokenUntil : this.time;
   }
 
+  get breakDamageEnd(): number {
+    return this.hasBreakBonus
+      ? (this.stanceRecoveryAt ?? this.time)
+      : this.time;
+  }
+
   get hasBreakBonus(): boolean {
     return (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1;
   }
@@ -615,7 +636,7 @@ export class Combat {
   canUseMainSpecial(
     at = this.time,
     skillInput = this.inputReadyAt(),
-    breakEnd = this.brokenUntil,
+    breakEnd = this.breakDamageEnd,
   ): boolean {
     const {
       character: { actor, ultimate },
@@ -647,6 +668,7 @@ export class Combat {
     actor: Actor,
     action: Action,
     preceding: readonly Action[] = [],
+    end = Infinity,
   ): boolean {
     let at = this.time;
     const clock = preceding.length
@@ -671,6 +693,7 @@ export class Combat {
     return (
       at < clock.deadline &&
       Number.isFinite(first) &&
+      at + last < end &&
       at + last <= clock.deadlineAfterAction(at, action)
     );
   }
@@ -754,7 +777,7 @@ export class Combat {
     const previous = this.active;
     if (previous === member) return;
 
-    this.mainFollowUps = [];
+    this.mainFollowUps = undefined;
     this.active = member;
     this.resonanceInputAt = undefined;
     this.breaksOnEntry = this.breakWindows.length;
@@ -805,7 +828,10 @@ export class Combat {
     followUps: readonly PlannedAction[] = [],
   ): void {
     this.heldFinalJoint = undefined;
-    if (member === this.main) this.mainFollowUps = followUps;
+    if (member === this.main)
+      this.mainFollowUps = followUps.length
+        ? { previous: action, inputs: followUps }
+        : undefined;
     this.cast(member, member.character.actor, action, true);
     this.advanceTo(this.time);
   }
@@ -938,13 +964,11 @@ export class Combat {
     return effects;
   }
 
-  pendingDamageHits(through: number) {
-    const hits: (NonNullable<ScheduledEvent["hit"]> & { at: number })[] = [];
-    for (const { at, hit } of this.events) {
+  *pendingHits(through: number) {
+    for (const { at, hit, order } of this.events) {
       if (at > through) break;
-      if (hit && hit.hit.multiplier > 0) hits.push({ ...hit, at });
+      if (hit) yield { ...hit, at, pendingOrder: order };
     }
-    return hits;
   }
 
   schedule(
@@ -1031,6 +1055,7 @@ export class Combat {
         : action === member.character.onExit
           ? "exit"
           : undefined;
+    let conditionalEffects: Map<Hit, ActionEffect[]> | undefined;
     for (const effect of actionSupportEffects(
       this,
       actor,
@@ -1038,6 +1063,12 @@ export class Combat {
       starflash,
       hits,
     )) {
+      if (effect.consumes && effect.hit?.consumes) {
+        conditionalEffects ??= new Map();
+        const effects = conditionalEffects.get(effect.hit);
+        if (effects) effects.push(effect);
+        else conditionalEffects.set(effect.hit, [effect]);
+      }
       if (
         effect.delay <= 0 ||
         effect.at === "break" ||
@@ -1081,20 +1112,26 @@ export class Combat {
         this.buff({ ...buff, target: partyTarget });
       action.onStart?.(this, actor);
 
-      let firstHit = true;
-      for (const hit of hits) {
+      for (const [index, hit] of hits.entries()) {
+        const triggersKibo = index === 0 && triggerKibo;
         this.schedule(
           hit.at,
           () => {
             this.hit(hit);
-            if (firstHit && triggerKibo && this.active === member)
+            if (triggersKibo && this.active === member)
               this.triggerKiboSkills(member);
-            firstHit = false;
           },
           hit.consumes || hit.grantsMarks
             ? { ...hit, actor, action }
             : undefined,
-          { member, actor, action, hit },
+          {
+            member,
+            actor,
+            action,
+            hit,
+            conditionalEffects: conditionalEffects?.get(hit),
+            triggersKibo,
+          },
         );
       }
       if (onEnd || grantsMarksOnEnd || partyBuffOnEnd) {
@@ -1117,7 +1154,13 @@ export class Combat {
           hit.consumes || hit.grantsMarks
             ? { ...hit, actor, action }
             : undefined,
-          { member, actor, action, hit },
+          {
+            member,
+            actor,
+            action,
+            hit,
+            conditionalEffects: conditionalEffects?.get(hit),
+          },
         );
       }
     });
@@ -1355,7 +1398,7 @@ export class Combat {
     return this.finalJointRotation !== undefined;
   }
 
-  takeFinalJointRotation(): readonly PlannedAction[] | undefined {
+  takeFinalJointRotation(): FinalJointRotation | undefined {
     const rotation = this.finalJointRotation;
     this.finalJointRotation = undefined;
     return rotation;
@@ -1364,9 +1407,7 @@ export class Combat {
   private nextMainAttack() {
     const main = this.main;
     const { actor, rotation } = main.character;
-    const inputs = this.mainFollowUps.length
-      ? this.mainFollowUps
-      : rotation(this, main);
+    const inputs = this.mainFollowUps?.inputs ?? rotation(this, main);
     for (const [index, input] of inputs.entries()) {
       const resolved = typeof input === "function" ? input(this) : input;
       const actions: readonly Action[] = Array.isArray(resolved)
@@ -1450,16 +1491,17 @@ export class Combat {
       resonance,
     );
     let delayedAt = at;
-    if (!this.mainFollowUps.length && !this.resumeAfterSpecial) {
+    const duration = stance.breakDuration + (stance.breakEndDuration ?? 0);
+    if (!this.mainFollowUps && !this.resumeAfterSpecial) {
       const immediateSpecial = this.canUseMainSpecial(
         fieldAt,
         skill,
-        immediateAt + stance.breakDuration,
+        immediateAt + duration,
       );
       const delayedSpecial = this.canUseMainSpecial(
         fieldAt,
         skill,
-        pressAt > fieldAt ? 0 : pressAt + stance.breakDuration,
+        pressAt > fieldAt ? 0 : pressAt + duration,
       );
       if (immediateSpecial || delayedSpecial) {
         const special = kiboSpecialInput(
@@ -1487,7 +1529,6 @@ export class Combat {
     }
     delayedAt = Math.max(delayedAt, pressAt);
     const { first, last } = actionHitWindow(this, actor, action);
-    const duration = stance.breakDuration + (stance.breakEndDuration ?? 0);
     if (
       pressAt <= expires &&
       this.recoveredStance(stance, pressAt) <= point * stance.max &&
@@ -1500,7 +1541,7 @@ export class Combat {
       delayedAt + last <=
         this.battleClock.deadlineAfterAction(delayedAt, action)
     )
-      return { ...selected, pressAt };
+      return { action, pressAt, immediateAt } satisfies FinalJointHandoff;
   }
 
   private jointCooldownEnd(actor: Actor): number {
@@ -1535,14 +1576,7 @@ export class Combat {
       return;
     }
 
-    const kibo = this.active?.kibo;
-    this.pendingJoint ??= {
-      reachedAt: this.time,
-      immediateAt: Math.max(
-        this.time,
-        kibo?.jointAttack ? this.jointCooldownEnd(kibo.actor) : this.time,
-      ),
-    };
+    this.pendingJoint ??= { reachedAt: this.time };
   }
 
   nextJointAttack(): JointAttackInput | undefined {
@@ -1562,20 +1596,17 @@ export class Combat {
     if (!jointAttack) return;
     const readyAt = this.jointCooldownEnd(actor);
     if (this.nextJointAttackPoint === points.length - 1) {
-      const { reachedAt, immediateAt } = this.pendingJoint;
+      const { reachedAt } = this.pendingJoint;
+      const immediateAt =
+        this.heldFinalJoint?.immediateAt ?? Math.max(this.time, readyAt);
       const plan = this.finalJointPlan(stance, reachedAt, point, immediateAt);
       if (plan && (plan.pressAt > this.time || member !== this.main)) {
         return {
           member: this.main,
           readyAt: plan.pressAt,
-          handoff: {
-            pressAt: plan.pressAt,
-            action: plan.action,
-          },
+          handoff: plan,
         };
       }
-      const rotation = this.heldFinalJoint && plan?.rotation;
-      if (rotation) return { member, readyAt, rotation };
     }
     return { member, readyAt };
   }
@@ -1588,7 +1619,7 @@ export class Combat {
     this.heldFinalJoint = undefined;
   }
 
-  startJointAttack({ member, readyAt, rotation }: JointAttackInput): void {
+  startJointAttack({ member, readyAt }: JointAttackInput): void {
     const stance = this.scenario.enemy.stance;
     const { actor, jointAttack } = member.kibo;
     if (
@@ -1599,9 +1630,17 @@ export class Combat {
       readyAt > this.time
     )
       return;
+    const final =
+      this.nextJointAttackPoint + 1 === stance.jointAttackPoints?.length;
+    const resumeMain =
+      final &&
+      member === this.main &&
+      (this.heldFinalJoint || this.mainFollowUps);
+    const protectedRotation = resumeMain
+      ? this.protectedMainFollowUps()
+      : undefined;
     this.pendingJoint = undefined;
     this.heldFinalJoint = undefined;
-    if (rotation) this.finalJointRotation = rotation;
     this.startCooldown("effect", {
       id: `${actor.id}/${jointAttackCategory}`,
       duration: 5,
@@ -1610,7 +1649,7 @@ export class Combat {
     this.lastStanceHitAt = this.time;
     const joint = this.performJointAttack(member, jointAttack);
     this.nextJointAttackPoint += 1;
-    if (this.nextJointAttackPoint === stance.jointAttackPoints?.length)
+    if (final)
       this.removeStance(
         actor,
         this.stanceRemaining,
@@ -1618,6 +1657,21 @@ export class Combat {
       );
     this.resolveStance(joint, stance);
     this.advanceTo(this.time);
+    if (resumeMain)
+      this.finalJointRotation = protectedRotation ?? {
+        inputs: member.character.rotation(this, member),
+      };
+  }
+
+  private protectedMainFollowUps(): FinalJointRotation | undefined {
+    const { protectsFollowUp } = this.main.character;
+    if (!protectsFollowUp || !this.mainFollowUps) return;
+    const next = this.nextMainAttack();
+    if (next && protectsFollowUp(this.mainFollowUps.previous, next.action))
+      return {
+        inputs: next.rotation,
+        protectedAfter: this.mainFollowUps.previous,
+      };
   }
 
   private performJointAttack(

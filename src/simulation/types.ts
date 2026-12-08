@@ -263,6 +263,11 @@ export type Character = {
   wantsReentry?: (combat: Combat, member: Member) => boolean;
   kiboTrigger?: PlannedAction;
   rotation: Rotation;
+  supportRotations?: (
+    combat: Combat,
+    member: Member,
+  ) => readonly (readonly PlannedAction[])[];
+  pursuitFollowUp?: Action;
   wantsFieldTime?: (combat: Combat, member: Member) => boolean;
 };
 

@@ -141,6 +141,7 @@ export const nono: Character = {
   elements: ["earth"],
   normalAttack,
   onEntry: entry,
+  pursuitFollowUp: charged,
   jointAttack: { element: "earth", multiplier: 12.6, breakMultiplier: 0.5416 },
   starBlessings: { baseAttack: 484, baseHp: 1860 },
   wantsFieldTime: (combat, member) => {

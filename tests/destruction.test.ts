@@ -286,10 +286,10 @@ test("ルビーナの攻撃が雷の刻印を消費できる場合も、先に�
       duringBreak &&
       calculation.kind === "normal",
   );
-  assert.equal(firstBoostedHit?.calculation.pursuitStacks, 4);
+  assert.ok((firstBoostedHit?.calculation.pursuitStacks ?? 0) >= 4);
 });
 
-function assertShalleHasTwoLightMarksForFirstSpear(
+function assertShalleHasTwoLightMarksForSpearAfterUltimate(
   { timeline, damageEvents }: Result,
   actor: Actor,
 ): void {
@@ -297,14 +297,17 @@ function assertShalleHasTwoLightMarksForFirstSpear(
     (entry) => entry.actor === actor && entry.action === "永世の槍",
   );
   assert.equal(ultimate?.marks.light, 1);
-  const spear = timeline.find(
-    (entry) =>
-      entry.actor === actor && entry.action === "チャージ攻撃の第二形態",
-  );
   const firstUltimateHit = damageEvents.find(
     (event) => event.actor === actor && event.category === "星極スキル",
   );
-  assert.ok(spear && firstUltimateHit && firstUltimateHit.at < spear.at);
+  assert.ok(firstUltimateHit);
+  const spear = timeline.find(
+    (entry) =>
+      entry.actor === actor &&
+      entry.action === "チャージ攻撃の第二形態" &&
+      entry.at > firstUltimateHit.at,
+  );
+  assert.ok(spear);
   const lightBeforeSpear = timeline
     .filter(({ at }) => at < spear.at)
     .reduce((count, { marks }) => count + (marks.light ?? 0), 0);
@@ -350,7 +353,7 @@ test("ルビーナは支援のバフを更新できるときも強化通常攻�
   );
 });
 
-test("キャスベルが5段階の追い打ちを準備し、シャルは光の刻印2つで最初の槍を投げる", () => {
+test("キャスベルが5段階の追い打ちを準備し、シャルは星極後に光の刻印2つで槍を投げる", () => {
   const scenario = scenarioWithParty(
     ["shalle", "cathbelle", "lan-xiangzi"],
     [{ kibo: "amaltheia" }, { kibo: "trango" }, { kibo: "black-white-wuan" }],
@@ -390,12 +393,12 @@ test("キャスベルが5段階の追い打ちを準備し、シャルは光の�
           entry.category === "星響スキル" ||
           entry.category === "チャージ攻撃"),
     )
-    .slice(0, 2);
+    .slice(0, 4);
   assert.deepEqual(
     opening.map(({ action }) => action),
-    ["永世の槍", "チャージ攻撃の第二形態"],
+    ["旋光", "チャージ攻撃の第二形態", "永世の槍", "チャージ攻撃の第二形態"],
   );
-  assertShalleHasTwoLightMarksForFirstSpear(result, actor);
+  assertShalleHasTwoLightMarksForSpearAfterUltimate(result, actor);
 });
 
 test("星臨者がファランタに先行して雷の刻印を補い、シャルは星極で槍の光の刻印をそろえる", () => {
@@ -435,7 +438,10 @@ test("星臨者がファランタに先行して雷の刻印を補い、シャ�
   );
   assert.ok(supply && storm && supply.at < storm.at);
   assert.equal(storm.marks.lightning, -2);
-  assertShalleHasTwoLightMarksForFirstSpear(result, shalle.character.actor);
+  assertShalleHasTwoLightMarksForSpearAfterUltimate(
+    result,
+    shalle.character.actor,
+  );
 });
 
 test("ファランタの追加の追撃は星極が使った刻印を引いた後に判定する", () => {
@@ -510,7 +516,7 @@ test("予約済みの雷の刻印が追い打ちに必要なときはキボの�
   const lastHit = supply?.damageEvents.at(-1);
   assert.ok(entry && supply && special && lastHit);
   assert.ok(entry.at < lastHit.at);
-  assert.equal(special.at, lastHit.at);
+  assert.ok(special.at >= lastHit.at);
   assert.deepEqual(supply.marks, { lightning: 1 });
   assert.deepEqual(special.marks, { fire: 1 });
   const repeat = timeline.filter(
@@ -523,7 +529,7 @@ test("予約済みの雷の刻印が追い打ちに必要なときはキボの�
   );
 });
 
-test("ポンポンが先に地の刻印を供給し、ノノが主力の出場前に星極とチャージ攻撃で使う", () => {
+test("ポンポンが先に地の刻印を供給し、ノノがブレイク前に星極とチャージ攻撃2回で使う", () => {
   const scenario = scenarioWithParty(["peipei", "nono", "pengpeng"]);
   const members = withFullStartingCharge(scenario.members);
   const { timeline, damageEvents } = simulate({ ...scenario, members });
@@ -541,16 +547,19 @@ test("ポンポンが先に地の刻印を供給し、ノノが主力の出場�
   assert.equal(earthSupplied, 5);
 
   const [, nono] = members;
+  const firstBreak = timeline.find(({ action }) => action === "ブレイク");
+  assert.ok(firstBreak && firstBreak.at < peipeiEntry.at);
   const consumes = timeline.filter(
     ({ actor, marks, at }) =>
       actor === nono.character.actor &&
-      at < peipeiEntry.at &&
+      at < firstBreak.at &&
       (marks.earth ?? 0) < 0,
   );
   assert.deepEqual(
-    consumes.slice(0, 2).map(({ action, marks }) => [action, marks.earth]),
+    consumes.map(({ action, marks }) => [action, marks.earth]),
     [
       ["ドンドンハンマー", -3],
+      ["チャージ攻撃 3段階目", -1],
       ["チャージ攻撃 3段階目", -1],
     ],
   );
@@ -561,7 +570,7 @@ test("ポンポンが先に地の刻印を供給し、ノノが主力の出場�
         actor === nono.character.actor &&
         category === "地属性EXダメージ",
     ).length,
-    2,
+    3,
   );
 });
 

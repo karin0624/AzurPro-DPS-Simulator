@@ -199,6 +199,12 @@ export const luruka: Character = {
   onExit: exit,
   wantsFieldTime: (combat, { character: { actor } }) =>
     !combat.hasBuff(wisdom) || combat.ready(actor, ultimate),
+  supportRotations: (combat, { character: { actor } }) =>
+    combat.ready(actor, resonance) &&
+    combat.hasBuff(wisdom) &&
+    combat.hasBuff(runningWater)
+      ? [[resonance, charge]]
+      : [],
   rotation: (combat, { character: { actor } }, missing) => {
     const useUltimate = (combat: Combat): Action[] => {
       if (!combat.ready(actor, ultimate)) return [];

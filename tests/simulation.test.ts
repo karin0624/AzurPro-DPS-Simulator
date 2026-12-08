@@ -103,7 +103,21 @@ function supportWithKiboSkillAfter(member: Member, trigger: string): Member {
     kibo: {
       actor: member.kibo.actor,
       special: { ...member.kibo.special, chargeCost: 100 },
-      skills: [{ id: "skill", name: "キボスキル", cooldown: 30 }],
+      skills: [
+        {
+          id: "skill",
+          name: "キボスキル",
+          cooldown: 30,
+          hits: [{ at: 0.05, element: "wind", multiplier: 1 }],
+          partyBuffsOnStart: () => [
+            {
+              id: "キボスキルの強化",
+              duration: 10,
+              bonuses: { attackRate: 0.2 },
+            },
+          ],
+        },
+      ],
       planSupport: (combat) => ({
         triggerSkill: combat.timeline.some(({ action }) => action === trigger),
       }),
@@ -166,7 +180,7 @@ test("ペイペイは強化チャージ攻撃の4段目までつなぎ、その�
   const { timeline } = simulate({
     ...scenario,
     members: [main, support],
-    duration: 9 * second,
+    duration: 11 * second,
     enemy: { ...scenario.enemy, stance: undefined },
   });
   const swap = timeline.findIndex(({ action }) => action === "交代");
@@ -382,7 +396,7 @@ test("初期編成の行動を60秒間再現する", () => {
       action !== "ブレイク" && category !== "スターリンク攻撃",
   );
   assert.deepEqual(simulate(preset), result);
-  assert.equal(timeline[0].actor.name, "メイプル");
+  assert.equal(timeline[0].actor.name, "メーツァ");
   assert.equal(timeline[0].at, 0);
   assert.ok(
     timeline.every((entry, index) => {
@@ -616,7 +630,7 @@ test("ブレイクが近くてもルビーナは星極を温存しない", () =>
       ["rubina", "mitty", "maple"],
       [{}, {}, { kibo: "dream-nine-tail" }],
     ),
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 28_400 } },
+    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 22_000 } },
   };
   const result = simulate(scenario);
   const firstBreak = result.breakWindows[0];
@@ -1165,11 +1179,22 @@ test("蘭香子とルルカのキボ特殊から星響への間隔を組み合�
       [{}, { kibo }],
     );
     const [, member] = scenario.members;
-    const result = simulate({ ...scenario, duration: 2 * second });
-    const special = result.timeline.find(
-      (entry) => entry.actor === member.kibo.actor,
+    const combat = new Combat({ ...scenario, duration: 2 * second });
+    combat.switchTo(member);
+    const [next] = member.character.rotation(combat, member);
+    assert.ok(
+      next && typeof next !== "function" && next.category === "星響スキル",
     );
-    const resonance = result.timeline.find(
+    const specialAt = combat.time;
+    const resumeAt = combat.startKiboSpecial(member, next);
+    assert.equal(resumeAt - specialAt, delay);
+    while (combat.time < resumeAt) combat.wait(resumeAt);
+    assert.ok(combat.inputReady(next));
+    combat.startAction(member, next);
+    const special = combat.timeline.find(
+      (entry) => entry.action === member.kibo.special.name,
+    );
+    const resonance = combat.timeline.find(
       (entry) =>
         entry.actor === member.character.actor &&
         entry.category === "星響スキル",
@@ -1669,6 +1694,7 @@ test("再入力を待つ間に支援が可能になると先に交代し、直�
     kibo: {
       ...support.kibo,
       special: { ...support.kibo.special, chargeCost: 100 },
+      skills: [],
       planSupport: undefined,
     },
     character: {

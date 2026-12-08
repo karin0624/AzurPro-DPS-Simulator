@@ -22,7 +22,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   const table = page.getByRole("table", { name: "行動タイムライン" });
   await expect(table).toBeVisible();
   await expect(table.locator("tbody tr").first()).toContainText(
-    "0.00秒メイプル出場",
+    "0.00秒メーツァ出場",
   );
   for (const name of [
     "通常攻撃 通常攻撃（縁結び・3段）",
@@ -130,11 +130,13 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await page.goto("?result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
-  const row = timeline.getByRole("row").filter({ hasText: "疾る若葉" }).first();
-  const toggle = row.getByRole("button", {
-    name: /2\.70秒 メーツァ 疾る若葉 40,380/,
+  const toggle = timeline.getByRole("button", {
+    name: /21\.76秒 メーツァ 疾る若葉 48,530/,
   });
-  const total = timeline.getByText(/合計（丸め前） 40,380\.498156549/);
+  const row = toggle.locator("xpath=ancestor::tr");
+  const total = timeline.getByText("合計（丸め前） 48,529.77441159201", {
+    exact: true,
+  });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -147,32 +149,42 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
     normal.getByRole("heading", { name: "通常ダメージ（18ヒット）" }),
   ).toBeVisible();
   await expect(
-    trueDamage.getByText(/ニャンニャンラッシュ · 133\.717011713685 × 10/),
+    trueDamage.getByRole("heading", { name: "真ダメージ（18ヒット）" }),
   ).toBeVisible();
-  const firstFormula = normal.getByText("1,884.11347859159 × 4", {
+  await expect(normal.locator("details")).toHaveCount(2);
+  await expect(trueDamage.locator("details")).toHaveCount(2);
+  await expect(
+    trueDamage.getByText(/ニャンニャンラッシュ · 144\.4989454488 × 10/),
+  ).toBeVisible();
+  await expect(
+    trueDamage.getByText(/ニャンニャンラッシュ · 125\.651256912 × 8/),
+  ).toBeVisible();
+  const firstFormula = normal.getByText("2,703.79067061673 × 10", {
     exact: true,
   });
+  const firstSubstitution = normal.getByText(
+    /3,833\.39876 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+  );
   await firstFormula.press("Enter");
   await expect(
     normal
       .getByText(/基礎攻撃力 1,907 × \(1 \+ 攻撃力増加 0\.175\)/)
       .filter({ visible: true }),
   ).toBeVisible();
-  await expect(
-    timeline.getByText(/3,502\.39235 × 0\.42 × 0\.5 × 1 × 1 × 2\.2 × 1\.05/),
-  ).toBeVisible();
+  await expect(firstSubstitution).toBeVisible();
 
   await firstFormula.press("Space");
-  await normal.getByText("2,012.57576122284 × 6", { exact: true }).click();
+  await expect(firstSubstitution).toBeHidden();
+  await normal.getByText("2,380.20852445509 × 8", { exact: true }).click();
   await expect(
     normal
-      .getByText(/属性ダメージ増加 1\.2 \+ 属性被ダメージ増加 0\.15/)
+      .getByText(/属性ダメージ増加 1\.44 \+ 属性被ダメージ増加 0\.15/)
       .filter({ visible: true }),
   ).toBeVisible();
-
-  await normal.getByText("2,276.19853559992 × 8", { exact: true }).click();
   await expect(
-    timeline.getByText(/3,961\.16285 × 0\.42 × 0\.5 × 1 × 1 × 2\.35 × 1\.05/),
+    normal.getByText(
+      /3,374\.62826 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+    ),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
@@ -195,8 +207,7 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   await timeline
-    .getByRole("button", { name: /塗山小玉 強化特殊チャージ攻撃/ })
-    .first()
+    .getByRole("button", { name: /18\.21秒 塗山小玉 強化特殊チャージ攻撃/ })
     .click();
   const normal = timeline.getByRole("region", { name: "通常ダメージ" });
   const ex = timeline.getByRole("region", { name: "EXダメージ" });
@@ -206,9 +217,16 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   await expect(
     ex.getByRole("heading", { name: "EXダメージ（2ヒット）" }),
   ).toBeVisible();
+  await expect(normal.locator("details")).toHaveCount(3);
+  await expect(ex.locator("details")).toHaveCount(2);
+  await expect(
+    ex.getByText("光属性EXダメージ · 8,418.02734730283", { exact: true }),
+  ).toBeVisible();
 
-  await normal.getByText("6,753.07069747152 × 7", { exact: true }).click();
-  await ex.getByText("風属性EXダメージ · 213,170.495204429").click();
+  await normal.getByText("6,713.41719982715 × 4", { exact: true }).click();
+  await ex
+    .getByText("風属性EXダメージ · 214,090.910203589", { exact: true })
+    .click();
   await expect(
     normal.getByText(/÷ 4,000$/).filter({ visible: true }),
   ).toBeVisible();
@@ -553,12 +571,15 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
     .getByRole("cell")
     .and(page.locator("td:nth-child(3)"))
     .allInnerTexts();
+  const combatActions = actionNames.filter(
+    (action) => action.trim() !== "交代",
+  );
   expect(
-    actionNames.some(
+    combatActions.some(
       (action, index) =>
         action.startsWith("チャージ攻撃") &&
         !action.includes("刻印") &&
-        /^通常攻撃\s+強化通常攻撃/.test(actionNames[index + 1] ?? ""),
+        /^通常攻撃\s+強化通常攻撃/.test(combatActions[index + 1] ?? ""),
     ),
   ).toBe(true);
   await expect(total).toHaveText(/[\d,]+/);

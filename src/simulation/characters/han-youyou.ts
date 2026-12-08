@@ -240,6 +240,12 @@ const normalAttacks = [
 );
 
 const ultimateFirstHit = Math.round(firstHitTime(ultimateHits) * second);
+const canHitFireworks = (combat: Combat, actor: Actor) =>
+  combat.hasBuff(
+    fireworks,
+    actor.id,
+    combat.inputReadyAt(ultimate) + ultimateFirstHit,
+  );
 const ultimateAfterNormalAttacks = {
   ...ultimate,
   chargeCost: ultimateCharge - fifthAttackCharge * fifthAttackHits.length,
@@ -284,13 +290,31 @@ export const hanYouyou: Character = {
       (stage >= 6 && !combat.hasBuff(treasureDebut))
     );
   },
+  supportRotations: (combat, { character: { actor } }) => {
+    if (combat.characterStageFor(actor) < 6 || !combat.ready(actor, ultimate))
+      return [];
+    if (
+      !combat.ready(actor, tunedResonance) ||
+      !combat.hasBuff(scorchingFlames) ||
+      !combat.hasBuff(fireworkDamageTaken) ||
+      canHitFireworks(combat, actor)
+    )
+      return [[ultimate]];
+    return [
+      [ultimate],
+      [
+        tunedResonance,
+        ...chargedAttacks,
+        (combat, projection) =>
+          projection || canHitFireworks(combat, actor) ? ultimate : [],
+      ],
+    ];
+  },
   rotation: (combat, { character: { actor } }, missingMarks) => {
     const stage = combat.characterStageFor(actor);
-    const canHitFireworks = (combat: Combat) =>
-      combat.hasBuff(fireworks, actor.id, combat.time + ultimateFirstHit);
     const useUltimate = (combat: Combat) =>
       combat.ready(actor, ultimate) &&
-      (stage < 6 || canHitFireworks(combat) || missingMarks?.fire)
+      (stage < 6 || canHitFireworks(combat, actor) || missingMarks?.fire)
         ? ultimate
         : undefined;
 
@@ -300,8 +324,7 @@ export const hanYouyou: Character = {
       stage < 2 ||
       !combat.hasBuff(scorchingFlames) ||
       !combat.hasBuff(fireworkDamageTaken) ||
-      missingMarks?.fire ||
-      (stage >= 6 && combat.ready(actor, ultimate) && !canHitFireworks(combat));
+      missingMarks?.fire;
     if (canUseResonance && resonanceNeeded) {
       return [
         selectedResonance,
@@ -312,7 +335,10 @@ export const hanYouyou: Character = {
           combat.ready(actor, ultimateAfterNormalAttacks)
             ? normalAttacks
             : [],
-        (combat) => useUltimate(combat) ?? [],
+        (combat, projection) =>
+          projection && combat.ready(actor, ultimate)
+            ? ultimate
+            : (useUltimate(combat) ?? []),
       ];
     }
     const availableUltimate = useUltimate(combat);

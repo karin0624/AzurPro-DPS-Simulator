@@ -247,7 +247,6 @@ const froglemiKibo: Kibo = {
   actor: froglemi,
   planSupport: (combat) => ({
     special: combat.hasBuff(supportExpert) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
@@ -616,7 +615,6 @@ const lulunefiKibo: Kibo = {
     special: combat.hasBuff(lulunefiMovement, character.actor.id)
       ? undefined
       : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   onBattleStart: addCheerful,
   special: {
@@ -731,7 +729,6 @@ const amaltheiaKibo: Kibo = {
   },
   planSupport: (combat) => ({
     special: combat.hasBuff(shiningSpring) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
@@ -878,7 +875,6 @@ const blackWhiteWuanKibo: Kibo = {
   },
   planSupport: (combat) => ({
     special: combat.hasBuff(soulField) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
@@ -1028,7 +1024,6 @@ const cloneckKibo: Kibo = {
   onBattleStart: addCheerful,
   planSupport: (combat) => ({
     special: combat.hasBuff(greenBreath) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
@@ -1109,7 +1104,6 @@ const radivaKibo: Kibo = {
   onBattleStart: addCheerful,
   planSupport: (combat) => ({
     special: combat.hasBuff(majorDamageTaken) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
@@ -1180,10 +1174,7 @@ const gayakuKibo: Kibo = {
     hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   onBattleStart: addCheerful,
-  planSupport: (combat) => ({
-    special: "whenActive",
-    triggerSkill: !combat.hasBuff(clearMind),
-  }),
+  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: guardianField,
@@ -1262,7 +1253,6 @@ const dyingLightStarmieKibo: Kibo = {
   },
   planSupport: (combat) => ({
     special: combat.hasBuff(burnout) ? undefined : "requestFieldTime",
-    triggerSkill: !combat.hasBuff(clearMind),
   }),
   special: {
     id: "special",
