@@ -200,7 +200,7 @@ const ultimate: Action = {
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       combat.setResource(quickCharge, 1);
-    combat.schedule(ultimateHealTimes(combat, actor), () =>
+    combat.schedule(ultimateHealTimes(combat, actor), (combat) =>
       skillHeal(combat, actor, "星極スキル"),
     );
   },
@@ -255,7 +255,7 @@ export const metsa: Character = {
         ? exitHealTimes.map((at) => ({ buff: fruitBuff, at }))
         : [],
     onStart: (combat, actor) =>
-      combat.schedule(exitHealTimes, () =>
+      combat.schedule(exitHealTimes, (combat) =>
         skillHeal(combat, actor, "星閃スキル"),
       ),
   },

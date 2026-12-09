@@ -132,7 +132,7 @@ const ultimate: Action = {
     hitWithCourage(combat, actor, 3.57);
     const attacks = [0.588, 0.735, 0.84];
     for (const [index, at] of intervalTimes(3, 3, 13).entries())
-      combat.schedule(at, () => {
+      combat.schedule(at, (combat) => {
         if (combat.resource(courage) === summonedAt)
           hitWithCourage(combat, actor, attacks[index % attacks.length]);
       });
@@ -164,7 +164,7 @@ const exit: Action = {
     }),
   onStart: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
-    combat.schedule(exitHealTimes, () => {
+    combat.schedule(exitHealTimes, (combat) => {
       combat.healParty(actor, "星閃スキル");
       if (stage >= 2 && combat.active)
         combat.gainFixedCharge(combat.active.character.actor, 5);

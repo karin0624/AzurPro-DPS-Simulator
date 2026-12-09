@@ -143,7 +143,7 @@ export const starborn: Character = {
   },
   onBattleStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
-      combat.scheduleEvery(5, () => combat.gainFixedCharge(actor, 2));
+      combat.scheduleEvery(5, (combat) => combat.gainFixedCharge(actor, 2));
   },
   onExit: {
     id: "exit",

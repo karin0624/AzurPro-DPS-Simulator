@@ -101,7 +101,7 @@ export type MarkEffect = Pick<
 type ScheduledEvent = {
   at: number;
   order: number;
-  run: () => void;
+  run: (combat: Combat) => void;
   marks?: MarkEffect;
   hit?: {
     member: Member;
@@ -353,7 +353,7 @@ export class Combat {
   private skillInputAt = 0;
   private resonanceInputAt?: number;
   private attackInputAt = 0;
-  private entry?: TimelineEntry;
+  private entryIndex?: number;
   private readonly characterMembers: Map<Actor, Member>;
   private stanceRemaining: number;
   private readonly recentStanceHits: { at: number; damage: number }[] = [];
@@ -426,18 +426,70 @@ export class Combat {
     }
     if (initialState) this.applyInitialState(initialState);
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
-      this.scheduleEvery(1, () => {
-        for (const member of this.members) {
+      this.scheduleEvery(1, (combat) => {
+        for (const member of combat.members) {
           const { actor } = member.character;
           const recovery =
-            this.active === member
+            combat.active === member
               ? actor.chargePerSecond?.active
               : actor.chargePerSecond?.reserve;
-          if (recovery) this.gainCharge(actor, recovery);
+          if (recovery) combat.gainCharge(actor, recovery);
         }
       });
     }
     if (this.trace) this.trace.initial = this.traceDecisionState();
+  }
+
+  fork(): Combat {
+    const trace = this.trace && structuredClone(this.trace);
+    const actionTrace = trace && new Map<TimelineEntry, TraceAction>();
+    const timeline = this.timeline.map((entry) => {
+      const copy = {
+        ...entry,
+        damageEvents: [...entry.damageEvents],
+        marks: { ...entry.marks },
+      };
+      const action = this.actionTrace?.get(entry);
+      if (trace && action) actionTrace?.set(copy, trace.actions[action.id - 1]);
+      return copy;
+    });
+    return Object.assign(Object.create(Combat.prototype) as Combat, this, {
+      timeline,
+      trace,
+      actionTrace,
+      battleClock: this.battleClock.projectPauses(),
+      usedOverrides: this.usedOverrides && new Set(this.usedOverrides),
+      initialCooldownCharges:
+        this.initialCooldownCharges && new Map(this.initialCooldownCharges),
+      unreferencedCooldowns:
+        this.unreferencedCooldowns && new Map(this.unreferencedCooldowns),
+      events: [...this.events],
+      damageEvents: [...this.damageEvents],
+      breakWindows: [...this.breakWindows],
+      stanceDamageByActor: new Map(this.stanceDamageByActor),
+      jointAttackStanceDamageByKibo: new Map(
+        this.jointAttackStanceDamageByKibo,
+      ),
+      buffs: new Map(this.buffs),
+      fieldBuffs: new Map(this.fieldBuffs),
+      cooldowns: {
+        action: new Map(this.cooldowns.action),
+        effect: new Map(this.cooldowns.effect),
+      },
+      fullRechargeAt: new Map(this.fullRechargeAt),
+      resonanceCooldowns: new Set(this.resonanceCooldowns),
+      marks: { ...this.marks },
+      charges: new Map(this.charges),
+      resources: new Map(this.resources),
+      recentStanceHits: [...this.recentStanceHits],
+      pendingBuffs: [...this.pendingBuffs],
+    });
+  }
+
+  private get entry(): TimelineEntry | undefined {
+    return this.entryIndex === undefined
+      ? undefined
+      : this.timeline[this.entryIndex];
   }
 
   private applyInitialState(state: InitialState): void {
@@ -1361,11 +1413,12 @@ export class Combat {
     );
   }
 
+  get totalDamage(): number {
+    return this.timeline.reduce((total, entry) => total + entry.damage, 0);
+  }
+
   result(): Result {
-    const totalDamage = this.timeline.reduce(
-      (total, entry) => total + entry.damage,
-      0,
-    );
+    const totalDamage = this.totalDamage;
     const elapsedDamage = (event: DamageEvent): DamageEvent => ({
       ...event,
       at: this.battleClock.elapsedAt(event.at),
@@ -1479,23 +1532,26 @@ export class Combat {
     hit?: ScheduledEvent["hit"],
   ): void {
     const order = this.nextEventOrder++;
-    const entry = this.entry;
-    const run = () => effect(this);
-    const runEvent = entry ? () => this.attribute(entry, run) : run;
+    const entryIndex = this.entryIndex;
+    const run =
+      entryIndex === undefined
+        ? effect
+        : (combat: Combat) =>
+            combat.attribute(entryIndex, () => effect(combat));
     for (const offset of typeof times === "number" ? [times] : times) {
       const at = this.time + Math.round(offset * second);
-      this.queueEvent({ at, order, run: runEvent, marks, hit });
+      this.queueEvent({ at, order, run, marks, hit });
     }
   }
 
   scheduleEvery(interval: number, effect: (combat: Combat) => void): void {
     const order = this.nextEventOrder++;
     const step = Math.round(interval * second);
-    const entry = this.entry;
-    const run = () => {
-      if (entry) this.attribute(entry, () => effect(this));
-      else effect(this);
-      this.queueEvent({ at: this.time + step, order, run });
+    const entryIndex = this.entryIndex;
+    const run = (combat: Combat) => {
+      if (entryIndex === undefined) effect(combat);
+      else combat.attribute(entryIndex, () => effect(combat));
+      combat.queueEvent({ at: combat.time + step, order, run });
     };
     this.queueEvent({ at: this.time + step, order, run });
   }
@@ -1515,7 +1571,7 @@ export class Combat {
       const event = this.events.shift();
       if (!event) break;
       this.time = event.at;
-      event.run();
+      event.run(this);
     }
     this.time = end;
     if (this.time >= this.resumeAfterSpecial) this.resumeAfterSpecial = 0;
@@ -1531,6 +1587,7 @@ export class Combat {
   ): number {
     const clockAction = this.clockAction(actor, action);
     this.battleClock.applyAction(this.time, clockAction);
+    const entryIndex = this.timeline.length;
     const entry = this.log(
       actor,
       member.character.actor.id,
@@ -1631,7 +1688,7 @@ export class Combat {
         };
       }
     }
-    this.attribute(entry, () => {
+    this.attribute(entryIndex, () => {
       actor.onCast?.(this, actor, action);
       if (actor === member.character.actor) {
         castEquipment(this, actor, action.category);
@@ -1648,10 +1705,10 @@ export class Combat {
         const triggersKibo = index === 0 && triggerKibo;
         this.schedule(
           hit.at,
-          () => {
-            this.hit(hit, "action", index);
-            if (triggersKibo && this.active === member)
-              this.triggerKiboSkills(member);
+          (combat) => {
+            combat.hit(hit, "action", index);
+            if (triggersKibo && combat.active === member)
+              combat.triggerKiboSkills(member);
           },
           hit.consumes || hit.grantsMarks
             ? { ...hit, actor, action }
@@ -1669,11 +1726,11 @@ export class Combat {
       if (onEnd || grantsMarksOnEnd || partyBuffOnEnd) {
         this.schedule(
           duration,
-          () => {
-            this.grantMarks(grantsMarksOnEnd);
-            onEnd?.(this, actor);
+          (combat) => {
+            combat.grantMarks(grantsMarksOnEnd);
+            onEnd?.(combat, actor);
             if (partyBuffOnEnd)
-              this.buff({ ...partyBuffOnEnd, target: partyTarget });
+              combat.buff({ ...partyBuffOnEnd, target: partyTarget });
           },
           grantsMarksOnEnd ? { grantsMarks: grantsMarksOnEnd } : undefined,
         );
@@ -1682,7 +1739,7 @@ export class Combat {
         const at = (durationMs + Math.round(hit.at * second)) / second;
         this.schedule(
           at,
-          () => this.hit(hit, "afterEnd", index),
+          (combat) => combat.hit(hit, "afterEnd", index),
           hit.consumes || hit.grantsMarks
             ? { ...hit, actor, action }
             : undefined,
@@ -1749,13 +1806,13 @@ export class Combat {
     return action;
   }
 
-  private attribute<T>(entry: TimelineEntry, run: () => T): T {
-    const previous = this.entry;
-    this.entry = entry;
+  private attribute<T>(entryIndex: number, run: () => T): T {
+    const previous = this.entryIndex;
+    this.entryIndex = entryIndex;
     try {
       return run();
     } finally {
-      this.entry = previous;
+      this.entryIndex = previous;
     }
   }
 
@@ -1894,9 +1951,15 @@ export class Combat {
         }
         if (element === "fire") {
           const snapshot = this.bonuses(actor, { element, periodic: true });
-          this.schedule(intervalTimes(1, 1, 6), () =>
-            this.recordOverlimitDamage(entry, element, 0.1 * count, snapshot),
-          );
+          this.schedule(intervalTimes(1, 1, 6), (combat) => {
+            if (combat.entry)
+              combat.recordOverlimitDamage(
+                combat.entry,
+                element,
+                0.1 * count,
+                snapshot,
+              );
+          });
         }
         const effect = markConsumptionBuff(this, actor, element, count);
         if (element === "water" || element === "dark") {
@@ -2359,6 +2422,7 @@ export class Combat {
     name: string,
     hit: Pick<Hit, "element" | "multiplier" | "breakMultiplier">,
   ): TimelineEntry {
+    const entryIndex = this.timeline.length;
     const entry = this.log(
       actor,
       member.character.actor.id,
@@ -2367,7 +2431,9 @@ export class Combat {
     );
     this.traceAction(entry, "joint", "input");
     const finish = this.beginTraceHit(entry, hit, "joint");
-    const breakDamage = this.attribute(entry, () => this.applyHit(entry, hit));
+    const breakDamage = this.attribute(entryIndex, () =>
+      this.applyHit(entry, hit),
+    );
     this.removeStance(
       member.kibo.actor,
       breakDamage,

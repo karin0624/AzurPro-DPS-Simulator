@@ -119,7 +119,7 @@ function summonWoodenCoffin(combat: Combat, actor: Actor): void {
       coffinInterval,
       coffinDuration / coffinInterval,
     ),
-    () => strikeWithWoodenCoffin(combat, actor),
+    (combat) => strikeWithWoodenCoffin(combat, actor),
   );
 }
 

@@ -156,7 +156,7 @@ const ultimate: Action = {
   onEnd: (combat, actor) => {
     const castAt = combat.time;
     combat.setResource(healingTime, castAt);
-    combat.schedule(ultimateHealTimes, () => {
+    combat.schedule(ultimateHealTimes, (combat) => {
       if (combat.resource(healingTime) !== castAt) return;
       heal(combat, actor, "星極スキル");
       chargeParty(combat, 1);

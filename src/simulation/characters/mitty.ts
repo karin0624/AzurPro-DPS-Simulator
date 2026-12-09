@@ -149,7 +149,7 @@ const resonance: Action = {
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
     combat.buffOnField(resonanceBuff);
-    combat.schedule(intervalTimes(1, 1, 10), () => {
+    combat.schedule(intervalTimes(1, 1, 10), (combat) => {
       for (const { character } of combat.members)
         combat.gainFixedCharge(character.actor, 1);
     });

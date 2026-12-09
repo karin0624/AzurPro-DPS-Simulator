@@ -302,7 +302,7 @@ const froglemiKibo: Kibo = {
           });
         }
       }
-      combat.schedule(intervalTimes(14 / framesPerSecond, 1, 5), () => {
+      combat.schedule(intervalTimes(14 / framesPerSecond, 1, 5), (combat) => {
         for (const { character } of combat.members) {
           if (character.elements.includes("wind"))
             combat.gainCharge(character.actor, 1.6);
@@ -1278,7 +1278,7 @@ const dyingLightStarmieKibo: Kibo = {
   },
   onBattleStart: (combat, actor) => {
     const id = `${actor.id}/${starlight}`;
-    combat.scheduleEvery(20, () =>
+    combat.scheduleEvery(20, (combat) =>
       combat.setResource(id, Math.min(2, combat.resource(id) + 1)),
     );
   },
@@ -1329,7 +1329,7 @@ const dyingLightStarmieKibo: Kibo = {
         const curse = `${actor.id}/鬼火`;
         const application = combat.resource(curse) + 1;
         combat.setResource(curse, application);
-        combat.schedule(intervalTimes(1, 1, 6), () => {
+        combat.schedule(intervalTimes(1, 1, 6), (combat) => {
           if (combat.resource(curse) === application)
             combat.hit({
               element: "dark",
@@ -1337,7 +1337,7 @@ const dyingLightStarmieKibo: Kibo = {
               breakMultiplier: 0.002,
             });
         });
-        combat.schedule(6, () => {
+        combat.schedule(6, (combat) => {
           if (combat.resource(curse) === application)
             combat.hit({
               element: "dark",

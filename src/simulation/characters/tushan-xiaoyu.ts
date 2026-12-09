@@ -82,7 +82,7 @@ function grantBond(combat: Combat, actor: Actor): void {
   if (stage >= 4 && !wasBonded) {
     const start = combat.time;
     combat.setResource(bond, start);
-    const recover = (): void => {
+    const recover = (combat: Combat): void => {
       if (
         combat.resource(bond) !== start ||
         !combat.hasBuff(bond, actor.id, combat.time - 1)
@@ -138,8 +138,8 @@ function normalCombo(
     transitionReference,
     onStart: (combat, actor) => {
       gainFlowerDance(combat, actor);
-      combat.schedule(nextStages, () =>
-        combat.schedule(0, () => continueNormalAttack(combat, actor)),
+      combat.schedule(nextStages, (combat) =>
+        combat.schedule(0, (combat) => continueNormalAttack(combat, actor)),
       );
     },
   } satisfies Action;

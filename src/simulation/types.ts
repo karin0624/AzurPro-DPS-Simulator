@@ -343,6 +343,7 @@ export type BreakWindow = { start: number; end: number };
 
 export type Result = {
   trace?: SimulationTrace;
+  branchSearch?: { evaluatedCandidates: number; limitReached: boolean };
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];

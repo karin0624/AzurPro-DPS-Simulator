@@ -48,9 +48,31 @@ import {
 
 type InputCandidate = {
   choice: InputChoice;
-  run: () => void;
+  run: (combat: Combat) => void;
   rejection?: string;
 };
+
+export type BranchSearchOptions = {
+  alternatives: (
+    combat: Readonly<Combat>,
+    automatic: InputChoice,
+  ) => readonly InputChoice[] | undefined;
+  score?: (combat: Readonly<Combat>) => number;
+  maxDepth?: number;
+  maxCandidates?: number;
+};
+
+type InputDecision = {
+  automatic: InputChoice;
+  reason: string;
+  nextAction?: Action;
+  inputs?: readonly InputCandidate[];
+};
+
+const branchDecisions = new WeakMap<
+  Combat,
+  (decision: InputDecision) => void
+>();
 
 function actionChoice(member: Member, action: Action): InputChoice {
   return {
@@ -75,12 +97,12 @@ function candidates(
       rejection: combat.inputReady()
         ? undefined
         : `Switch input locked until ${combat.inputReadyAt()} ms`,
-      run: () => {
+      run: (combat) => {
         combat.clearJointHandoff();
         combat.switchTo(member, { waitForEffects: false });
       },
     }));
-  inputs.push({ choice: { kind: "wait" }, run: () => combat.wait() });
+  inputs.push({ choice: { kind: "wait" }, run: (combat) => combat.wait() });
   if (!active) return inputs;
 
   const { character, kibo } = active;
@@ -103,7 +125,7 @@ function candidates(
     inputs.push({
       choice: actionChoice(active, action),
       rejection: combat.inputRejection(actor, action),
-      run: () => combat.startAction(active, action, following),
+      run: (combat) => combat.startAction(active, action, following),
     });
 
   inputs.push({
@@ -111,7 +133,7 @@ function candidates(
     rejection: active.disabledKibo
       ? "The active member has no Kibo"
       : combat.actionRejection(kibo.actor, kibo.special),
-    run: () => {
+    run: (combat) => {
       const next =
         kibo.resonanceInputAfterSpecial?.[actor.id] !== undefined
           ? character.rotation(combat, active)[0]
@@ -129,7 +151,7 @@ function candidates(
   inputs.push({
     choice: jointChoice,
     rejection,
-    run: () => {
+    run: (combat) => {
       if (joint) combat.startJointAttack(joint);
     },
   });
@@ -137,6 +159,42 @@ function candidates(
 }
 
 type InputOutcome = "automatic" | "replaced" | "waited";
+
+function runInput(
+  combat: Combat,
+  decision: InputDecision,
+  run: () => void,
+  alternate?: InputCandidate,
+): void {
+  const { trace } = combat;
+  if (trace) {
+    const { automatic, reason, inputs = [] } = decision;
+    const id = trace.decisions.length + 1;
+    const available = inputs
+      .filter(({ rejection }) => !rejection)
+      .map(({ choice }) => choice);
+    if (!available.some((choice) => sameInput(choice, automatic)))
+      available.push(automatic);
+    trace.decisions.push({
+      id,
+      ...combat.traceDecisionState(),
+      selected: alternate?.choice ?? automatic,
+      automatic,
+      reason,
+      available,
+      blocked: inputs.flatMap(({ choice, rejection }) =>
+        rejection && !sameInput(automatic, choice)
+          ? [{ input: choice, reason: rejection }]
+          : [],
+      ),
+    });
+    combat.withInput(id, run);
+  } else {
+    run();
+  }
+  if (alternate?.choice.kind === "special")
+    waitAfterSpecial(combat, combat.specialResumeAt, Infinity);
+}
 
 function decide(
   combat: Combat,
@@ -146,17 +204,15 @@ function decide(
   nextAction?: Action,
 ): InputOutcome {
   const { trace } = combat;
+  const search = branchDecisions.get(combat);
   if (!trace) {
+    search?.({ automatic, reason, nextAction });
     run();
     return "automatic";
   }
   const id = trace.decisions.length + 1;
   const inputs = candidates(combat, nextAction);
-  const available = inputs
-    .filter(({ rejection }) => !rejection)
-    .map(({ choice }) => choice);
-  if (!available.some((choice) => sameInput(choice, automatic)))
-    available.push(automatic);
+  const decision = { automatic, reason, inputs };
   const request = trace.intervention?.request;
   let alternate: InputCandidate | undefined;
   if (request?.decision === id) {
@@ -182,23 +238,15 @@ function decide(
     };
     if (!rejection && !sameInput(request.input, automatic))
       alternate = candidate;
+  } else {
+    search?.(decision);
   }
-  trace.decisions.push({
-    id,
-    ...combat.traceDecisionState(),
-    selected: alternate?.choice ?? automatic,
-    automatic,
-    reason,
-    available,
-    blocked: inputs.flatMap(({ choice, rejection }) =>
-      rejection && !sameInput(automatic, choice)
-        ? [{ input: choice, reason: rejection }]
-        : [],
-    ),
-  });
-  combat.withInput(id, alternate?.run ?? run);
-  if (alternate?.choice.kind === "special")
-    waitAfterSpecial(combat, combat.specialResumeAt, Infinity);
+  runInput(
+    combat,
+    decision,
+    alternate ? () => alternate.run(combat) : run,
+    alternate,
+  );
   if (!alternate) return "automatic";
   return alternate.choice.kind === "wait" ? "waited" : "replaced";
 }
@@ -1839,11 +1887,7 @@ function performRotation(
   }
 }
 
-export function simulate(
-  scenario: Scenario,
-  options?: SimulationOptions,
-): Result {
-  const combat = new Combat(scenario, options);
+function runBattle(combat: Combat): void {
   while (combat.time < combat.actionDeadline) {
     const before = combat.time;
     const beforeActions = combat.timeline.length;
@@ -1955,5 +1999,97 @@ export function simulate(
     if (combat.time === before && combat.timeline.length === beforeActions)
       combat.wait();
   }
-  return combat.result();
+}
+
+export function simulate(
+  scenario: Scenario,
+  options?: SimulationOptions & { branchSearch?: BranchSearchOptions },
+): Result {
+  const combat = new Combat(scenario, options);
+  const search = options?.branchSearch;
+  if (!search) {
+    runBattle(combat);
+    return combat.result();
+  }
+
+  const {
+    alternatives: chooseAlternatives,
+    maxDepth = 3,
+    maxCandidates = 14,
+    score = (state) => state.totalDamage,
+  } = search;
+  if (
+    !Number.isSafeInteger(maxDepth) ||
+    maxDepth < 0 ||
+    !Number.isSafeInteger(maxCandidates) ||
+    maxCandidates < 0
+  )
+    throw new RangeError("Branch search limits must be nonnegative integers");
+
+  let evaluatedCandidates = 0;
+  let limitReached = false;
+  type Evaluation = { combat: Combat; score: number };
+
+  function evaluate(
+    state: Combat,
+    depth: number,
+    budget: number,
+    firstInput?: () => void,
+  ): Evaluation {
+    let bestAlternative: Evaluation | undefined;
+    branchDecisions.set(state, (decision) => {
+      const { automatic, nextAction } = decision;
+      const requested = chooseAlternatives(state, automatic);
+      if (!requested?.length) return;
+      const inputs = decision.inputs ?? candidates(state, nextAction);
+      const alternatives = inputs.filter(
+        ({ choice, rejection }) =>
+          !rejection &&
+          !sameInput(choice, automatic) &&
+          requested.some((input) => sameInput(input, choice)),
+      );
+      if (!alternatives.length) return;
+      const count = alternatives.length + 1;
+      if (depth >= maxDepth || count > budget) {
+        limitReached = true;
+        branchDecisions.delete(state);
+        return;
+      }
+      depth++;
+      budget = Math.floor((budget - count) / count);
+      evaluatedCandidates += count;
+      let bestAtDecision: Evaluation | undefined;
+      for (const alternative of alternatives) {
+        const branch = state.fork();
+        const candidate = evaluate(branch, depth, budget, () =>
+          runInput(
+            branch,
+            { ...decision, inputs },
+            () => alternative.run(branch),
+            alternative,
+          ),
+        );
+        if (!bestAtDecision || candidate.score > bestAtDecision.score)
+          bestAtDecision = candidate;
+      }
+      if (
+        bestAtDecision &&
+        (!bestAlternative || bestAtDecision.score >= bestAlternative.score)
+      )
+        bestAlternative = bestAtDecision;
+    });
+    try {
+      firstInput?.();
+      runBattle(state);
+    } finally {
+      branchDecisions.delete(state);
+    }
+    const ordinary = { combat: state, score: score(state) };
+    return bestAlternative && bestAlternative.score > ordinary.score
+      ? bestAlternative
+      : ordinary;
+  }
+
+  const result = evaluate(combat, 0, maxCandidates).combat.result();
+  return { ...result, branchSearch: { evaluatedCandidates, limitReached } };
 }
