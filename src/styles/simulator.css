@@ -170,7 +170,7 @@ input:focus-visible + .segment-option {
   gap: 0.5rem 1rem;
 }
 
-.secondary-button {
+#optimize-party {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--primary);
@@ -181,13 +181,7 @@ input:focus-visible + .segment-option {
   font-weight: 720;
 }
 
-.secondary-button:disabled {
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: default;
-}
-
-.secondary-button:hover:not(:disabled) {
+#optimize-party:hover {
   background: #f0edf9;
 }
 
@@ -571,39 +565,9 @@ dd {
 }
 
 .result-heading p,
-#battle-file-status,
-#loaded-timeline details,
 footer {
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.battle-file-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-#battle-file-status:not(:empty) {
-  margin-top: 0.5rem;
-  overflow-wrap: anywhere;
-}
-
-#battle-file-status[data-error] {
-  color: #9b2437;
-}
-
-#loaded-timeline {
-  margin-top: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  padding: 0.75rem;
-  overflow-wrap: anywhere;
-}
-
-#loaded-timeline details {
-  margin-top: 0.75rem;
 }
 
 .metrics {
@@ -680,24 +644,6 @@ td small {
   color: var(--muted);
   font-size: 0.72rem;
   margin-top: 0.12rem;
-}
-
-.battle-file-table {
-  table-layout: fixed;
-}
-
-.battle-file-table td,
-.battle-file-table th {
-  text-align: start;
-  white-space: normal;
-}
-
-.battle-file-table th:nth-child(2) {
-  width: 22%;
-}
-
-.battle-file-table th:last-child {
-  width: 42%;
 }
 
 .timeline-toggle {

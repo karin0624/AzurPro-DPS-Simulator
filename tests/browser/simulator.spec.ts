@@ -10,6 +10,8 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     page.getByRole("heading", { name: "ダメージシミュレーター" }),
   ).toBeVisible();
   await expect(page.getByText(/体勢ゲージ 20,000/)).toBeVisible();
+  const jsonButtons = page.getByRole("button", { name: /JSON/i });
+  await expect(jsonButtons).toHaveCount(0);
   await expect(
     page.getByRole("table", { name: "行動タイムライン" }),
   ).toBeHidden();
@@ -21,6 +23,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
 
   const table = page.getByRole("table", { name: "行動タイムライン" });
   await expect(table).toBeVisible();
+  await expect(jsonButtons).toHaveCount(0);
   await expect(table.locator("tbody tr").first()).toContainText(
     "0.00秒メーツァ出場",
   );

@@ -1,7 +1,6 @@
 ---
 import { ChevronDown, Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
-import BattleFiles from "../components/BattleFiles.astro";
 import CharacterPicker from "../components/CharacterPicker.astro";
 import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
@@ -52,7 +51,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       <section class="party" aria-labelledby="party-heading">
         <div class="party-heading">
           <h2 id="party-heading">編成</h2>
-          <button type="button" id="optimize-party" class="secondary-button">編成を最適化</button>
+          <button type="button" id="optimize-party">編成を最適化</button>
         </div>
         <ul class="party-list">
           {preset.members.map((member) => (
@@ -73,7 +72,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           <h2 id="result-heading">結果</h2>
           <p>ボス Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍 <span>·</span> 体勢ゲージ {stance}</p>
         </div>
-        <BattleFiles />
         <dl class="metrics">
           <div><dt>総ダメージ</dt><dd><output id="total" for="calculate">—</output></dd></div>
           <div><dt>平均DPS</dt><dd><output id="dps" for="calculate">—</output></dd></div>
@@ -98,7 +96,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       </footer>
     </main>
     <script>
-      import { createBattleFiles } from "../components/battle-files.ts";
       import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, scenarioFromSelection, writeSimulationQuery } from "../components/simulation-query.ts";
@@ -133,7 +130,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const actions = document.querySelector("#actions");
       const timelineChevron = document.querySelector<HTMLTemplateElement>("#timeline-chevron-template");
       const status = document.querySelector("#status");
-      const battleFiles = createBattleFiles();
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
       const loadoutOptions = new Map<string, Map<string, HTMLButtonElement>>();
@@ -219,7 +215,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
         if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
         damageCharts?.clear();
-        battleFiles.clearSimulation();
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
         if (status) status.textContent = message;
@@ -415,7 +410,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (timelinePanel) timelinePanel.hidden = false;
         if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, result);
-        battleFiles.setSimulation(selection);
       }
 
       function restoreFromUrl(): void {
