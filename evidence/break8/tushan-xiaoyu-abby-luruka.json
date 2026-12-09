@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "id": "tushan-xiaoyu-abby-luruka",
+  "durationMs": 42000,
+  "members": [
+    {
+      "id": "tushan-xiaoyu",
+      "main": true,
+      "level": 100,
+      "tuning": 0,
+      "stats": {
+        "baseAttack": 1797,
+        "baseDefense": 30,
+        "baseHp": 9732,
+        "baseExStrength": 928,
+        "breakValue": 375,
+        "flatAttack": 188,
+        "defense": 207.9,
+        "maxHp": 14892,
+        "bonuses": {
+          "criticalRate": 0.05,
+          "attackRate": 0.6,
+          "exStrength": 1030,
+          "exCriticalRate": 0.0825
+        },
+        "elementBonuses": {
+          "wind": 1.08
+        },
+        "actionBonuses": {
+          "通常攻撃": 0.13,
+          "チャージ攻撃": 0.13,
+          "星響スキル": 0.13,
+          "星極スキル": 0.13
+        }
+      },
+      "anima": {
+        "id": "hana-no-mai",
+        "stage": 0
+      },
+      "equipment": {
+        "id": "ozora-no-shirabe",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "morphore",
+        "development": "preset"
+      }
+    },
+    {
+      "id": "abby",
+      "main": false,
+      "level": 100,
+      "tuning": 0,
+      "stats": {
+        "baseAttack": 2025,
+        "baseDefense": 190,
+        "baseHp": 9854,
+        "baseExStrength": 190,
+        "breakValue": 1130,
+        "flatAttack": 358,
+        "defense": 354.2,
+        "maxHp": 18189.91,
+        "bonuses": {
+          "criticalRate": 0.25,
+          "attackRate": 0.44999999999999996,
+          "chargeRecovery": 0.3,
+          "breakEfficiency": 0.15,
+          "exStrength": 50
+        },
+        "elementBonuses": {
+          "water": 1.08
+        },
+        "actionBonuses": {}
+      },
+      "anima": {
+        "id": "energy-refill",
+        "stage": 0
+      },
+      "equipment": {
+        "id": "suki-o-tsuku-kage",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "cloneck",
+        "development": "preset"
+      }
+    },
+    {
+      "id": "luruka",
+      "main": false,
+      "level": 100,
+      "tuning": 0,
+      "stats": {
+        "baseAttack": 1925,
+        "baseDefense": 434,
+        "baseHp": 10355,
+        "baseExStrength": 238,
+        "breakValue": 375,
+        "flatAttack": 308,
+        "defense": 895.22,
+        "maxHp": 23695.45,
+        "bonuses": {
+          "criticalRate": 0.05,
+          "chargeRecovery": 0.42,
+          "cooldownReduction": 0.1,
+          "resonanceCooldownReduction": 0.025,
+          "attackRate": 0.3,
+          "exStrength": 50
+        },
+        "elementBonuses": {
+          "water": 1.08
+        },
+        "actionBonuses": {}
+      },
+      "anima": {
+        "id": "call-of-the-spirits",
+        "stage": 0
+      },
+      "equipment": {
+        "id": "jihi-no-hikari",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "froglemi",
+        "development": "preset"
+      }
+    }
+  ],
+  "enemy": {
+    "level": 100,
+    "defense": 1000,
+    "stance": {
+      "max": 20000,
+      "breakDuration": 11000,
+      "breakEndDuration": 1000,
+      "damageMultiplier": 1.5,
+      "recoveryDelay": 60000,
+      "recoveryPerSecond": 1000,
+      "jointAttackPoints": [
+        0.7,
+        0.275
+      ]
+    }
+  },
+  "windCharge": {
+    "held": 0.004,
+    "consumed": 0.3
+  },
+  "initialState": {
+    "opening": "already-active",
+    "activeMemberId": "tushan-xiaoyu",
+    "charges": {
+      "tushan-xiaoyu": 100,
+      "abby": 90,
+      "luruka": 100
+    }
+  }
+}

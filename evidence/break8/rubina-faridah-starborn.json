@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "id": "rubina-faridah-starborn",
+  "durationMs": 42000,
+  "members": [
+    {
+      "id": "rubina",
+      "main": true,
+      "level": 100,
+      "tuning": 0,
+      "stats": {
+        "baseAttack": 2074,
+        "baseDefense": 30,
+        "baseHp": 9825,
+        "baseExStrength": 444,
+        "breakValue": 560,
+        "flatAttack": 118,
+        "defense": 227.1,
+        "maxHp": 14320.125,
+        "bonuses": {
+          "criticalRate": 0.29000000000000004,
+          "attackRate": 0.9299999999999999,
+          "criticalDamageBonus": 1.21,
+          "exStrength": 50
+        },
+        "elementBonuses": {
+          "fire": 1.08
+        },
+        "actionBonuses": {
+          "通常攻撃": 0.22,
+          "チャージ攻撃": 0.22
+        }
+      },
+      "anima": {
+        "id": "gekka-no-higi",
+        "stage": 0
+      },
+      "equipment": {
+        "id": "hijin-no-hasei",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "dragblaze",
+        "development": "preset"
+      }
+    },
+    {
+      "id": "faridah",
+      "main": false,
+      "level": 100,
+      "tuning": 0,
+      "stats": {
+        "baseAttack": 2028,
+        "baseDefense": 178,
+        "baseHp": 9948,
+        "baseExStrength": 194,
+        "breakValue": 1130,
+        "flatAttack": 358,
+        "defense": 346,
+        "maxHp": 15953.58,
+        "bonuses": {
+          "criticalRate": 0.21000000000000002,
+          "attackRate": 0.75,
+          "exStrength": 100,
+          "breakEfficiency": 0.15
+        },
+        "elementBonuses": {
+          "wind": 1.08
+        },
+        "actionBonuses": {
+          "通常攻撃": 0.22,
+          "チャージ攻撃": 0.22,
+          "星響スキル": 0.045,
+          "星極スキル": 0.045
+        }
+      },
+      "anima": {
+        "id": "under-blue-skies",
+        "stage": 0
+      },
+      "equipment": {
+        "id": "hokosudaki",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "dream-nine-tail",
+        "development": "preset"
+      }
+    },
+    {
+      "id": "starborn",
+      "main": false,
+      "level": 100,
+      "tuning": 6,
+      "stats": {
+        "baseAttack": 1561,
+        "baseDefense": 494,
+        "baseHp": 10004,
+        "baseExStrength": 703,
+        "breakValue": 375,
+        "flatAttack": 340,
+        "defense": 1227.5,
+        "maxHp": 16605.22,
+        "bonuses": {
+          "criticalRate": 0.05,
+          "chargeRecovery": 0.65,
+          "attackRate": 0.848,
+          "exStrength": 220,
+          "resonanceCooldownReduction": 0.015
+        },
+        "elementBonuses": {
+          "neutral": 1.08
+        },
+        "actionBonuses": {
+          "星響スキル": 0.035,
+          "星極スキル": 0.035
+        }
+      },
+      "anima": {
+        "id": "will-of-the-stars",
+        "stage": 4
+      },
+      "equipment": {
+        "id": "hajin-no-yushi",
+        "pieces": "preset"
+      },
+      "kibo": {
+        "id": "radiva",
+        "development": "preset"
+      }
+    }
+  ],
+  "enemy": {
+    "level": 100,
+    "defense": 1000,
+    "stance": {
+      "max": 20000,
+      "breakDuration": 11000,
+      "breakEndDuration": 1000,
+      "damageMultiplier": 1.5,
+      "recoveryDelay": 60000,
+      "recoveryPerSecond": 1000,
+      "jointAttackPoints": [
+        0.7,
+        0.275
+      ]
+    }
+  },
+  "windCharge": {
+    "held": 0.004,
+    "consumed": 0.3
+  },
+  "initialState": {
+    "opening": "already-active",
+    "activeMemberId": "rubina",
+    "charges": {
+      "rubina": 100,
+      "faridah": 90,
+      "starborn": 100
+    }
+  }
+}

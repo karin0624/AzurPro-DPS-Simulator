@@ -1,0 +1,577 @@
+{
+  "version": 1,
+  "id": "shalle-abby-starborn-first-break",
+  "durationMs": {
+    "state": "hypothesis",
+    "value": 42000,
+    "reason": "初回ブレイク後の交代を調べるモデルの計測時間。映像時刻との照合は最初の約37秒の行動時間で行う。"
+  },
+  "members": [
+    {
+      "id": {
+        "state": "observed",
+        "value": "shalle",
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "main": {
+        "state": "observed",
+        "value": true,
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "level": {
+        "state": "hypothesis",
+        "value": 80,
+        "reason": "画面は読み切れず、Lv.100開発値より低い暫定値。"
+      },
+      "tuning": {
+        "state": "hypothesis",
+        "value": 0,
+        "reason": "短尺比較の調律を対照として借用。実戦の調律は未確認。"
+      },
+      "stats": {
+        "state": "hypothesis",
+        "value": {
+          "baseAttack": 1689.6000000000001,
+          "baseDefense": 437,
+          "baseHp": 9901,
+          "baseExStrength": 190,
+          "breakValue": 448,
+          "flatAttack": 118,
+          "defense": 719.29,
+          "maxHp": 14402.585,
+          "bonuses": {
+            "criticalRate": 0.335,
+            "attackRate": 0.99,
+            "criticalDamageBonus": 0.84,
+            "exStrength": 50
+          },
+          "elementBonuses": {
+            "light": 1.08
+          },
+          "actionBonuses": {}
+        },
+        "reason": "短尺比較の装備・アニマで構成したLv.100有効値を出発点に、基礎攻撃力と体勢削り値だけ0.8倍。育成曲線の復元には用いない。"
+      },
+      "anima": {
+        "state": "hypothesis",
+        "value": {
+          "id": "wishes-take-wing-at-night",
+          "stage": 0
+        },
+        "reason": "短尺比較の既定アニマの効果を仮置き。"
+      },
+      "equipment": {
+        "state": "hypothesis",
+        "value": {
+          "id": "hijin-no-hasei",
+          "pieces": "preset"
+        },
+        "reason": "短尺比較で使う装備の発動効果仮説。ステータスは有効値を使う。"
+      },
+      "kibo": {
+        "state": "hypothesis",
+        "value": {
+          "id": "amaltheia",
+          "level": 80,
+          "stats": {
+            "baseAttack": 456.9444000000001,
+            "baseDefense": 713.7269699999999,
+            "baseHp": 21582.555884999998,
+            "baseExStrength": 403.8012,
+            "breakValue": 244.20000000000002,
+            "flatAttack": 1243,
+            "defense": 1260.099667,
+            "maxHp": 37874.555884999994,
+            "bonuses": {
+              "criticalRate": 0.3274,
+              "exStrength": 554.4,
+              "exCriticalRate": 0.36
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "頭脳明晰"
+          ]
+        },
+        "reason": "短尺比較のキボ、Lv.80と有効値を仮置き。映像のキボと因子は未確認。"
+      }
+    },
+    {
+      "id": {
+        "state": "observed",
+        "value": "abby",
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "main": {
+        "state": "observed",
+        "value": false,
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "level": {
+        "state": "hypothesis",
+        "value": 80,
+        "reason": "画面は読み切れず、Lv.100開発値より低い暫定値。"
+      },
+      "tuning": {
+        "state": "hypothesis",
+        "value": 0,
+        "reason": "短尺比較の調律を対照として借用。実戦の調律は未確認。"
+      },
+      "stats": {
+        "state": "hypothesis",
+        "value": {
+          "baseAttack": 1595.2,
+          "baseDefense": 182,
+          "baseHp": 9674,
+          "baseExStrength": 190,
+          "breakValue": 896.8000000000001,
+          "flatAttack": 358,
+          "defense": 346.36,
+          "maxHp": 17980.21,
+          "bonuses": {
+            "criticalRate": 0.25,
+            "attackRate": 0.44999999999999996,
+            "chargeRecovery": 0.3,
+            "breakEfficiency": 0.15,
+            "exStrength": 50
+          },
+          "elementBonuses": {
+            "water": 1.08
+          },
+          "actionBonuses": {}
+        },
+        "reason": "短尺比較の装備・アニマで構成したLv.100有効値を出発点に、基礎攻撃力と体勢削り値だけ0.8倍。育成曲線の復元には用いない。"
+      },
+      "anima": {
+        "state": "hypothesis",
+        "value": {
+          "id": "king-of-destruction",
+          "stage": 0
+        },
+        "reason": "短尺比較の既定アニマの効果を仮置き。"
+      },
+      "equipment": {
+        "state": "hypothesis",
+        "value": {
+          "id": "suki-o-tsuku-kage",
+          "pieces": "preset"
+        },
+        "reason": "短尺比較で使う装備の発動効果仮説。ステータスは有効値を使う。"
+      },
+      "kibo": {
+        "state": "hypothesis",
+        "value": {
+          "id": "black-white-wuan",
+          "level": 80,
+          "stats": {
+            "baseAttack": 636.9198,
+            "baseDefense": 578.96487,
+            "baseHp": 15431.877944999998,
+            "baseExStrength": 355.12752,
+            "breakValue": 349.8,
+            "flatAttack": 1050,
+            "defense": 992.96487,
+            "maxHp": 32247.877945,
+            "bonuses": {
+              "criticalRate": 0.6863
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "質素・卓越",
+            "頭脳明晰"
+          ]
+        },
+        "reason": "短尺比較のキボ、Lv.80と有効値を仮置き。映像のキボと因子は未確認。"
+      }
+    },
+    {
+      "id": {
+        "state": "observed",
+        "value": "starborn",
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "main": {
+        "state": "observed",
+        "value": false,
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "level": {
+        "state": "hypothesis",
+        "value": 80,
+        "reason": "画面は読み切れず、Lv.100開発値より低い暫定値。"
+      },
+      "tuning": {
+        "state": "hypothesis",
+        "value": 4,
+        "reason": "短尺比較の調律を対照として借用。実戦の調律は未確認。"
+      },
+      "stats": {
+        "state": "hypothesis",
+        "value": {
+          "baseAttack": 1208.8,
+          "baseDefense": 434,
+          "baseHp": 9204,
+          "baseExStrength": 703,
+          "breakValue": 300,
+          "flatAttack": 340,
+          "defense": 1122.5,
+          "maxHp": 15561.22,
+          "bonuses": {
+            "criticalRate": 0.05,
+            "chargeRecovery": 0.65,
+            "attackRate": 0.848,
+            "exStrength": 220,
+            "resonanceCooldownReduction": 0.015
+          },
+          "elementBonuses": {
+            "neutral": 1.08
+          },
+          "actionBonuses": {
+            "星響スキル": 0.035,
+            "星極スキル": 0.035
+          }
+        },
+        "reason": "短尺比較の装備・アニマで構成したLv.100有効値を出発点に、基礎攻撃力と体勢削り値だけ0.8倍。育成曲線の復元には用いない。"
+      },
+      "anima": {
+        "state": "hypothesis",
+        "value": {
+          "id": "will-of-the-stars",
+          "stage": 4
+        },
+        "reason": "短尺比較の既定アニマの効果を仮置き。"
+      },
+      "equipment": {
+        "state": "hypothesis",
+        "value": {
+          "id": "hajin-no-yushi",
+          "pieces": "preset"
+        },
+        "reason": "短尺比較で使う装備の発動効果仮説。ステータスは有効値を使う。"
+      },
+      "kibo": {
+        "state": "hypothesis",
+        "value": {
+          "id": "cloneck",
+          "level": 80,
+          "stats": {
+            "baseAttack": 922.383,
+            "baseDefense": 337.64148,
+            "baseHp": 12501.20817,
+            "baseExStrength": 373.82201999999995,
+            "breakValue": 244.20000000000002,
+            "flatAttack": 1053,
+            "defense": 885.64148,
+            "maxHp": 28882.208169999998,
+            "bonuses": {
+              "criticalRate": 0.8351
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "明朗・卓越",
+            "頭脳明晰"
+          ]
+        },
+        "reason": "短尺比較のキボ、Lv.80と有効値を仮置き。映像のキボと因子は未確認。"
+      }
+    }
+  ],
+  "enemy": {
+    "level": {
+      "state": "observed",
+      "value": 85,
+      "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+    },
+    "defense": {
+      "state": "hypothesis",
+      "value": 1000,
+      "reason": "短尺理論表の防御力を仮置き。"
+    },
+    "stance": {
+      "max": {
+        "state": "hypothesis",
+        "value": 17214,
+        "reason": "既存の同映像調査で使った敵の体勢上限。現映像のHUDから絶対量は確認できない。"
+      },
+      "breakDuration": {
+        "state": "hypothesis",
+        "value": 11000,
+        "reason": "同映像の補正窓実測は合計約12戦闘秒。ダウン・起き上がりへの内訳を現行値とした。"
+      },
+      "breakEndDuration": {
+        "state": "hypothesis",
+        "value": 1000,
+        "reason": "上の合計を現行値で分割。"
+      },
+      "damageMultiplier": {
+        "state": "observed",
+        "value": 1.5,
+        "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+      },
+      "recoveryDelay": 60000,
+      "recoveryPerSecond": 1000,
+      "jointAttackPoints": {
+        "state": "hypothesis",
+        "value": [
+          0.7,
+          0.275
+        ],
+        "reason": "現行の閾値。映像で表示された時刻とは独立に設定。"
+      }
+    }
+  },
+  "windCharge": {
+    "held": 0.004,
+    "consumed": 0.3
+  },
+  "initialState": {
+    "opening": {
+      "state": "hypothesis",
+      "value": "already-active",
+      "reason": "HUDで戦闘開始前からシャルが出場。映っていない開始効果は仮定しない。"
+    },
+    "activeMemberId": {
+      "state": "observed",
+      "value": "shalle",
+      "source": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/"
+    },
+    "marks": {
+      "water": {
+        "state": "hypothesis",
+        "value": 0,
+        "reason": "00:00.5〜1.3に画面上の刻印は見えない。"
+      }
+    },
+    "lastObtainedMark": {
+      "state": "unknown",
+      "reason": "画面には直近取得履歴の表示がない。"
+    },
+    "charges": {
+      "shalle": {
+        "state": "hypothesis",
+        "value": 100,
+        "reason": "初回ブレイクまで星極を保持できる対照。"
+      },
+      "abby": {
+        "state": "hypothesis",
+        "value": 90,
+        "reason": "ブレイク前に星極を使える条件で開始。"
+      },
+      "starborn": {
+        "state": "hypothesis",
+        "value": 100,
+        "reason": "開幕直後の星極が成立する初期値。"
+      }
+    }
+  },
+  "hypotheses": {
+    "charged-abby": {
+      "reason": "アビィの開幕チャージを100にして発動位置への感度を調べる。",
+      "overrides": {
+        "/initialState/charges/abby": 100
+      }
+    },
+    "depleted-abby": {
+      "reason": "アビィの開幕チャージを50にして映像後半まで星極が遅れる場合を調べる。",
+      "overrides": {
+        "/initialState/charges/abby": 50
+      }
+    },
+    "late-break": {
+      "reason": "体勢最大値24,000とアビィの初期チャージ60を同時に置いた、初回ブレイク時刻の近傍探索。成立根拠には使わない。",
+      "overrides": {
+        "/initialState/charges/abby": 60,
+        "/enemy/stance/max": 24000
+      }
+    },
+    "water-only": {
+      "reason": "水の先行取得を仮定した場合。開幕前に見えた0枚とは区別する。",
+      "overrides": {
+        "/initialState/marks/water": 1,
+        "/initialState/lastObtainedMark": "water"
+      }
+    },
+    "second-black-white": {
+      "reason": "過去の対照で星臨者を黒白無安とした仮説。",
+      "overrides": {
+        "/members/2/kibo": {
+          "id": "black-white-wuan",
+          "level": 80,
+          "stats": {
+            "baseAttack": 636.9198,
+            "baseDefense": 578.96487,
+            "baseHp": 15431.877944999998,
+            "baseExStrength": 355.12752,
+            "breakValue": 349.8,
+            "flatAttack": 1029,
+            "defense": 1132.96487,
+            "maxHp": 31812.877945,
+            "bonuses": {
+              "criticalRate": 0.6863
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "質素・卓越",
+            "頭脳明晰"
+          ]
+        }
+      }
+    },
+    "abby-tuning-one": {
+      "reason": "アビィの調律1による体勢削り効率への感度。",
+      "overrides": {
+        "/members/1/tuning": 1
+      }
+    },
+    "full-development": {
+      "reason": "Lv.100有効ステータスを使う比較表条件寄りの対照。",
+      "overrides": {
+        "/members/0/level": 100,
+        "/members/0/stats": {
+          "baseAttack": 2112,
+          "baseDefense": 437,
+          "baseHp": 9901,
+          "baseExStrength": 190,
+          "breakValue": 560,
+          "flatAttack": 118,
+          "defense": 719.29,
+          "maxHp": 14402.585,
+          "bonuses": {
+            "criticalRate": 0.335,
+            "attackRate": 0.99,
+            "criticalDamageBonus": 0.84,
+            "exStrength": 50
+          },
+          "elementBonuses": {
+            "light": 1.08
+          },
+          "actionBonuses": {}
+        },
+        "/members/0/kibo": {
+          "id": "amaltheia",
+          "level": 100,
+          "stats": {
+            "baseAttack": 571.1805,
+            "baseDefense": 713.7269699999999,
+            "baseHp": 21582.555884999998,
+            "baseExStrength": 403.8012,
+            "breakValue": 305.25,
+            "flatAttack": 1243,
+            "defense": 1260.099667,
+            "maxHp": 37874.555884999994,
+            "bonuses": {
+              "criticalRate": 0.3274,
+              "exStrength": 554.4,
+              "exCriticalRate": 0.36
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "頭脳明晰"
+          ]
+        },
+        "/members/1/level": 100,
+        "/members/1/stats": {
+          "baseAttack": 1994,
+          "baseDefense": 182,
+          "baseHp": 9674,
+          "baseExStrength": 190,
+          "breakValue": 1121,
+          "flatAttack": 358,
+          "defense": 346.36,
+          "maxHp": 17980.21,
+          "bonuses": {
+            "criticalRate": 0.25,
+            "attackRate": 0.44999999999999996,
+            "chargeRecovery": 0.3,
+            "breakEfficiency": 0.15,
+            "exStrength": 50
+          },
+          "elementBonuses": {
+            "water": 1.08
+          },
+          "actionBonuses": {}
+        },
+        "/members/1/kibo": {
+          "id": "black-white-wuan",
+          "level": 100,
+          "stats": {
+            "baseAttack": 796.1497499999999,
+            "baseDefense": 578.96487,
+            "baseHp": 15431.877944999998,
+            "baseExStrength": 355.12752,
+            "breakValue": 437.25,
+            "flatAttack": 1050,
+            "defense": 992.96487,
+            "maxHp": 32247.877945,
+            "bonuses": {
+              "criticalRate": 0.6863
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "質素・卓越",
+            "頭脳明晰"
+          ]
+        },
+        "/members/2/level": 100,
+        "/members/2/stats": {
+          "baseAttack": 1511,
+          "baseDefense": 434,
+          "baseHp": 9204,
+          "baseExStrength": 703,
+          "breakValue": 375,
+          "flatAttack": 340,
+          "defense": 1122.5,
+          "maxHp": 15561.22,
+          "bonuses": {
+            "criticalRate": 0.05,
+            "chargeRecovery": 0.65,
+            "attackRate": 0.848,
+            "exStrength": 220,
+            "resonanceCooldownReduction": 0.015
+          },
+          "elementBonuses": {
+            "neutral": 1.08
+          },
+          "actionBonuses": {
+            "星響スキル": 0.035,
+            "星極スキル": 0.035
+          }
+        },
+        "/members/2/kibo": {
+          "id": "cloneck",
+          "level": 100,
+          "stats": {
+            "baseAttack": 1152.97875,
+            "baseDefense": 337.64148,
+            "baseHp": 12501.20817,
+            "baseExStrength": 373.82201999999995,
+            "breakValue": 305.25,
+            "flatAttack": 1053,
+            "defense": 885.64148,
+            "maxHp": 28882.208169999998,
+            "bonuses": {
+              "criticalRate": 0.8351
+            },
+            "elementBonuses": {},
+            "actionBonuses": {}
+          },
+          "factors": [
+            "明朗・卓越",
+            "頭脳明晰"
+          ]
+        }
+      }
+    }
+  }
+}

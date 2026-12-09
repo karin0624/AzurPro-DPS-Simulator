@@ -1,0 +1,556 @@
+{
+  "version": 1,
+  "id": "shalle-abby-starborn-first-break-video",
+  "source": {
+    "kind": "observation",
+    "label": "馬猴斗雞（马猴斗鸡）の深淵実戦と既存のフレーム記録",
+    "url": "https://www.bilibili.com/video/BV1Kmk4z5EQQ/",
+    "notes": [
+      "動画の開幕時刻2.000〜2.267秒を差し引いた範囲がelapsed。整数の残り時間表示はbattleの比較対象に転記していない。",
+      "公開シーク画像で実戦・HUD・ブレイクを再確認。細かな時刻は既存のフレーム記録。入力と表示が一致する瞬間の完全性は未確認。"
+    ]
+  },
+  "clocks": [
+    {
+      "id": "video",
+      "unit": "ms"
+    },
+    {
+      "id": "elapsed",
+      "unit": "ms"
+    },
+    {
+      "id": "battle",
+      "unit": "ms"
+    }
+  ],
+  "coverage": [],
+  "events": [
+    {
+      "id": "start",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "battle-start",
+      "time": {
+        "video": [
+          2000,
+          2267
+        ],
+        "battle": [
+          0,
+          0
+        ]
+      },
+      "label": "敵と戦闘時計08:50が出現",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=2"
+      ]
+    },
+    {
+      "id": "shalle-open",
+      "phase": "activation",
+      "actorId": "shalle",
+      "skillId": "resonance",
+      "time": {
+        "video": [
+          2300,
+          2700
+        ],
+        "elapsed": [
+          33,
+          700
+        ]
+      },
+      "label": "旋光の青い軌跡と再使用待ち",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=2"
+      ],
+      "after": [
+        "start"
+      ]
+    },
+    {
+      "id": "starborn-in",
+      "phase": "switch",
+      "actorId": "starborn",
+      "skillId": "switch",
+      "time": {
+        "video": [
+          2750,
+          3133
+        ],
+        "elapsed": [
+          483,
+          1133
+        ]
+      },
+      "label": "星臨者の出場表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=2"
+      ],
+      "after": [
+        "shalle-open"
+      ]
+    },
+    {
+      "id": "starborn-e",
+      "phase": "activation",
+      "actorId": "starborn",
+      "skillId": "resonance",
+      "time": {
+        "video": [
+          3133,
+          3200
+        ],
+        "elapsed": [
+          866,
+          1200
+        ]
+      },
+      "label": "再使用待ち表示から発動を観測",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=3"
+      ],
+      "after": [
+        "starborn-in"
+      ]
+    },
+    {
+      "id": "starborn-q",
+      "phase": "activation",
+      "actorId": "starborn",
+      "skillId": "ultimate",
+      "time": {
+        "video": [
+          3367,
+          3433
+        ],
+        "elapsed": [
+          1100,
+          1433
+        ]
+      },
+      "label": "星極の演出開始",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=3"
+      ],
+      "after": [
+        "starborn-e"
+      ]
+    },
+    {
+      "id": "abby-in",
+      "phase": "switch",
+      "actorId": "abby",
+      "skillId": "switch",
+      "time": {
+        "video": [
+          6667,
+          6733
+        ],
+        "elapsed": [
+          4400,
+          4733
+        ]
+      },
+      "label": "アビィの出場表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=6"
+      ],
+      "after": [
+        "starborn-q"
+      ]
+    },
+    {
+      "id": "water-change",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "marks",
+      "time": {
+        "video": [
+          8100,
+          10433
+        ],
+        "elapsed": [
+          5833,
+          8433
+        ]
+      },
+      "label": "水の刻印4→2を確認。消費技は未識別",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=8"
+      ],
+      "after": [
+        "abby-in"
+      ],
+      "details": {
+        "element": "water",
+        "before": 4,
+        "after": 2
+      }
+    },
+    {
+      "id": "gauge-10000",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "stance",
+      "time": {
+        "video": [
+          9500,
+          10500
+        ],
+        "elapsed": [
+          7233,
+          8500
+        ]
+      },
+      "label": "公開シーク画像からの体勢割合。丸め・境界の読み取り幅を含む。",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=10"
+      ],
+      "details": {
+        "fraction": [
+          0.82,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "first-joint-ready",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "joint-ready",
+      "time": {
+        "video": [
+          12200,
+          12700
+        ],
+        "elapsed": [
+          9933,
+          10700
+        ]
+      },
+      "label": "最初のスターリンク発動可能表示。入力や着弾は未確認",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=12"
+      ],
+      "after": [
+        "water-change"
+      ]
+    },
+    {
+      "id": "gauge-15000",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "stance",
+      "time": {
+        "video": [
+          14500,
+          15500
+        ],
+        "elapsed": [
+          12233,
+          13500
+        ]
+      },
+      "label": "公開シーク画像からの体勢割合。丸め・境界の読み取り幅を含む。",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=15"
+      ],
+      "details": {
+        "fraction": [
+          0.57,
+          0.65
+        ]
+      }
+    },
+    {
+      "id": "shalle-return",
+      "phase": "switch",
+      "actorId": "shalle",
+      "skillId": "switch",
+      "time": {
+        "video": [
+          14900,
+          15600
+        ],
+        "elapsed": [
+          12633,
+          13600
+        ]
+      },
+      "label": "シャルのHUD",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=14"
+      ],
+      "after": [
+        "first-joint-ready"
+      ]
+    },
+    {
+      "id": "gauge-check",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "stance",
+      "time": {
+        "video": [
+          16600,
+          16734
+        ],
+        "elapsed": [
+          14333,
+          14734
+        ]
+      },
+      "label": "体勢ゲージは残り約4割",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=16"
+      ],
+      "after": [
+        "shalle-return"
+      ],
+      "details": {
+        "fractionApprox": 0.4
+      }
+    },
+    {
+      "id": "abby-return",
+      "phase": "switch",
+      "actorId": "abby",
+      "skillId": "switch",
+      "time": {
+        "video": [
+          19466,
+          20500
+        ],
+        "elapsed": [
+          17199,
+          18500
+        ]
+      },
+      "label": "アビィのHUD",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=19"
+      ],
+      "after": [
+        "gauge-check"
+      ]
+    },
+    {
+      "id": "gauge-20000",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "stance",
+      "time": {
+        "video": [
+          19500,
+          20500
+        ],
+        "elapsed": [
+          17233,
+          18500
+        ]
+      },
+      "label": "公開シーク画像からの体勢割合。丸め・境界の読み取り幅を含む。",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=20"
+      ],
+      "details": {
+        "fraction": [
+          0.31,
+          0.39
+        ]
+      }
+    },
+    {
+      "id": "abby-q",
+      "phase": "activation",
+      "actorId": "abby",
+      "skillId": "ultimate",
+      "time": {
+        "video": [
+          20600,
+          20700
+        ],
+        "elapsed": [
+          18333,
+          18700
+        ]
+      },
+      "label": "星極の演出開始。復帰は23.366秒付近",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=20"
+      ],
+      "after": [
+        "abby-return"
+      ]
+    },
+    {
+      "id": "first-break",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "break",
+      "time": {
+        "video": [
+          24667,
+          24733
+        ],
+        "elapsed": [
+          22400,
+          22733
+        ]
+      },
+      "label": "BREAK・×150%・115コンボ。割った着弾は未識別",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=24"
+      ],
+      "after": [
+        "abby-q"
+      ],
+      "details": {
+        "combo": 115,
+        "displayedDamage": 232663
+      }
+    },
+    {
+      "id": "abby-e",
+      "phase": "activation",
+      "actorId": "abby",
+      "skillId": "resonance",
+      "time": {
+        "video": [
+          25767,
+          26000
+        ],
+        "elapsed": [
+          23500,
+          24000
+        ]
+      },
+      "label": "アビィ星響の再使用待ち表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=25"
+      ],
+      "after": [
+        "first-break"
+      ],
+      "status": "candidate"
+    },
+    {
+      "id": "shalle-break-in",
+      "phase": "switch",
+      "actorId": "shalle",
+      "skillId": "switch",
+      "time": {
+        "video": [
+          26167,
+          26500
+        ],
+        "elapsed": [
+          23900,
+          24500
+        ]
+      },
+      "label": "シャルの出場表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=26"
+      ],
+      "after": [
+        "first-break"
+      ]
+    },
+    {
+      "id": "shalle-break-q",
+      "phase": "activation",
+      "actorId": "shalle",
+      "skillId": "ultimate",
+      "time": {
+        "video": [
+          26500,
+          26700
+        ],
+        "elapsed": [
+          24233,
+          24700
+        ]
+      },
+      "label": "永世の槍の演出開始",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=26"
+      ],
+      "after": [
+        "shalle-break-in"
+      ]
+    },
+    {
+      "id": "shalle-break-spear",
+      "phase": "activation",
+      "actorId": "shalle",
+      "skillId": "charged-spear",
+      "time": {
+        "video": [
+          28733,
+          31500
+        ],
+        "elapsed": [
+          26466,
+          29500
+        ]
+      },
+      "label": "投げ槍の候補。チャージ入力フレーム未確認",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=28"
+      ],
+      "after": [
+        "shalle-break-q"
+      ],
+      "status": "candidate"
+    },
+    {
+      "id": "shalle-break-e",
+      "phase": "activation",
+      "actorId": "shalle",
+      "skillId": "resonance",
+      "time": {
+        "video": [
+          33500,
+          34000
+        ],
+        "elapsed": [
+          31233,
+          32000
+        ]
+      },
+      "label": "旋光の再使用待ち表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=33"
+      ],
+      "after": [
+        "shalle-break-q"
+      ]
+    },
+    {
+      "id": "boss-refill",
+      "phase": "state",
+      "actorId": "enemy",
+      "skillId": "health-refill",
+      "time": {
+        "video": [
+          37933,
+          38800
+        ],
+        "elapsed": [
+          35666,
+          36800
+        ]
+      },
+      "label": "HPバーの再充填と起き上がりの表示",
+      "evidence": [
+        "https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=37"
+      ],
+      "after": [
+        "shalle-break-e"
+      ]
+    }
+  ]
+}
