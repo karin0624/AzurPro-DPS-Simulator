@@ -1,5 +1,4 @@
 import {
-  actionDuration,
   buildsBreakPursuit,
   type Combat,
   type MarkEffect,
@@ -7,7 +6,7 @@ import {
   resolveMarkGrant,
   second,
 } from "./combat.ts";
-import { actionHits } from "./hits.ts";
+import { actionHits, actionHitsAfterEnd } from "./hits.ts";
 import {
   type Action,
   type ActionProjection,
@@ -183,7 +182,7 @@ export function projectMarks(
     const hits = actionHits(combat, actor, action);
     const effectAt = (offset: number) =>
       (Math.round(at * second) + Math.round(offset * second)) / second;
-    const end = effectAt(actionDuration(action, hits));
+    const end = effectAt(combat.motionDuration(actor, action, hits));
     const omitted = preparation?.omitGrantsFrom;
     const grants =
       actor !== omitted?.character.actor && actor !== omitted?.kibo.actor;
@@ -221,7 +220,11 @@ export function projectMarks(
         phase: "end",
         grantsMarks: grants ? action.grantsMarksOnEnd : undefined,
       });
-    for (const [index, hit] of (action.hitsAfterEnd ?? []).entries()) {
+    for (const [index, hit] of actionHitsAfterEnd(
+      combat,
+      actor,
+      action,
+    ).entries()) {
       if (hit.consumes || hit.grantsMarks || observe)
         events.push({
           ...hit,
@@ -402,7 +405,8 @@ export function pendingMarkConflict(
   );
   if (!lastRepeat) return;
   const hits = actionHits(combat, actor, action);
-  const end = time + Math.round(actionDuration(action, hits) * second);
+  const end =
+    time + Math.round(combat.motionDuration(actor, action, hits) * second);
   const grants = [
     { at: time, marks: combat.marksGrantedBy(actor, action) },
     ...hits.map(({ at, grantsMarks }) => ({
@@ -410,7 +414,7 @@ export function pendingMarkConflict(
       marks: grantsMarks,
     })),
     { at: end, marks: action.grantsMarksOnEnd },
-    ...(action.hitsAfterEnd ?? []).map(({ at, grantsMarks }) => ({
+    ...actionHitsAfterEnd(combat, actor, action).map(({ at, grantsMarks }) => ({
       at: end + Math.round(at * second),
       marks: grantsMarks,
     })),

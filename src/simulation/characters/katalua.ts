@@ -182,6 +182,8 @@ const actor: Actor = {
 };
 
 export const katalua: Character = {
+  resonance,
+  chargedAttack: charge,
   actor,
   ultimate,
   elements: ["earth", "fire"],

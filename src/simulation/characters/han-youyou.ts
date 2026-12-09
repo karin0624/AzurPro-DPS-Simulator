@@ -1,5 +1,5 @@
 import { type Combat, second } from "../combat.ts";
-import { firstHitTime, frameHits, lastHitTime } from "../hits.ts";
+import { actionHits, firstHitTime, frameHits, lastHitTime } from "../hits.ts";
 import {
   type Action,
   type Actor,
@@ -239,12 +239,14 @@ const normalAttacks = [
   }),
 );
 
-const ultimateFirstHit = Math.round(firstHitTime(ultimateHits) * second);
 const canHitFireworks = (combat: Combat, actor: Actor) => {
   const start = Math.max(combat.time, combat.inputReadyAt(ultimate));
   const clock = combat.projectBattleClock();
-  clock.applyAction(start, ultimate);
-  return combat.hasBuff(fireworks, actor.id, start + ultimateFirstHit, clock);
+  clock.applyAction(start, combat.clockAction(actor, ultimate));
+  const firstHit = Math.round(
+    firstHitTime(actionHits(combat, actor, ultimate)) * second,
+  );
+  return combat.hasBuff(fireworks, actor.id, start + firstHit, clock);
 };
 const ultimateAfterNormalAttacks = {
   ...ultimate,
@@ -252,6 +254,12 @@ const ultimateAfterNormalAttacks = {
 };
 
 export const hanYouyou: Character = {
+  resonance: (combat) =>
+    combat.characterStageFor(
+      combat.active?.character.actor ?? combat.main.character.actor,
+    ) >= 2
+      ? tunedResonance
+      : resonance,
   jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor: {
     id: "han-youyou",

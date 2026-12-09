@@ -1,9 +1,4 @@
-import {
-  actionDuration,
-  actionInputDelays,
-  type Combat,
-  second,
-} from "../combat.ts";
+import { type Combat, second } from "../combat.ts";
 import { actionHits, frameHits } from "../hits.ts";
 import { projectMarks } from "../marks.ts";
 import {
@@ -200,11 +195,7 @@ function repeatFollowUps(
   const attacks = normalFollowUps.map((action) => {
     const attack = [actor, action, (start - combat.time) / second] as const;
     const hits = actionHits(combat, actor, action);
-    start += actionInputDelays(
-      action,
-      hits,
-      actionDuration(action, hits),
-    ).attack;
+    start += combat.motionInputs(actor, action, hits).attack;
     return attack;
   });
   const actions = projection ? [...projection.actions, ...attacks] : attacks;
@@ -227,6 +218,7 @@ function repeatFollowUps(
 }
 
 export const faridah: Character = {
+  resonance,
   actor,
   ultimate,
   elements: ["wind", "lightning"],

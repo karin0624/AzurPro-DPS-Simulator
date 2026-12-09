@@ -1,11 +1,6 @@
 import { animaHealingPhases, supportPhases } from "./anima.ts";
-import {
-  actionDuration,
-  type Combat,
-  lightOverlimitCooldown,
-  second,
-} from "./combat.ts";
-import { actionHits } from "./hits.ts";
+import { type Combat, lightOverlimitCooldown, second } from "./combat.ts";
+import { actionHits, actionHitsAfterEnd } from "./hits.ts";
 import {
   type Action,
   type Actor,
@@ -75,8 +70,8 @@ export const equipmentOptions: Record<EquipmentId, Equipment> = definitions;
 export function equipmentEntrySupportEffects(
   combat: Combat,
   actor: Actor,
-  equipment = combat.equipmentFor(actor),
 ): readonly SupportEffect[] {
+  const equipment = combat.equipmentFor(actor);
   const effects: SupportEffect[] = [];
   const entryCriticalRate = [0, 0.035, 0.05, 0.07, 0.09, 0.1, 0.11][
     combat.equipmentAffixRank(actor, 1022) ?? 0
@@ -292,10 +287,9 @@ export function equipmentSupportEffects(
   action: Action,
   starflash?: "entry" | "exit",
   hits = actionHits(combat, actor, action),
+  afterEnd = actionHitsAfterEnd(combat, actor, action),
 ): readonly SupportEffect[] {
   const equipment = combat.equipmentFor(actor);
-  if (!equipment) return [];
-
   const effects = equipmentCastSupportEffects(combat, actor, action.category);
   const critical = equipmentCriticalEffect(equipment);
   const hitEffects = equipmentHitEffects(combat, actor, action.category);
@@ -306,7 +300,9 @@ export function equipmentSupportEffects(
     ...healingEffect,
     targets: combat.members.map(({ character }) => character.actor.id),
   };
-  const end = actionDuration(action, hits);
+  if (!critical && !hitEffects.length && !overlimit.length && !consume && !heal)
+    return effects;
+  const end = combat.motionDuration(actor, action, hits);
   if (heal) {
     const phases = supportPhases(action.healsParty, combat, actor);
     for (const at of [
@@ -317,7 +313,7 @@ export function equipmentSupportEffects(
   }
   for (const [origin, group] of [
     [0, hits],
-    [end, action.hitsAfterEnd ?? []],
+    [end, afterEnd],
   ] as const) {
     for (const hit of group) {
       const at =
@@ -377,12 +373,8 @@ function applyEquipmentEffect(
   );
 }
 
-export function enterWithEquipment(
-  combat: Combat,
-  actor: Actor,
-  equipment: EquipmentId,
-): void {
-  for (const effect of equipmentEntrySupportEffects(combat, actor, equipment))
+export function enterWithEquipment(combat: Combat, actor: Actor): void {
+  for (const effect of equipmentEntrySupportEffects(combat, actor))
     applyEquipmentEffect(combat, actor, effect);
 }
 

@@ -180,6 +180,8 @@ const actor: Actor = {
 };
 
 export const maple: Character = {
+  resonance,
+  chargedAttack: charge,
   jointAttack: { element: "light", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor,
   ultimate,

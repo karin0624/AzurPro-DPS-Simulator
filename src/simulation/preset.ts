@@ -32,6 +32,7 @@ import {
   fourStarTuningStats,
   maxAscensionStats,
   maxFavorabilityStats,
+  type StatSource,
   type TuningStats,
 } from "./stats.ts";
 import type { Member, Scenario } from "./types.ts";
@@ -144,6 +145,19 @@ type PresetMember = Pick<
     | { rarity: 5; tuningStats: TuningStats }
   );
 
+export function animaStatsFor(id: AnimaId): StatSource {
+  const anima = animaOptions[id];
+  return {
+    baseAttack: anima.attack,
+    baseDefense: anima.defense,
+    baseHp: anima.hp,
+    breakValue: anima.breakValue,
+    defenseRate: anima.defenseRate,
+    hpRate: anima.hpRate,
+    bonuses: anima.bonus,
+  };
+}
+
 function equip(
   member: PresetMember,
   overrides?: Partial<Loadout>,
@@ -163,7 +177,6 @@ function equip(
     anima === selectedAnima
       ? animaStages.find((stage) => stage === overrides?.animaStage)
       : undefined;
-  const animaStats = animaOptions[anima];
   const gear = fixedEquipment.get(character.actor.id);
   if (!gear)
     throw new Error(`${character.actor.name}の装備データがありません。`);
@@ -175,15 +188,7 @@ function equip(
     ...(member.hasFavorability === false ? [] : [maxFavorabilityStats]),
     ...gear.stats,
     { bonuses: equipmentOptions[equipment].bonus },
-    {
-      baseAttack: animaStats.attack,
-      baseDefense: animaStats.defense,
-      baseHp: animaStats.hp,
-      breakValue: animaStats.breakValue,
-      defenseRate: animaStats.defenseRate,
-      hpRate: animaStats.hpRate,
-      bonuses: animaStats.bonus,
-    },
+    animaStatsFor(anima),
     maxKiboBondStats,
   ]);
   return {
@@ -575,6 +580,17 @@ const memberPresets: readonly PresetMember[] = [
     equipment: "hajin-no-yushi",
   },
 ];
+
+export function characterModel(id: string) {
+  const member = memberPresets.find(
+    ({ character }) => character.actor.id === id,
+  );
+  if (!member) return undefined;
+  return {
+    character: member.character,
+    tuningStats: member.tuningStats ?? fourStarTuningStats,
+  };
+}
 
 function partyMember(id: string, isMain: boolean): PresetMember {
   const member = memberPresets.find(

@@ -192,6 +192,7 @@ const normalAttack: Action = {
 };
 
 export const cathbelle: Character = {
+  resonance,
   actor,
   ultimate,
   elements: ["lightning", "dark"],

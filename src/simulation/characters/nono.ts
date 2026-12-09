@@ -1,9 +1,4 @@
-import {
-  actionDuration,
-  actionInputDelays,
-  type Combat,
-  second,
-} from "../combat.ts";
+import { type Combat, second } from "../combat.ts";
 import { actionHits, frameHits } from "../hits.ts";
 import { projectMarks } from "../marks.ts";
 import {
@@ -160,9 +155,7 @@ function chargeBeforeUltimate(
       combat.inputReadyAt(ultimate),
     );
   const hits = actionHits(combat, actor, charged);
-  const ultimateAt =
-    chargeAt +
-    actionInputDelays(charged, hits, actionDuration(charged, hits)).skill;
+  const ultimateAt = chargeAt + combat.motionInputs(actor, charged, hits).skill;
   const preceding = projection?.actions ?? [];
   const clock = projection?.clock ?? combat.projectBattleClock();
   const { consumption } = projectMarks(
@@ -173,7 +166,10 @@ function chargeBeforeUltimate(
       [actor, ultimate, (ultimateAt - combat.time) / second],
     ],
     {
-      deadline: clock.deadlineAfterAction(ultimateAt, ultimate),
+      deadline: clock.deadlineAfterAction(
+        ultimateAt,
+        combat.clockAction(actor, ultimate),
+      ),
       pursuitThrough: 0,
       recipient: member,
     },
@@ -191,6 +187,8 @@ function chargeBeforeUltimate(
 }
 
 export const nono: Character = {
+  resonance,
+  chargedAttack: charged,
   actor,
   ultimate,
   elements: ["earth"],

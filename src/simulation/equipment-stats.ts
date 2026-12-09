@@ -416,9 +416,13 @@ export const fixedEquipment = new Map(
       }
     }
     for (const [affix, rank] of Object.entries(affixes)) {
-      const bonus = affixStats[Number(affix)]?.[rank ?? 0];
+      const bonus = equipmentAffixStats(Number(affix), rank ?? 0);
       if (bonus) stats.push(bonus);
     }
     return [character, { affixes, stats }];
   }),
 );
+
+export function equipmentAffixStats(id: number, rank: number) {
+  return affixStats[id]?.[rank];
+}

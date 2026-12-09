@@ -1,5 +1,5 @@
 import type { Combat } from "../combat.ts";
-import { evenHits, frameHits, withFirstHit } from "../hits.ts";
+import { actionHits, evenHits, frameHits, withFirstHit } from "../hits.ts";
 import { framesPerSecond, frameTimes } from "../timing.ts";
 import {
   type Action,
@@ -22,7 +22,6 @@ const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
 const elements = ["wood", "wind"] as const;
 const ultimateFrames = [143, 155, 167, 181, 193];
-const ultimateHealTimes = frameTimes(ultimateFrames);
 const exitHealTimes = frameTimes([46, 61, 79, 98]);
 const quickCharge = "渇望に伸びゆく枝葉";
 const quickChargeBuff = {
@@ -159,6 +158,10 @@ function skillHeal(
     combat.buff({ ...fruitBuff, target: partyTarget });
 }
 
+function ultimateHealTimes(combat: Combat, actor: Actor): number[] {
+  return actionHits(combat, actor, ultimate).map(({ at }) => at);
+}
+
 const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
@@ -191,13 +194,13 @@ const ultimate: Action = {
   supportEffects: (combat, actor) => [
     { buff: seedSupply, target: "self", at: "end" },
     ...(combat.characterStageFor(actor) >= 6
-      ? ultimateHealTimes.map((at) => ({ buff: fruitBuff, at }))
+      ? ultimateHealTimes(combat, actor).map((at) => ({ buff: fruitBuff, at }))
       : []),
   ],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       combat.setResource(quickCharge, 1);
-    combat.schedule(ultimateHealTimes, () =>
+    combat.schedule(ultimateHealTimes(combat, actor), () =>
       skillHeal(combat, actor, "星極スキル"),
     );
   },
@@ -220,6 +223,8 @@ const actor: Actor = {
 };
 
 export const metsa: Character = {
+  resonance,
+  chargedAttack: charge,
   jointAttack: { element: "wood", multiplier: 0.84, breakMultiplier: 0.7083 },
   actor,
   ultimate,
@@ -254,10 +259,10 @@ export const metsa: Character = {
         skillHeal(combat, actor, "星閃スキル"),
       ),
   },
-  wantsFieldTime: (combat, { anima }) =>
+  wantsFieldTime: (combat, { character: { actor } }) =>
     !combat.hasBuff(brambles.id) ||
     !combat.hasBuff(garden) ||
-    (anima === "rebirth" && !combat.hasBuff(anima)),
+    (combat.animaFor(actor)?.id === "rebirth" && !combat.hasBuff("rebirth")),
   rotation: (combat, { character: { actor } }) => {
     if (!combat.ready(actor, resonance)) return [];
     const stage = combat.characterStageFor(actor);

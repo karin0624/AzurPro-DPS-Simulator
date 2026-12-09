@@ -103,3 +103,25 @@ test("共有URLとクエリのケースを一括計算する", (t) => {
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /ケース 1 の main\.charaterStage/);
 });
+
+test("回帰比較では時刻の差を行動順や効果の差と区別する", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "azurpro-dps-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const baseline = join(directory, "before.json");
+  const snapshot = JSON.parse(run("duration=60", "--regression", "--json"));
+  const [{ fingerprints }] = snapshot.runs;
+  for (const field of ["order", "timing", "effects"])
+    assert.match(fingerprints[field], /^[a-f0-9]{64}$/);
+  writeFileSync(baseline, JSON.stringify(snapshot));
+  assert.match(
+    run("--baseline", baseline),
+    /差分 0件、行動順 0件、時刻 0件、効果 0件/,
+  );
+
+  fingerprints.timing = "0".repeat(64);
+  writeFileSync(baseline, JSON.stringify(snapshot));
+  assert.match(
+    run("--baseline", baseline),
+    /差分 1件、行動順 0件、時刻 1件、効果 0件/,
+  );
+});

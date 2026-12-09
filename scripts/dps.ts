@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { parseArgs } from "node:util";
@@ -22,40 +23,134 @@ import {
   preset,
 } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
+import type { Result } from "../src/simulation/types.ts";
 
 const durations = battleDurations.map((duration) => duration / second);
 const defaultDuration = preset.duration / second;
 const names = new Map(
   availableMembers.map(({ character: { actor } }) => [actor.id, actor.name]),
 );
+const mains = availableMembers.flatMap(({ isMain, character }) =>
+  isMain ? [character.actor.id] : [],
+);
+const supports = availableMembers.flatMap(({ isMain, character }) =>
+  isMain ? [] : [character.actor.id],
+);
 
 function rosterCases(duration: number): string[] {
-  const supports = availableMembers.flatMap(({ isMain, character }) =>
-    isMain ? [] : [character.actor.id],
+  return mains.flatMap((main) => {
+    const recommended = partyPresets[duration * second]?.[main];
+    const support1 = recommended?.supports[0].id ?? supports[0];
+    return supports
+      .filter((support2) => support2 !== support1)
+      .map((support2) =>
+        new URLSearchParams({
+          main,
+          support1,
+          support2,
+          duration: String(duration),
+          ...(recommended
+            ? {
+                "main.kibo": recommended.mainKibo,
+                "support1.kibo": recommended.supports[0].kibo,
+              }
+            : {}),
+        }).toString(),
+      );
+  });
+}
+
+function regressionCases(durations: number[]): string[] {
+  return durations.flatMap((duration) =>
+    mains.flatMap((main) =>
+      supports.flatMap((support1) =>
+        supports
+          .filter((support2) => support2 !== support1)
+          .map((support2) =>
+            new URLSearchParams({
+              main,
+              support1,
+              support2,
+              duration: String(duration),
+            }).toString(),
+          ),
+      ),
+    ),
   );
-  return availableMembers
-    .filter(({ isMain }) => isMain)
-    .flatMap(({ character }) => {
-      const main = character.actor.id;
-      const recommended = partyPresets[duration * second]?.[main];
-      const support1 = recommended?.supports[0].id ?? supports[0];
-      return supports
-        .filter((support2) => support2 !== support1)
-        .map((support2) =>
-          new URLSearchParams({
-            main,
-            support1,
-            support2,
-            duration: String(duration),
-            ...(recommended
-              ? {
-                  "main.kibo": recommended.mainKibo,
-                  "support1.kibo": recommended.supports[0].kibo,
-                }
-              : {}),
-          }).toString(),
-        );
-    });
+}
+
+function digest(value: unknown): string {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function fingerprints(result: Result) {
+  return {
+    order: digest([
+      result.timeline.map(({ actor, memberId, action, category }) => [
+        actor.id,
+        memberId,
+        action,
+        category,
+      ]),
+      result.damageEvents.map(({ actor, category, actionCategory }) => [
+        actor.id,
+        category,
+        actionCategory,
+      ]),
+    ]),
+    timing: digest([
+      result.timeline.map(({ at }) => at),
+      result.damageEvents.map(({ at }) => at),
+      result.breakWindows.map(({ start, end }) => [start, end]),
+    ]),
+    effects: digest([
+      result.timeline.map(({ marks, damage, damageEvents }) => [
+        Object.entries(marks).sort(),
+        damage,
+        damageEvents.map(({ actor, category, damage }) => [
+          actor.id,
+          category,
+          damage,
+        ]),
+      ]),
+      result.damageEvents.map(
+        ({
+          actor,
+          category,
+          actionCategory,
+          damage,
+          duringBreak,
+          calculation,
+        }) => [
+          actor.id,
+          category,
+          actionCategory,
+          damage,
+          duringBreak,
+          calculation.kind,
+          calculation.multiplier,
+          calculation.breakMultiplier,
+          calculation.pursuitStacks,
+          Object.entries(calculation.bonuses).sort(),
+          calculation.kind === "true"
+            ? null
+            : [
+                calculation.element,
+                calculation.defense?.base,
+                calculation.defense?.rate,
+              ],
+        ],
+      ),
+      Array.from(result.stanceDamageByActor, ([actor, amount]) => [
+        actor.id,
+        amount,
+      ]).sort(),
+      Array.from(result.jointAttackStanceDamageByKibo, ([actor, amount]) => [
+        actor.id,
+        amount,
+      ]).sort(),
+    ]),
+  };
 }
 
 function readCase(source: string, index: number) {
@@ -87,14 +182,14 @@ type SimulationCase = {
   selection: SimulationSelection;
 };
 
-function runBatch(cases: SimulationCase[]) {
+function runBatch(cases: SimulationCase[], regression: boolean) {
   return cases.map(({ query, selection }) => {
     const scenario = scenarioFromSelection(selection);
     const duration = scenario.duration / second;
     const members = selection.members.map(({ id }) => id);
-    const { damagePerSecond, timeline } = simulate(scenario);
+    const result = simulate(scenario);
     const damageByMember = new Map<string, number>();
-    for (const { memberId, damage } of timeline)
+    for (const { memberId, damage } of result.timeline)
       damageByMember.set(
         memberId,
         (damageByMember.get(memberId) ?? 0) + damage,
@@ -103,8 +198,9 @@ function runBatch(cases: SimulationCase[]) {
       query,
       duration,
       members,
-      teamDps: damagePerSecond,
+      teamDps: result.damagePerSecond,
       memberDps: members.map((id) => (damageByMember.get(id) ?? 0) / duration),
+      ...(regression ? { fingerprints: fingerprints(result) } : {}),
     };
   });
 }
@@ -113,18 +209,26 @@ type Runs = ReturnType<typeof runBatch>;
 type Snapshot = {
   version: 1;
   byCharacter: boolean;
+  regression?: true;
   enemy: typeof preset.enemy;
   windCharge: typeof preset.windCharge;
   runs: Runs;
 };
 
-async function runCases(cases: SimulationCase[], jobs: number): Promise<Runs> {
-  if (jobs === 1) return runBatch(cases);
+async function runCases(
+  cases: SimulationCase[],
+  jobs: number,
+  regression: boolean,
+): Promise<Runs> {
+  if (jobs === 1) return runBatch(cases, regression);
   const workers = Array.from(
     { length: jobs },
     (_, job) =>
       new Worker(new URL(import.meta.url), {
-        workerData: cases.filter((_, index) => index % jobs === job),
+        workerData: {
+          cases: cases.filter((_, index) => index % jobs === job),
+          regression,
+        },
       }),
   );
   try {
@@ -165,7 +269,11 @@ function readBaseline(path: string): Snapshot {
         Number.isFinite(run.teamDps) &&
         Array.isArray(run.memberDps) &&
         run.memberDps.length === run.members.length &&
-        run.memberDps.every(Number.isFinite),
+        run.memberDps.every(Number.isFinite) &&
+        (!baseline.regression ||
+          (/^[a-f0-9]{64}$/.test(run.fingerprints?.order ?? "") &&
+            /^[a-f0-9]{64}$/.test(run.fingerprints?.timing ?? "") &&
+            /^[a-f0-9]{64}$/.test(run.fingerprints?.effects ?? ""))),
     )
   ) {
     throw new Error("比較元には --json で保存した結果を指定してください。");
@@ -250,12 +358,54 @@ function caseTable(runs: Runs, baseline?: Runs) {
   ].join("\n");
 }
 
+function regressionReport(runs: Runs, baseline: Runs): string {
+  const scope = new Map<number, number>();
+  for (const { duration } of runs)
+    scope.set(duration, (scope.get(duration) ?? 0) + 1);
+  const counts = [...scope].map(
+    ([duration, count]) => `${duration}秒 ${count}件`,
+  );
+  const summary = `${runs.length}ケース（${counts.join("、")}）`;
+  let orderChanges = 0;
+  let timingChanges = 0;
+  let effectChanges = 0;
+  const rows = runs.flatMap((run, index) => {
+    const before = baseline[index];
+    const order = run.fingerprints?.order !== before.fingerprints?.order;
+    const timing = run.fingerprints?.timing !== before.fingerprints?.timing;
+    const effects = run.fingerprints?.effects !== before.fingerprints?.effects;
+    if (order) orderChanges += 1;
+    if (timing) timingChanges += 1;
+    if (effects) effectChanges += 1;
+    const damage =
+      run.teamDps !== before.teamDps ||
+      run.memberDps.some((value, index) => value !== before.memberDps[index]);
+    if (!order && !timing && !effects && !damage) return [];
+    const party = run.members.map((id) => names.get(id)).join(" / ");
+    return [
+      `| ${index + 1} | ${run.duration} | ${party} | ${order ? "変更" : "—"} | ${timing ? "変更" : "—"} | ${effects ? "変更" : "—"} | ${columns(run.teamDps, before.teamDps)} | \`${run.query}\` |`,
+    ];
+  });
+  return [
+    `${summary}。差分 ${rows.length}件、行動順 ${orderChanges}件、時刻 ${timingChanges}件、効果 ${effectChanges}件。`,
+    ...(rows.length === 0
+      ? []
+      : [
+          "",
+          "| ケース | 秒 | 編成 | 行動順 | 時刻 | 効果・ダメージ | 編成DPS 前→後 | 増減 | ケースクエリ |",
+          "| ---: | ---: | --- | --- | --- | --- | ---: | ---: | --- |",
+          ...rows,
+        ]),
+  ].join("\n");
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       cases: { type: "string" },
       roster: { type: "boolean" },
+      regression: { type: "boolean" },
       "by-character": { type: "boolean" },
       duration: { type: "string" },
       jobs: { type: "string" },
@@ -265,23 +415,30 @@ async function main() {
     },
   });
   if (values.help) {
-    console.log(`node scripts/dps.ts [URLまたはクエリ...] [--cases FILE] [--jobs N] [--json | --by-character]
+    console.log(`node scripts/dps.ts [URLまたはクエリ...] [--cases FILE] [--jobs N] [--regression] [--json | --by-character]
 node scripts/dps.ts --duration ${durations.join("|")}
 node scripts/dps.ts --roster [--duration ${durations.join("|")}] [--jobs N] [--json]
+node scripts/dps.ts --regression [--duration ${durations.join("|")}] [--jobs N] [--json]
 node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
     return;
   }
   const custom = positionals.length > 0 || values.cases !== undefined;
   if (
+    (values.roster && values.regression) ||
     (custom && (values.roster || values.duration !== undefined)) ||
     (values.baseline !== undefined &&
-      (custom || values.roster || values.duration !== undefined || values.json))
+      (custom ||
+        values.roster ||
+        values.regression ||
+        values.duration !== undefined ||
+        values.json))
   )
     throw new Error(
       "ケースの指定方法を1つ選んでください。--help で使い方を確認できます。",
     );
   const baseline =
     values.baseline === undefined ? undefined : readBaseline(values.baseline);
+  const regression = values.regression || baseline?.regression || false;
   const duration = Number(values.duration ?? defaultDuration);
   if (!durations.includes(duration))
     throw new Error(
@@ -300,9 +457,13 @@ node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
     baseline?.runs.map(({ query }) => query) ??
     (custom
       ? [...positionals, ...lines]
-      : values.roster
-        ? rosterCases(duration)
-        : [`duration=${duration}`]);
+      : regression
+        ? regressionCases(
+            values.duration === undefined ? durations : [duration],
+          )
+        : values.roster
+          ? rosterCases(duration)
+          : [`duration=${duration}`]);
   if (inputs.length === 0) throw new Error("ケースが1件も指定されていません。");
   const cases = inputs.map(readCase);
   const jobs = Number(
@@ -310,11 +471,12 @@ node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
   );
   if (!Number.isSafeInteger(jobs) || jobs < 1)
     throw new Error("--jobs には1以上の整数を指定してください。");
-  const runs = await runCases(cases, Math.min(jobs, cases.length));
+  const runs = await runCases(cases, Math.min(jobs, cases.length), regression);
   const { enemy, windCharge } = preset;
   const snapshot: Snapshot = {
     version: 1,
     byCharacter,
+    ...(regression ? { regression: true } : {}),
     enemy,
     windCharge,
     runs,
@@ -322,9 +484,14 @@ node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
   console.log(
     values.json
       ? JSON.stringify(snapshot)
-      : byCharacter
-        ? characterTable(runs, baseline?.runs)
-        : caseTable(runs, baseline?.runs),
+      : regression && baseline
+        ? [
+            regressionReport(runs, baseline.runs),
+            ...(byCharacter ? [characterTable(runs, baseline.runs)] : []),
+          ].join("\n\n")
+        : byCharacter
+          ? characterTable(runs, baseline?.runs)
+          : caseTable(runs, baseline?.runs),
   );
 }
 
@@ -336,5 +503,9 @@ if (isMainThread) {
     process.exitCode = 1;
   }
 } else {
-  parentPort?.postMessage(runBatch(workerData as SimulationCase[]));
+  const { cases, regression } = workerData as {
+    cases: SimulationCase[];
+    regression: boolean;
+  };
+  parentPort?.postMessage(runBatch(cases, regression));
 }

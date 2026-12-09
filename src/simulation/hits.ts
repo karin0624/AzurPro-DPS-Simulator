@@ -7,11 +7,60 @@ export function actionHits(
   actor: Actor,
   action: Action,
 ): readonly Hit[] {
-  return (
+  const hits =
     (typeof action.hits === "function"
       ? action.hits(combat, actor)
-      : action.hits) ?? []
-  );
+      : action.hits) ?? [];
+  const override = combat.timingOverride(actor, action);
+  return override
+    ? overrideHits(
+        hits,
+        override.hitTimes,
+        override.hitMultipliers,
+        actor,
+        action,
+      )
+    : hits;
+}
+
+function overrideHits(
+  hits: readonly Hit[],
+  times: readonly number[] | undefined,
+  multipliers: readonly number[] | undefined,
+  actor: Actor,
+  action: Action,
+): readonly Hit[] {
+  if (!times && !multipliers) return hits;
+  if (
+    (times && times.length !== hits.length) ||
+    (multipliers && multipliers.length !== hits.length)
+  )
+    throw new RangeError(
+      `${actor.id}/${action.id} has ${hits.length} hits for this phase`,
+    );
+  return hits.map((hit, index) => ({
+    ...hit,
+    at: times?.[index] ?? hit.at,
+    multiplier: multipliers?.[index] ?? hit.multiplier,
+  }));
+}
+
+export function actionHitsAfterEnd(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+) {
+  const hits = action.hitsAfterEnd ?? [];
+  const override = combat.timingOverride(actor, action);
+  return override
+    ? overrideHits(
+        hits,
+        override.afterEndHitTimes,
+        override.afterEndHitMultipliers,
+        actor,
+        action,
+      )
+    : hits;
 }
 
 export function firstHitTime(hits: readonly Hit[]): number {

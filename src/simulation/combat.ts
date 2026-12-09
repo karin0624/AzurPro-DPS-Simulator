@@ -32,7 +32,12 @@ import {
   hitWithEquipment,
   overlimitWithEquipment,
 } from "./equipment.ts";
-import { actionHits, firstHitTime, lastHitTime } from "./hits.ts";
+import {
+  actionHits,
+  actionHitsAfterEnd,
+  firstHitTime,
+  lastHitTime,
+} from "./hits.ts";
 import { addBonuses } from "./stats.ts";
 import {
   type ActionEffect,
@@ -70,6 +75,17 @@ import {
   type Scenario,
   type TimelineEntry,
 } from "./types.ts";
+
+import type {
+  ActionTimingOverride,
+  InitialCooldown,
+  InitialState,
+  SimulationOptions,
+  SimulationTrace,
+  TraceAction,
+  TraceHit,
+  TraceState,
+} from "./validation.ts";
 
 export type MarkEffect = Pick<
   Hit,
@@ -136,21 +152,40 @@ export function kiboSpecialInput(
   time: number,
   skill: number,
   attack: number,
+  override?: ActionTimingOverride,
 ) {
   const defaultAt = time + second;
   const delay =
     member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id];
-  if (
-    delay === undefined ||
-    typeof nextInput !== "object" ||
-    nextInput.category !== "星響スキル"
-  )
-    return { resumeAt: defaultAt, skill, attack };
-  const resonance = Math.max(skill, time + Math.round(delay * second));
+  const hasResonanceWindow =
+    delay !== undefined &&
+    typeof nextInput === "object" &&
+    nextInput.category === "星響スキル";
+  const resonance = hasResonanceWindow
+    ? Math.max(skill, time + Math.round(delay * second))
+    : undefined;
+  const skillOverride = override?.skillInputDelay;
+  const attackOverride = override?.attackInputDelay;
+  const skillInput =
+    skillOverride === undefined
+      ? hasResonanceWindow
+        ? Math.max(skill, defaultAt)
+        : skill
+      : Math.max(skill, time + Math.round(skillOverride * second));
+  const attackInput =
+    attackOverride === undefined
+      ? hasResonanceWindow
+        ? Math.max(attack, defaultAt)
+        : attack
+      : Math.max(attack, time + Math.round(attackOverride * second));
   return {
-    resumeAt: Math.min(defaultAt, resonance),
-    skill: Math.max(skill, defaultAt),
-    attack: Math.max(attack, defaultAt),
+    resumeAt: Math.min(
+      resonance ?? defaultAt,
+      skillOverride === undefined ? Infinity : skillInput,
+      attackOverride === undefined ? Infinity : attackInput,
+    ),
+    skill: skillInput,
+    attack: attackInput,
     resonance,
   };
 }
@@ -212,8 +247,15 @@ export function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   return cooldowns;
 }
 
-export function actionDuration(action: Action, hits: readonly Hit[]): number {
-  return hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0);
+export function actionDuration(
+  action: Action,
+  hits: readonly Hit[],
+  override?: ActionTimingOverride,
+): number {
+  return (
+    override?.effectDuration ??
+    (hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0))
+  );
 }
 
 export function usesSkillInput(action?: Pick<Action, "category">): boolean {
@@ -228,27 +270,37 @@ export function actionInputDelays(
   action: Action,
   hits: readonly Hit[],
   duration: number,
+  override?: ActionTimingOverride,
 ) {
   const reference = Math.min(
     duration,
-    action.transitionReference ?? (hits.length ? firstHitTime(hits) : duration),
+    override?.transitionReference ??
+      action.transitionReference ??
+      (hits.length ? firstHitTime(hits) : duration),
   );
   return {
-    skill: Math.round(skillInputDelay(reference, duration) * second),
-    attack: Math.round(attackInputDelay(reference, duration) * second),
+    reference: Math.round(reference * second),
+    skill: Math.round(
+      (override?.skillInputDelay ?? skillInputDelay(reference, duration)) *
+        second,
+    ),
+    attack: Math.round(
+      (override?.attackInputDelay ?? attackInputDelay(reference, duration)) *
+        second,
+    ),
   };
 }
 
 function actionHitWindow(combat: Combat, actor: Actor, action: Action) {
   const hits = actionHits(combat, actor, action);
-  const end = Math.round(actionDuration(action, hits) * second);
-  const afterEnd = action.hitsAfterEnd ?? [];
+  const first = Math.round(firstHitTime(hits) * second);
+  const last = Math.round(lastHitTime(hits) * second);
+  const afterEnd = actionHitsAfterEnd(combat, actor, action);
+  if (!afterEnd.length) return { first, last };
+  const end = Math.round(combat.motionDuration(actor, action, hits) * second);
   return {
-    first: Math.min(
-      Math.round(firstHitTime(hits) * second),
-      end + Math.round(firstHitTime(afterEnd) * second),
-    ),
-    last: end + Math.round(lastHitTime(afterEnd) * second),
+    first: Math.min(first, end + Math.round(firstHitTime(afterEnd) * second)),
+    last: Math.max(last, end + Math.round(lastHitTime(afterEnd) * second)),
   };
 }
 
@@ -256,6 +308,14 @@ export class Combat {
   readonly timeline: TimelineEntry[] = [];
   readonly members: readonly Member[];
   readonly main: Member;
+  readonly trace?: SimulationTrace;
+  private readonly actionTrace?: Map<TimelineEntry, TraceAction>;
+  private readonly overrides?: Map<string, ActionTimingOverride>;
+  private readonly usedOverrides?: Set<ActionTimingOverride>;
+  private readonly initialCooldownCharges?: Map<string, number>;
+  private readonly unreferencedCooldowns?: Map<string, InitialCooldown>;
+  private currentDecision?: number;
+  private currentHit?: { entry: TimelineEntry; hit: TraceHit };
 
   active?: Member;
   lastObtainedMark?: Element;
@@ -313,8 +373,29 @@ export class Combat {
   private pendingJoint?: { reachedAt: number };
   private pendingBuffs: PendingBuff[] = [];
 
-  constructor(scenario: Scenario) {
+  constructor(scenario: Scenario, options?: SimulationOptions) {
     this.scenario = scenario;
+    if (options?.trace || options?.intervention) {
+      this.trace = { actions: [], decisions: [] };
+      if (options.intervention)
+        this.trace.intervention = {
+          request: options.intervention,
+          status: "unreached",
+          reason: "The battle ended before this input decision",
+        };
+      this.actionTrace = new Map();
+    }
+    if (options?.timingOverrides?.length) {
+      this.overrides = new Map(
+        options.timingOverrides.map((override) => [
+          JSON.stringify([override.actorId, override.actionId]),
+          override,
+        ]),
+      );
+      this.usedOverrides = new Set();
+      if (this.overrides.size !== options.timingOverrides.length)
+        throw new Error("Duplicate actor and action in timing overrides");
+    }
     this.battleClock = new BattleClock(scenario.duration);
     this.stanceRemaining = scenario.enemy.stance?.max ?? 0;
     this.members = scenario.members;
@@ -329,10 +410,21 @@ export class Combat {
     const main = this.members.find((member) => member.isMain);
     if (!main) throw new Error("主力キャラクターを設定してください。");
     this.main = main;
-    for (const { character, kibo } of this.members) {
-      character.onBattleStart?.(this, character.actor);
-      kibo.onBattleStart?.(this, kibo.actor);
+    const initialState = options?.initialState;
+    if (
+      initialState?.battleStartEffects ??
+      initialState?.opening !== "already-active"
+    ) {
+      for (const { character, kibo, disabledKibo } of this.members) {
+        character.onBattleStart?.(this, character.actor);
+        if (!disabledKibo) kibo.onBattleStart?.(this, kibo.actor);
+      }
     }
+    if (initialState?.cooldowns?.length) {
+      this.initialCooldownCharges = new Map();
+      if (this.trace) this.unreferencedCooldowns = new Map();
+    }
+    if (initialState) this.applyInitialState(initialState);
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
       this.scheduleEvery(1, () => {
         for (const member of this.members) {
@@ -344,6 +436,205 @@ export class Combat {
           if (recovery) this.gainCharge(actor, recovery);
         }
       });
+    }
+    if (this.trace) this.trace.initial = this.traceDecisionState();
+  }
+
+  private applyInitialState(state: InitialState): void {
+    const { stance } = this.scenario.enemy;
+    if (state.stance !== undefined) {
+      if (
+        !stance ||
+        !Number.isFinite(state.stance) ||
+        state.stance <= 0 ||
+        state.stance > stance.max
+      )
+        throw new RangeError(
+          "Starting stance must be positive and at most the enemy stance maximum",
+        );
+      this.stanceRemaining = state.stance;
+      if (state.stance <= (stance.jointAttackPoints?.[0] ?? 0) * stance.max)
+        this.pendingJoint = { reachedAt: this.time };
+    }
+    for (const element of elements) {
+      const amount = state.marks?.[element];
+      if (amount !== undefined) {
+        if (!Number.isInteger(amount) || amount < 0 || amount > markLimit)
+          throw new RangeError(
+            `Starting ${element} marks must be in 0–${markLimit}`,
+          );
+        this.marks[element] = amount;
+      }
+    }
+    if (state.lastObtainedMark !== undefined)
+      this.lastObtainedMark = state.lastObtainedMark;
+    const actorIds = new Set(
+      this.members.flatMap(({ character, kibo }) => [
+        character.actor.id,
+        kibo.actor.id,
+      ]),
+    );
+    for (const [id, value] of Object.entries(state.charges ?? {})) {
+      if (
+        !actorIds.has(id) ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > fullCharge
+      )
+        throw new RangeError(`Invalid starting charge for ${id}`);
+      this.charges.set(id, value);
+    }
+    for (const [id, value] of Object.entries(state.resources ?? {})) {
+      if (!Number.isFinite(value))
+        throw new RangeError(`Invalid starting resource ${id}`);
+      this.resources.set(id, value);
+    }
+    const cooldownIds = new Set<string>();
+    for (const cooldown of state.cooldowns ?? []) {
+      const { actorId, actionId, shared, remaining, charges } = cooldown;
+      if (
+        !actorIds.has(actorId) ||
+        !Number.isFinite(remaining) ||
+        remaining < 0 ||
+        (charges !== undefined &&
+          (!Number.isInteger(charges) || charges < 0 || shared))
+      )
+        throw new RangeError(
+          `Invalid starting cooldown for ${actorId}/${actionId}`,
+        );
+      const id = JSON.stringify([
+        shared ? "group" : "action",
+        actorId,
+        actionId,
+      ]);
+      if (cooldownIds.has(id))
+        throw new Error(
+          `Duplicate starting cooldown for ${actorId}/${actionId}`,
+        );
+      cooldownIds.add(id);
+      this.fullRechargeAt.delete(id);
+      this.cooldowns.action.set(id, Math.round(remaining));
+      this.unreferencedCooldowns?.set(id, cooldown);
+      if (!shared && (charges !== undefined || remaining > 0))
+        this.initialCooldownCharges?.set(id, charges ?? 0);
+      if (actionId === "resonance") this.resonanceCooldowns.add(id);
+    }
+    const active =
+      state.activeMemberId === undefined
+        ? this.main
+        : this.members.find(
+            ({ character }) => character.actor.id === state.activeMemberId,
+          );
+    if (!active)
+      throw new Error(`Unknown starting member ${state.activeMemberId}`);
+    if (state.opening === "already-active") this.active = active;
+    else if (state.activeMemberId !== undefined)
+      this.switchTo(active, { waitForEffects: false });
+  }
+
+  timingOverride(
+    actor: Actor,
+    action: Action,
+  ): ActionTimingOverride | undefined {
+    return this.overrides?.get(JSON.stringify([actor.id, action.id]));
+  }
+
+  motionDuration(actor: Actor, action: Action, hits: readonly Hit[]): number {
+    return actionDuration(action, hits, this.timingOverride(actor, action));
+  }
+
+  motionInputs(
+    actor: Actor,
+    action: Action,
+    hits: readonly Hit[],
+    duration = this.motionDuration(actor, action, hits),
+  ) {
+    return actionInputDelays(
+      action,
+      hits,
+      duration,
+      this.timingOverride(actor, action),
+    );
+  }
+
+  clockAction(actor: Actor, action: Action): Action {
+    if (action.category !== "星極スキル") return action;
+    const pause = this.timingOverride(actor, action)?.battleClockPause;
+    return pause === undefined
+      ? action
+      : { ...action, battleClockPause: pause };
+  }
+
+  traceState(): TraceState {
+    const { stance } = this.scenario.enemy;
+    return {
+      stance: stance && this.stanceAtHit(stance),
+      marks: { ...this.marks },
+      lastObtainedMark: this.lastObtainedMark,
+      duringBreak: this.battleTime < (this.stanceRecoveryAt ?? 0),
+      activeMemberId: this.active?.character.actor.id,
+    };
+  }
+
+  traceDecisionState() {
+    const state = this.traceState();
+    const charges = Object.fromEntries(this.charges);
+    const resources = Object.fromEntries(this.resources);
+    return {
+      at: this.time,
+      battleAt: this.battleTime,
+      ...state,
+      charges,
+      resources,
+      skillInputAt: this.skillInputAt,
+      attackInputAt: this.attackInputAt,
+      resonanceInputAt: this.inputReadyAt({ category: "星響スキル" }),
+      stateFingerprint: JSON.stringify({
+        state,
+        charges,
+        resources,
+        timelineCount: this.timeline.length,
+        damageEventCount: this.damageEvents.length,
+        lastDamage: this.damageEvents.at(-1)?.damage,
+        cooldowns: [...this.cooldowns.action],
+        effectCooldowns: [...this.cooldowns.effect],
+        fullRechargeAt: [...this.fullRechargeAt],
+        initialCooldownCharges: [...(this.initialCooldownCharges ?? [])],
+        resonanceCooldowns: [...this.resonanceCooldowns],
+        buffs: [...this.buffs],
+        fieldBuffs: [...this.fieldBuffs],
+        pendingBuffs: this.pendingBuffs,
+        pendingEvents: this.events.map(({ at, order, hit, marks }) => [
+          at,
+          order,
+          hit?.actor.id,
+          hit?.action.id,
+          hit?.hit.at,
+          marks?.grantsMarks,
+        ]),
+        deadline: this.actionDeadline,
+        stanceRemaining: this.stanceRemaining,
+        recentStanceHits: this.recentStanceHits,
+        lastStanceHitAt: this.lastStanceHitAt,
+        brokenUntil: this.brokenUntil,
+        stanceRecoveryAt: this.stanceRecoveryAt,
+        breakPursuit: this.breakPursuit,
+        breaksOnEntry: this.breaksOnEntry,
+        nextJointAttackPoint: this.nextJointAttackPoint,
+        pendingJoint: this.pendingJoint,
+        heldFinalJoint: this.heldFinalJoint,
+        resumeAfterSpecial: this.resumeAfterSpecial,
+      }),
+    };
+  }
+
+  withInput<T>(decision: number, run: () => T): T {
+    const previous = this.currentDecision;
+    this.currentDecision = decision;
+    try {
+      return run();
+    } finally {
+      this.currentDecision = previous;
     }
   }
 
@@ -500,13 +791,18 @@ export class Combat {
 
   animaFor(actor: Actor): { id: AnimaId; stage: AnimaStage } | undefined {
     const member = this.characterMembers.get(actor);
-    if (member && animaMatchesRole(member.anima, actor)) {
+    if (
+      member &&
+      !member.disabledAnima &&
+      animaMatchesRole(member.anima, actor)
+    ) {
       return { id: member.anima, stage: member.animaStage };
     }
   }
 
   equipmentFor(actor: Actor): EquipmentId | undefined {
-    return this.characterMembers.get(actor)?.equipment;
+    const member = this.characterMembers.get(actor);
+    return member?.disabledEquipment ? undefined : member?.equipment;
   }
 
   equipmentAffixRank(actor: Actor, affix: number): number | undefined {
@@ -562,9 +858,29 @@ export class Combat {
     );
   }
 
+  inputRejection(actor: Actor, action: Action): string | undefined {
+    if (!this.inputReady(action))
+      return `Input locked until ${this.inputReadyAt(action)} ms`;
+    return this.actionRejection(actor, action);
+  }
+
+  actionRejection(actor: Actor, action: Action): string | undefined {
+    const cooldown = actionCooldowns(actor, action).find(
+      (cooldown) => !this.cooldownReady("action", cooldown),
+    );
+    if (cooldown)
+      return `Cooldown until ${this.cooldownAvailableAt("action", cooldown)} ms`;
+    const charge = this.charges.get(actor.id) ?? 0;
+    if (charge < (action.chargeCost ?? 0))
+      return `Charge ${charge} is below the required ${action.chargeCost}`;
+    return action.inputRequirement?.(this, actor);
+  }
+
   reduceActionCooldown(actor: Actor, action: Action, duration: number): void {
-    for (const { id } of actionCooldowns(actor, action))
-      this.reduceCooldown(id, duration);
+    for (const cooldown of actionCooldowns(actor, action)) {
+      this.applyInitialCooldownCharges(cooldown);
+      this.reduceCooldown(cooldown.id, duration);
+    }
   }
 
   reduceResonanceCooldowns(duration: number): void {
@@ -665,7 +981,11 @@ export class Combat {
     const impact = at + last;
     const elapsed = clock
       ? clock.elapsedAt(impact)
-      : this.battleClock.elapsedAfterAction(at, action, impact);
+      : this.battleClock.elapsedAfterAction(
+          at,
+          this.clockAction(actor, action),
+          impact,
+        );
     return (
       Number.isFinite(first) &&
       elapsed <
@@ -675,7 +995,10 @@ export class Combat {
       impact <=
         (deadline ??
           clock?.deadline ??
-          this.battleClock.deadlineAfterAction(at, action))
+          this.battleClock.deadlineAfterAction(
+            at,
+            this.clockAction(actor, action),
+          ))
     );
   }
 
@@ -693,7 +1016,8 @@ export class Combat {
       breakEnd === undefined
         ? (this.stanceRecoveryAt ?? this.battleTime)
         : clock.elapsedAt(breakEnd);
-    if (!this.ready(kibo.actor, kibo.special)) return false;
+    if (this.main.disabledKibo || !this.ready(kibo.actor, kibo.special))
+      return false;
     if (
       !ultimate ||
       !this.hasBreakBonus ||
@@ -702,16 +1026,25 @@ export class Combat {
     )
       return true;
     const { first, last } = actionHitWindow(this, actor, ultimate);
-    const fitsAfter = (delay: number) => {
-      const start = Math.max(at + delay, skillInput);
+    const clockedUltimate = this.clockAction(actor, ultimate);
+    const fitsAt = (start: number) => {
       const impact = start + last;
       return (
         Number.isFinite(first) &&
-        clock.elapsedAfterAction(start, ultimate, impact) < end &&
-        impact <= clock.deadlineAfterAction(start, ultimate)
+        clock.elapsedAfterAction(start, clockedUltimate, impact) < end &&
+        impact <= clock.deadlineAfterAction(start, clockedUltimate)
       );
     };
-    return !fitsAfter(0) || fitsAfter(second);
+    if (!fitsAt(Math.max(at, skillInput))) return true;
+    const timing = kiboSpecialInput(
+      this.main,
+      undefined,
+      at,
+      skillInput,
+      skillInput,
+      this.timingOverride(kibo.actor, kibo.special),
+    );
+    return fitsAt(Math.max(timing.resumeAt, timing.skill));
   }
 
   projectBattleClock() {
@@ -739,13 +1072,9 @@ export class Combat {
       at = Math.max(at, this.inputReadyAt(firstAction));
     for (const [index, before] of preceding.entries()) {
       if (at >= clock.deadline) return false;
-      clock.applyAction(at, before);
+      clock.applyAction(at, this.clockAction(actor, before));
       const hits = actionHits(this, actor, before);
-      const delays = actionInputDelays(
-        before,
-        hits,
-        actionDuration(before, hits),
-      );
+      const delays = this.motionInputs(actor, before, hits);
       at += usesSkillInput(preceding[index + 1] ?? action)
         ? delays.skill
         : delays.attack;
@@ -754,9 +1083,10 @@ export class Combat {
     return (
       at < clock.deadline &&
       Number.isFinite(first) &&
-      clock.elapsedAfterAction(at, action, at + last) <
+      clock.elapsedAfterAction(at, this.clockAction(actor, action), at + last) <
         this.battleClock.elapsedAt(end) &&
-      at + last <= clock.deadlineAfterAction(at, action)
+      at + last <=
+        clock.deadlineAfterAction(at, this.clockAction(actor, action))
     );
   }
 
@@ -780,9 +1110,17 @@ export class Combat {
     const at = this.time + breakIn;
     return (
       breakIn > first &&
-      this.battleClock.elapsedAfterAction(at, action, at + last) <
+      this.battleClock.elapsedAfterAction(
+        at,
+        this.clockAction(actor, action),
+        at + last,
+      ) <
         this.battleClock.elapsedAt(at) + stance.breakDuration &&
-      at + last <= this.battleClock.deadlineAfterAction(at, action)
+      at + last <=
+        this.battleClock.deadlineAfterAction(
+          at,
+          this.clockAction(actor, action),
+        )
     );
   }
 
@@ -798,7 +1136,11 @@ export class Combat {
     const points = stance.jointAttackPoints ?? [];
     const kibo = this.active?.kibo;
     const timeToEmpty = remaining / stancePerMs;
-    if (!kibo?.jointAttack || nextPoint !== points.length - 1)
+    if (
+      this.active?.disabledKibo ||
+      !kibo?.jointAttack ||
+      nextPoint !== points.length - 1
+    )
       return timeToEmpty;
     const jointReadyAt = this.jointCooldownEnd(kibo.actor);
     const untilPoint = Math.max(0, remaining - points[nextPoint] * stance.max);
@@ -819,6 +1161,7 @@ export class Combat {
   }
 
   canTriggerKiboSkill(member: Member): boolean {
+    if (member.disabledKibo) return false;
     const { actor, skills } = member.kibo;
     return skills.some((skill) => this.ready(actor, skill));
   }
@@ -862,23 +1205,42 @@ export class Combat {
         stacks,
       );
     }
-    this.log(
+    const transition = this.log(
       member.character.actor,
       member.character.actor.id,
       previous ? "交代" : "出場",
     );
-    member.kibo.onEntry?.(this, member.kibo.actor);
-    enterWithEquipment(this, member.character.actor, member.equipment);
+    const tracedTransition = this.traceAction(
+      transition,
+      "switch",
+      this.currentDecision ? "input" : "automatic",
+    );
+    if (!member.disabledKibo) member.kibo.onEntry?.(this, member.kibo.actor);
+    enterWithEquipment(this, member.character.actor);
 
     const exit = previous?.character.onExit;
     const entry = member.character.onEntry;
     const exitDurationMs =
       previous && exit && this.ready(previous.character.actor, exit)
-        ? this.cast(previous, previous.character.actor, exit)
+        ? this.cast(
+            previous,
+            previous.character.actor,
+            exit,
+            false,
+            "automatic",
+            tracedTransition?.id,
+          )
         : 0;
     const entryDurationMs =
       entry && this.ready(member.character.actor, entry)
-        ? this.cast(member, member.character.actor, entry, true)
+        ? this.cast(
+            member,
+            member.character.actor,
+            entry,
+            true,
+            "automatic",
+            tracedTransition?.id,
+          )
         : 0;
     this.advanceTo(
       this.time +
@@ -896,26 +1258,47 @@ export class Combat {
       this.mainFollowUps = followUps.length
         ? { previous: action, inputs: followUps }
         : undefined;
-    this.cast(member, member.character.actor, action, true);
+    this.cast(member, member.character.actor, action, true, "input");
     this.advanceTo(this.time);
+  }
+
+  get specialResumeAt(): number {
+    return this.resumeAfterSpecial;
+  }
+
+  canStartKiboSpecial(member: Member): boolean {
+    return (
+      !member.disabledKibo &&
+      this.time < this.actionDeadline &&
+      this.ready(member.kibo.actor, member.kibo.special)
+    );
   }
 
   startKiboSpecial(member: Member, nextInput?: PlannedAction): number {
     const { actor, special } = member.kibo;
-    if (this.time >= this.actionDeadline || !this.ready(actor, special))
-      return this.time;
-    this.cast(member, actor, special);
+    if (!this.canStartKiboSpecial(member)) return this.time;
+    const begun = this.trace?.actions.length;
+    this.cast(member, actor, special, false, "input");
     const timing = kiboSpecialInput(
       member,
       nextInput,
       this.time,
       this.skillInputAt,
       this.attackInputAt,
+      this.timingOverride(actor, special),
     );
     this.skillInputAt = timing.skill;
     this.attackInputAt = timing.attack;
     this.resonanceInputAt = timing.resonance ?? this.resonanceInputAt;
     this.resumeAfterSpecial = timing.resumeAt;
+    const traced =
+      begun === undefined ? undefined : this.trace?.actions[begun]?.timing;
+    if (traced) {
+      traced.skillInputAt = timing.skill;
+      traced.attackInputAt = timing.attack;
+      traced.resonanceInputAt = timing.resonance;
+      traced.resumeAt = timing.resumeAt;
+    }
     this.advanceTo(this.time);
     return timing.resumeAt;
   }
@@ -926,7 +1309,11 @@ export class Combat {
     plannedAction: PlannedAction,
     nextInput?: PlannedAction,
   ): void {
-    if (this.time >= this.actionDeadline) return;
+    if (
+      this.time >= this.actionDeadline ||
+      (member.disabledKibo && actor === member.kibo.actor)
+    )
+      return;
     const planned =
       typeof plannedAction === "function" ? plannedAction(this) : plannedAction;
     const isCharacter = actor === member.character.actor;
@@ -937,7 +1324,7 @@ export class Combat {
         this.advanceTo(this.startKiboSpecial(member, nextInput));
         continue;
       }
-      const durationMs = this.cast(member, actor, action, isCharacter);
+      const durationMs = this.cast(member, actor, action, isCharacter, "input");
       this.advanceTo(this.time + (isCharacter ? durationMs : 0));
     }
   }
@@ -983,7 +1370,17 @@ export class Combat {
       ...event,
       at: this.battleClock.elapsedAt(event.at),
     });
+    const trace = this.trace;
+    if (trace) trace.endedAt = { at: this.time, battleAt: this.battleTime };
+    if (trace && this.unreferencedCooldowns)
+      trace.unreferencedCooldowns = [...this.unreferencedCooldowns.values()];
+    if (trace && this.overrides) {
+      trace.unusedOverrides = [...this.overrides.values()]
+        .filter((override) => !this.usedOverrides?.has(override))
+        .map(({ actorId, actionId }) => ({ actorId, actionId }));
+    }
     return {
+      ...(trace ? { trace } : {}),
       totalDamage,
       damagePerSecond: totalDamage / (this.scenario.duration / second),
       timeline: this.timeline.map((entry) => ({
@@ -1006,10 +1403,47 @@ export class Combat {
     cooldown: Cooldown,
     at = this.time,
   ): boolean {
-    return (this.cooldowns[scope].get(cooldown.id) ?? 0) <= at;
+    return this.cooldownAvailableAt(scope, cooldown) <= at;
+  }
+
+  private cooldownAvailableAt(
+    scope: CooldownScope,
+    cooldown: Cooldown,
+  ): number {
+    const readyAt = this.cooldowns[scope].get(cooldown.id) ?? 0;
+    if (scope === "effect") return readyAt;
+    this.unreferencedCooldowns?.delete(cooldown.id);
+    const available = this.initialCooldownCharges?.get(cooldown.id);
+    if (available === undefined) return readyAt;
+    if (available > (cooldown.maxCharges ?? 0))
+      throw new RangeError(
+        `Starting charges exceed the maximum for ${cooldown.id}`,
+      );
+    if (available === cooldown.maxCharges) return 0;
+    return readyAt - available * Math.round(cooldown.duration * second);
+  }
+
+  private applyInitialCooldownCharges(cooldown: Cooldown): void {
+    const { id, maxCharges, duration } = cooldown;
+    const charges = this.initialCooldownCharges?.get(id);
+    if (charges === undefined) return;
+    const readyAt = this.cooldownAvailableAt("action", cooldown);
+    this.initialCooldownCharges?.delete(id);
+    if (!maxCharges) return;
+    if (charges === maxCharges) {
+      this.cooldowns.action.delete(id);
+      return;
+    }
+    const recharge = Math.round(duration * second);
+    const full =
+      (this.cooldowns.action.get(id) ?? 0) +
+      (maxCharges - charges - 1) * recharge;
+    this.fullRechargeAt.set(id, full);
+    this.cooldowns.action.set(id, readyAt);
   }
 
   private startCooldown(scope: CooldownScope, cooldown: Cooldown): void {
+    if (scope === "action") this.applyInitialCooldownCharges(cooldown);
     const recharge = Math.round(cooldown.duration * second);
     let readyAt = this.time + recharge;
     if (cooldown.maxCharges) {
@@ -1092,14 +1526,29 @@ export class Combat {
     actor: Actor,
     action: Action,
     triggerKibo = false,
+    source: TraceAction["source"] = "automatic",
+    causedBy?: number,
   ): number {
-    this.battleClock.applyAction(this.time, action);
+    const clockAction = this.clockAction(actor, action);
+    this.battleClock.applyAction(this.time, clockAction);
     const entry = this.log(
       actor,
       member.character.actor.id,
       action.name,
       action.category,
     );
+    const trace = this.traceAction(entry, action.id, source, causedBy);
+    const override = this.timingOverride(actor, action);
+    if (override) {
+      if (
+        override.battleClockPause !== undefined &&
+        action.category !== "星極スキル"
+      )
+        throw new RangeError(
+          `${actor.id}/${action.id} does not pause the battle clock`,
+        );
+      this.usedOverrides?.add(override);
+    }
     for (const cooldown of actionCooldowns(actor, action)) {
       this.startCooldown("action", cooldown);
       if (actor === member.character.actor && action.category === "星響スキル")
@@ -1112,8 +1561,9 @@ export class Combat {
       );
     }
     const hits = actionHits(this, actor, action);
-    const { onEnd, hitsAfterEnd, grantsMarksOnEnd, partyBuffOnEnd } = action;
-    const duration = actionDuration(action, hits);
+    const { onEnd, grantsMarksOnEnd, partyBuffOnEnd } = action;
+    const hitsAfterEnd = actionHitsAfterEnd(this, actor, action);
+    const duration = this.motionDuration(actor, action, hits);
     const durationMs = Math.round(duration * second);
     this.pendingBuffs = this.pendingBuffs.filter(({ at }) => at > this.time);
     const starflash =
@@ -1129,6 +1579,7 @@ export class Combat {
       action,
       starflash,
       hits,
+      hitsAfterEnd,
     )) {
       if (effect.consumes && effect.hit?.consumes) {
         conditionalEffects ??= new Map();
@@ -1160,11 +1611,25 @@ export class Combat {
         });
     }
     this.pendingBuffs.sort((a, b) => a.at - b.at);
-    if (actor === this.active?.character.actor) {
-      this.resonanceInputAt = undefined;
-      const delays = actionInputDelays(action, hits, duration);
-      this.skillInputAt = this.time + delays.skill;
-      this.attackInputAt = this.time + delays.attack;
+    const setsInput = actor === this.active?.character.actor;
+    if (setsInput || trace) {
+      const delays = this.motionInputs(actor, action, hits, duration);
+      if (setsInput) {
+        this.resonanceInputAt = undefined;
+        this.skillInputAt = this.time + delays.skill;
+        this.attackInputAt = this.time + delays.attack;
+      }
+      if (trace) {
+        trace.timing = {
+          endAt: this.time + durationMs,
+          transitionReferenceAt: this.time + delays.reference,
+          skillInputAt: setsInput ? this.skillInputAt : undefined,
+          attackInputAt: setsInput ? this.attackInputAt : undefined,
+          battleClockPause: Math.round(
+            (clockAction.battleClockPause ?? 0) * second,
+          ),
+        };
+      }
     }
     this.attribute(entry, () => {
       actor.onCast?.(this, actor, action);
@@ -1184,7 +1649,7 @@ export class Combat {
         this.schedule(
           hit.at,
           () => {
-            this.hit(hit);
+            this.hit(hit, "action", index);
             if (triggersKibo && this.active === member)
               this.triggerKiboSkills(member);
           },
@@ -1213,11 +1678,11 @@ export class Combat {
           grantsMarksOnEnd ? { grantsMarks: grantsMarksOnEnd } : undefined,
         );
       }
-      for (const hit of hitsAfterEnd ?? []) {
+      for (const [index, hit] of hitsAfterEnd.entries()) {
         const at = (durationMs + Math.round(hit.at * second)) / second;
         this.schedule(
           at,
-          () => this.hit(hit),
+          () => this.hit(hit, "afterEnd", index),
           hit.consumes || hit.grantsMarks
             ? { ...hit, actor, action }
             : undefined,
@@ -1254,6 +1719,36 @@ export class Combat {
     return entry;
   }
 
+  private traceAction(
+    entry: TimelineEntry,
+    actionId: string,
+    source: TraceAction["source"],
+    causedBy?: number,
+  ): TraceAction | undefined {
+    if (!this.trace) return;
+    const cause = this.entry && this.actionTrace?.get(this.entry);
+    const action: TraceAction = {
+      id: this.trace.actions.length + 1,
+      actorId: entry.actor.id,
+      memberId: entry.memberId,
+      actionId,
+      name: entry.action,
+      category: entry.category,
+      source,
+      decision: this.currentDecision,
+      causedBy: causedBy ?? cause?.id,
+      at: this.time,
+      battleAt: this.battleTime,
+      state: this.traceState(),
+      hits: [],
+      damageEvents: [],
+      markChanges: [],
+    };
+    this.trace.actions.push(action);
+    this.actionTrace?.set(entry, action);
+    return action;
+  }
+
   private attribute<T>(entry: TimelineEntry, run: () => T): T {
     const previous = this.entry;
     this.entry = entry;
@@ -1264,9 +1759,59 @@ export class Combat {
     }
   }
 
-  hit(hit: Omit<Hit, "at">): void {
+  hit(
+    hit: Omit<Hit, "at">,
+    phase: TraceHit["phase"] = "effect",
+    index?: number,
+  ): void {
     const entry = this.entry;
-    if (entry) this.damageStance(entry, this.applyHit(entry, hit));
+    if (!entry) return;
+    const begin = this.beginTraceHit(entry, hit, phase, index);
+    const damage = this.applyHit(entry, hit);
+    const stance = this.damageStance(entry, damage);
+    begin?.(damage, stance);
+  }
+
+  private beginTraceHit(
+    entry: TimelineEntry,
+    hit: Omit<Hit, "at">,
+    phase: TraceHit["phase"],
+    index?: number,
+  ): ((breakDamage: number, stance?: number) => void) | undefined {
+    const trace = this.actionTrace?.get(entry);
+    if (!trace) return;
+    const before = this.traceState();
+    const previous = this.currentHit;
+    const recorded: TraceHit = {
+      id: trace.hits.length + 1,
+      at: this.time,
+      battleAt: this.battleTime,
+      phase,
+      index,
+      element: hit.element,
+      multiplier: hit.multiplier,
+      stanceBefore: before.stance,
+      marksBefore: before.marks,
+      marksAfter: {},
+      damage: 0,
+      breakDamage: 0,
+      duringBreak: before.duringBreak,
+    };
+    trace.hits.push(recorded);
+    this.currentHit = { entry, hit: recorded };
+    return (breakDamage, stance) => {
+      this.currentHit = previous;
+      const after = this.traceState();
+      this.finishTraceStance(recorded, stance ?? after.stance);
+      recorded.marksAfter = after.marks;
+      recorded.breakDamage = breakDamage;
+    };
+  }
+
+  private finishTraceStance(hit: TraceHit, stance: number | undefined): void {
+    hit.stanceAfter = stance;
+    if (hit.stanceBefore !== undefined && stance !== undefined)
+      hit.stanceDamage = Math.max(0, hit.stanceBefore - stance);
   }
 
   private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
@@ -1411,7 +1956,10 @@ export class Combat {
     );
   }
 
-  private damageStance(entry: TimelineEntry, damage: number): void {
+  private damageStance(
+    entry: TimelineEntry,
+    damage: number,
+  ): number | undefined {
     const { stance } = this.scenario.enemy;
     if (
       !stance ||
@@ -1420,8 +1968,7 @@ export class Combat {
     )
       return;
 
-    this.stanceRemaining =
-      this.stanceRemaining === 0 ? stance.max : this.recoveredStance(stance);
+    this.stanceRemaining = this.stanceAtHit(stance);
     const jointPoint = stance.jointAttackPoints?.[this.nextJointAttackPoint];
     if (
       jointPoint !== undefined &&
@@ -1443,6 +1990,7 @@ export class Combat {
     });
     this.removeStance(entry.actor, damage);
     this.resolveStance(entry, stance);
+    return this.stanceRemaining;
   }
 
   private removeStance(
@@ -1454,6 +2002,14 @@ export class Combat {
     if (removed <= 0) return;
     this.stanceRemaining -= removed;
     totals.set(actor, (totals.get(actor) ?? 0) + removed);
+  }
+
+  private stanceAtHit(stance: Stance): number {
+    if (this.battleTime < (this.stanceRecoveryAt ?? 0))
+      return this.stanceRemaining;
+    return this.stanceRemaining === 0
+      ? stance.max
+      : this.recoveredStance(stance);
   }
 
   private recoveredStance(stance: Stance, at = this.time): number {
@@ -1501,7 +2057,8 @@ export class Combat {
     immediateAt: number,
   ) {
     const main = this.main;
-    if (!this.hasBreakBonus || !main.kibo.jointAttack) return;
+    if (!this.hasBreakBonus || main.disabledKibo || !main.kibo.jointAttack)
+      return;
     const { actor, onEntry } = main.character;
     const switching = this.active !== main;
     const fieldAt = switching
@@ -1518,11 +2075,7 @@ export class Combat {
     if (fieldAt > expires) return;
     if (switching && onEntry && this.ready(actor, onEntry)) {
       const hits = actionHits(this, actor, onEntry);
-      const delay = actionInputDelays(
-        onEntry,
-        hits,
-        actionDuration(onEntry, hits),
-      );
+      const delay = this.motionInputs(actor, onEntry, hits);
       skill = resonance = fieldAt + delay.skill;
       attack = fieldAt + delay.attack;
     }
@@ -1586,6 +2139,7 @@ export class Combat {
           fieldAt,
           skill,
           attack,
+          this.timingOverride(main.kibo.actor, main.kibo.special),
         );
         const afterSpecial = actionInput(
           special.resumeAt,
@@ -1604,8 +2158,17 @@ export class Combat {
     delayedAt = Math.max(delayedAt, pressAt);
     const { first, last } = actionHitWindow(this, actor, action);
     const finishesInBreak = (start: number, breakAt: number) =>
-      this.battleClock.elapsedAfterAction(start, action, start + last) <
-      this.battleClock.elapsedAfterAction(start, action, breakAt) + duration;
+      this.battleClock.elapsedAfterAction(
+        start,
+        this.clockAction(actor, action),
+        start + last,
+      ) <
+      this.battleClock.elapsedAfterAction(
+        start,
+        this.clockAction(actor, action),
+        breakAt,
+      ) +
+        duration;
     if (
       pressAt <= expires &&
       this.recoveredStance(stance, pressAt) <= point * stance.max &&
@@ -1616,7 +2179,10 @@ export class Combat {
       finishesInBreak(delayedAt, pressAt) &&
       delayedAt < this.actionDeadline &&
       delayedAt + last <=
-        this.battleClock.deadlineAfterAction(delayedAt, action)
+        this.battleClock.deadlineAfterAction(
+          delayedAt,
+          this.clockAction(actor, action),
+        )
     )
       return { action, pressAt, immediateAt } satisfies FinalJointHandoff;
   }
@@ -1637,7 +2203,12 @@ export class Combat {
         start,
         end: this.brokenUntil,
       });
-      this.log(entry.actor, entry.memberId, "ブレイク");
+      const broken = this.log(entry.actor, entry.memberId, "ブレイク");
+      const traced = this.traceAction(broken, "break", "automatic");
+      if (traced) {
+        traced.causedBy = this.actionTrace?.get(entry)?.id;
+        traced.state.stance = 0;
+      }
       breakAnima(this, entry.actor);
       for (const {
         character: { actor },
@@ -1657,27 +2228,37 @@ export class Combat {
     this.pendingJoint ??= { reachedAt: this.time };
   }
 
-  nextJointAttack(): JointAttackInput | undefined {
+  availableJointAttack(): JointAttackInput | undefined {
     const stance = this.scenario.enemy.stance;
     if (!this.pendingJoint || !stance) return;
-    const points = stance.jointAttackPoints;
-    const point = points?.[this.nextJointAttackPoint];
+    const point = stance.jointAttackPoints?.[this.nextJointAttackPoint];
     if (
-      !points ||
       point === undefined ||
       this.recoveredStance(stance) > point * stance.max
-    ) {
+    )
       return;
-    }
+
     const member = this.active ?? this.main;
-    const { actor, jointAttack } = member.kibo;
-    if (!jointAttack) return;
-    const readyAt = this.jointCooldownEnd(actor);
+    if (member.disabledKibo || !member.kibo.jointAttack) return;
+    return { member, readyAt: this.jointCooldownEnd(member.kibo.actor) };
+  }
+
+  nextJointAttack(): JointAttackInput | undefined {
+    const current = this.availableJointAttack();
+    const stance = this.scenario.enemy.stance;
+    const pending = this.pendingJoint;
+    if (!current || !stance || !pending) return;
+    const { member, readyAt } = current;
+    const points = stance.jointAttackPoints ?? [];
     if (this.nextJointAttackPoint === points.length - 1) {
-      const { reachedAt } = this.pendingJoint;
       const immediateAt =
         this.heldFinalJoint?.immediateAt ?? Math.max(this.time, readyAt);
-      const plan = this.finalJointPlan(stance, reachedAt, point, immediateAt);
+      const plan = this.finalJointPlan(
+        stance,
+        pending.reachedAt,
+        points[this.nextJointAttackPoint],
+        immediateAt,
+      );
       if (plan && (plan.pressAt > this.time || member !== this.main)) {
         return {
           member: this.main,
@@ -1686,7 +2267,7 @@ export class Combat {
         };
       }
     }
-    return { member, readyAt };
+    return current;
   }
 
   holdJointAttack(handoff: FinalJointHandoff): void {
@@ -1704,6 +2285,7 @@ export class Combat {
       !this.pendingJoint ||
       !stance ||
       !jointAttack ||
+      member.disabledKibo ||
       this.active !== member ||
       readyAt > this.time
     )
@@ -1731,6 +2313,11 @@ export class Combat {
         this.jointAttackStanceDamageByKibo,
       );
     this.resolveStance(joint, stance);
+    const tracedHit = this.actionTrace?.get(joint)?.hits.at(-1);
+    if (tracedHit) {
+      this.finishTraceStance(tracedHit, this.stanceRemaining);
+      tracedHit.marksAfter = { ...this.marks };
+    }
     this.advanceTo(this.time);
     if (resumeMain) this.finalJointRotation = protectedRotation ?? null;
   }
@@ -1778,12 +2365,15 @@ export class Combat {
       name,
       jointAttackCategory,
     );
+    this.traceAction(entry, "joint", "input");
+    const finish = this.beginTraceHit(entry, hit, "joint");
     const breakDamage = this.attribute(entry, () => this.applyHit(entry, hit));
     this.removeStance(
       member.kibo.actor,
       breakDamage,
       this.jointAttackStanceDamageByKibo,
     );
+    finish?.(breakDamage, this.stanceRemaining);
     return entry;
   }
 
@@ -1873,6 +2463,21 @@ export class Combat {
       };
       entry.damageEvents.push(event);
       this.damageEvents.push(event);
+      const traced = this.actionTrace?.get(entry);
+      if (traced) {
+        const hit =
+          this.currentHit?.entry === entry ? this.currentHit.hit : undefined;
+        if (hit) hit.damage += dealt;
+        traced.damageEvents.push({
+          at: this.time,
+          battleAt: this.battleTime,
+          actorId: input.actor.id,
+          hitId: hit?.id,
+          category,
+          damage: dealt,
+          duringBreak,
+        });
+      }
     }
   }
 
@@ -1898,10 +2503,18 @@ export class Combat {
       this.startCooldown("effect", lightOverlimitCooldown);
     if (this.entry && amount !== 0) {
       this.entry.marks[element] = (this.entry.marks[element] ?? 0) + amount;
+      this.actionTrace?.get(this.entry)?.markChanges.push({
+        at: this.time,
+        battleAt: this.battleTime,
+        element,
+        before: previous,
+        after: this.marks[element],
+      });
     }
   }
 
   private triggerKiboSkills(member: Member): void {
+    if (member.disabledKibo) return;
     const { actor, skills } = member.kibo;
     for (const skill of skills) {
       if (this.ready(actor, skill)) this.cast(member, actor, skill);

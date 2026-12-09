@@ -359,6 +359,9 @@ const actor: Actor = {
 };
 
 export const tushanXiaoyu: Character = {
+  resonance,
+  chargedAttack: (combat) =>
+    combat.hasBuff(bond, actor.id) ? enhancedChargedAttack : chargedAttack,
   jointAttack: { element: "wind", multiplier: 0.84, breakMultiplier: 0.5 },
   actor,
   ultimate,

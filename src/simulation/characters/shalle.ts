@@ -118,12 +118,18 @@ const ultimate: Action = {
   onStart: enableSpear,
 };
 
+function hasCourage(combat: Combat, actor: Actor): boolean {
+  return combat.hasBuff(courage, actor.id);
+}
+
 const fullChargeFrame = 89;
 const spear: Action = {
   id: "charged-spear",
   name: "チャージ攻撃の第二形態",
   category: "チャージ攻撃",
   holdForBreak: true,
+  inputRequirement: (combat, actor) =>
+    hasCourage(combat, actor) ? undefined : `${courage} is required`,
   transitionReference: (fullChargeFrame + 114) / framesPerSecond,
   hits: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
@@ -184,6 +190,8 @@ const actor: Actor = {
 };
 
 export const shalle: Character = {
+  resonance,
+  chargedAttack: spear,
   actor,
   onBattleStart: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
@@ -240,7 +248,7 @@ export const shalle: Character = {
         start +
         Math.round(lastHitTime(actionHits(combat, actor, ultimate)) * second);
       const clock = combat.projectBattleClock();
-      clock.applyAction(start, ultimate);
+      clock.applyAction(start, combat.clockAction(actor, ultimate));
       if (
         combat.ready(actor, resonance) &&
         !combat.supportBuffStacksAt(
@@ -255,10 +263,7 @@ export const shalle: Character = {
         return [...resonanceCombo, ultimate, skillSpear];
       return [ultimate, skillSpear];
     }
-    if (
-      combat.hasBuff(courage, actor.id) &&
-      combat.hasBuff(skillWindow, actor.id)
-    )
+    if (hasCourage(combat, actor) && combat.hasBuff(skillWindow, actor.id))
       return [skillSpear];
     if (combat.ready(actor, resonance)) return resonanceCombo;
     if (
@@ -266,7 +271,7 @@ export const shalle: Character = {
       !combat.shouldHoldForBreak(actor, ultimate)
     )
       return [ultimate, skillSpear];
-    if (combat.hasBuff(courage, actor.id)) return [spear];
+    if (hasCourage(combat, actor)) return [spear];
     return combat.resource(fifthNormal) ? normals.slice(4) : normals;
   },
 };

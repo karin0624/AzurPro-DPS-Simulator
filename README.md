@@ -33,3 +33,11 @@ AIへの指示例
 > READMEの手順で基準を保存してから、ブレイク中もペイペイの強化チャージ攻撃4段の後に星極スキルを回すよう変えて、全キャラのDPS増減を表にして。
 
 共通の交代・行動選択は `src/simulation/simulate.ts`、キャラ固有の行動は `src/simulation/characters/` にあります。AIにはケースの指定と変更の指示を渡し、結果はCLIの表を使います。各ケースのJSONやタイムラインは、内訳が必要なときに参照できます。
+
+## Codexで戦闘を検証する
+
+リポジトリを開いたCodexで `/skills` から `validate-battle` を選ぶか、`$validate-battle` をメッセージに含めます。
+
+> $validate-battle に基づいて、validationの中から差が大きい編成を一つ選び、シミュレーターに問題がないか検証して。
+
+文中の「/validate-battle に基づいて」も[検証スキル](.agents/skills/validate-battle/SKILL.md)を使う指示として扱います。映像だけ転記するときは [`$video-timeline`](.agents/skills/video-timeline/SKILL.md) を使います。

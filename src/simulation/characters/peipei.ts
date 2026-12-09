@@ -301,6 +301,7 @@ const actor: Actor = {
 };
 
 export const peipei: Character = {
+  resonance,
   actor,
   elements: ["earth", "light"],
   starBlessings: { baseAttack: 480, baseDefense: 87, baseHp: 1880 },

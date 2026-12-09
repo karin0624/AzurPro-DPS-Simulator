@@ -1,5 +1,5 @@
 import type { Combat } from "../combat.ts";
-import { frameHits, intervalHits, withFirstHit } from "../hits.ts";
+import { actionHits, frameHits, intervalHits, withFirstHit } from "../hits.ts";
 import { intervalTimes } from "../timing.ts";
 import {
   type Action,
@@ -106,6 +106,15 @@ const charged: Action = {
   ),
 };
 
+function ultimatePeriodicHealingTimes(combat: Combat, actor: Actor): number[] {
+  const end = combat.motionDuration(
+    actor,
+    ultimate,
+    actionHits(combat, actor, ultimate),
+  );
+  return ultimateHealTimes.map((at) => end + at);
+}
+
 const ultimate: Action = {
   id: "ultimate",
   name: healingTime,
@@ -138,9 +147,12 @@ const ultimate: Action = {
   ),
   supportEffects: (combat, actor) =>
     combat.characterStageFor(actor) >= 4
-      ? ultimateHealTimes.map((at) => ({ buff: grassland, at: 212 / 60 + at }))
+      ? ultimatePeriodicHealingTimes(combat, actor).map((at) => ({
+          buff: grassland,
+          at,
+        }))
       : [],
-  healsParty: ultimateHealTimes.map((at) => 212 / 60 + at),
+  healsParty: ultimatePeriodicHealingTimes,
   onEnd: (combat, actor) => {
     const castAt = combat.time;
     combat.setResource(healingTime, castAt);
@@ -153,6 +165,12 @@ const ultimate: Action = {
 };
 
 export const anais: Character = {
+  resonance: (combat) =>
+    combat.characterStageFor(
+      combat.active?.character.actor ?? combat.main.character.actor,
+    ) >= 1
+      ? tunedResonance
+      : resonance,
   actor: {
     id: "anais",
     name: "アニス",

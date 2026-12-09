@@ -203,6 +203,8 @@ const normalAttack: Action = {
 };
 
 export const mitty: Character = {
+  resonance,
+  chargedAttack: charged,
   jointAttack: {
     element: "lightning",
     multiplier: 0.84,

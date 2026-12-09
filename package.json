@@ -34,6 +34,7 @@
     "@fontsource-variable/noto-sans-jp": "^5.3.1",
     "@lucide/astro": "^1.85.0",
     "astro": "^7.4.13",
-    "chart.js": "^4.6.2"
+    "chart.js": "^4.6.2",
+    "diff": "^9.0.0"
   }
 }

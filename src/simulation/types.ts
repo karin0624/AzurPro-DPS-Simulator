@@ -4,6 +4,7 @@ import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
 import type { BattleClock } from "./timing.ts";
+import type { SimulationTrace } from "./validation.ts";
 
 const markElementNames = {
   fire: "火",
@@ -140,6 +141,7 @@ export type Action = ActionTiming & {
   sharedCooldown?: Cooldown;
   chargeCost?: number;
   holdForBreak?: boolean;
+  inputRequirement?: (combat: Combat, actor: Actor) => string | undefined;
   heldMarkAlternatives?: Marks;
   hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
@@ -252,6 +254,8 @@ export type Character = {
   elements: readonly DamageElement[];
   onBattleStart?: Effect;
   normalAttack: PlannedAction;
+  resonance?: PlannedAction;
+  chargedAttack?: PlannedAction;
   jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
   onExit?: Action;
@@ -301,6 +305,9 @@ export type Member = {
   anima: AnimaId;
   animaStage: AnimaStage;
   equipment: EquipmentId;
+  disabledEquipment?: true;
+  disabledAnima?: true;
+  disabledKibo?: true;
   equipmentAffixes?: Readonly<Partial<Record<number, number>>>;
 };
 
@@ -335,6 +342,7 @@ export type DamageEvent = {
 export type BreakWindow = { start: number; end: number };
 
 export type Result = {
+  trace?: SimulationTrace;
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];

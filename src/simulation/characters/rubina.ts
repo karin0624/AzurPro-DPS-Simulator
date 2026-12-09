@@ -353,7 +353,7 @@ const rotation: Rotation = (combat, member) => {
         combat.readyDuringBreak(
           memberActor,
           ultimate,
-          fireMarkCharge.effectDuration * second,
+          combat.motionDuration(memberActor, fireMarkCharge, []) * second,
         ));
     if (skill === resonance && canReloadWithResonance(combat, memberActor)) {
       return chargeFirst
@@ -369,6 +369,14 @@ const rotation: Rotation = (combat, member) => {
 };
 
 export const rubina: Character = {
+  resonance,
+  chargedAttack: (combat) =>
+    combat.ready(
+      combat.active?.character.actor ?? combat.main.character.actor,
+      fireMarkCharge,
+    )
+      ? fireMarkCharge
+      : chargedAttack,
   jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.475 },
   actor,
   ultimate,

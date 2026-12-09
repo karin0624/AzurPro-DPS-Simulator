@@ -175,6 +175,7 @@ const exit: Action = {
 };
 
 export const luruka: Character = {
+  resonance,
   actor: {
     id: "luruka",
     name: "ルルカ",

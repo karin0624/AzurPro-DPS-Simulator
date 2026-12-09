@@ -252,6 +252,7 @@ const exit: Action = {
 };
 
 export const lanXiangzi: Character = {
+  resonance,
   jointAttack: { element: "ice", multiplier: 0.84, breakMultiplier: 0.4166 },
   actor,
   ultimate,

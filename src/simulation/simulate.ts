@@ -1,6 +1,4 @@
 import {
-  actionDuration,
-  actionInputDelays,
   breakPursuitLimit,
   buildsBreakPursuit,
   Combat,
@@ -9,7 +7,7 @@ import {
   second,
   usesSkillInput,
 } from "./combat.ts";
-import { actionHits, firstHitTime } from "./hits.ts";
+import { actionHits, actionHitsAfterEnd, firstHitTime } from "./hits.ts";
 import {
   type MarkConsumption,
   type MarkDemand,
@@ -41,6 +39,169 @@ import {
   type Scenario,
   type TimedAction,
 } from "./types.ts";
+
+import {
+  type InputChoice,
+  type SimulationOptions,
+  sameInput,
+} from "./validation.ts";
+
+type InputCandidate = {
+  choice: InputChoice;
+  run: () => void;
+  rejection?: string;
+};
+
+function actionChoice(member: Member, action: Action): InputChoice {
+  return {
+    kind: "action",
+    actorId: member.character.actor.id,
+    actionId: action.id,
+  };
+}
+
+const jointChoice = { kind: "joint" } as const;
+const specialChoice = { kind: "special" } as const;
+
+function candidates(
+  combat: Combat,
+  nextAction: Action | undefined,
+): InputCandidate[] {
+  const active = combat.active;
+  const inputs: InputCandidate[] = combat.members
+    .filter((member) => member !== active)
+    .map((member) => ({
+      choice: { kind: "switch", memberId: member.character.actor.id },
+      rejection: combat.inputReady()
+        ? undefined
+        : `Switch input locked until ${combat.inputReadyAt()} ms`,
+      run: () => {
+        combat.clearJointHandoff();
+        combat.switchTo(member, { waitForEffects: false });
+      },
+    }));
+  inputs.push({ choice: { kind: "wait" }, run: () => combat.wait() });
+  if (!active) return inputs;
+
+  const { character, kibo } = active;
+  const { actor, normalAttack, ultimate, resonance, chargedAttack } = character;
+  const selected = new Map<
+    string,
+    { action: Action; following: readonly Action[] }
+  >();
+  if (nextAction)
+    selected.set(nextAction.id, { action: nextAction, following: [] });
+  const newNormal =
+    nextAction?.category === "通常攻撃" ? undefined : normalAttack;
+  for (const planned of [newNormal, resonance, ultimate, chargedAttack]) {
+    if (!planned) continue;
+    const [action, ...following] = resolveActions(combat, planned);
+    if (action && !selected.has(action.id))
+      selected.set(action.id, { action, following });
+  }
+  for (const { action, following } of selected.values())
+    inputs.push({
+      choice: actionChoice(active, action),
+      rejection: combat.inputRejection(actor, action),
+      run: () => combat.startAction(active, action, following),
+    });
+
+  inputs.push({
+    choice: specialChoice,
+    rejection: active.disabledKibo
+      ? "The active member has no Kibo"
+      : combat.actionRejection(kibo.actor, kibo.special),
+    run: () => {
+      const next =
+        kibo.resonanceInputAfterSpecial?.[actor.id] !== undefined
+          ? character.rotation(combat, active)[0]
+          : undefined;
+      combat.startKiboSpecial(active, next);
+    },
+  });
+  const joint = combat.availableJointAttack();
+  const rejection =
+    joint?.member !== active
+      ? "The active member has no available Star Link attack"
+      : joint.readyAt > combat.time
+        ? `Star Link cooldown until ${joint.readyAt} ms`
+        : undefined;
+  inputs.push({
+    choice: jointChoice,
+    rejection,
+    run: () => {
+      if (joint) combat.startJointAttack(joint);
+    },
+  });
+  return inputs;
+}
+
+type InputOutcome = "automatic" | "replaced" | "waited";
+
+function decide(
+  combat: Combat,
+  automatic: InputChoice,
+  reason: string,
+  run: () => void,
+  nextAction?: Action,
+): InputOutcome {
+  const { trace } = combat;
+  if (!trace) {
+    run();
+    return "automatic";
+  }
+  const id = trace.decisions.length + 1;
+  const inputs = candidates(combat, nextAction);
+  const available = inputs
+    .filter(({ rejection }) => !rejection)
+    .map(({ choice }) => choice);
+  if (!available.some((choice) => sameInput(choice, automatic)))
+    available.push(automatic);
+  const request = trace.intervention?.request;
+  let alternate: InputCandidate | undefined;
+  if (request?.decision === id) {
+    const candidate = inputs.find(({ choice }) =>
+      sameInput(choice, request.input),
+    );
+    const rejection =
+      request.expectedActiveMemberId !== undefined &&
+      request.expectedActiveMemberId !== combat.active?.character.actor.id
+        ? "The active member did not match the expected decision"
+        : request.expected && !sameInput(request.expected, automatic)
+          ? "The automatic input did not match the expected decision"
+          : sameInput(request.input, automatic)
+            ? undefined
+            : (candidate?.rejection ??
+              (!candidate
+                ? "Input is unavailable to the active member in this state"
+                : undefined));
+    trace.intervention = {
+      request,
+      status: rejection ? "rejected" : "applied",
+      reason: rejection,
+    };
+    if (!rejection && !sameInput(request.input, automatic))
+      alternate = candidate;
+  }
+  trace.decisions.push({
+    id,
+    ...combat.traceDecisionState(),
+    selected: alternate?.choice ?? automatic,
+    automatic,
+    reason,
+    available,
+    blocked: inputs.flatMap(({ choice, rejection }) =>
+      rejection && !sameInput(automatic, choice)
+        ? [{ input: choice, reason: rejection }]
+        : [],
+    ),
+  });
+  combat.withInput(id, alternate?.run ?? run);
+  if (alternate?.choice.kind === "special")
+    waitAfterSpecial(combat, combat.specialResumeAt, Infinity);
+  if (!alternate) return "automatic";
+  return alternate.choice.kind === "wait" ? "waited" : "replaced";
+}
 
 type Visit = {
   member: Member;
@@ -104,13 +265,29 @@ function nextInput(
   return afterSupport;
 }
 
-function performJointInput(combat: Combat, joint: JointAttackInput): void {
-  if (joint.handoff) combat.holdJointAttack(joint.handoff);
+function performJointInput(
+  combat: Combat,
+  joint: JointAttackInput,
+  nextAction?: Action,
+): InputOutcome {
   if (joint.readyAt > combat.time) {
+    if (joint.handoff) combat.holdJointAttack(joint.handoff);
     combat.wait(joint.readyAt);
-  } else {
-    combat.startJointAttack(joint);
+    return "automatic";
   }
+  if (joint.member !== combat.active) return "automatic";
+  return decide(
+    combat,
+    jointChoice,
+    joint.handoff
+      ? "Planned Star Link handoff is ready"
+      : "Star Link is ready and takes priority",
+    () => {
+      if (joint.handoff) combat.holdJointAttack(joint.handoff);
+      combat.startJointAttack(joint);
+    },
+    nextAction,
+  );
 }
 
 function immediateJointActions(combat: Combat): TimedAction[] {
@@ -146,7 +323,7 @@ function waitForInput(
   combat: Combat,
   priority: number,
   until = combat.actionDeadline,
-): void {
+): boolean {
   const input = nextInput(
     combat,
     undefined,
@@ -154,8 +331,9 @@ function waitForInput(
     false,
   );
   if (input.kind === "joint" && input.joint.readyAt <= until)
-    performJointInput(combat, input.joint);
-  else combat.wait(until);
+    return performJointInput(combat, input.joint) === "replaced";
+  combat.wait(until);
+  return false;
 }
 
 function performSpecial(
@@ -163,10 +341,32 @@ function performSpecial(
   member: Member,
   next: PlannedAction | undefined,
   priority: number,
-): void {
-  const resumeAt = combat.startKiboSpecial(member, next);
-  while (combat.time < Math.min(resumeAt, combat.actionDeadline))
-    waitForInput(combat, priority, resumeAt);
+): InputOutcome {
+  if (combat.trace && !combat.canStartKiboSpecial(member)) return "automatic";
+  let resumeAt = combat.time;
+  const outcome = decide(
+    combat,
+    specialChoice,
+    "Kibo special is ready and fits the rotation",
+    () => {
+      resumeAt = combat.startKiboSpecial(member, next);
+    },
+  );
+  if (outcome !== "automatic") return outcome;
+  return waitAfterSpecial(combat, resumeAt, priority)
+    ? "replaced"
+    : "automatic";
+}
+
+function waitAfterSpecial(
+  combat: Combat,
+  resumeAt: number,
+  priority: number,
+): boolean {
+  while (combat.time < Math.min(resumeAt, combat.actionDeadline)) {
+    if (waitForInput(combat, priority, resumeAt)) return true;
+  }
+  return false;
 }
 
 function planMemberActions(
@@ -193,7 +393,8 @@ function planMemberActions(
       rotation(combat, recipient));
   const actions = planned.map((action) => [actor, action] as const);
   const special = visit ? visit.special : recipient.kibo.special;
-  if (special) actions.unshift([recipient.kibo.actor, special]);
+  if (special && !recipient.disabledKibo)
+    actions.unshift([recipient.kibo.actor, special]);
   if (entering) actions.unshift([actor, onEntry]);
   return { actions, recipient };
 }
@@ -257,13 +458,17 @@ function supportVisit(
     combat.ready(actor, ultimate)
       ? [ultimate]
       : undefined;
-  const kiboPlan = kibo.planSupport?.(combat, member);
+  const kiboPlan = member.disabledKibo
+    ? undefined
+    : kibo.planSupport?.(combat, member);
   const canTriggerSupport =
-    kiboPlan?.triggerSkill ?? Boolean(kibo.actor.damageSupportEffects);
+    !member.disabledKibo &&
+    (kiboPlan?.triggerSkill ?? Boolean(kibo.actor.damageSupportEffects));
   const kiboRequestsFieldTime = kiboPlan?.special === "requestFieldTime";
-  const readySpecial = combat.ready(kibo.actor, kibo.special)
-    ? kibo.special
-    : undefined;
+  const readySpecial =
+    !member.disabledKibo && combat.ready(kibo.actor, kibo.special)
+      ? kibo.special
+      : undefined;
   const availableSpecial =
     kiboPlan?.special === "whenActive" || (missing && member === combat.main)
       ? readySpecial
@@ -341,7 +546,7 @@ function supportVisit(
     plannedActions(combat, actor, rotation).some(([actor, action]) =>
       [
         ...actionHits(combat, actor, action),
-        ...(action.hitsAfterEnd ?? []),
+        ...actionHitsAfterEnd(combat, actor, action),
       ].some(({ grantsMarksOnConsume }) =>
         elements.some(
           (element) => missing[element] && grantsMarksOnConsume?.[element],
@@ -472,7 +677,7 @@ function projectSupportOrder(
   ): boolean {
     if (time >= clock.deadline) return false;
     actions.push([actor, action, offset(time), mainAction, withExit, member]);
-    clock.applyAction(time, action);
+    clock.applyAction(time, combat.clockAction(actor, action));
     return true;
   }
   function cast(
@@ -484,11 +689,7 @@ function projectSupportOrder(
     time = inputReadyAt(action);
     if (!scheduleAction(actor, action, mainAction, withExit)) return false;
     const hits = actionHits(combat, actor, action);
-    const delays = actionInputDelays(
-      action,
-      hits,
-      actionDuration(action, hits),
-    );
+    const delays = combat.motionInputs(actor, action, hits);
     skill = resonance = time + delays.skill;
     attack = time + delays.attack;
     if (mainAction && hits.length) {
@@ -520,6 +721,7 @@ function projectSupportOrder(
     mainAction = false,
     markRequirements?: readonly MarkRequest[],
   ) {
+    if (member.disabledKibo) return;
     if (waitForReservedMarks && markRequirements?.length) {
       const until = pendingMarkConflict(
         combat,
@@ -535,7 +737,14 @@ function projectSupportOrder(
     }
     if (!scheduleAction(member.kibo.actor, special, mainAction, false, member))
       return;
-    const timing = kiboSpecialInput(member, next, time, skill, attack);
+    const timing = kiboSpecialInput(
+      member,
+      next,
+      time,
+      skill,
+      attack,
+      combat.timingOverride(member.kibo.actor, special),
+    );
     time = timing.resumeAt;
     skill = timing.skill;
     attack = timing.attack;
@@ -1012,7 +1221,7 @@ function hasPursuitActions(
     resolveActions(combat, planned).some((action) =>
       [
         ...actionHits(combat, actor, action),
-        ...(action.hitsAfterEnd ?? []),
+        ...actionHitsAfterEnd(combat, actor, action),
       ].some((hit) => hit.consumes && buildsBreakPursuit(hit)),
     ),
   );
@@ -1467,16 +1676,19 @@ function performRotation(
         false,
       );
       if (input.kind === "joint") {
-        performJointInput(combat, input.joint);
+        if (performJointInput(combat, input.joint) === "replaced") return;
         continue;
       }
-      if (member !== combat.main || combat.canUseMainSpecial())
-        performSpecial(
+      if (member !== combat.main || combat.canUseMainSpecial()) {
+        const outcome = performSpecial(
           combat,
           member,
           remaining ? remaining[0] : special.next,
           special.priority,
         );
+        if (outcome === "replaced") return;
+        if (outcome === "waited") continue;
+      }
       if (special.afterUse) {
         markRequirement = special.afterUse();
         remaining = undefined;
@@ -1486,7 +1698,7 @@ function performRotation(
     }
     if (remaining?.length === 0) {
       if (specialBlockedUntil) {
-        waitForInput(combat, priority, specialBlockedUntil);
+        if (waitForInput(combat, priority, specialBlockedUntil)) return;
         continue;
       }
       if (priority < jointPriority && !combat.inputReady()) {
@@ -1496,13 +1708,13 @@ function performRotation(
       return;
     }
     if (!combat.inputReady({ category: "星響スキル" })) {
-      waitForInput(combat, priority, specialBlockedUntil);
+      if (waitForInput(combat, priority, specialBlockedUntil)) return;
       continue;
     }
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) {
       if (specialBlockedUntil) {
-        waitForInput(combat, priority, specialBlockedUntil);
+        if (waitForInput(combat, priority, specialBlockedUntil)) return;
         continue;
       }
       return;
@@ -1568,7 +1780,7 @@ function performRotation(
     if (input.kind === "support") return;
     if (input.kind === "joint") {
       if (input.joint.member !== member) return;
-      performJointInput(combat, input.joint);
+      if (performJointInput(combat, input.joint, action) === "replaced") return;
       continue;
     }
     if (
@@ -1594,7 +1806,7 @@ function performRotation(
         heldAction = until === undefined ? undefined : { action, until };
       }
       if (heldAction && combat.time < heldAction.until) {
-        waitForInput(combat, priority, heldAction.until);
+        if (waitForInput(combat, priority, heldAction.until)) return;
         continue;
       }
       if (holdForBreak) {
@@ -1602,7 +1814,21 @@ function performRotation(
         combat.wait(deadline);
         continue;
       }
-      combat.startAction(member, action, nextInputs);
+      const outcome = decide(
+        combat,
+        actionChoice(member, action),
+        isFollowUp
+          ? "Protected follow-up is ready"
+          : markRequirement
+            ? "Support rotation supplies requested marks"
+            : main
+              ? "Main rotation action is ready"
+              : "Support rotation action is ready",
+        () => combat.startAction(member, action, nextInputs),
+        action,
+      );
+      if (outcome === "replaced") return;
+      if (outcome === "waited") continue;
       heldAction = undefined;
       previous = action;
     } else {
@@ -1613,8 +1839,11 @@ function performRotation(
   }
 }
 
-export function simulate(scenario: Scenario): Result {
-  const combat = new Combat(scenario);
+export function simulate(
+  scenario: Scenario,
+  options?: SimulationOptions,
+): Result {
+  const combat = new Combat(scenario, options);
   while (combat.time < combat.actionDeadline) {
     const before = combat.time;
     const beforeActions = combat.timeline.length;
@@ -1632,8 +1861,23 @@ export function simulate(scenario: Scenario): Result {
     } else if (input.kind === "support") {
       const { visit: support } = input;
       const { member } = support;
-      combat.clearJointHandoff();
-      combat.switchTo(member, { waitForEffects: false });
+      if (member === combat.active) combat.clearJointHandoff();
+      else if (
+        decide(
+          combat,
+          { kind: "switch", memberId: member.character.actor.id },
+          support.buffSuppliers
+            ? "Switch to maintain support effects"
+            : support.markRequirement
+              ? "Switch to prepare requested marks"
+              : "Selected support visit takes priority",
+          () => {
+            combat.clearJointHandoff();
+            combat.switchTo(member, { waitForEffects: false });
+          },
+        ) !== "automatic"
+      )
+        continue;
       let visit: Visit | undefined = support;
       const rotation = () =>
         visit?.rotation ??
@@ -1669,9 +1913,25 @@ export function simulate(scenario: Scenario): Result {
       const main = combat.main;
       const prioritizeRotation =
         combat.active !== main && prioritizeMainDuringBreak(combat);
-      if (input.kind === "joint" && input.joint.handoff)
-        combat.holdJointAttack(input.joint.handoff);
-      combat.switchTo(main, { waitForEffects: false });
+      const handoff = input.kind === "joint" ? input.joint.handoff : undefined;
+      if (combat.active !== main) {
+        if (
+          decide(
+            combat,
+            { kind: "switch", memberId: main.character.actor.id },
+            handoff
+              ? "Switch for the planned Star Link handoff"
+              : prioritizeRotation
+                ? "Return to the main rotation for Break"
+                : "The main rotation takes priority",
+            () => {
+              if (handoff) combat.holdJointAttack(handoff);
+              combat.switchTo(main, { waitForEffects: false });
+            },
+          ) !== "automatic"
+        )
+          continue;
+      } else if (handoff) combat.holdJointAttack(handoff);
       const { actor } = main.character;
       performRotation(
         combat,

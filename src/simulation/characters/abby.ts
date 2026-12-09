@@ -186,6 +186,7 @@ const normalAttack: Action = {
 
 export const abby: Character = {
   actor,
+  resonance,
   ultimate,
   elements: ["water", "wood"],
   normalAttack,

@@ -1,7 +1,6 @@
 import { animaSupportEffects } from "./anima.ts";
 import {
   actionCooldowns,
-  actionDuration,
   type Combat,
   lightOverlimitCooldown,
   second,
@@ -10,7 +9,7 @@ import {
   equipmentEntrySupportEffects,
   equipmentSupportEffects,
 } from "./equipment.ts";
-import { actionHits } from "./hits.ts";
+import { actionHits, actionHitsAfterEnd } from "./hits.ts";
 import { holdsAnyMarks, type MarkObservation, projectMarks } from "./marks.ts";
 import {
   type Action,
@@ -44,8 +43,9 @@ export function actionSupportEffects(
   action: Action,
   starflash?: "entry" | "exit",
   hits = actionHits(combat, actor, action),
+  afterEnd = actionHitsAfterEnd(combat, actor, action),
 ): ActionEffect[] {
-  const end = actionDuration(action, hits);
+  const end = combat.motionDuration(actor, action, hits);
   const timed = [
     ...effects(action.supportEffects, combat, actor),
     ...(action.partyBuffsOnStart?.(combat, actor) ?? []).map((buff) => ({
@@ -54,8 +54,15 @@ export function actionSupportEffects(
     ...(action.partyBuffOnEnd
       ? [{ buff: action.partyBuffOnEnd, at: "end" as const }]
       : []),
-    ...equipmentSupportEffects(combat, actor, action, starflash, hits),
-    ...animaSupportEffects(combat, actor, action, starflash, hits),
+    ...equipmentSupportEffects(
+      combat,
+      actor,
+      action,
+      starflash,
+      hits,
+      afterEnd,
+    ),
+    ...animaSupportEffects(combat, actor, action, starflash, hits, afterEnd),
   ];
   const result: ActionEffect[] = [];
   const append = (effect: SupportEffect, hit?: Hit, offset = 0) => {
@@ -85,7 +92,7 @@ export function actionSupportEffects(
   const hitEffects = effects(actor.damageSupportEffects, combat, actor);
   for (const [offset, group] of [
     [0, hits],
-    [end, action.hitsAfterEnd ?? []],
+    [end, afterEnd],
   ] as const) {
     for (const hit of group) {
       if (hit.partyBuff) append({ buff: hit.partyBuff }, hit, offset);
@@ -423,10 +430,13 @@ export function projectSupportEffects(
         ? nextStart
         : combat.time + Math.round(offset * second);
     if (start >= deadline) continue;
-    clock.applyAction(start, action);
+    clock.applyAction(start, combat.clockAction(actor, action));
     const actionHitList = actionHits(combat, actor, action);
-    const duration = Math.round(actionDuration(action, actionHitList) * second);
-    const allHits = [...actionHitList, ...(action.hitsAfterEnd ?? [])];
+    const duration = Math.round(
+      combat.motionDuration(actor, action, actionHitList) * second,
+    );
+    const afterEnd = actionHitsAfterEnd(combat, actor, action);
+    const allHits = [...actionHitList, ...afterEnd];
     const actionKey = affected.has(actor) ? nextActionKey(actor, action) : "";
     const mark = (phase: number | "start" | "end") =>
       observed.get(cast)?.get(phase);
@@ -443,6 +453,7 @@ export function projectSupportEffects(
       action.category !== jointAttackCategory &&
       starflash !== "exit" &&
       firstHit &&
+      !member.disabledKibo &&
       member.kibo.skills.length
     )
       triggers.push({
@@ -495,7 +506,14 @@ export function projectSupportEffects(
             at: "start" as const,
             delay: 0,
           }))
-        : actionSupportEffects(combat, actor, action, starflash, actionHitList);
+        : actionSupportEffects(
+            combat,
+            actor,
+            action,
+            starflash,
+            actionHitList,
+            afterEnd,
+          );
     for (const effect of descriptors) {
       if (!canProjectEffect(effect)) continue;
       const index = effect.hit ? allHits.indexOf(effect.hit) : -1;
@@ -520,6 +538,7 @@ export function projectSupportEffects(
     triggerCast,
   } of automaticKiboActions(combat, triggers, activeAt, deadline)) {
     const actionHitList = actionHits(combat, actor, action);
+    const afterEnd = actionHitsAfterEnd(combat, actor, action);
     const lastIssued = swaps.findLast(
       (swap) => swap.at < at || (swap.at === at && swap.cast < cast),
     )?.cast;
@@ -529,7 +548,7 @@ export function projectSupportEffects(
       let index = 0;
       for (const [offset, group] of [
         [0, actionHitList],
-        [actionDuration(action, actionHitList), action.hitsAfterEnd ?? []],
+        [combat.motionDuration(actor, action, actionHitList), afterEnd],
       ] as const) {
         for (const hit of group) {
           if (hit.multiplier > 0 || hit.breakMultiplier)
@@ -555,6 +574,7 @@ export function projectSupportEffects(
       action,
       undefined,
       actionHitList,
+      afterEnd,
     )) {
       if (!canProjectEffect(effect) || !satisfiesMarks(effect)) continue;
       effects.push({

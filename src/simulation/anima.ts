@@ -1,10 +1,5 @@
-import {
-  actionDuration,
-  type Combat,
-  lightOverlimitCooldown,
-  second,
-} from "./combat.ts";
-import { actionHits } from "./hits.ts";
+import { type Combat, lightOverlimitCooldown, second } from "./combat.ts";
+import { actionHits, actionHitsAfterEnd } from "./hits.ts";
 import { characterRoles, type Role } from "./roles.ts";
 import {
   type Action,
@@ -750,6 +745,7 @@ export function animaSupportEffects(
   action: Action,
   starflash?: "entry" | "exit",
   hits = actionHits(combat, actor, action),
+  afterEnd = actionHitsAfterEnd(combat, actor, action),
 ): readonly SupportEffect[] {
   const anima = combat.animaFor(actor);
   if (!anima) return [];
@@ -769,7 +765,7 @@ export function animaSupportEffects(
   const heal = animaHealSupportEffect(combat, actor, action.category);
   const markGain = markGainEffect(anima);
   const markCharge = animaMarkCharge(combat, actor);
-  const end = actionDuration(action, hits);
+  const end = combat.motionDuration(actor, action, hits);
   const addMarkGain = (
     grant: MarkGrant | undefined,
     at: SupportPhase,
@@ -797,7 +793,7 @@ export function animaSupportEffects(
   if (
     broken &&
     (actor.breakValue ?? 0) > 0 &&
-    [...hits, ...(action.hitsAfterEnd ?? [])].some(
+    [...hits, ...afterEnd].some(
       (hit) =>
         (hit.breakMultiplier ?? 0) > 0 ||
         (hit.consumes &&
@@ -822,7 +818,7 @@ export function animaSupportEffects(
 
   for (const [origin, group] of [
     [0, hits],
-    [end, action.hitsAfterEnd ?? []],
+    [end, afterEnd],
   ] as const) {
     for (const hit of group) {
       const at =

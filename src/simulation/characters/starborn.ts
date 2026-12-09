@@ -110,6 +110,7 @@ const ultimate: Action = {
 };
 
 export const starborn: Character = {
+  resonance,
   actor: {
     id: "starborn",
     name: "星臨者",

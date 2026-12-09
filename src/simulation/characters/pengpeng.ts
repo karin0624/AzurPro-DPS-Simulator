@@ -188,6 +188,7 @@ function supportsMain(combat: Combat): boolean {
 }
 
 export const pengpeng: Character = {
+  resonance,
   actor: {
     id: "pengpeng",
     name: "ポンポン",
