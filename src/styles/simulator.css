@@ -770,7 +770,28 @@ td.timeline-damage-details {
 }
 
 footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
   margin-top: 1.5rem;
+}
+
+.kibodex-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  background: #f0edf9;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.kibodex-link:hover,
+.kibodex-link:focus-visible {
+  text-decoration: underline;
 }
 
 a {

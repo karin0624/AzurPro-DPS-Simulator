@@ -1,5 +1,5 @@
 ---
-import { ChevronDown, Play } from "@lucide/astro";
+import { ArrowUpRight, ChevronDown, Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
 import CharacterPicker from "../components/CharacterPicker.astro";
 import DamageCharts from "../components/DamageCharts.astro";
@@ -93,6 +93,9 @@ const stance = formatNumber.format(preset.enemy.stance.max);
 
       <footer>
         <a href="https://github.com/karin0624/AzurPro-DPS-Simulator/blob/main/docs/simulation.md">計算条件・出典</a>
+        <a class="kibodex-link" href="https://karin0624.github.io/AzurPro-Kibodex/">
+          キボ図鑑はこちら <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
       </footer>
     </main>
     <script>
