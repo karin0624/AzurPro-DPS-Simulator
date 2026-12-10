@@ -50,7 +50,6 @@ const debuff: Action = {
       element: "wind",
       multiplier: 1,
       consumes: { wind: 1 },
-      supportEffects: [{ buff: defenseReduction, consumes: true }],
       onConsumeMarks: (combat) =>
         combat.buff({ ...defenseReduction, target: partyTarget }),
     },
@@ -72,6 +71,7 @@ function simulateBreak(
   breakDuration: number,
   hasWindMark = false,
   bufferActions = [debuff],
+  duration = 3500,
 ) {
   const breakStarted = "ブレイク済み";
   const main = member("main", {
@@ -102,7 +102,7 @@ function simulateBreak(
   const { timeline } = simulate({
     ...preset,
     members: [main, supplier, buffer],
-    duration: 3500,
+    duration,
     enemy: {
       level: 100,
       defense: 100,
@@ -172,18 +172,22 @@ test("ブレイク中の支援は自分で刻印を付与して防御力低下�
 });
 
 test("ブレイク中の支援を待つと星極の最終撃が間に合わない場合は主力へ戻す", () => {
-  const { cast, actions } = simulateBreak(1210, true);
-  assert.equal(actions[0]?.action, "交代");
-  assert.equal(actions[0]?.memberId, "main");
-  assert.ok(
-    !actions.some(
-      ({ action }) => action === supply.name || action === debuff.name,
-    ),
-  );
-  assert.deepEqual(
-    cast.damageEvents.map(
-      ({ calculation }) => calculation.bonuses.defenseReduction ?? 0,
-    ),
-    [0, 0],
-  );
+  for (const { cast, actions } of [
+    simulateBreak(1210, true),
+    simulateBreak(2500, true, [debuff], 1250),
+  ]) {
+    assert.equal(actions[0]?.action, "交代");
+    assert.equal(actions[0]?.memberId, "main");
+    assert.ok(
+      !actions.some(
+        ({ action }) => action === supply.name || action === debuff.name,
+      ),
+    );
+    assert.deepEqual(
+      cast.damageEvents.map(
+        ({ calculation }) => calculation.bonuses.defenseReduction ?? 0,
+      ),
+      [0, 0],
+    );
+  }
 });

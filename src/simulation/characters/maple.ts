@@ -5,7 +5,6 @@ import {
   type Actor,
   type Character,
   partyTarget,
-  type SupportEffect,
 } from "../types.ts";
 
 const rush = "ニャンニャンラッシュ";
@@ -34,11 +33,6 @@ const fightingSpirit = {
   elements: ["light", "wood"],
   bonuses: { elementDamageBonus: 0.06 },
 } as const;
-const fightingSpiritEffect: SupportEffect = {
-  buff: fightingSpirit,
-  requiresBuff: { id: rush, target: "self" },
-};
-
 function rushBuff(combat: Combat, actor: Actor) {
   const stage = combat.characterStageFor(actor);
   return {
@@ -56,23 +50,10 @@ function rushBuff(combat: Combat, actor: Actor) {
   };
 }
 
-function rushEffect(combat: Combat, actor: Actor): SupportEffect {
-  return {
-    buff: rushBuff(combat, actor),
-    target: combat.characterStageFor(actor) >= 1 ? "field" : "self",
-  };
-}
-
 function grantRush(combat: Combat, actor: Actor): void {
-  const { buff, target } = rushEffect(combat, actor);
-  if (target === "field") combat.buffOnField(buff);
+  const buff = rushBuff(combat, actor);
+  if (combat.characterStageFor(actor) >= 1) combat.buffOnField(buff);
   else combat.buff({ ...buff, target: actor.id });
-}
-
-function resonanceEffects(combat: Combat, actor: Actor): SupportEffect[] {
-  return combat.characterStageFor(actor) >= 6
-    ? [fightingSpiritEffect, { buff: resonanceBuff }]
-    : [fightingSpiritEffect];
 }
 
 const charge: Action = {
@@ -80,7 +61,6 @@ const charge: Action = {
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   hits: evenHits("light", 1.1, 1.4, 5, 0.126, 0.43, 0.05),
-  supportEffects: (combat, actor) => [rushEffect(combat, actor)],
   onStart: grantRush,
 };
 
@@ -92,7 +72,6 @@ const resonance: Action = {
   transitionReference: 0,
   cooldown: 24,
   grantsMarks: { light: 1 },
-  supportEffects: resonanceEffects,
   partyBuffOnEnd: {
     id: "キラキラ旋風 1段目",
     duration: 24,
@@ -106,7 +85,6 @@ const secondResonance: Action = {
   category: "星響スキル",
   hits: frameHits("light", [18, 23, 28, 33, 38, 43, 53], 0.735, 0.7599, 0.1904),
   grantsMarks: { light: 1 },
-  supportEffects: resonanceEffects,
   partyBuffOnEnd: {
     id: "キラキラ旋風 2段目",
     duration: 24,
@@ -126,11 +104,6 @@ const ultimate: Action = {
   ],
   hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2, 0, 0.1583),
   grantsMarks: { light: 2, wood: 1 },
-  supportEffects: (combat, actor) => [
-    fightingSpiritEffect,
-    { ...rushEffect(combat, actor), at: "end" },
-    { buff: ultimateBuff, target: "field", at: "end" },
-  ],
   onEnd: (combat, actor) => {
     grantRush(combat, actor);
     combat.buffOnField(ultimateBuff, 10);
@@ -144,8 +117,6 @@ const exit: Action = {
   cooldown: 24,
   hits: evenHits("light", 0.45, 0.9, 10, 0.105, 0.2, 0.1083).map((hit) => ({
     ...hit,
-    supportEffects: (combat, actor) =>
-      combat.characterStageFor(actor) >= 4 ? [{ buff: exitBuff }] : [],
     onHit: (combat, actor) => {
       if (combat.characterStageFor(actor) < 4) return;
       combat.buff({ ...exitBuff, target: partyTarget });

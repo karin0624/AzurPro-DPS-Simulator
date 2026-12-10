@@ -265,6 +265,30 @@ test("退場星閃の刻印がルビーナの登場星閃を満たせば追加�
   assert.equal(firstNormal?.action, "強化通常攻撃");
 });
 
+test("ルルネフィで雷を補い、ルビーナが登場星閃で補弾して強化通常を始める", () => {
+  const scenario = scenarioWithParty(
+    ["rubina", "cathbelle", "starborn"],
+    [{}, { kibo: "lulunefi" }, { kibo: "cloneck" }],
+  );
+  const { timeline } = simulate({ ...scenario, duration: 10 * second });
+  const opening = timeline
+    .filter(
+      ({ memberId, action }) =>
+        action === "ルルネフィの楽章" ||
+        (memberId === "rubina" &&
+          ["刹那の灼熱", "芸術の舞曲", "強化通常攻撃"].includes(action)),
+    )
+    .slice(0, 3);
+  assert.deepEqual(
+    opening.map(({ action, marks }) => [action, marks.lightning]),
+    [
+      ["ルルネフィの楽章", 1],
+      ["刹那の灼熱", -1],
+      ["強化通常攻撃", undefined],
+    ],
+  );
+});
+
 test("ルビーナは1凸で雷の刻印を消費すると強化通常攻撃の7段目から始める", () => {
   function openingHits(characterStage: number): number {
     const scenario = scenarioWithParty(
@@ -575,7 +599,7 @@ function mainUltimate(result: Result, scenario: Scenario) {
   return action;
 }
 
-test("メイプルがブレイク中に光の刻印を補い、小玉の攻撃につなぐ", () => {
+test("メイプルが補った光の刻印を小玉がブレイク中に消費する", () => {
   const scenario = {
     ...scenarioWithParty(
       ["tushan-xiaoyu", "metsa", "maple"],
@@ -589,15 +613,27 @@ test("メイプルがブレイク中に光の刻印を補い、小玉の攻撃�
   const afterBreak = result.timeline.filter(
     ({ at }) => at >= start && at < end,
   );
-  const followUp = afterBreak.findIndex(
-    ({ memberId, action }) =>
-      memberId === "maple" && action === "キラキラ旋風 2段目",
+  const switchToMain = result.timeline.findIndex(
+    ({ at, memberId, action }) =>
+      at >= start &&
+      at < end &&
+      memberId === "tushan-xiaoyu" &&
+      action === "交代",
   );
-  const switchToMain = afterBreak.findIndex(
-    ({ memberId, action }) => memberId === "tushan-xiaoyu" && action === "交代",
+  assert.ok(switchToMain >= 0);
+  const followUp = result.timeline
+    .slice(0, switchToMain)
+    .findLast(
+      ({ memberId, action }) =>
+        memberId === "maple" && action === "キラキラ旋風 2段目",
+    );
+  assert.equal(followUp?.marks.light, 1);
+  assert.ok(
+    afterBreak.some(
+      ({ memberId, marks }) =>
+        memberId === "tushan-xiaoyu" && (marks.light ?? 0) < 0,
+    ),
   );
-  assert.ok(followUp >= 0 && followUp < switchToMain);
-  assert.equal(afterBreak[followUp].marks.light, 1);
   assert.ok(
     result.damageEvents.some(
       ({ actor, category, duringBreak }) =>

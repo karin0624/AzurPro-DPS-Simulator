@@ -51,13 +51,6 @@ const normalCombo = [
   ].map(
     (hit): Hit => ({
       ...hit,
-      supportEffects: (combat, actor) => {
-        const stage = combat.characterStageFor(actor);
-        return [
-          { buff: comboBuff, stacks: stage >= 1 ? 2 : 1 },
-          ...(stage >= 4 ? [{ buff: comboDebuff }] : []),
-        ];
-      },
       onHit: normalFourthHit,
     }),
   ),
@@ -127,9 +120,6 @@ const derivedCharge: Action = {
   id: "derived-charge",
   name: "派生チャージ攻撃",
   category: "チャージ攻撃",
-  supportEffects: [
-    { buff: { id: "派生チャージ攻撃", duration: 0 }, charge: 2 },
-  ],
   hits: [
     ...withFirstHit(frameHits("fire", [22], 0.63, 0.5699, 0.1433), {
       onHit: (combat, actor) =>
@@ -162,7 +152,6 @@ const tunedUltimateHits = [
   ...ultimateHits,
   ...withFirstHit(ultimateFinalHit, {
     grantsMarks: earthMark,
-    supportEffects: [{ buff: ultimateBuff, target: "self" }],
     onHit: (combat, actor) =>
       combat.buff({ ...ultimateBuff, target: actor.id }),
   }),

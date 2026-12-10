@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Combat } from "../src/simulation/combat.ts";
+import { Combat, type ObservedHit } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
-import {
-  supportEffectsBeforeHit,
-  supportEntry,
-} from "../src/simulation/support-effects.ts";
+import { supportCoverage } from "../src/simulation/support-effects.ts";
 import {
   type Action,
   type Buff,
@@ -23,6 +20,18 @@ const attack: Action = {
   cooldown: 10,
   hits: [{ at: 1.4, element: "fire", multiplier: 1 }],
 };
+
+function observeBranch(combat: Combat) {
+  const hits: ObservedHit[] = [];
+  const branch = combat.fork({
+    observe: {
+      hit: (_, hit) => {
+        hits.push(hit);
+      },
+    },
+  });
+  return { branch, hits };
+}
 
 function setup(kibo: "amaltheia" | "trango" | "gayaku" | "dream-nine-tail") {
   const { members, ...base } = scenarioWithParty(
@@ -45,7 +54,6 @@ function setup(kibo: "amaltheia" | "trango" | "gayaku" | "dream-nine-tail") {
       onExit: undefined,
       onBattleStart: undefined,
       rotation: () => [attack],
-      rotationForMarkDemand: undefined,
       wantsReentry: undefined,
     },
     kibo: inactiveKibo(originalMain.kibo),
@@ -174,7 +182,7 @@ test("次の命中までに切れる頭脳明晰を通常キボスキルで更�
     ...support.kibo,
     special: { ...support.kibo.special, chargeCost: 1000 },
   };
-  for (const duration of [0.25, 10]) {
+  for (const duration of [0, 0.25, 10]) {
     const primary: Member = {
       ...main,
       character: {
@@ -276,6 +284,44 @@ test("通常キボスキルを起動できる初撃だけを支援のために�
   }
 });
 
+test("主力の最終撃が起動する通常キボスキルにも支援を合わせる", () => {
+  const { main, support, scenario } = setup("gayaku");
+  const skill: Action = {
+    id: "automatic",
+    name: "通常キボスキル",
+    cooldown: 5,
+    hits: [{ at: 0.2, element: "wind", multiplier: 1 }],
+  };
+  const buff: Action = {
+    id: "buff",
+    name: "主力のキボを強化",
+    cooldown: 10,
+    onStart: (combat) =>
+      combat.buff({
+        id: "キボ強化",
+        target: main.kibo.actor.id,
+        duration: 5,
+        bonuses: { damageBonus: 1 },
+      }),
+  };
+  main.kibo = { ...main.kibo, skills: [skill] };
+  main.character = { ...main.character, blocksSwitch: () => true };
+  support.disabledKibo = true;
+  support.character = {
+    ...support.character,
+    supportRotations: () => [{ rotation: [buff] }],
+  };
+  const { timeline } = simulate(scenario());
+  assert.deepEqual(
+    timeline
+      .filter(({ action }) =>
+        [buff.name, attack.name, skill.name].includes(action),
+      )
+      .map(({ action }) => action),
+    [buff.name, attack.name, skill.name],
+  );
+});
+
 test("予約済みの初撃で出場者が変わっていなければキボの効果を見積もる", () => {
   const { main, support, scenario } = setup("gayaku");
   const trigger: Action = {
@@ -310,26 +356,24 @@ test("予約済みの初撃で出場者が変わっていなければキボの�
     const { actor } = main.character;
     combat.switchTo(member, { waitForEffects: false });
     combat.startAction(member, trigger);
-    const offset = switchAt / 1000;
-    const score = supportEffectsBeforeHit(
-      combat,
-      [
-        [actor, supportEntry, offset, false, false, main],
-        [actor, attack, offset, false, false, main],
-      ],
-      [actor],
-      4000,
-      [member.kibo.actor],
-    );
-    while (combat.time < switchAt) combat.wait(switchAt);
-    combat.switchTo(main, { waitForEffects: false });
-    combat.startAction(main, attack);
-    while (combat.time < 2500) combat.wait(2500);
+    const firstNewCast = combat.timeline.length;
+    const { branch, hits } = observeBranch(combat);
+    const attackAfterSwitch = (state: Combat) => {
+      state.advanceUntil(switchAt);
+      state.switchTo(main, { waitForEffects: false });
+      state.startAction(main, attack);
+      state.advanceUntil(2500);
+    };
+    attackAfterSwitch(branch);
+    const provides = supportCoverage(hits, [actor], firstNewCast).provides([
+      member.kibo.actor,
+    ]);
+    attackAfterSwitch(combat);
     const applied = combat
       .result()
       .damageEvents.find((hit) => hit.actor === actor);
     const applies = switchAt > 100 && !blockSharedCooldown;
-    assert.equal(score > 0, applies);
+    assert.equal(provides, applies);
     assert.equal(
       applied?.calculation.bonuses.elementDamageTaken ?? 0,
       applies ? 0.15 : 0,
@@ -352,9 +396,13 @@ test("通常キボスキルの命中と同時刻でも先に予約された攻�
     });
   }
   const { actor } = main.character;
+  const { branch, hits } = observeBranch(combat);
+  branch.advanceUntil(1000);
   assert.equal(
-    supportEffectsBeforeHit(combat, [], [actor], 4000, [support.kibo.actor]),
-    0,
+    supportCoverage(hits, [actor], combat.timeline.length).provides([
+      support.kibo.actor,
+    ]),
+    false,
   );
   while (combat.time < 1000) combat.wait(1000);
   const hit = combat
@@ -378,19 +426,24 @@ test("夢華の九尾は同じ特殊スキルで縁が9段階に達すると繋�
   for (const stacks of [3, 6]) {
     const combat = new Combat(scenario());
     combat.buff(fate, stacks);
-    const score = supportEffectsBeforeHit(
-      combat,
-      [
-        [support.kibo.actor, support.kibo.special, 0, false, false, support],
-        [main.character.actor, attack, 1, false, false, main],
-      ],
+    const { branch, hits } = observeBranch(combat);
+    branch.switchTo(support, { waitForEffects: false });
+    const resumeAt = branch.startKiboSpecial(support);
+    assert.equal(branch.hasBuff("繋がる縁"), stacks === 6);
+    branch.advanceUntil(resumeAt);
+    branch.switchTo(main, { waitForEffects: false });
+    branch.startAction(main, attack);
+    branch.advanceUntil(resumeAt + 1500);
+    const coverage = supportCoverage(
+      hits,
       [main.character.actor],
-      4000,
-      [support.kibo.actor],
+      combat.timeline.length,
     );
-    combat.switchTo(support, { waitForEffects: false });
-    combat.startKiboSpecial(support);
-    assert.equal(combat.hasBuff("繋がる縁"), stacks === 6);
-    assert.equal(score, stacks === 6 ? 2 : 1);
+    const providers = [support.kibo.actor];
+    assert.ok(coverage.provides(providers, ({ id }) => id === fate.id));
+    assert.equal(
+      coverage.provides(providers, ({ id }) => id === "繋がる縁"),
+      stacks === 6,
+    );
   }
 });

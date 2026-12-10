@@ -94,6 +94,116 @@ test("命中前に切れる防御力低下を出場要求のない支援が更�
   );
 });
 
+test("支援の再出場で期限内に更新できる場合だけ防御力低下の更新を見送る", () => {
+  const attack = action("主力の攻撃", { cooldown: 0.35 });
+  const supportAction = action("支援の別の技", {
+    cooldown: 0.65,
+    onStart: (combat) => combat.setResource("支援出場済み", 1),
+  });
+  for (const { duration, delay, defer, renewOnEntry } of [
+    { duration: 0.9, delay: 0, defer: true },
+    { duration: 0.5, delay: 0, defer: false },
+    { duration: 0.9, delay: 0.35, defer: false },
+    { duration: 0.9, delay: 0.35, defer: true, renewOnEntry: true },
+  ]) {
+    const main = member("main", () => [attack], {
+      onBattleStart: (combat) =>
+        combat.buff({ ...defenseReduction, duration, target: partyTarget }),
+    });
+    const refresh = {
+      ...applyDebuff,
+      partyBuffsOnStart: undefined,
+      hits: [
+        {
+          at: delay,
+          element: "wind",
+          multiplier: 0,
+          partyBuff: defenseReduction,
+        },
+      ],
+    } satisfies Action;
+    const support = member("support", () => [supportAction], {
+      onEntry: renewOnEntry
+        ? action("再登場で防御力低下", {
+            cooldown: 0,
+            hits: [],
+            partyBuffsOnStart: (combat) =>
+              combat.resource("支援出場済み") ? [defenseReduction] : [],
+          })
+        : undefined,
+      wantsFieldTime: (combat, { character }) =>
+        combat.ready(character.actor, supportAction),
+      supportRotations: () => [{ rotation: [refresh] }],
+    });
+    const { timeline } = simulateRotation([main, support]);
+    const firstAttack = timeline.findIndex(
+      (entry) => entry.action === attack.name,
+    );
+    const refreshIndex = timeline.findIndex(
+      (entry) => entry.action === refresh.name,
+    );
+    assert.ok(firstAttack >= 0);
+    assert.equal(
+      refreshIndex >= 0 && refreshIndex < firstAttack,
+      !defer,
+      JSON.stringify({ duration, delay, renewOnEntry }),
+    );
+    if (renewOnEntry)
+      assert.ok(
+        timeline.some(
+          ({ action, at }) =>
+            action === "再登場で防御力低下" && at > 0 && at < 900,
+        ),
+      );
+    else assert.ok(refreshIndex >= 0);
+  }
+});
+
+test("同じ効果の更新だけを理由にした再出場では更新を見送らない", () => {
+  const attack = action("主力の攻撃", {
+    cooldown: 0.48,
+    onStart: (combat) => combat.setResource("主力の初撃を入力済み", 1),
+  });
+  const lateAttack = {
+    ...attack,
+    name: "主力の次の攻撃",
+    hits: [{ at: 0.28, element: "wind", multiplier: 1 }],
+  } satisfies Action;
+  for (const independentVisit of [false, true]) {
+    const main = member(
+      "main",
+      (combat) => [
+        combat.resource("主力の初撃を入力済み") ? lateAttack : attack,
+      ],
+      {
+        onBattleStart: (combat) =>
+          combat.buff({
+            ...defenseReduction,
+            duration: 0.78,
+            target: partyTarget,
+          }),
+      },
+    );
+    const supportAction = action("支援の別の技", {
+      cooldown: independentVisit ? 0.48 : 10,
+    });
+    const support = member("support", () => [supportAction], {
+      wantsFieldTime: (combat, { character }) =>
+        combat.ready(character.actor, supportAction),
+      supportRotations: () => [{ rotation: [applyDebuff] }],
+    });
+    const { timeline } = simulateRotation([main, support]);
+    const firstAttack = timeline.findIndex(
+      ({ action }) => action === attack.name,
+    );
+    const renewal = timeline.findIndex(
+      ({ action }) => action === applyDebuff.name,
+    );
+    assert.ok(firstAttack >= 0 && renewal >= 0);
+    assert.equal(renewal > firstAttack, independentVisit);
+  }
+});
+
 const resonanceOnCooldown = action("星響の再使用待ち", {
   id: "resonance",
   category: "星響スキル",
@@ -224,7 +334,6 @@ test("交代できるときはスターリンク攻撃より刻印供給とバ�
         element: "wind",
         multiplier: 1,
         consumes: { wind: 1 },
-        supportEffects: [{ buff: defenseReduction, consumes: true }],
         onConsumeMarks: (combat) =>
           combat.buff({ ...defenseReduction, target: partyTarget }),
       },
@@ -602,7 +711,6 @@ test("バフの刻印を補う技に必要な刻印も先に用意する", () =>
         element: "wood",
         multiplier: 1,
         consumes: { wood: 1 },
-        supportEffects: [{ buff: defenseReduction, consumes: true }],
         onConsumeMarks: (combat) =>
           combat.buff({ ...defenseReduction, target: partyTarget }),
       },
@@ -651,7 +759,6 @@ test("主力がバフ用の刻印を供給するときも直後の派生を中�
         element: "wood",
         multiplier: 1,
         consumes: { wood: 1 },
-        supportEffects: [{ buff: defenseReduction, consumes: true }],
         onConsumeMarks: (combat) =>
           combat.buff({ ...defenseReduction, target: partyTarget }),
       },
@@ -691,7 +798,6 @@ test("先の刻印消費が成立していても後続のバフ用に不足す�
         element: "wood",
         multiplier: 1,
         consumes: { wood: 1 },
-        supportEffects: [{ buff: defenseReduction, consumes: true }],
         onConsumeMarks: (combat) =>
           combat.buff({ ...defenseReduction, target: partyTarget }),
       },
@@ -735,7 +841,6 @@ test("別々の付与を合わせてバフ発動に必要な刻印を揃える",
         multiplier: 1,
         consumes: { wood: 2 },
         minimumMarks: 2,
-        supportEffects: [{ buff: defenseReduction, consumes: true }],
         onConsumeMarks: (combat) =>
           combat.buff({ ...defenseReduction, target: partyTarget }),
       },
@@ -794,6 +899,72 @@ test("主力の連撃前に、他の消費に必要な刻印を残して後段�
     ],
   );
 });
+
+for (const [cause, supplyDuration, suppliedHitAt, preparationDuration] of [
+  ["供給役の出場時間", 0.4, 0.05, 0],
+  ["供給後の着弾時刻の変化", 0.05, 0.33, 0],
+  ["供給後に追加した技の所要時間", 0.05, 0.05, 0.6],
+] as const) {
+  test(`${cause}で火の刻印消費が戦闘終了に間に合わなくても木を供給する`, () => {
+    const attack = action("木を使う攻撃", {
+      category: "星響スキル",
+      hits: (combat) => [
+        {
+          at: combat.countMarks("wood") ? suppliedHitAt : 0.05,
+          element: "wood",
+          multiplier: 1,
+          consumes: { wood: 1 },
+        },
+      ],
+    });
+    const followUp = action("火を使う攻撃", {
+      category: "星響スキル",
+      hits: [
+        { at: 0.4, element: "fire", multiplier: 1, consumes: { fire: 1 } },
+      ],
+    });
+    const preparation = action("供給後に追加する技", {
+      category: "星響スキル",
+      effectDuration: preparationDuration,
+      hits: [],
+    });
+    const supply = action("木の刻印を付与", {
+      category: "星響スキル",
+      effectDuration: supplyDuration,
+      hits: [],
+      grantsMarks: { wood: 1 },
+    });
+    const { timeline } = simulate({
+      ...preset,
+      duration: 600,
+      enemy: { level: 100, defense: 100 },
+      members: [
+        member(
+          "main",
+          (combat) =>
+            preparationDuration && combat.countMarks("wood")
+              ? [attack, preparation, followUp]
+              : [attack, followUp],
+          { onBattleStart: (combat) => combat.gainMarks("fire", 1) },
+        ),
+        member("supplier", (_combat, _member, missing) =>
+          missing?.wood ? [supply] : [],
+        ),
+      ],
+    });
+    assert.deepEqual(
+      timeline
+        .filter(({ action }) => [attack.name, supply.name].includes(action))
+        .map(({ action, marks }) => [action, marks]),
+      [
+        [supply.name, { wood: 1 }],
+        [attack.name, { wood: -1 }],
+      ],
+    );
+    const later = timeline.filter(({ action }) => action === followUp.name);
+    assert.ok(later.every(({ marks }) => marks.fire === undefined));
+  });
+}
 
 test("前段の不足を補えなくても、後段の供給役が必要とする刻印を補う", () => {
   const attack = action("連撃", {

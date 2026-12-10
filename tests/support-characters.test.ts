@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
-import { projectMarks } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import type { Action } from "../src/simulation/types.ts";
 
@@ -82,19 +81,14 @@ test("星臨者は上限まで直近の属性の刻印を補い、上限に達�
   assert.ok(onExit);
   const combat = new Combat(scenario);
   combat.gainMarks("water", 4);
-  const grants = [[actor, onExit]] as const;
-  const { stock } = projectMarks(combat, grants);
-  assert.equal(stock.water, 5);
   combat.perform(member, actor, onExit);
   assert.equal(combat.countMarks("water"), 5);
   const [resonance] = member.character.rotation(combat, member);
   assert.equal(typeof resonance, "object");
   if (typeof resonance === "function") throw new Error();
-  const overflow = projectMarks(combat, [[actor, resonance]]);
   combat.perform(member, actor, resonance);
   assert.equal(combat.countMarks("water"), 5);
   assert.notEqual(combat.lastObtainedMark, "water");
-  assert.equal(overflow.lastMark, combat.lastObtainedMark);
   assert.ok(combat.lastObtainedMark);
   assert.equal(combat.countMarks(combat.lastObtainedMark), 1);
 });
@@ -139,4 +133,31 @@ test("アニスの6凸は星極で光の刻印を消費して、味方全員に�
         chargeCost: 8,
       }),
     );
+});
+
+test("分岐前に入力した寒悠悠の星極は各分岐と元の戦闘で宝物発見！を発動する", () => {
+  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
+  const [, member] = scenario.members;
+  const { actor, supportRotations } = member.character;
+  const combat = new Combat(scenario);
+  combat.switchTo(member);
+  combat.gainFixedCharge(actor, 100);
+  const ultimate = supportRotations?.(combat, member).find(
+    ({ effect }) => !effect,
+  )?.rotation[0];
+  assert.ok(ultimate && typeof ultimate !== "function");
+  combat.buff({ id: "焔火", target: actor.id, duration: 10 });
+  combat.startAction(member, ultimate);
+  const siblings = [combat.fork({}), combat.fork({})];
+  for (const sibling of siblings) {
+    sibling.advanceUntil(sibling.actionDeadline, (state) =>
+      state.hasBuff("宝物発見！"),
+    );
+    assert.ok(sibling.hasBuff("宝物発見！"));
+    assert.equal(combat.hasBuff("宝物発見！"), false);
+  }
+  combat.advanceUntil(combat.actionDeadline, (state) =>
+    state.hasBuff("宝物発見！"),
+  );
+  assert.ok(combat.hasBuff("宝物発見！"));
 });

@@ -1,8 +1,9 @@
-import { type Combat, second } from "../combat.ts";
-import { actionHits, frameHits, lastHitTime, withFirstHit } from "../hits.ts";
+import type { Combat } from "../combat.ts";
+import { frameHits, withFirstHit } from "../hits.ts";
+import { observeActionHits } from "../lookahead.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, SupportEffect } from "../types.ts";
+import type { Action, Actor, Character } from "../types.ts";
 
 const courage = "勇毅";
 const skillWindow = "shalle:投げ槍";
@@ -21,22 +22,6 @@ const pegasus = {
   duration: 16,
   bonuses: { attackRate: 0.2 },
 };
-
-function courageEffects(combat: Combat, actor: Actor): SupportEffect[] {
-  return [
-    { buff: courageBuff, target: "self" },
-    ...(combat.characterStageFor(actor) >= 2
-      ? [{ buff: loyalty, target: "self" } as const]
-      : []),
-  ];
-}
-
-function spearEffects(combat: Combat, actor: Actor): SupportEffect[] {
-  return [
-    ...courageEffects(combat, actor),
-    { buff: spearBuff, target: "self" },
-  ];
-}
 
 function grantCourage(combat: Combat, actor: Actor): void {
   combat.buff({ ...courageBuff, target: actor.id });
@@ -76,7 +61,6 @@ const normals: Action[] = [
     index === 5
       ? withFirstHit(hits, {
           grantsMarks: { water: 1 },
-          supportEffects: courageEffects,
           onHit: grantCourage,
         })
       : hits,
@@ -87,10 +71,6 @@ const resonance: Action = {
   name: "旋光",
   category: "星響スキル",
   cooldown: 16,
-  supportEffects: (combat, actor) => [
-    ...spearEffects(combat, actor),
-    { buff: pegasus, target: "self", at: "end" },
-  ],
   onStart: enableSpear,
   hits: [
     ...frameHits("light", [11, 17, 22, 27, 32, 37], 0.84, 0.2599, 0.0651),
@@ -106,7 +86,6 @@ const ultimate: Action = {
   category: "星極スキル",
   battleClockPause: 2.03,
   chargeCost: 100,
-  supportEffects: spearEffects,
   hits: withFirstHit(
     [
       ...frameHits("light", [134, 141, 149, 156], 2.1, 0, 0.1727),
@@ -236,31 +215,26 @@ export const shalle: Character = {
   normalAttack: normals[0],
   protectsFollowUp: (previous, next) =>
     next === skillSpear && (previous === resonance || previous === ultimate),
-  rotation: (combat, { character: { actor } }) => {
+  rotation: (combat, member) => {
+    const { actor } = member.character;
     const breakEnd = combat.breakDamageEnd;
     if (
       combat.time < breakEnd &&
       combat.ready(actor, ultimate) &&
       combat.canFinishAction(actor, ultimate, [], breakEnd)
     ) {
-      const start = Math.max(combat.time, combat.inputReadyAt(ultimate));
-      const lastHit =
-        start +
-        Math.round(lastHitTime(actionHits(combat, actor, ultimate)) * second);
-      const clock = combat.projectBattleClock();
-      clock.applyAction(start, combat.clockAction(actor, ultimate));
-      if (
-        combat.ready(actor, resonance) &&
-        !combat.supportBuffStacksAt(
-          pegasus.id,
-          actor.id,
-          lastHit,
-          false,
-          clock,
-        ) &&
-        combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
-      )
-        return [...resonanceCombo, ultimate, skillSpear];
+      if (combat.ready(actor, resonance)) {
+        let buffOnLastHit = false;
+        observeActionHits(combat, member, [ultimate], (branch) => {
+          buffOnLastHit = branch.hasBuff(pegasus.id, actor.id);
+          return false;
+        });
+        if (
+          !buffOnLastHit &&
+          combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
+        )
+          return [...resonanceCombo, ultimate, skillSpear];
+      }
       return [ultimate, skillSpear];
     }
     if (hasCourage(combat, actor) && combat.hasBuff(skillWindow, actor.id))

@@ -11,7 +11,6 @@ import {
   type Kibo,
   type PartyBuff,
   partyTarget,
-  type SupportEffect,
 } from "./types.ts";
 
 const supportExpert = "応援上手・卓越";
@@ -41,25 +40,11 @@ const applyClearMind: Effect = (combat, actor) => {
   if (hasFactor(actor, clearMind))
     combat.buff({ ...clearMindBuff, target: partyTarget });
 };
-const clearMindEffects = {
-  onDamage: applyClearMind,
-  damageSupportEffects: (_combat, actor) =>
-    hasFactor(actor, clearMind) ? [{ buff: clearMindBuff }] : [],
-} satisfies Pick<Actor, "onDamage" | "damageSupportEffects">;
-
-function targetedSupportEffects(effects: readonly Buff[]): SupportEffect[] {
-  return effects.map(({ target, ...buff }) => ({ buff, targets: [target] }));
-}
-
-function targetedBuffsOnStart(
+function applyTargetedBuffs(
   buffs: (combat: Combat, actor: Actor) => readonly Buff[],
-) {
-  return {
-    onStart(combat: Combat, actor: Actor) {
-      for (const buff of buffs(combat, actor)) combat.buff(buff);
-    },
-    supportEffects: (combat: Combat, actor: Actor) =>
-      targetedSupportEffects(buffs(combat, actor)),
+): Effect {
+  return (combat, actor) => {
+    for (const buff of buffs(combat, actor)) combat.buff(buff);
   };
 }
 
@@ -185,7 +170,7 @@ const morphoreKibo: Kibo = {
     cooldown: 24,
     hits: evenHits("wind", 0.4, 3.2, 8, 4.654, 0, 0.202),
     grantsMarks: { wind: 1 },
-    ...targetedBuffsOnStart((combat, actor) => {
+    onStart: applyTargetedBuffs((combat, actor) => {
       const partner = partnerFor(combat, actor);
       const buffs: Buff[] = [];
       if (partner?.elements.includes("wind")) {
@@ -248,7 +233,7 @@ const froglemi: Actor = developedKiboActor(
     baseExStrength: 215.2288,
     breakValue: 160,
     criticalRate: 0.1668,
-    ...clearMindEffects,
+    onDamage: applyClearMind,
   },
   criticalPulse,
   defenseSurvey,
@@ -286,10 +271,6 @@ const froglemiKibo: Kibo = {
     grantsMarks: { wind: 1 },
     partyBuffsOnStart: (_combat, actor) =>
       hasFactor(actor, supportExpert) ? [supportExpertBuff] : [],
-    supportEffects: [
-      { buff: performanceBuff, target: "self" },
-      { buff: performanceBuff, target: "partner" },
-    ],
     onStart: (combat) => {
       if (combat.active) {
         for (const target of [
@@ -375,7 +356,6 @@ const moflineKibo: Kibo = {
       ...evenHits("light", 1, 1.6, 4, 1, 0, 0.081),
     ].map((hit) => ({
       ...hit,
-      supportEffects: [{ buff: burstingSweetnessBuff, target: "self" }],
       onHit: (combat, actor) =>
         combat.buff({ ...burstingSweetnessBuff, target: actor.id }),
     })),
@@ -450,7 +430,7 @@ const dragblazeKibo: Kibo = {
       ...frameHits("fire", [112, 186], 10.861 / 2, 0, 2 * 0.162),
       ...frameHits("fire", [288], 8.144, 0, 2 * 0.081 + 3 * 0.108),
     ],
-    ...targetedBuffsOnStart((combat, actor) => {
+    onStart: applyTargetedBuffs((combat, actor) => {
       const partner = partnerFor(combat, actor);
       const targets = partner?.elements.includes("fire")
         ? [actor, partner.actor]
@@ -562,13 +542,6 @@ const dreamNineTailKibo: Kibo = {
         ? evenHits("fire", 2.2, 2.6, 3, 5.026, 0, 0.202)
         : []),
     ],
-    supportEffects: (_combat, actor) => [
-      { buff: fateBuff(actor), stacks: fateStacks },
-      {
-        buff: connectedFateBuff,
-        requiresBuff: { id: fate, stacks: fateMaxStacks },
-      },
-    ],
     onStart: (combat, actor) => {
       const stacks = combat.buff(
         { ...fateBuff(actor), target: partyTarget },
@@ -633,7 +606,7 @@ const lulunefiKibo: Kibo = {
       baseExStrength: 192.5688,
       breakValue: 160,
       criticalRate: 0.1543,
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     defenseSurvey,
@@ -650,7 +623,7 @@ const lulunefiKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { lightning: 1 },
-    ...targetedBuffsOnStart((combat, actor) => {
+    onStart: applyTargetedBuffs((combat, actor) => {
       const elementDamageBonus = Math.min(
         0.15,
         0.015 + (0.009 * (actor.baseExStrength ?? 0)) / 100,
@@ -736,10 +709,6 @@ const amaltheiaKibo: Kibo = {
       baseExStrength: 244.728,
       breakValue: 160,
       criticalRate: 0.1454,
-      damageSupportEffects: (combat, actor) => [
-        ...clearMindEffects.damageSupportEffects(combat, actor),
-        { buff: heavyWaveBuff, targets: heavyWaveTargets(combat) },
-      ],
       onDamage: (combat, actor) => {
         applyClearMind(combat, actor);
         for (const target of heavyWaveTargets(combat))
@@ -887,7 +856,7 @@ const blackWhiteWuanKibo: Kibo = {
       baseExStrength: 215.2288,
       breakValue: 240,
       criticalRate: 0.1668,
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     defenseSurvey,
@@ -993,7 +962,7 @@ const giganshauraKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     hits: frameHits("earth", [80, 90, 105], 13.302, 0, 0.539),
-    ...targetedBuffsOnStart((combat, actor) => {
+    onStart: applyTargetedBuffs((combat, actor) => {
       const partner = partnerFor(combat, actor);
       const targets = partner?.elements.includes("earth")
         ? [actor, partner.actor]
@@ -1043,7 +1012,7 @@ const cloneckKibo: Kibo = {
       baseExStrength: 226.5588,
       breakValue: 160,
       criticalRate: 0.3156,
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     attackSurvey,
@@ -1123,7 +1092,7 @@ const radivaKibo: Kibo = {
       breakValue: 160,
       criticalRate: 0.3156,
       bonuses: { damageBonus: 0.07 },
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     attackSurvey,
@@ -1195,7 +1164,7 @@ const gayakuKibo: Kibo = {
       baseExStrength: 203.8988,
       breakValue: 160,
       criticalRate: 0.1275,
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     defenseSurvey,
@@ -1212,9 +1181,6 @@ const gayakuKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { earth: 1 },
-    supportEffects: (_combat, actor) => [
-      { buff: guardianFieldBuff(actor), target: "field", scaledDefense: true },
-    ],
     onStart: (combat, actor) => combat.buffOnField(guardianFieldBuff(actor)),
   },
   skills: [
@@ -1267,7 +1233,7 @@ const dyingLightStarmieKibo: Kibo = {
       baseExStrength: 215.2288,
       breakValue: 160,
       criticalRate: 0.3042,
-      ...clearMindEffects,
+      onDamage: applyClearMind,
     },
     criticalPulse,
     defenseSurvey,
@@ -1307,10 +1273,6 @@ const dyingLightStarmieKibo: Kibo = {
         },
       ];
     },
-    supportEffects: (_combat, actor) =>
-      hasFactor(actor, goodFierceBuff.id)
-        ? [{ buff: goodFierceBuff, target: "self" }]
-        : [],
     onStart: (combat, actor) => {
       combat.setResource(`${actor.id}/${starlight}`, 0);
       if (hasFactor(actor, goodFierceBuff.id))
@@ -1404,12 +1366,6 @@ const karabirdKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 18,
     hits: frameHits("fire", [120], 19.731, 0, 1.212),
-    supportEffects: (_combat, actor) => [
-      ...(hasFactor(actor, fieryBuff.id)
-        ? [{ buff: fieryBuff, target: "self" } as const]
-        : []),
-      { buff: burnedOutBuff(actor), at: "end" },
-    ],
     onStart: (combat, actor) => {
       if (hasFactor(actor, fieryBuff.id))
         combat.buff({ ...fieryBuff, target: actor.id });

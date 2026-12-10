@@ -1,18 +1,16 @@
-import { type Combat, lightOverlimitCooldown, second } from "./combat.ts";
-import { actionHits, actionHitsAfterEnd } from "./hits.ts";
+import type { Combat } from "./combat.ts";
 import { characterRoles, type Role } from "./roles.ts";
 import {
   type Action,
   type Actor,
   type Bonuses,
+  type Cooldown,
   type DamageElement,
   type Element,
   elements,
-  type Hit,
-  type MarkGrant,
+  type Marks,
+  type PartyBuff,
   partyTarget,
-  type SupportEffect,
-  type SupportPhase,
 } from "./types.ts";
 
 type Anima = {
@@ -279,7 +277,21 @@ function animaRankBonus(base: number, stage: AnimaStage): number {
 
 type EquippedAnima = NonNullable<ReturnType<Combat["animaFor"]>>;
 
-function flowerDance(stage: AnimaStage, stacks: number): SupportEffect {
+type AnimaEffect = {
+  buff: PartyBuff;
+  target?: "self" | "party";
+  stacks?: number;
+  markAlternatives?: Marks;
+  requiresBuff?: {
+    id: string;
+    stacks?: number;
+    consume?: boolean;
+  };
+  requiresField?: boolean;
+  cooldown?: Cooldown;
+};
+
+function flowerDance(stage: AnimaStage, stacks: number): AnimaEffect {
   return {
     target: "self",
     stacks,
@@ -292,27 +304,16 @@ function flowerDance(stage: AnimaStage, stacks: number): SupportEffect {
   };
 }
 
-export function flowerDanceSupportEffect(
-  combat: Combat,
-  actor: Actor,
-  stacks = 1,
-): SupportEffect | undefined {
-  const anima = combat.animaFor(actor);
-  if (anima?.id === "hana-no-mai") return flowerDance(anima.stage, stacks);
-}
-
-function markGainEffect(anima: EquippedAnima): SupportEffect | undefined {
+function markGainEffect(anima: EquippedAnima): AnimaEffect | undefined {
   if (anima.id === "rebirth") {
     return {
       target: "self",
-      grants: true,
       markAlternatives: { wind: 1, wood: 1 },
       buff: { id: markForRebirth, duration: 6 },
     };
   }
   if (anima.id === "bousou-kikanchou") {
     return {
-      grants: true,
       requiresField: true,
       markAlternatives: { fire: 1 },
       buff: {
@@ -326,18 +327,11 @@ function markGainEffect(anima: EquippedAnima): SupportEffect | undefined {
   }
 }
 
-export function animaMarkCharge(combat: Combat, actor: Actor): number {
-  const anima = combat.animaFor(actor);
-  return anima?.id === "will-of-the-stars"
-    ? animaRankBonus(1.6, anima.stage)
-    : 0;
-}
-
 function animaCastEffect(
   { id, stage }: EquippedAnima,
   category: Action["category"],
   starflash?: "entry" | "exit",
-): SupportEffect | undefined {
+): AnimaEffect | undefined {
   switch (id) {
     case "hana-no-mai":
       if (category === "星響スキル" || category === "星極スキル")
@@ -376,7 +370,7 @@ function animaCastEffect(
     case "rebirth":
       if (category === "チャージ攻撃") {
         return {
-          requiresBuff: { id: markForRebirth, target: "self" },
+          requiresBuff: { id: markForRebirth },
           buff: {
             id,
             duration: 20,
@@ -460,47 +454,12 @@ function animaCastEffect(
   }
 }
 
-export function animaHealingPhases(
-  combat: Combat,
-  actor: Actor,
-  action: Action,
-  starflash?: "entry" | "exit",
-): readonly SupportPhase[] {
-  const id = combat.animaFor(actor)?.id;
-  return (id === "a-basketful-of-herbs" && action.category === "星響スキル") ||
-    (id === "call-of-the-spirits" && starflash === "exit")
-    ? ["start"]
-    : [];
-}
-
-const chargedAnimaMarks = { water: 2, light: 2 };
-
-function chargedAnimaEffect(
-  anima: EquippedAnima | undefined,
-): SupportEffect | undefined {
-  if (anima?.id === "wishes-take-wing-at-night") {
-    return {
-      target: "self",
-      markAlternatives: chargedAnimaMarks,
-      buff: {
-        id: anima.id,
-        duration: 0,
-        category: "チャージ攻撃",
-        bonuses: {
-          criticalRate: animaRankBonus(0.1, anima.stage),
-          damageBonus: animaRankBonus(0.2, anima.stage),
-        },
-      },
-    };
-  }
-}
-
 function animaHitEffect(
   actor: Actor,
   { id, stage }: EquippedAnima,
   element: DamageElement,
   category: Action["category"],
-): SupportEffect | undefined {
+): AnimaEffect | undefined {
   if (id === "in-training" && element === "earth") {
     return {
       target: "self",
@@ -553,7 +512,7 @@ function animaHitEffect(
 function animaOverlimitEffect(
   { id, stage }: EquippedAnima,
   element: DamageElement,
-): SupportEffect | undefined {
+): AnimaEffect | undefined {
   switch (id) {
     case "hana-no-mai":
       return {
@@ -598,11 +557,10 @@ function animaOverlimitEffect(
 function animaCriticalEffect({
   id,
   stage,
-}: EquippedAnima): SupportEffect | undefined {
+}: EquippedAnima): AnimaEffect | undefined {
   if (id === "jade-torrent") {
     return {
       target: "self",
-      criticalHit: true,
       buff: {
         id,
         duration: 15,
@@ -616,14 +574,13 @@ function animaCriticalEffect({
 function animaConsumeMarkEffect(
   { id, stage }: EquippedAnima,
   category: Action["category"],
-): SupportEffect | undefined {
+): AnimaEffect | undefined {
   switch (id) {
     case "clean-every-corner":
       if (category === "チャージ攻撃" || category === "星極スキル") {
         return {
           target: category === "チャージ攻撃" ? "self" : "party",
           markAlternatives: { lightning: 1, dark: 1 },
-          consumes: true,
           buff: {
             id,
             duration: 24,
@@ -638,10 +595,8 @@ function animaConsumeMarkEffect(
     case "under-blue-skies":
       return {
         markAlternatives: { wind: 1 },
-        consumes: true,
         requiresBuff: {
           id: imposingPresence,
-          target: "self",
           stacks: 2,
           consume: true,
         },
@@ -654,7 +609,6 @@ function animaConsumeMarkEffect(
     case "energy-refill":
       return {
         markAlternatives: { water: 1, wood: 1 },
-        consumes: true,
         buff: {
           id,
           duration: 24,
@@ -667,7 +621,6 @@ function animaConsumeMarkEffect(
         return {
           target: "self",
           markAlternatives: { water: 1, wood: 1 },
-          consumes: true,
           buff: {
             id,
             duration: 12,
@@ -682,11 +635,9 @@ function animaConsumeMarkEffect(
 function animaBreakEffect({
   id,
   stage,
-}: EquippedAnima): SupportEffect | undefined {
+}: EquippedAnima): AnimaEffect | undefined {
   if (id === "king-of-destruction") {
     return {
-      at: "break",
-      requiresOwnBreak: true,
       buff: {
         id,
         duration: 24,
@@ -696,201 +647,18 @@ function animaBreakEffect({
   }
 }
 
-export function animaShieldSupportEffect(
-  combat: Combat,
-  actor: Actor,
-): SupportEffect | undefined {
-  const anima = combat.animaFor(actor);
-  if (anima?.id === "cute-tree-climber") {
-    return {
-      requiresField: true,
-      buff: {
-        id: anima.id,
-        duration: 20,
-        bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
-      },
-    };
-  }
-}
-
-export function animaHealSupportEffect(
-  combat: Combat,
-  actor: Actor,
-  category: Action["category"],
-): SupportEffect | undefined {
-  const anima = combat.animaFor(actor);
-  if (category === "星極スキル" && anima?.id === "itakunai") {
-    return {
-      targets: combat.members.map(({ character }) => character.actor.id),
-      buff: {
-        id: anima.id,
-        duration: 20,
-        bonuses: { attackRate: [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage] },
-      },
-    };
-  }
-}
-
-export function supportPhases(
-  phases: Action["healsParty"],
-  combat: Combat,
-  actor: Actor,
-): readonly SupportPhase[] {
-  return typeof phases === "function" ? phases(combat, actor) : (phases ?? []);
-}
-
-export function animaSupportEffects(
-  combat: Combat,
-  actor: Actor,
-  action: Action,
-  starflash?: "entry" | "exit",
-  hits = actionHits(combat, actor, action),
-  afterEnd = actionHitsAfterEnd(combat, actor, action),
-): readonly SupportEffect[] {
-  const anima = combat.animaFor(actor);
-  if (!anima) return [];
-
-  const effects: SupportEffect[] = [];
-  const cast = animaCastEffect(anima, action.category, starflash);
-  const charged =
-    action.category === "チャージ攻撃" && chargedAnimaEffect(anima);
-  const critical = animaCriticalEffect(anima);
-  const lightOverlimit = [
-    animaHitEffect(actor, anima, "light", undefined),
-    animaOverlimitEffect(anima, "light"),
-  ];
-  const consume = animaConsumeMarkEffect(anima, action.category);
-  const broken = animaBreakEffect(anima);
-  const shield = animaShieldSupportEffect(combat, actor);
-  const heal = animaHealSupportEffect(combat, actor, action.category);
-  const markGain = markGainEffect(anima);
-  const markCharge = animaMarkCharge(combat, actor);
-  const end = combat.motionDuration(actor, action, hits);
-  const addMarkGain = (
-    grant: MarkGrant | undefined,
-    at: SupportPhase,
-    hit?: Hit,
-    consumes?: boolean,
-  ) => {
-    if (!grant) return;
-    if (markGain) effects.push({ ...markGain, at, hit, consumes });
-    if (markCharge > 0) {
-      effects.push({
-        at,
-        hit,
-        consumes,
-        target: "self",
-        grants: true,
-        requiresField: true,
-        charge: markCharge,
-        buff: { id: anima.id, duration: 0 },
-      });
-    }
-  };
-
-  addMarkGain(combat.marksGrantedBy(actor, action), "start");
-  if (cast) effects.push(cast);
-  if (
-    broken &&
-    (actor.breakValue ?? 0) > 0 &&
-    [...hits, ...afterEnd].some(
-      (hit) =>
-        (hit.breakMultiplier ?? 0) > 0 ||
-        (hit.consumes &&
-          ((hit.breakMultiplierPerMark ?? 0) > 0 ||
-            (hit.breakMultiplierOnConsume ?? 0) > 0)),
-    )
-  )
-    effects.push(broken);
-  if (heal) {
-    const phases = supportPhases(action.healsParty, combat, actor);
-    for (const at of [
-      ...animaHealingPhases(combat, actor, action, starflash),
-      ...phases,
-    ])
-      effects.push({ ...heal, at });
-  }
-  if (shield) {
-    for (const at of supportPhases(action.shieldsParty, combat, actor))
-      effects.push({ ...shield, at });
-  }
-  addMarkGain(action.grantsMarksOnEnd, "end");
-
-  for (const [origin, group] of [
-    [0, hits],
-    [end, afterEnd],
-  ] as const) {
-    for (const hit of group) {
-      const at =
-        (Math.round(origin * second) + Math.round(hit.at * second)) / second;
-      if (charged) effects.push({ ...charged, at, hit, appliesToHit: true });
-      for (const effect of lightOverlimit) {
-        if (effect)
-          effects.push({
-            ...effect,
-            at,
-            hit,
-            markAlternatives: { light: 1 },
-            requiresField: true,
-            cooldown: lightOverlimitCooldown,
-          });
-      }
-      if (hit.consumes) {
-        for (const element of elements) {
-          if (typeof hit.consumes !== "function" && !hit.consumes[element])
-            continue;
-          for (const effect of [
-            animaHitEffect(actor, anima, element, undefined),
-            animaOverlimitEffect(anima, element),
-            critical,
-          ]) {
-            if (effect)
-              effects.push({
-                ...effect,
-                at,
-                hit,
-                consumes: true,
-                markAlternatives: { [element]: 1 },
-              });
-          }
-        }
-        if (consume) effects.push({ ...consume, at, hit });
-      }
-      addMarkGain(hit.grantsMarksOnConsume, at, hit, true);
-      addMarkGain(hit.grantsMarks, at, hit);
-      for (const phase of supportPhases(hit.healsParty, combat, actor))
-        if (heal)
-          effects.push({ ...heal, at: phase === "hit" ? at : phase, hit });
-      for (const phase of supportPhases(hit.shieldsParty, combat, actor))
-        if (shield)
-          effects.push({ ...shield, at: phase === "hit" ? at : phase, hit });
-      if (critical && hit.multiplier > 0)
-        effects.push({ ...critical, at, hit });
-      const effect = animaHitEffect(actor, anima, hit.element, action.category);
-      if (effect) effects.push({ ...effect, at, hit });
-    }
-  }
-  return effects;
-}
-
 function applyAnimaEffect(
   combat: Combat,
   actor: Actor,
-  {
-    buff,
-    target,
-    stacks,
-    requiresBuff,
-    requiresField,
-    cooldown,
-  }: SupportEffect,
+  { buff, target, stacks, requiresBuff, requiresField, cooldown }: AnimaEffect,
 ): void {
   if (requiresField && combat.active?.character.actor !== actor) return;
   if (requiresBuff) {
-    const source = requiresBuff.target === "self" ? actor.id : partyTarget;
-    if (combat.buffStacks(requiresBuff.id, source) < (requiresBuff.stacks ?? 1))
+    if (
+      combat.buffStacks(requiresBuff.id, actor.id) < (requiresBuff.stacks ?? 1)
+    )
       return;
-    if (requiresBuff.consume) combat.removeBuff(requiresBuff.id, source);
+    if (requiresBuff.consume) combat.removeBuff(requiresBuff.id, actor.id);
   }
   if (cooldown && !combat.tryEffectCooldown(cooldown)) return;
   combat.buff(
@@ -899,8 +667,7 @@ function applyAnimaEffect(
   );
 }
 
-function holdsAnimaMarks(combat: Combat, effect: SupportEffect): boolean {
-  const marks = effect.markAlternatives;
+function holdsAnimaMarks(combat: Combat, marks: Marks | undefined): boolean {
   return (
     !marks ||
     elements.some(
@@ -914,8 +681,9 @@ export function gainFlowerDance(
   actor: Actor,
   stacks = 1,
 ): void {
-  const effect = flowerDanceSupportEffect(combat, actor, stacks);
-  if (effect) applyAnimaEffect(combat, actor, effect);
+  const anima = combat.animaFor(actor);
+  if (anima?.id === "hana-no-mai")
+    applyAnimaEffect(combat, actor, flowerDance(anima.stage, stacks));
 }
 
 export function trackAnimaMarks(
@@ -930,8 +698,9 @@ export function trackAnimaMarks(
 }
 
 export function gainAnimaCharge(combat: Combat, actor: Actor): void {
-  const charge = animaMarkCharge(combat, actor);
-  if (charge > 0) combat.gainFixedCharge(actor, charge);
+  const anima = combat.animaFor(actor);
+  if (anima?.id === "will-of-the-stars")
+    combat.gainFixedCharge(actor, animaRankBonus(1.6, anima.stage));
 }
 
 export function castAnima(
@@ -942,10 +711,13 @@ export function castAnima(
 ): void {
   const anima = combat.animaFor(actor);
   if (!anima) return;
-  if (animaHealingPhases(combat, actor, action, starflash).length)
+  if (
+    (anima.id === "a-basketful-of-herbs" && action.category === "星響スキル") ||
+    (anima.id === "call-of-the-spirits" && starflash === "exit")
+  )
     combat.healParty(actor, action.category);
   const effect = animaCastEffect(anima, action.category, starflash);
-  if (effect && holdsAnimaMarks(combat, effect))
+  if (effect && holdsAnimaMarks(combat, effect.markAlternatives))
     applyAnimaEffect(combat, actor, effect);
 }
 
@@ -953,8 +725,15 @@ export function chargedAnimaBonuses(
   combat: Combat,
   actor: Actor,
 ): Bonuses | undefined {
-  const effect = chargedAnimaEffect(combat.animaFor(actor));
-  if (effect && holdsAnimaMarks(combat, effect)) return effect.buff.bonuses;
+  const anima = combat.animaFor(actor);
+  if (
+    anima?.id === "wishes-take-wing-at-night" &&
+    holdsAnimaMarks(combat, { water: 2, light: 2 })
+  )
+    return {
+      criticalRate: animaRankBonus(0.1, anima.stage),
+      damageBonus: animaRankBonus(0.2, anima.stage),
+    };
 }
 
 export function hitAnima(
@@ -965,7 +744,7 @@ export function hitAnima(
 ): void {
   const anima = combat.animaFor(actor);
   const effect = anima && animaHitEffect(actor, anima, element, category);
-  if (effect && holdsAnimaMarks(combat, effect))
+  if (effect && holdsAnimaMarks(combat, effect.markAlternatives))
     applyAnimaEffect(combat, actor, effect);
 }
 
@@ -1012,8 +791,17 @@ export function breakAnima(combat: Combat, actor: Actor): void {
 }
 
 export function shieldAnima(combat: Combat, actor: Actor): void {
-  const effect = animaShieldSupportEffect(combat, actor);
-  if (effect) applyAnimaEffect(combat, actor, effect);
+  const anima = combat.animaFor(actor);
+  if (
+    anima?.id === "cute-tree-climber" &&
+    combat.active?.character.actor === actor
+  )
+    combat.buff({
+      id: anima.id,
+      target: partyTarget,
+      duration: 20,
+      bonuses: { attackRate: animaRankBonus(0.1, anima.stage) },
+    });
 }
 
 export function healAnima(
@@ -1021,8 +809,13 @@ export function healAnima(
   actor: Actor,
   category: Action["category"],
 ): void {
-  const effect = animaHealSupportEffect(combat, actor, category);
-  if (!effect) return;
-  for (const target of effect.targets ?? [])
-    combat.buff({ ...effect.buff, target });
+  const anima = combat.animaFor(actor);
+  if (category !== "星極スキル" || anima?.id !== "itakunai") return;
+  for (const { character } of combat.members)
+    combat.buff({
+      id: anima.id,
+      target: character.actor.id,
+      duration: 20,
+      bonuses: { attackRate: [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage] },
+    });
 }

@@ -13,10 +13,6 @@ const appetite = {
   duration: 24,
   bonuses: { damageBonus: 0.18 },
 } as const;
-const appetiteEffects: NonNullable<Action["supportEffects"]> = (
-  combat,
-  actor,
-) => (combat.characterStageFor(actor) >= 6 ? [{ buff: appetite }] : []);
 const pounce = {
   id: "アビィが飛びかかる",
   duration: 10,
@@ -33,7 +29,6 @@ const secondCharge: Action = {
   id: "charged-2",
   name: "特殊チャージ攻撃 第二形態",
   category: "チャージ攻撃",
-  supportEffects: appetiteEffects,
   hits: (combat, actor) =>
     frameHits(
       "water",
@@ -49,7 +44,6 @@ const thirdCharge: Action = {
   id: "charged-3",
   name: "特殊チャージ攻撃 第三形態",
   category: "チャージ攻撃",
-  supportEffects: appetiteEffects,
   hits: (combat, actor) => {
     const factor = combat.characterStageFor(actor) >= 4 ? 1.1 : 1;
     return [
@@ -91,7 +85,6 @@ const ultimate: Action = {
   category: "星極スキル",
   battleClockPause: 2.53,
   chargeCost: 100,
-  supportEffects: appetiteEffects,
   hits: [
     {
       ...frameHits("water", [151], 1.47, 0, 0.184)[0],
@@ -164,17 +157,6 @@ const actor: Actor = {
     combat.reduceActionCooldown(actor, resonance, 3);
     combat.buff({ ...pounce, target: actor.id });
   },
-  damageSupportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 2
-      ? [
-          {
-            buff: pounce,
-            target: "self",
-            consumes: true,
-            cooldown: pounceCooldown,
-          },
-        ]
-      : [],
 };
 
 const normalAttack: Action = {

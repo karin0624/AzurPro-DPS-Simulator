@@ -1,5 +1,5 @@
 import type { Combat } from "../combat.ts";
-import { actionHits, frameHits, intervalHits, withFirstHit } from "../hits.ts";
+import { frameHits, intervalHits, withFirstHit } from "../hits.ts";
 import { intervalTimes } from "../timing.ts";
 import {
   type Action,
@@ -62,20 +62,12 @@ const resonance: Action = {
   name: noMischief,
   category: "星響スキル",
   cooldown: 24,
-  healsParty: ["start"],
   grantsMarks: { light: 1 },
   hits: [
     ...frameHits("light", [22], 0.315, 0.37, 0.0916),
     ...frameHits("light", [32], 0.84, 0.37, 0.0916),
     ...frameHits("light", [38, 44, 50], 0.567, 0.37, 0.0916),
   ],
-  supportEffects: (combat, actor) => {
-    const stage = combat.characterStageFor(actor);
-    return [
-      { buff: attackBuff(stage) },
-      ...(stage >= 4 ? [{ buff: grassland }] : []),
-    ];
-  },
   onStart: (combat, actor) => {
     heal(combat, actor, "星響スキル");
     combat.buff({
@@ -93,11 +85,6 @@ const charged: Action = {
   hits: withFirstHit(
     intervalHits("light", 0.4, 0.1, 14, 0.336, 0.2399, 0.0595),
     {
-      healsParty: ["hit"],
-      supportEffects: (combat, actor) =>
-        combat.characterStageFor(actor) >= 4
-          ? [{ buff: detective }, { buff: grassland }]
-          : [{ buff: detective }],
       onHit: (combat, actor) => {
         heal(combat, actor, "チャージ攻撃");
         combat.buff({ ...detective, target: partyTarget });
@@ -105,15 +92,6 @@ const charged: Action = {
     },
   ),
 };
-
-function ultimatePeriodicHealingTimes(combat: Combat, actor: Actor): number[] {
-  const end = combat.motionDuration(
-    actor,
-    ultimate,
-    actionHits(combat, actor, ultimate),
-  );
-  return ultimateHealTimes.map((at) => end + at);
-}
 
 const ultimate: Action = {
   id: "ultimate",
@@ -131,13 +109,6 @@ const ultimate: Action = {
     ),
     {
       consumes: (marks) => (marks.light ? { light: 1 } : { earth: 1 }),
-      supportEffects: (combat, actor) => [
-        {
-          buff: healingBuff(combat.characterStageFor(actor) >= 6),
-          consumes: true,
-          charge: combat.characterStageFor(actor) >= 6 ? 8 : undefined,
-        },
-      ],
       onConsumeMarks: (combat, actor) => {
         const tuned = combat.characterStageFor(actor) >= 6;
         combat.buff({ ...healingBuff(tuned), target: partyTarget });
@@ -145,14 +116,6 @@ const ultimate: Action = {
       },
     },
   ),
-  supportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 4
-      ? ultimatePeriodicHealingTimes(combat, actor).map((at) => ({
-          buff: grassland,
-          at,
-        }))
-      : [],
-  healsParty: ultimatePeriodicHealingTimes,
   onEnd: (combat, actor) => {
     const castAt = combat.time;
     combat.setResource(healingTime, castAt);
@@ -197,7 +160,6 @@ export const anais: Character = {
     name: "後方支援",
     category: "星閃スキル",
     cooldown: 24,
-    supportEffects: [{ buff: exitBuff, target: "field" }],
     onStart: (combat) => combat.buffOnField(exitBuff),
   },
   wantsFieldTime: (combat, { character: { actor } }) =>

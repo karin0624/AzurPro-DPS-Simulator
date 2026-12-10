@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
-import { plannedActions, projectMarks } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Element } from "../src/simulation/types.ts";
@@ -23,10 +22,6 @@ for (const [id, name, element] of [
       combat.perform(main, actor, resonance);
       if (extraMark) combat.gainMarks(extraMark, 2);
       const charged = rotation(combat, main)[0];
-      const demand = projectMarks(
-        combat,
-        plannedActions(combat, actor, [charged]),
-      ).missing;
       const stock = [combat.countMarks(element), combat.countMarks("light")];
       combat.perform(main, actor, charged);
       assert.deepEqual(
@@ -37,15 +32,13 @@ for (const [id, name, element] of [
         (e) => e.actor === actor && e.category === "チャージ攻撃",
       );
       assert.ok(entry);
-      return { demand, damage: entry.damage };
+      return entry.damage;
     }
     const plain = attack();
-    assert.ok((plain.demand[element] ?? 0) > 0);
-    assert.ok((plain.demand.light ?? 0) > 0);
+    assert.ok(plain > 0);
     for (const mark of [element, "light"] as const) {
       const enhanced = attack(mark);
-      assert.deepEqual(enhanced.demand, {});
-      assert.ok(enhanced.damage > plain.damage);
+      assert.ok(enhanced > plain);
     }
   });
 }
@@ -191,12 +184,7 @@ test("ルビーナは火の刻印が待ち時間中でもリロードして強�
   combat.perform(main, actor, resonance);
   function performNext() {
     const [action] = rotation(combat, main);
-    const projected = projectMarks(
-      combat,
-      plannedActions(combat, actor, [action]),
-    );
     combat.perform(main, actor, action);
-    assert.equal(combat.countMarks("fire"), projected.stock.fire);
     const entry = combat.timeline.at(-1);
     assert.ok(entry);
     return entry;

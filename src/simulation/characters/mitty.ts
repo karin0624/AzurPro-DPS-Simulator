@@ -1,10 +1,13 @@
-import type { Combat } from "../combat.ts";
+import { type Combat, grantedMarks, type MarkStockRequest } from "../combat.ts";
 import { frameHits, intervalHits } from "../hits.ts";
+import { enterLookaheadMember, startLookaheadAction } from "../lookahead.ts";
+import { markInputs } from "../mark-inputs.ts";
 import { framesPerSecond, intervalTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
   type Character,
+  type MarkGrant,
   partyTarget,
 } from "../types.ts";
 
@@ -103,13 +106,6 @@ const charged: Action = {
     0,
     0.0833,
   ).flatMap((hit) => [hit, hit, hit]),
-  supportEffects: [
-    {
-      buff: swiftChargeBuff,
-      at: "end",
-      requiresBuff: { id: swiftCharge, target: "self" },
-    },
-  ],
   onEnd: (combat, actor) => {
     combat.buff({ id: chargedPower, target: actor.id, duration: 0 });
     if (!combat.hasBuff(swiftCharge, actor.id)) return;
@@ -142,10 +138,6 @@ const resonance: Action = {
           multiplier: hit.multiplier * 1.08,
         }))
       : resonanceHits,
-  supportEffects: (combat, actor) => [
-    { buff: chargedPowerBuff(combat.characterStageFor(actor)), target: "self" },
-    { buff: resonanceBuff, target: "field" },
-  ],
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
     combat.buffOnField(resonanceBuff);
@@ -167,14 +159,6 @@ const ultimate: Action = {
     { ...lightningArrow, grantsMarks: ultimateMarks },
     ...frameHits("lightning", [132, 142, 152, 162], 1.785, 0, 0.4166),
   ],
-  supportEffects: (combat, actor) => {
-    const stage = combat.characterStageFor(actor);
-    return [
-      { buff: chargedPowerBuff(stage), target: "self" },
-      { buff: ultimateBuff, target: "field", at: "end" },
-      ...(stage >= 4 ? [{ buff: swiftBuff, target: "self" } as const] : []),
-    ];
-  },
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
     if (combat.characterStageFor(actor) >= 4)
@@ -225,8 +209,6 @@ export const mitty: Character = {
     hits: intervalHits("lightning", 0.165, 0.165, 11, 0.105, 0.27, 0.0681).map(
       (hit) => ({
         ...hit,
-        supportEffects: (combat, actor) =>
-          combat.characterStageFor(actor) >= 2 ? [{ buff: exitBuff }] : [],
         onHit: (combat, actor) => {
           if (combat.characterStageFor(actor) < 2) return;
           combat.buff({ ...exitBuff, target: partyTarget });
@@ -234,32 +216,88 @@ export const mitty: Character = {
       }),
     ),
   },
-  rotation: (combat, { character: { actor, onExit } }, missingMarks) => {
-    let needed = missingMarks?.lightning ?? 0;
-    if (onExit && combat.ready(actor, onExit))
-      needed -= combat.marksGrantedBy(actor, onExit)?.lightning ?? 0;
+  rotation: (combat, member, missingMarks) => {
+    const { actor } = member.character;
+    const needed = missingMarks?.lightning ?? 0;
     const actions: Action[] = [];
-    if (combat.ready(actor, resonance)) {
-      actions.push(resonance);
-      needed -= lightningMark.lightning;
-    }
-    const useUltimate =
-      (needed > 0 || actions.length === 0) && combat.ready(actor, ultimate);
-    if (useUltimate) {
-      actions.push(ultimate);
-      needed -= ultimateMarks.lightning;
-    }
-    const swift =
-      (useUltimate && combat.characterStageFor(actor) >= 4) ||
-      hasSwiftCharge(combat, actor);
-    const canCharge =
-      actions.length > 0 ||
-      combat.hasBuff(
-        chargedPower,
-        actor.id,
-        combat.time + (fullChargeFrame * 1000) / framesPerSecond,
+    if (combat.ready(actor, resonance)) actions.push(resonance);
+    if (actions.length && !needed && !combat.hasBuff(swiftCharge, actor.id))
+      return actions;
+    const branch = combat.fork({});
+    if (!enterLookaheadMember(branch, member)) return actions;
+    const firstCast = branch.timeline.length;
+    let lastHit = branch.time;
+    const cast = (action: Action) => {
+      const index = startLookaheadAction(branch, member, action);
+      if (index !== undefined)
+        lastHit = Math.max(
+          lastHit,
+          branch.lastPendingHitAt(index) ?? branch.time,
+        );
+    };
+    const suppliesNeededMarks = () => {
+      if (!needed) return true;
+      const switchAt =
+        branch.active === branch.main
+          ? branch.time
+          : Math.max(
+              branch.time,
+              branch.specialResumeAt,
+              branch.inputReadyAt(),
+            );
+      const through = Math.min(
+        branch.actionDeadline,
+        Math.max(lastHit, switchAt),
       );
-    if ((swift || needed > 0) && canCharge) actions.push(charged);
+      let supplied = 0;
+      const requests: (MarkStockRequest & { amount: number })[] = [];
+      const countGrant = (request: MarkStockRequest, grant?: MarkGrant) => {
+        const amount = typeof grant === "object" && grant.lightning;
+        if (amount && request.at <= through)
+          requests.push({ ...request, amount });
+      };
+      for (let cast = firstCast; cast < branch.timeline.length; cast++) {
+        const entry = branch.timeline[cast];
+        if (entry.actor !== actor) continue;
+        supplied += entry.marks.lightning ?? 0;
+        if (supplied >= needed) return true;
+        for (const event of branch.pendingMarkGrants(cast))
+          countGrant(event, event.grantsMarks);
+      }
+      const inputs =
+        switchAt < branch.actionDeadline
+          ? markInputs(branch, [{ member: branch.main, rotation: [] }])
+          : [];
+      for (const input of inputs) {
+        if (input.actor !== actor) continue;
+        for (const event of input.events)
+          countGrant({ at: event.at, before: event }, event.grantsMarks);
+      }
+      const stocks = branch.markStocksAt(
+        requests,
+        inputs.flatMap(({ events }) => events),
+      );
+      for (const [index, { amount }] of requests.entries())
+        supplied += grantedMarks(stocks[index].lightning, amount);
+      return supplied >= needed;
+    };
+    for (const action of actions) cast(action);
+    let needsCharge = !suppliesNeededMarks();
+    if (branch.ready(actor, ultimate) && (!actions.length || needsCharge)) {
+      actions.push(ultimate);
+      cast(ultimate);
+      needsCharge = !suppliesNeededMarks();
+    }
+    branch.advanceUntil(
+      Math.max(branch.inputReadyAt(charged), branch.inputReadyAt(resonance)),
+    );
+    const canCharge = branch.hasBuff(
+      chargedPower,
+      actor.id,
+      branch.time + (fullChargeFrame * 1000) / framesPerSecond,
+    );
+    if (canCharge && (hasSwiftCharge(branch, actor) || needsCharge))
+      actions.push(charged);
     return actions;
   },
 };

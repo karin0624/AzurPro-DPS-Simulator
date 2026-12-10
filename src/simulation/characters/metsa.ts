@@ -17,7 +17,6 @@ const brambles = {
 };
 const garden = "ガーデンの風";
 const seed = "霊木の種";
-const seedSupply = { id: seed, duration: Infinity };
 const ultimateSeed = "星極スキルの霊木の種";
 const healingSeed = "蝶生の種";
 const elements = ["wood", "wind"] as const;
@@ -80,23 +79,6 @@ const charge: Action = {
         maxStacks: combat.characterStageFor(actor) >= 1 ? 2 : 1,
       },
     }),
-  supportEffects: (combat, actor) => {
-    const chargeSeeds = combat.resource(seed) + combat.resource(ultimateSeed);
-    const seeds = chargeSeeds + combat.resource(healingSeed);
-    return [
-      {
-        buff: gardenBuff(actor),
-        at: "end",
-        stacks: Math.min(4, seeds || 4),
-        charge: chargeSeeds * (combat.characterStageFor(actor) >= 6 ? 2 : 1),
-        requiresBuff: seeds ? undefined : { id: seed, target: "self" },
-      },
-      ...(combat.characterStageFor(actor) >= 2
-        ? [{ buff: quickChargeBuff }]
-        : []),
-    ];
-  },
-  healsParty: (combat) => (combat.resource(healingSeed) ? ["end"] : []),
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 2) return;
     combat.setResource(quickCharge, 0);
@@ -139,7 +121,6 @@ const resonance: Action = {
         0.0666,
       ),
       {
-        supportEffects: [{ buff: seedSupply, target: "self" }],
         onHit: (combat) =>
           combat.setResource(seed, Math.min(6, combat.resource(seed) + 4)),
       },
@@ -175,12 +156,6 @@ const ultimate: Action = {
       frameHits("wood", ultimateFrames, multiplier, 0, 0.36),
       {
         consumes: (marks) => (marks.wood ? { wood: 1 } : { wind: 1 }),
-        supportEffects: [
-          {
-            buff: ultimateBuff(actor, combat.characterStageFor(actor)),
-            consumes: true,
-          },
-        ],
         onConsumeMarks: (combat, actor) =>
           combat.buff({
             ...ultimateBuff(actor, combat.characterStageFor(actor)),
@@ -190,13 +165,6 @@ const ultimate: Action = {
     );
   },
   grantsMarks: { wood: 1, wind: 1 },
-  healsParty: ultimateHealTimes,
-  supportEffects: (combat, actor) => [
-    { buff: seedSupply, target: "self", at: "end" },
-    ...(combat.characterStageFor(actor) >= 6
-      ? ultimateHealTimes(combat, actor).map((at) => ({ buff: fruitBuff, at }))
-      : []),
-  ],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       combat.setResource(quickCharge, 1);
@@ -249,11 +217,6 @@ export const metsa: Character = {
     category: "星閃スキル",
     effectDuration: exitHealTimes.at(-1),
     cooldown: 24,
-    healsParty: exitHealTimes,
-    supportEffects: (combat, actor) =>
-      combat.characterStageFor(actor) >= 6
-        ? exitHealTimes.map((at) => ({ buff: fruitBuff, at }))
-        : [],
     onStart: (combat, actor) =>
       combat.schedule(exitHealTimes, (combat) =>
         skillHeal(combat, actor, "星閃スキル"),

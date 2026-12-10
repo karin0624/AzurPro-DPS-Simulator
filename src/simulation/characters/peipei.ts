@@ -1,10 +1,9 @@
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
-import { framesPerSecond, second } from "../timing.ts";
+import { framesPerSecond } from "../timing.ts";
 import {
   type Action,
-  type ActionProjection,
   type Actor,
   type Character,
   type Hit,
@@ -40,11 +39,6 @@ const entryBuff = {
   duration: 10,
   bonuses: { criticalRate: 0.2 },
 };
-const yinYangEffects: NonNullable<Action["supportEffects"]> = (
-  combat,
-  actor,
-) => [{ buff: yinYangBuff(combat.characterStageFor(actor)), target: "self" }];
-
 function holdsMarks(combat: Combat): boolean {
   return holdsAnyMarks(heldMarks, (element) => combat.countMarks(element));
 }
@@ -65,7 +59,6 @@ const resonance: Action = {
   name: "陰陽巡気",
   category: "星響スキル",
   cooldown: 12,
-  supportEffects: yinYangEffects,
   onStart: grantYinYang,
   hits: withFirstHit(
     [
@@ -75,13 +68,6 @@ const resonance: Action = {
       ...frameHits("light", [75, 81, 87], 0.84, 0.3, 0.0757),
     ].map((hit) => ({
       ...hit,
-      supportEffects: (combat: Combat, actor: Actor) =>
-        combat.characterStageFor(actor) >= 1
-          ? [
-              { buff: bambooDebuff },
-              { buff: bambooBuff, target: "self" } as const,
-            ]
-          : [],
       onHit: (combat: Combat, actor: Actor) => {
         if (combat.characterStageFor(actor) < 1) return;
         combat.buff({ ...bambooDebuff, target: partyTarget });
@@ -99,7 +85,6 @@ const ultimate: Action = {
   battleClockPause: 2.7,
   chargeCost: 100,
   heldMarkAlternatives: heldMarks,
-  supportEffects: yinYangEffects,
   onStart: (combat, actor) => {
     grantYinYang(combat, actor);
     combat.setResource(ultimate.name, combat.resource(ultimate.name) + 1);
@@ -144,7 +129,6 @@ function chargedStage(
           (enhanced && hit.at === markedHitFrame / framesPerSecond
             ? markedMultiplier
             : hit.multiplier),
-        supportEffects: [{ buff: penetration, target: "self" }],
         onHit: gainPenetration,
       }));
     },
@@ -192,33 +176,11 @@ const chargedStages = [
   ),
 ];
 
-function hasYinYang(
-  combat: Combat,
-  actor: Actor,
-  action: Action,
-  projection?: ActionProjection,
-): boolean {
-  const clock = projection?.clock;
-  const at = projection?.inputReadyAt(action) ?? combat.time;
-  if (combat.hasBuff(yinYang, actor.id, at, clock)) return true;
-  const grant = projection?.actions.findLast(
-    ([source, planned]) =>
-      source.id === actor.id && (planned === resonance || planned === ultimate),
-  );
-  if (!grant || !clock) return false;
-  const grantAt = combat.time + Math.round((grant[2] ?? 0) * second);
-  return (
-    clock.elapsedAt(at) - clock.elapsedAt(grantAt) <
-    yinYangBuff(combat.characterStageFor(actor)).duration * second
-  );
-}
-
 const chargedCombo = chargedStages.map(
   (action, index): PlannedAction =>
     index === 0
       ? action
-      : (combat, projection) =>
-          hasYinYang(combat, actor, action, projection) ? action : [],
+      : (combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
 );
 
 function canUseUltimate(combat: Combat, actor: Actor): boolean {
@@ -227,54 +189,32 @@ function canUseUltimate(combat: Combat, actor: Actor): boolean {
   );
 }
 
-function canUseBreakWindow(
-  combat: Combat,
-  projection?: ActionProjection,
-): boolean {
-  return (
-    (projection?.inputReadyAt(ultimate) ?? combat.time) <
-    combat.breakDamageEndAt(projection?.clock)
-  );
-}
-
 function needsUltimateBefore(
   combat: Combat,
   actor: Actor,
   preceding: readonly Action[],
-  projection?: ActionProjection,
 ): boolean {
-  const deadline = canUseBreakWindow(combat, projection)
-    ? combat.breakDamageEnd
-    : Infinity;
-  const timing = projection?.clock
-    ? { clock: projection.clock, inputReadyAt: projection.inputReadyAt }
-    : undefined;
+  const deadline =
+    combat.time < combat.breakDamageEnd ? combat.breakDamageEnd : Infinity;
   return (
     canUseUltimate(combat, actor) &&
-    combat.canFinishAction(actor, ultimate, [], deadline, timing) &&
-    !combat.canFinishAction(actor, ultimate, preceding, deadline, timing)
+    combat.canFinishAction(actor, ultimate, [], deadline) &&
+    !combat.canFinishAction(actor, ultimate, preceding, deadline)
   );
 }
 
 function chargesBeforeUltimate(combat: Combat, actor: Actor): PlannedAction[] {
   const ultimateUses = combat.resource(ultimate.name);
-  return chargedStages.map((action, index) => (combat, projection) => {
-    if (index !== 0 && !hasYinYang(combat, actor, action, projection))
-      return [];
-    if (
-      combat.resource(ultimate.name) !== ultimateUses ||
-      projection?.actions.some(
-        ([plannedActor, planned]) =>
-          plannedActor === actor && planned === ultimate,
-      )
-    )
-      return action;
-    const preceding = canUseBreakWindow(combat, projection)
-      ? [action]
-      : index === 0
-        ? chargedStages
-        : undefined;
-    if (preceding && needsUltimateBefore(combat, actor, preceding, projection))
+  return chargedStages.map((action, index) => (combat) => {
+    if (index !== 0 && !combat.hasBuff(yinYang, actor.id)) return [];
+    if (combat.resource(ultimate.name) !== ultimateUses) return action;
+    const preceding =
+      combat.time < combat.breakDamageEnd
+        ? [action]
+        : index === 0
+          ? chargedStages
+          : undefined;
+    if (preceding && needsUltimateBefore(combat, actor, preceding))
       return [ultimate, ...chargedStages.slice(0, index + 1)];
     return action;
   });
@@ -320,15 +260,6 @@ export const peipei: Character = {
       ],
       { grantsMarks: { earth: 1 } },
     ),
-    supportEffects: (combat, actor) => {
-      const stage = combat.characterStageFor(actor);
-      return stage >= 2
-        ? [
-            { buff: yinYangBuff(stage), target: "self" },
-            { buff: entryBuff, target: "self" },
-          ]
-        : [];
-    },
     onStart: (combat, actor) => {
       if (combat.characterStageFor(actor) < 2) return;
       grantYinYang(combat, actor);
@@ -345,8 +276,8 @@ export const peipei: Character = {
   rotation: (combat, { character: { actor } }) => {
     if (combat.ready(actor, resonance))
       return [
-        (combat, projection) =>
-          needsUltimateBefore(combat, actor, [resonance], projection)
+        (combat) =>
+          needsUltimateBefore(combat, actor, [resonance])
             ? ultimate
             : resonance,
         ...chargesBeforeUltimate(combat, actor),

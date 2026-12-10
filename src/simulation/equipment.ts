@@ -1,13 +1,10 @@
-import { animaHealingPhases, supportPhases } from "./anima.ts";
-import { type Combat, lightOverlimitCooldown, second } from "./combat.ts";
-import { actionHits, actionHitsAfterEnd } from "./hits.ts";
+import type { Combat } from "./combat.ts";
 import {
   type Action,
   type Actor,
   type Bonuses,
-  elements,
+  type PartyBuff,
   partyTarget,
-  type SupportEffect,
 } from "./types.ts";
 
 type Equipment = { name: string; summary: string; bonus?: Bonuses };
@@ -64,15 +61,22 @@ const definitions = {
   },
 } satisfies Record<string, Equipment>;
 
+type EquipmentEffect = {
+  buff: PartyBuff;
+  target?: "self";
+  requiresBuff?: { id: string; stacks: number };
+  requiresBreak?: boolean;
+};
+
 export type EquipmentId = keyof typeof definitions;
 export const equipmentOptions: Record<EquipmentId, Equipment> = definitions;
 
-export function equipmentEntrySupportEffects(
+function equipmentEntryEffects(
   combat: Combat,
   actor: Actor,
-): readonly SupportEffect[] {
+): readonly EquipmentEffect[] {
   const equipment = combat.equipmentFor(actor);
-  const effects: SupportEffect[] = [];
+  const effects: EquipmentEffect[] = [];
   const entryCriticalRate = [0, 0.035, 0.05, 0.07, 0.09, 0.1, 0.11][
     combat.equipmentAffixRank(actor, 1022) ?? 0
   ];
@@ -104,12 +108,12 @@ export function equipmentEntrySupportEffects(
   return effects;
 }
 
-export function equipmentCastSupportEffects(
+function equipmentCastEffects(
   combat: Combat,
   actor: Actor,
   category: Action["category"],
-): SupportEffect[] {
-  const effects: SupportEffect[] = [];
+): EquipmentEffect[] {
+  const effects: EquipmentEffect[] = [];
   if (
     category === "チャージ攻撃" &&
     combat.equipmentAffixRank(actor, 1024) === 3
@@ -126,7 +130,7 @@ export function equipmentCastSupportEffects(
       },
       {
         target: "self",
-        requiresBuff: { id: "EX・重鋒", target: "self", stacks: 4 },
+        requiresBuff: { id: "EX・重鋒", stacks: 4 },
         buff: {
           id: "EX・重鋒 会心",
           duration: 15,
@@ -179,11 +183,10 @@ export function equipmentCastSupportEffects(
 
 function equipmentCriticalEffect(
   equipment: EquipmentId | undefined,
-): SupportEffect | undefined {
+): EquipmentEffect | undefined {
   if (equipment === "hijin-no-hasei")
     return {
       target: "self",
-      criticalHit: true,
       buff: {
         id: equipment,
         duration: 15,
@@ -197,8 +200,8 @@ function equipmentHitEffects(
   combat: Combat,
   actor: Actor,
   category: Action["category"],
-): SupportEffect[] {
-  const effects: SupportEffect[] = [];
+): EquipmentEffect[] {
+  const effects: EquipmentEffect[] = [];
   if ((combat.equipmentAffixRank(actor, 1001) ?? 0) >= 10) {
     effects.push({
       target: "self",
@@ -237,8 +240,8 @@ function equipmentOverlimitEffects(
   combat: Combat,
   actor: Actor,
   equipment: EquipmentId | undefined,
-): SupportEffect[] {
-  const effects: SupportEffect[] = [];
+): EquipmentEffect[] {
+  const effects: EquipmentEffect[] = [];
   if (combat.equipmentAffixRank(actor, 1007) === 10)
     effects.push({
       target: "self",
@@ -258,7 +261,7 @@ function equipmentOverlimitEffects(
 
 function equipmentConsumeMarkEffect(
   equipment: EquipmentId | undefined,
-): SupportEffect | undefined {
+): EquipmentEffect | undefined {
   if (equipment === "ozora-no-shirabe")
     return {
       target: "self",
@@ -272,99 +275,16 @@ function equipmentConsumeMarkEffect(
     };
 }
 
-function equipmentHealEffect(
-  equipment: EquipmentId | undefined,
-): SupportEffect | undefined {
-  if (equipment === "jihi-no-hikari")
-    return {
-      buff: { id: equipment, duration: 30, bonuses: { attackRate: 0.15 } },
-    };
-}
-
-export function equipmentSupportEffects(
-  combat: Combat,
-  actor: Actor,
-  action: Action,
-  starflash?: "entry" | "exit",
-  hits = actionHits(combat, actor, action),
-  afterEnd = actionHitsAfterEnd(combat, actor, action),
-): readonly SupportEffect[] {
-  const equipment = combat.equipmentFor(actor);
-  const effects = equipmentCastSupportEffects(combat, actor, action.category);
-  const critical = equipmentCriticalEffect(equipment);
-  const hitEffects = equipmentHitEffects(combat, actor, action.category);
-  const overlimit = equipmentOverlimitEffects(combat, actor, equipment);
-  const consume = equipmentConsumeMarkEffect(equipment);
-  const healingEffect = equipmentHealEffect(equipment);
-  const heal = healingEffect && {
-    ...healingEffect,
-    targets: combat.members.map(({ character }) => character.actor.id),
-  };
-  if (!critical && !hitEffects.length && !overlimit.length && !consume && !heal)
-    return effects;
-  const end = combat.motionDuration(actor, action, hits);
-  if (heal) {
-    const phases = supportPhases(action.healsParty, combat, actor);
-    for (const at of [
-      ...animaHealingPhases(combat, actor, action, starflash),
-      ...phases,
-    ])
-      effects.push({ ...heal, at });
-  }
-  for (const [origin, group] of [
-    [0, hits],
-    [end, afterEnd],
-  ] as const) {
-    for (const hit of group) {
-      const at =
-        (Math.round(origin * second) + Math.round(hit.at * second)) / second;
-      for (const effect of overlimit) {
-        effects.push({
-          ...effect,
-          at,
-          hit,
-          markAlternatives: { light: 1 },
-          requiresField: true,
-          cooldown: lightOverlimitCooldown,
-        });
-        if (hit.consumes) effects.push({ ...effect, at, hit, consumes: true });
-      }
-      if (hit.consumes && (consume || critical)) {
-        for (const element of elements) {
-          if (typeof hit.consumes !== "function" && !hit.consumes[element])
-            continue;
-          for (const effect of [critical, consume])
-            if (effect)
-              effects.push({
-                ...effect,
-                at,
-                hit,
-                consumes: true,
-                markAlternatives: { [element]: 1 },
-              });
-        }
-      }
-      if (critical && hit.multiplier > 0)
-        effects.push({ ...critical, at, hit });
-      for (const effect of hitEffects) effects.push({ ...effect, at, hit });
-      if (heal)
-        for (const phase of supportPhases(hit.healsParty, combat, actor))
-          effects.push({ ...heal, at: phase === "hit" ? at : phase, hit });
-    }
-  }
-  return effects;
-}
-
 function applyEquipmentEffect(
   combat: Combat,
   actor: Actor,
-  { buff, target, requiresBuff, requiresBreak }: SupportEffect,
+  { buff, target, requiresBuff, requiresBreak }: EquipmentEffect,
   stacks = 1,
 ): void {
   if (requiresBreak && !combat.isEnemyBroken) return;
   if (
     requiresBuff &&
-    combat.buffStacks(requiresBuff.id, actor.id) < (requiresBuff.stacks ?? 1)
+    combat.buffStacks(requiresBuff.id, actor.id) < requiresBuff.stacks
   )
     return;
   combat.buff(
@@ -374,7 +294,7 @@ function applyEquipmentEffect(
 }
 
 export function enterWithEquipment(combat: Combat, actor: Actor): void {
-  for (const effect of equipmentEntrySupportEffects(combat, actor))
+  for (const effect of equipmentEntryEffects(combat, actor))
     applyEquipmentEffect(combat, actor, effect);
 }
 
@@ -383,7 +303,7 @@ export function castEquipment(
   actor: Actor,
   category: Action["category"],
 ): void {
-  for (const effect of equipmentCastSupportEffects(combat, actor, category))
+  for (const effect of equipmentCastEffects(combat, actor, category))
     applyEquipmentEffect(combat, actor, effect);
 }
 
@@ -421,8 +341,13 @@ export function consumeMarkWithEquipment(combat: Combat, actor: Actor): void {
 }
 
 export function healWithEquipment(combat: Combat, actor: Actor): void {
-  const effect = equipmentHealEffect(combat.equipmentFor(actor));
-  if (!effect) return;
+  const equipment = combat.equipmentFor(actor);
+  if (equipment !== "jihi-no-hikari") return;
   for (const { character } of combat.members)
-    combat.buff({ ...effect.buff, target: character.actor.id });
+    combat.buff({
+      id: equipment,
+      target: character.actor.id,
+      duration: 30,
+      bonuses: { attackRate: 0.15 },
+    });
 }

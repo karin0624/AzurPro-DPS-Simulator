@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionDuration, Combat, second } from "../src/simulation/combat.ts";
-import { actionHits } from "../src/simulation/hits.ts";
+import { Combat, second } from "../src/simulation/combat.ts";
 import { resolveActions } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
@@ -456,16 +455,10 @@ test("ファランタの追加の追撃は星極が使った刻印を引いた�
     combat.gainMarks("lightning", startingMarks);
     const followUps = rotation(combat, member).at(-1);
     assert.ok(followUps);
-    const ultimateDuration = actionDuration(
-      ultimate,
-      actionHits(combat, actor, ultimate),
-    );
-    const followUpAt = combat.time + Math.round(ultimateDuration * second);
-    const projected = resolveActions(combat, followUps, {
-      actions: [[actor, ultimate, 0]],
-      inputReadyAt: () => followUpAt,
-      deadline: combat.actionDeadline,
-    });
+    const branch = combat.fork({});
+    branch.perform(member, actor, ultimate);
+    const projected = resolveActions(branch, followUps);
+    assert.equal(combat.countMarks("lightning"), startingMarks);
     combat.perform(member, actor, ultimate);
     const actual = resolveActions(combat, followUps);
     assert.deepEqual(projected, actual);

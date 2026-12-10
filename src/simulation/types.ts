@@ -3,7 +3,6 @@ import type { Combat } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
-import type { BattleClock } from "./timing.ts";
 import type { SimulationTrace } from "./validation.ts";
 
 const markElementNames = {
@@ -66,7 +65,6 @@ export type Actor = {
   bonuses?: Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
-  damageSupportEffects?: SupportEffects;
   onOverlimitDamage?: (combat: Combat, actor: Actor, element: Element) => void;
   onConsumeMarks?: Effect;
   onBreak?: Effect;
@@ -107,12 +105,10 @@ export type Hit = {
   refundsMarks?: Marks;
   grantsMarks?: MarkGrant;
   grantsMarksOnConsume?: Marks;
+  selfBuff?: Omit<Buff, "target">;
   partyBuff?: Omit<Buff, "target">;
   onConsumeMarks?: Effect;
   onHit?: Effect;
-  supportEffects?: SupportEffects;
-  healsParty?: SupportPhases;
-  shieldsParty?: SupportPhases;
 };
 
 export const jointAttackCategory = "スターリンク攻撃";
@@ -143,7 +139,9 @@ export type Action = ActionTiming & {
   holdForBreak?: boolean;
   inputRequirement?: (combat: Combat, actor: Actor) => string | undefined;
   heldMarkAlternatives?: Marks;
-  hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
+  hits?:
+    | readonly Hit[]
+    | ((combat: Combat, actor: Actor, inputAt: number) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
   grantsMarksOnEnd?: MarkGrant;
@@ -151,9 +149,6 @@ export type Action = ActionTiming & {
   partyBuffOnEnd?: Omit<Buff, "target">;
   onStart?: Effect;
   onEnd?: Effect;
-  supportEffects?: SupportEffects;
-  healsParty?: SupportPhases;
-  shieldsParty?: SupportPhases;
 };
 
 export const partyTarget = "party";
@@ -173,74 +168,19 @@ export type Buff = {
 
 export type PartyBuff = Omit<Buff, "target">;
 
-export type SupportPhase = "start" | "hit" | "end" | "break" | number;
-type SupportPhases =
-  | readonly SupportPhase[]
-  | ((combat: Combat, actor: Actor) => readonly SupportPhase[]);
-
-export type SupportEffect = {
-  buff: PartyBuff;
-  target?: "self" | "field" | "partner" | "party";
-  targets?: readonly string[];
-  at?: SupportPhase;
-  hit?: Hit;
-  marks?: Marks;
-  markAlternatives?: Marks;
-  consumes?: boolean;
-  requiresBuff?: {
-    id: string;
-    target?: "self" | "party";
-    stacks?: number;
-    consume?: boolean;
-  };
-  stacks?: number;
-  cooldown?: Cooldown;
-  scaledDefense?: boolean;
-  requiresBreak?: boolean;
-  requiresOwnBreak?: boolean;
-  requiresField?: boolean;
-  criticalHit?: boolean;
-  grants?: boolean;
-  charge?: number;
-  resonanceCooldownReduction?: number;
-  appliesToHit?: boolean;
-};
-
-export type SupportEffects =
-  | readonly SupportEffect[]
-  | ((combat: Combat, actor: Actor) => readonly SupportEffect[]);
-
-export type TimedAction = readonly [
-  Actor,
-  Action,
-  startsAt?: number,
-  trackMissing?: boolean,
-  withExit?: boolean,
-  active?: Member,
-];
-
 export type MarkRequest = {
   at: number;
   missing: Marks;
   consumed: number;
   attack?: Action;
-  phase?: "start" | "end" | number;
+  plannedActions?: readonly Action[];
+  actorId?: string;
+  phase?: "start" | number | `afterEnd/${number}`;
   occurrence: number;
   pendingOrder?: number;
-  cast?: number;
 };
 
-export type ActionProjection = {
-  actions: readonly TimedAction[];
-  clock?: BattleClock;
-  inputReadyAt: (action: Action) => number;
-  deadline: number;
-  requestMarks?: (requests: readonly MarkRequest[]) => void;
-};
-
-export type PlannedAction =
-  | Action
-  | ((combat: Combat, projection?: ActionProjection) => Action | Action[]);
+export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
 export type Rotation = (
   combat: Combat,
   member: Member,
@@ -259,11 +199,6 @@ export type Character = {
   jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
   onExit?: Action;
-  rotationForMarkDemand?: (
-    combat: Combat,
-    member: Member,
-    entering: boolean,
-  ) => readonly PlannedAction[];
   blocksSwitch?: (combat: Combat) => boolean;
   protectsFollowUp?: (previous: Action, next: Action) => boolean;
   wantsReentry?: (combat: Combat, member: Member) => boolean;
@@ -272,7 +207,7 @@ export type Character = {
   supportRotations?: (
     combat: Combat,
     member: Member,
-  ) => readonly (readonly PlannedAction[])[];
+  ) => readonly { rotation: readonly PlannedAction[]; effect?: string }[];
   pursuitFollowUp?: Action;
   wantsFieldTime?: (combat: Combat, member: Member) => boolean;
 };

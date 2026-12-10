@@ -117,15 +117,10 @@ const ultimate: Action = {
   chargeCost: 100,
   hits: withFirstHit(frameHits("water", [192], 3.15, 0, 1.9416), {
     consumes: (marks) => (marks.water ? { water: 1 } : { ice: 1 }),
-    supportEffects: [{ buff: oathBuff, consumes: true }],
     onConsumeMarks: (combat) =>
       combat.buff({ ...oathBuff, target: partyTarget }),
   }),
   grantsMarksOnEnd: { ice: 1 },
-  supportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 6
-      ? [{ buff: courageBuff, at: "end" }]
-      : [],
   onEnd: (combat, actor) => {
     const summonedAt = combat.time;
     combat.setResource(courage, summonedAt);
@@ -144,24 +139,6 @@ const exit: Action = {
   name: "幽浪の囁き",
   category: "星閃スキル",
   cooldown: 24,
-  healsParty: exitHealTimes,
-  supportEffects: (combat, actor) =>
-    exitHealTimes.flatMap((at) => {
-      const stage = combat.characterStageFor(actor);
-      return [
-        { buff: prayerBuff(actor, stage), at },
-        ...(stage >= 2
-          ? [
-              {
-                buff: { id: "幽浪の囁き", duration: 0 },
-                at,
-                target: "field" as const,
-                charge: 5,
-              },
-            ]
-          : []),
-      ];
-    }),
   onStart: (combat, actor) => {
     const stage = combat.characterStageFor(actor);
     combat.schedule(exitHealTimes, (combat) => {
@@ -204,7 +181,7 @@ export const luruka: Character = {
     combat.ready(actor, resonance) &&
     combat.hasBuff(wisdom) &&
     combat.hasBuff(runningWater)
-      ? [[resonance, charge]]
+      ? [{ rotation: [resonance, charge] }]
       : [],
   rotation: (combat, { character: { actor } }, missing) => {
     const useUltimate = (combat: Combat): Action[] => {

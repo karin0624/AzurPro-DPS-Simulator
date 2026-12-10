@@ -1,17 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
-import { pendingMarkConflict, projectMarks } from "../src/simulation/marks.ts";
+import { observeActionHits } from "../src/simulation/lookahead.ts";
+import {
+  markRequestFromHit,
+  pendingMarkConflict,
+} from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Action, Hit, Member } from "../src/simulation/types.ts";
 
-function prepareReservation(marks: number, hits: readonly Hit[]) {
+function prepareReservation(
+  marks: number,
+  hits: readonly Hit[],
+  specialHits?: readonly Hit[],
+) {
   const scenario = scenarioWithParty(
     ["rubina", "faridah", "starborn"],
     [{ kibo: "dragblaze" }, { kibo: "dream-nine-tail" }, { kibo: "radiva" }],
   );
   const [, faridah, starborn] = scenario.members;
+  if (specialHits)
+    faridah.kibo = {
+      ...faridah.kibo,
+      special: { ...faridah.kibo.special, hits: specialHits },
+    };
   const combat = new Combat(scenario);
   combat.switchTo(starborn, { waitForEffects: false });
   combat.gainMarks("lightning", marks);
@@ -71,21 +84,29 @@ test("期限内の複数の複製で刻印が揃うときに、必要な複製�
     ]),
     undefined,
   );
-  const suppliesItsOwnMarks: Action = {
-    ...kibo.special,
-    hits: [
-      {
-        at: 0.45,
-        element: "wind",
-        multiplier: 0,
-        grantsMarks: { lightning: 2 },
-      },
-    ],
-  };
-  assert.equal(
-    pendingMarkConflict(combat, kibo.actor, suppliesItsOwnMarks, [request]),
-    undefined,
-  );
+});
+
+test("特殊スキルが必要時刻までに付与できる刻印だけを数える", () => {
+  for (const [at, waitUntil] of [
+    [0.45, undefined],
+    [0.8, 250],
+  ] as const) {
+    const { combat, kibo } = prepareReservation(
+      1,
+      [{ at: 0.25, element: "wind", multiplier: 0, grantsMarks: "repeatLast" }],
+      [{ at, element: "wind", multiplier: 0, grantsMarks: { lightning: 1 } }],
+    );
+    const request = {
+      at: 500,
+      missing: { lightning: 1 },
+      consumed: 0,
+      occurrence: 0,
+    };
+    assert.equal(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+      waitUntil,
+    );
+  }
 });
 
 test("予約済みの属性指定の付与と複製を合わせて刻印の不足を補う", () => {
@@ -110,7 +131,30 @@ test("予約済みの属性指定の付与と複製を合わせて刻印の不�
   assert.equal(pendingMarkConflict(combat, kibo.actor, input, [request]), 400);
 });
 
-test("必要な複製が二つなら両方を待ち、主力のバフが切れる場合は先に入力する", () => {
+test("複製後に刻印を消費するだけの技は複製を待たない", () => {
+  const { combat, kibo } = prepareReservation(
+    1,
+    [{ at: 0.5, element: "wind", multiplier: 0, grantsMarks: "repeatLast" }],
+    [{ at: 0.6, element: "wind", multiplier: 0, consumes: { lightning: 1 } }],
+  );
+  const request = {
+    at: 700,
+    missing: { lightning: 1 },
+    consumed: 0,
+    occurrence: 0,
+  };
+  assert.equal(
+    pendingMarkConflict(
+      combat,
+      kibo.actor,
+      { ...kibo.special, grantsMarks: undefined },
+      [request],
+    ),
+    undefined,
+  );
+});
+
+test("必要な複製が二つなら両方を待ち、待つ技のバフが切れる場合は先に入力する", () => {
   const scenario = scenarioWithParty(
     ["rubina", "faridah", "starborn"],
     [{ kibo: "dragblaze" }, { kibo: "dream-nine-tail" }, { kibo: "radiva" }],
@@ -147,6 +191,7 @@ test("必要な複製が二つなら両方を待ち、主力のバフが切れ�
     category: "特殊スキル",
     cooldown: 20,
     grantsMarks: { fire: 1 },
+    hits: [{ at: 0.9, element: "fire", multiplier: 1 }],
   };
   const mainAttack: Action = {
     id: "main-attack",
@@ -166,7 +211,6 @@ test("必要な複製が二つなら両方を待ち、主力のバフが切れ�
       onEntry: undefined,
       onExit: undefined,
       ultimate: undefined,
-      rotationForMarkDemand: undefined,
       wantsReentry: undefined,
       rotation: () => [mainAttack],
       onBattleStart(combat) {
@@ -190,32 +234,16 @@ test("必要な複製が二つなら両方を待ち、主力のバフが切れ�
       ultimate: undefined,
       wantsFieldTime: (combat) => combat.ready(support.kibo.actor, special),
       rotation: () => [
-        (combat, projection) => {
-          if (!projection)
-            return combat.countMarks("lightning") >= 3 ? markConsumer : [];
-          const cast = projection.actions.length;
-          const { consumption, requests } = projectMarks(
-            combat,
-            [
-              ...projection.actions,
-              [support.character.actor, markConsumer, 0.7],
-            ],
-            {
-              recipient: supportSlot,
-              deadline: combat.time + 725,
-              pursuitThrough: 0,
-              allRequests: true,
-            },
-          );
-          if (
-            consumption.some((used) => used.cast === cast && used.count === 3)
-          )
-            return markConsumer;
-          const request = requests.find(
-            ({ cast: requestedCast }) => cast === requestedCast,
-          );
-          if (request) projection.requestMarks?.([request]);
-          return [];
+        (combat) => {
+          let ready = false;
+          observeActionHits(combat, supportSlot, [markConsumer], (_, hit) => {
+            const request = markRequestFromHit(hit);
+            if (!request) return;
+            ready = request.consumed === 3;
+            if (!ready) combat.requestMarks([request]);
+            return true;
+          });
+          return ready ? markConsumer : [];
         },
       ],
     },
@@ -247,8 +275,8 @@ test("必要な複製が二つなら両方を待ち、主力のバフが切れ�
         mainSlot.character.onBattleStart?.(combat, actor);
         combat.buff({
           id: "attack-buff",
-          target: "party",
-          duration: 2.1,
+          target: supportSlot.kibo.actor.id,
+          duration: 1.1,
           bonuses: { attackRate: 0.2 },
         });
       },
@@ -262,9 +290,9 @@ test("必要な複製が二つなら両方を待ち、主力のバフが切れ�
     protectedTiming.timeline.find(({ action }) => action === special.name)?.at,
     0,
   );
-  const baseHit = timeline.find(({ action }) => action === mainAttack.name);
+  const baseHit = timeline.find(({ action }) => action === special.name);
   const protectedHit = protectedTiming.timeline.find(
-    ({ action }) => action === mainAttack.name,
+    ({ action }) => action === special.name,
   );
   assert.ok(baseHit && protectedHit && protectedHit.damage > baseHit.damage);
 });
