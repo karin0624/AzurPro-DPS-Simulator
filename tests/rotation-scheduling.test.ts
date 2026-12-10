@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Combat } from "../src/simulation/combat.ts";
 import { second } from "../src/simulation/combat.ts";
 import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
@@ -10,6 +11,7 @@ import {
   type Kibo,
   type Member,
   partyTarget,
+  type TimelineEntry,
 } from "../src/simulation/types.ts";
 
 function action(
@@ -447,7 +449,7 @@ test("スターリンクでブレイクした時刻の効果を次の入力前�
       ...memberWithJoint.character,
       actor: {
         ...memberWithJoint.character.actor,
-        onBreak: (combat: Parameters<Character["rotation"]>[0]) =>
+        onBreak: (combat: Combat) =>
           combat.schedule(0, () => combat.setResource(afterBreak, 1)),
       },
     },
@@ -686,6 +688,74 @@ test("主力も使える刻印で先に追い打ちを準備し、ブレイク�
   assert.ok(pursuitIndex >= 0 && pursuitIndex < breakIndex);
   assert.ok(hit?.duringBreak);
   assert.equal(hit.calculation.pursuitStacks, 1);
+});
+
+test("ブレイクで中断する支援の追い打ちを交代の判定に含めない", () => {
+  const ultimate: Action = {
+    ...action("主力の星極スキル"),
+    category: "星極スキル",
+    chargeCost: 100,
+    battleClockPause: 0.3,
+  };
+  const breaksStance = action("支援のブレイク攻撃", {
+    hits: [
+      {
+        at: 0,
+        element: "wind",
+        multiplier: 1,
+        breakMultiplier: 1,
+        partyBuff: defenseReduction,
+      },
+    ],
+  });
+  const pursuit = action("支援の追い打ち", {
+    hits: [
+      {
+        at: 0.7,
+        element: "wind",
+        multiplier: 1,
+        consumes: { wind: 1 },
+        breakMultiplierPerMark: 0.25,
+      },
+    ],
+  });
+  const support = member("support", () => [breaksStance, pursuit]);
+
+  for (const startsWithDebuff of [false, true]) {
+    const main = member("main", () => [ultimate], {
+      ultimate,
+      onBattleStart: (combat, actor) => {
+        combat.gainFixedCharge(actor, 100);
+        combat.gainMarks("wind", 1);
+        if (startsWithDebuff)
+          combat.buff({ ...defenseReduction, target: partyTarget });
+      },
+    });
+    const { timeline, breakWindows } = simulateRotation([main, support], {
+      max: 100,
+      breakDuration: 600,
+      damageMultiplier: 1.5,
+    });
+    const attacks: readonly TimelineEntry[] = timeline.filter(
+      (entry) =>
+        entry.action === breaksStance.name ||
+        entry.action === pursuit.name ||
+        entry.action === ultimate.name,
+    );
+    assert.deepEqual(
+      attacks.map(({ action }) => action),
+      startsWithDebuff ? [ultimate.name] : [breaksStance.name, ultimate.name],
+    );
+    assert.deepEqual(
+      breakWindows,
+      startsWithDebuff ? [] : [{ start: 0, end: 600 }],
+    );
+    const hit = attacks.at(-1)?.damageEvents[0];
+    assert.ok(hit);
+    assert.equal(hit.calculation.bonuses.defenseReduction, 0.2);
+    assert.equal(hit.calculation.pursuitStacks, 0);
+    assert.equal(hit.duringBreak, !startsWithDebuff);
+  }
 });
 
 test("バフの刻印を補う技に必要な刻印も先に用意する", () => {
@@ -1004,5 +1074,49 @@ test("前段の不足を補えなくても、後段の供給役が必要とす�
       [convert.name, { fire: -1, wood: 1 }],
       [attack.name, { wood: -1 }],
     ],
+  );
+});
+
+function actionsAfterSwitch(timeline: readonly TimelineEntry[], at: number) {
+  const index = timeline.findIndex(
+    (entry) => entry.at === at && entry.action === "交代",
+  );
+  assert.ok(index >= 0);
+  const turn = timeline.slice(index);
+  const nextSwitch = turn.findIndex(
+    (entry, i) => i > 0 && entry.action === "交代",
+  );
+  return nextSwitch < 0 ? turn : turn.slice(0, nextSwitch);
+}
+
+test("メイプルの刻印供給後はファランタが星響スキルで風の刻印を補って追撃する", () => {
+  const scenario = scenarioWithParty(
+    ["tushan-xiaoyu", "faridah", "maple"],
+    [{ kibo: "morphore" }, { kibo: "cloneck" }, { kibo: "mofline" }],
+  );
+  const { timeline } = simulate({ ...scenario, duration: 60 * second });
+  const turn = actionsAfterSwitch(timeline, 50_844);
+  assert.equal(turn[0].memberId, "faridah");
+  assert.deepEqual(
+    turn.flatMap(({ memberId, marks }) =>
+      memberId === "faridah" && marks.wind ? [marks.wind] : [],
+    ),
+    [2, -1, -1],
+  );
+});
+
+test("ファランタの追撃に手持ちの風の刻印とキボが付ける雷の刻印で足りるときはシャルから直接交代する", () => {
+  const scenario = scenarioWithParty(
+    ["shalle", "faridah", "cathbelle"],
+    [{ kibo: "morphore" }, { kibo: "radiva" }, { kibo: "lulunefi" }],
+  );
+  const { timeline } = simulate({ ...scenario, duration: 60 * second });
+  const turn = actionsAfterSwitch(timeline, 29_184);
+  assert.equal(turn[0].memberId, "faridah");
+  assert.deepEqual(
+    turn
+      .filter(({ action }) => action.startsWith("追撃"))
+      .map(({ marks }) => marks),
+    [{}, { wind: -1 }, { lightning: -1 }],
   );
 });

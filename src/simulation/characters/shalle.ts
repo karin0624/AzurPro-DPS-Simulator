@@ -1,6 +1,6 @@
 import { evaluateActionHits } from "../action-evaluation.ts";
 import { canFinishAction, shouldHoldForBreak } from "../break-decisions.ts";
-import type { Combat } from "../combat.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
@@ -98,7 +98,7 @@ const ultimate: Action = {
   onStart: enableSpear,
 };
 
-function hasCourage(combat: Combat, actor: Actor): boolean {
+function hasCourage(combat: CombatState, actor: Actor): boolean {
   return combat.hasBuff(courage, actor.id);
 }
 

@@ -1,82 +1,79 @@
 import {
   type Combat,
+  type CombatState,
   type FinalJointHandoff,
   type JointAttackInput,
   second,
 } from "./combat.ts";
+import { resolveActions, rotationFor } from "./execution.ts";
 import {
-  enterMember,
-  inputAction,
-  resolveActions,
-  rotationFor,
-} from "./execution.ts";
-import {
+  advanceTo,
   type Decision,
-  explore,
+  enterProjection,
   isBreakHoldSuppressed,
-  type Operation,
+  project,
+  projectAction,
+  projectedState,
+  projectJoint,
+  projectSpecial,
 } from "./search.ts";
-import type { Action, Actor, Member } from "./types.ts";
+import type { Action, Actor, Member, PlannedAction } from "./types.ts";
 
-type ActionImpacts = { first: number; last: number; lastBattleAt: number };
+type ActionImpacts = { first: number; finishes: boolean };
 type MeasureImpacts = (
   member: Member,
   action: Action,
+  beforeBattleTime: number,
   preceding?: readonly Action[],
-) => ActionImpacts | undefined;
+) => Decision<ActionImpacts | undefined>;
 
 function* withActionImpacts<T>(
-  combat: Combat,
-  execute: (branch: Combat, measure: MeasureImpacts) => Operation<T>,
+  combat: CombatState,
+  plan: (measure: MeasureImpacts) => Decision<T>,
   suppressBreakHold = false,
 ): Decision<T> {
   let actor: Actor | undefined;
-  let action: Action | undefined;
+  let target: Action | undefined;
   let firstCast = Infinity;
   let firstResolvedHit: number | undefined;
-  return yield* explore(
-    combat,
-    (branch) =>
-      execute(branch, (member, candidate, preceding = []) => {
-        for (const before of preceding)
-          if (inputAction(branch, member, before) === undefined) return;
-        actor = member.character.actor;
-        action = candidate;
-        firstCast = branch.timeline.length;
-        firstResolvedHit = undefined;
-        const cast = inputAction(branch, member, candidate);
-        if (cast === undefined) return;
-        const first = firstResolvedHit ?? branch.firstPendingHitAt(cast);
-        const last = branch.lastPendingHitAt(cast) ?? firstResolvedHit;
-        if (first === undefined || last === undefined) return;
-        return { first, last, lastBattleAt: branch.battleTimeAt(last) };
-      }),
-    {
-      suppressBreakHold,
-      observe: {
-        hitAt(hitActor, hitAction, cast, at) {
-          if (cast >= firstCast && hitActor === actor && hitAction === action)
-            firstResolvedHit ??= at;
-        },
+  function* measure(
+    member: Member,
+    action: Action,
+    beforeBattleTime: number,
+    preceding: readonly Action[] = [],
+  ): Decision<ActionImpacts | undefined> {
+    for (const before of preceding)
+      if ((yield* projectAction(member, before)) === undefined) return;
+    const state = yield* projectedState();
+    actor = member.character.actor;
+    target = action;
+    firstCast = state.timeline.length;
+    firstResolvedHit = undefined;
+    const cast = yield* projectAction(member, action);
+    if (cast === undefined) return;
+    const first = firstResolvedHit ?? state.firstPendingHitAt(cast);
+    const last = state.lastPendingHitAt(cast) ?? firstResolvedHit;
+    if (first === undefined || last === undefined) return;
+    return {
+      first,
+      finishes:
+        last <= state.actionDeadline &&
+        state.battleTimeAt(last) < beforeBattleTime,
+    };
+  }
+  return yield* project(combat, plan(measure), {
+    suppressBreakHold,
+    observe: {
+      hitAt(hitActor, hitAction, cast, at) {
+        if (cast >= firstCast && hitActor === actor && hitAction === target)
+          firstResolvedHit ??= at;
       },
     },
-  );
-}
-
-function fitsBefore(
-  combat: Combat,
-  impacts: ActionImpacts | undefined,
-  battleEnd: number,
-): boolean {
-  return Boolean(
-    impacts &&
-      impacts.last <= combat.actionDeadline &&
-      impacts.lastBattleAt < battleEnd,
-  );
+  });
 }
 
 function* finishesAction(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   preceding: readonly Action[],
@@ -84,13 +81,15 @@ function* finishesAction(
 ): Decision<boolean> {
   const member = combat.memberForActor(actor);
   if (!member) return false;
-  return yield* withActionImpacts(combat, (branch, measure) =>
-    fitsBefore(branch, measure(member, action, preceding), battleEnd),
-  );
+  return yield* withActionImpacts(combat, function* (measure) {
+    return (
+      (yield* measure(member, action, battleEnd, preceding))?.finishes ?? false
+    );
+  });
 }
 
 export function* canFinishAction(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   preceding: readonly Action[] = [],
@@ -106,7 +105,7 @@ export function* canFinishAction(
 }
 
 export function* readyDuringBreak(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   preceding: readonly Action[] = [],
@@ -121,17 +120,24 @@ export function* readyDuringBreak(
   );
 }
 
-function* useMainSpecial(combat: Combat): Decision<void> {
-  const { main } = combat;
-  const next =
-    main.kibo.resonanceInputAfterSpecial?.[main.character.actor.id] !==
+export function* specialFollowUp(
+  member: Member,
+  rotation: Decision<readonly PlannedAction[]>,
+): Decision<PlannedAction | undefined> {
+  if (
+    member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id] !==
     undefined
-      ? (yield* rotationFor(combat, main))[0]
-      : undefined;
-  combat.startKiboSpecial(main, next);
+  )
+    return (yield* rotation)[0];
 }
 
-export function* canUseMainSpecial(combat: Combat): Decision<boolean> {
+function* useMainSpecial(combat: CombatState): Decision<void> {
+  const { main } = combat;
+  const next = yield* specialFollowUp(main, rotationFor(combat, main));
+  yield* projectSpecial(main, next);
+}
+
+export function* canUseMainSpecial(combat: CombatState): Decision<boolean> {
   const { main, breakDamageBattleEnd } = combat;
   const { actor, ultimate } = main.character;
   if (!combat.canStartKiboSpecial(main)) return false;
@@ -145,14 +151,16 @@ export function* canUseMainSpecial(combat: Combat): Decision<boolean> {
   )
     return true;
 
-  return yield* withActionImpacts(combat, function* (branch, measure) {
-    yield* useMainSpecial(branch);
-    return fitsBefore(branch, measure(main, ultimate), breakDamageBattleEnd);
+  return yield* withActionImpacts(combat, function* (measure) {
+    yield* useMainSpecial(yield* projectedState());
+    return (
+      (yield* measure(main, ultimate, breakDamageBattleEnd))?.finishes ?? false
+    );
   });
 }
 
 function readyJoint(
-  combat: Readonly<Combat>,
+  combat: CombatState,
   joint = combat.availableJointAttack(),
 ) {
   return (
@@ -164,7 +172,7 @@ function readyJoint(
 }
 
 export function* shouldHoldForBreak(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   maxWait = 4 * second,
@@ -191,11 +199,12 @@ export function* shouldHoldForBreak(
 
   const breakAt = yield* withActionImpacts(
     combat,
-    function* (branch, measure) {
+    function* (measure) {
+      const branch = yield* projectedState();
       while (!branch.isEnemyBroken && !branch.stopped && branch.time <= until) {
         const joint = branch.availableJointAttack();
         if (joint && readyJoint(branch, joint)) {
-          yield* startJointInput(branch, joint);
+          yield* projectJoint(joint);
           continue;
         }
         if (branch.time === until) break;
@@ -206,26 +215,26 @@ export function* shouldHoldForBreak(
             ? branch.specialResumeAt
             : Infinity,
         );
-        branch.advanceUntil(
+        yield* advanceTo(
           next,
           (state) => state.isEnemyBroken || readyJoint(state),
         );
       }
       if (!branch.isEnemyBroken) return;
       const { time, breakBattleEnd } = branch;
-      if (fitsBefore(branch, measure(member, action), breakBattleEnd))
+      if ((yield* measure(member, action, breakBattleEnd))?.finishes)
         return time;
     },
     true,
   );
   if (breakAt === undefined) return false;
-  return yield* withActionImpacts(combat, (_branch, measure) => {
-    const immediate = measure(member, action);
+  return yield* withActionImpacts(combat, function* (measure) {
+    const immediate = yield* measure(member, action, Infinity);
     return immediate !== undefined && immediate.first < breakAt;
   });
 }
 
-function* nextMainAction(combat: Combat) {
+function* nextMainAction(combat: CombatState) {
   const { main } = combat;
   const { actor } = main.character;
   const inputs =
@@ -267,7 +276,7 @@ export function* startJointInput(
 }
 
 function* finalJointPlan(
-  combat: Combat,
+  combat: CombatState,
   reachedAt: number,
   immediateAt: number,
   held: FinalJointHandoff | undefined,
@@ -280,8 +289,9 @@ function* finalJointPlan(
 
   const handoff = yield* withActionImpacts(
     combat,
-    function* (delayed, measure) {
-      if (!enterMember(delayed, main) || delayed.time > expires) return;
+    function* (measure) {
+      const delayed = yield* projectedState();
+      if (!(yield* enterProjection(main)) || delayed.time > expires) return;
       const selected = yield* nextMainAction(delayed);
       if (!selected || (held && selected.action !== held.action)) return;
 
@@ -302,13 +312,13 @@ function* finalJointPlan(
         yield* useMainSpecial(delayed);
       const pressAt = nextPress();
       if (pressAt > expires || pressAt >= delayed.actionDeadline) return;
-      delayed.advanceUntil(pressAt);
+      yield* advanceTo(pressAt);
       const joint = delayed.availableJointAttack();
       if (!joint || joint.member !== main) return;
-      yield* startJointInput(delayed, joint);
+      yield* projectJoint(joint);
       if (!delayed.isEnemyBroken) return;
       const end = delayed.breakDamageBattleEnd ?? 0;
-      if (fitsBefore(delayed, measure(main, action), end))
+      if ((yield* measure(main, action, end))?.finishes)
         return { action, pressAt, immediateAt };
     },
     true,
@@ -318,21 +328,22 @@ function* finalJointPlan(
   if (immediateAt >= combat.time && handoff.pressAt >= immediateAt) {
     const ordinaryFits = yield* withActionImpacts(
       combat,
-      function* (immediate, measure) {
-        immediate.advanceUntil(immediateAt);
+      function* (measure) {
+        const immediate = yield* projectedState();
+        yield* advanceTo(immediateAt);
         const joint = immediate.availableJointAttack();
         if (
           joint &&
           joint.readyAt <= immediate.time &&
           joint.member === immediate.active
         )
-          yield* startJointInput(immediate, joint);
-        if (!enterMember(immediate, main)) return true;
+          yield* projectJoint(joint);
+        if (!(yield* enterProjection(main))) return true;
         if (yield* canUseMainSpecial(immediate))
           yield* useMainSpecial(immediate);
         if (!immediate.isEnemyBroken) return false;
         const end = immediate.breakDamageBattleEnd ?? 0;
-        return fitsBefore(immediate, measure(main, handoff.action), end);
+        return (yield* measure(main, handoff.action, end))?.finishes ?? false;
       },
       true,
     );
@@ -342,7 +353,7 @@ function* finalJointPlan(
 }
 
 export function* nextJointAttack(
-  combat: Combat,
+  combat: CombatState,
 ): Decision<JointAttackInput | undefined> {
   const current = combat.availableJointAttack();
   if (!current) return;

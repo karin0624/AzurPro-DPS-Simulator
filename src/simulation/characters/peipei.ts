@@ -1,5 +1,5 @@
 import { canFinishAction, shouldHoldForBreak } from "../break-decisions.ts";
-import type { Combat } from "../combat.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
@@ -40,7 +40,7 @@ const entryBuff = {
   duration: 10,
   bonuses: { criticalRate: 0.2 },
 };
-function holdsMarks(combat: Combat): boolean {
+function holdsMarks(combat: CombatState): boolean {
   return holdsAnyMarks(heldMarks, (element) => combat.countMarks(element));
 }
 
@@ -184,7 +184,7 @@ const chargedCombo = chargedStages.map(
       : (combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
 );
 
-function* canUseUltimate(combat: Combat, actor: Actor) {
+function* canUseUltimate(combat: CombatState, actor: Actor) {
   return (
     combat.ready(actor, ultimate) &&
     !(yield* shouldHoldForBreak(combat, actor, ultimate))
@@ -192,7 +192,7 @@ function* canUseUltimate(combat: Combat, actor: Actor) {
 }
 
 function* needsUltimateBefore(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   preceding: readonly Action[],
 ) {
@@ -205,11 +205,14 @@ function* needsUltimateBefore(
   );
 }
 
-function chargesBeforeUltimate(combat: Combat, actor: Actor): PlannedAction[] {
+function chargesBeforeUltimate(
+  combat: CombatState,
+  actor: Actor,
+): PlannedAction[] {
   const ultimateUses = combat.resource(ultimate.name);
   return chargedStages.map(
     (action, index) =>
-      function* (combat: Combat) {
+      function* (combat: CombatState) {
         if (index !== 0 && !combat.hasBuff(yinYang, actor.id)) return [];
         if (combat.resource(ultimate.name) !== ultimateUses) return action;
         const preceding =
@@ -281,7 +284,7 @@ export const peipei: Character = {
   *rotation(combat, { character: { actor } }) {
     if (combat.ready(actor, resonance))
       return [
-        function* (combat: Combat) {
+        function* (combat: CombatState) {
           return (yield* needsUltimateBefore(combat, actor, [resonance]))
             ? ultimate
             : resonance;

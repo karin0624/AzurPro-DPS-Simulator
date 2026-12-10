@@ -1,5 +1,5 @@
 import { readyDuringBreak } from "../break-decisions.ts";
-import { type Combat, second } from "../combat.ts";
+import { type Combat, type CombatState, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character, Rotation } from "../types.ts";
@@ -37,11 +37,11 @@ function reload(combat: Combat, amount: number): void {
   combat.setResource(ammo, Math.min(ammoLimit, combat.resource(ammo) + amount));
 }
 
-function hasInfiniteAmmo(combat: Combat): boolean {
+function hasInfiniteAmmo(combat: CombatState): boolean {
   return combat.resource(infiniteAmmo) > combat.time;
 }
 
-function hasAmmo(combat: Combat): boolean {
+function hasAmmo(combat: CombatState): boolean {
   return hasInfiniteAmmo(combat) || combat.resource(ammo) > 0;
 }
 
@@ -247,7 +247,7 @@ const actor: Actor = {
   },
 };
 
-function enhancedAttackFor(combat: Combat): Action | undefined {
+function enhancedAttackFor(combat: CombatState): Action | undefined {
   if (!hasAmmo(combat) || !combat.hasBuff(enhancedAttack, actor.id)) return;
   const stage = combat.resource(enhancedComboStage);
   if (stage > 0 && stage < enhancedAttacks.length)
@@ -256,23 +256,23 @@ function enhancedAttackFor(combat: Combat): Action | undefined {
   if (stage === 0 || hasInfiniteAmmo(combat)) return enhancedAttacks[0];
 }
 
-function normalAttack(combat: Combat): Action | Action[] {
+function normalAttack(combat: CombatState): Action | Action[] {
   return enhancedAttackFor(combat) ?? normalAttacks;
 }
 
-function enhancedComboInProgress(combat: Combat): boolean {
+function enhancedComboInProgress(combat: CombatState): boolean {
   const stage = combat.resource(enhancedComboStage);
   return stage > 0 && stage < enhancedAttacks.length;
 }
 
-function canReloadWithResonance(combat: Combat, actor: Actor): boolean {
+function canReloadWithResonance(combat: CombatState, actor: Actor): boolean {
   return (
     combat.ready(actor, resonance) &&
     (combat.countMarks(fire) > 0 || combat.ready(actor, fireMarkCharge))
   );
 }
 
-function resumeEnhancedAttack(combat: Combat): Action | [] {
+function resumeEnhancedAttack(combat: CombatState): Action | [] {
   return enhancedAttackFor(combat) ?? [];
 }
 

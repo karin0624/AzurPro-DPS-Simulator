@@ -1,7 +1,6 @@
-import type { Combat } from "../combat.ts";
-import { enterMember, inputAction } from "../execution.ts";
+import { evaluateAfterInputs } from "../action-evaluation.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { frameHits, intervalHits } from "../hits.ts";
-import { explore } from "../search.ts";
 import { framesPerSecond, intervalTimes } from "../timing.ts";
 import {
   type Action,
@@ -55,7 +54,7 @@ function grantChargedPower(combat: Combat, actor: Actor): void {
   });
 }
 
-function hasSwiftCharge(combat: Combat, actor: Actor): boolean {
+function hasSwiftCharge(combat: CombatState, actor: Actor): boolean {
   return combat.hasBuff(
     swiftCharge,
     actor.id,
@@ -222,53 +221,44 @@ export const mitty: Character = {
     if (combat.ready(actor, resonance)) actions.push(resonance);
     if (actions.length && !needed && !combat.hasBuff(swiftCharge, actor.id))
       return actions;
-    return yield* explore(combat, function* (branch) {
-      if (!enterMember(branch, member)) return actions;
-      const firstCast = branch.timeline.length;
-      let lastHit = branch.time;
-      const cast = (action: Action) => {
-        const index = inputAction(branch, member, action);
-        if (index !== undefined)
-          lastHit = Math.max(
-            lastHit,
-            branch.lastPendingHitAt(index) ?? branch.time,
-          );
-      };
-      const supplied = (state: Combat) => {
-        let count = 0;
-        for (let cast = firstCast; cast < state.timeline.length; cast++) {
-          const entry = state.timeline[cast];
-          if (entry.actor === actor) count += entry.marks.lightning ?? 0;
-        }
-        return count >= needed;
-      };
-      function* suppliesNeededMarks() {
-        if (supplied(branch)) return true;
-        return yield* explore(branch, (candidate) => {
-          if (candidate.active !== candidate.main)
-            enterMember(candidate, candidate.main);
-          candidate.advanceUntil(lastHit);
-          return supplied(candidate);
-        });
-      }
-      for (const action of actions) cast(action);
-      let needsCharge = !(yield* suppliesNeededMarks());
-      if (branch.ready(actor, ultimate) && (!actions.length || needsCharge)) {
-        actions.push(ultimate);
-        cast(ultimate);
-        needsCharge = !(yield* suppliesNeededMarks());
-      }
-      branch.advanceUntil(
-        Math.max(branch.inputReadyAt(charged), branch.inputReadyAt(resonance)),
+    const evaluate = () =>
+      evaluateAfterInputs(
+        combat,
+        member,
+        actions,
+        (state) => state.ready(actor, ultimate),
+        {
+          member: combat.main,
+          satisfied(state, firstCast) {
+            if (!needed) return true;
+            let count = 0;
+            for (let cast = firstCast; cast < state.timeline.length; cast++) {
+              const entry = state.timeline[cast];
+              if (entry.actor === actor) count += entry.marks.lightning ?? 0;
+            }
+            return count >= needed;
+          },
+        },
+        {
+          actions: [charged, resonance],
+          measure: (state) => ({
+            charged: state.hasBuff(
+              chargedPower,
+              actor.id,
+              state.time + (fullChargeFrame * 1000) / framesPerSecond,
+            ),
+            swift: hasSwiftCharge(state, actor),
+          }),
+        },
       );
-      const canCharge = branch.hasBuff(
-        chargedPower,
-        actor.id,
-        branch.time + (fullChargeFrame * 1000) / framesPerSecond,
-      );
-      if (canCharge && (hasSwiftCharge(branch, actor) || needsCharge))
-        actions.push(charged);
-      return actions;
-    });
+
+    let result = yield* evaluate();
+    if (result?.immediate && (!actions.length || !result.satisfied)) {
+      actions.push(ultimate);
+      result = yield* evaluate();
+    }
+    if (result?.next.charged && (result.next.swift || !result.satisfied))
+      actions.push(charged);
+    return actions;
   },
 };

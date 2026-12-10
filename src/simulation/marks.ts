@@ -1,6 +1,12 @@
-import { evaluateActionHits } from "./action-evaluation.ts";
-import { type Combat, markLimit, type ObservedHit } from "./combat.ts";
-import { type Decision, explore } from "./search.ts";
+import { evaluateActionHits, evaluateAt } from "./action-evaluation.ts";
+import { type CombatState, markLimit, type ObservedHit } from "./combat.ts";
+import {
+  advanceTo,
+  type Decision,
+  project,
+  projectExactAction,
+  projectedState,
+} from "./search.ts";
 import {
   type Action,
   type Actor,
@@ -92,36 +98,8 @@ function missingMarks(
 type MarkStock = Readonly<Required<Marks>>;
 type MarkRepeat = { order: number; at: number; element?: Element };
 
-function startMarkInput(
-  combat: Combat,
-  member: Member,
-  actor: Actor,
-  action: Action,
-): void {
-  if (combat.time >= combat.actionDeadline) return;
-  if (actor === member.character.actor) {
-    if (
-      combat.active !== member ||
-      combat.specialResumeAt > combat.time ||
-      !combat.inputReady({ category: "星響スキル" }) ||
-      combat.inputRejection(actor, action)
-    )
-      return;
-    combat.startAction(member, action);
-    return;
-  }
-  if (
-    actor !== member.kibo.actor ||
-    action !== member.kibo.special ||
-    !combat.canStartKiboSpecial(member) ||
-    combat.actionRejection(actor, action)
-  )
-    return;
-  combat.startKiboSpecial(member);
-}
-
 export function* observeMarkInput(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   inputAt = combat.time,
@@ -135,38 +113,30 @@ export function* observeMarkInput(
   );
   const hits: ObservedHit[] = [];
   let cast = Infinity;
-  return yield* explore(
-    combat,
-    (branch) => {
-      branch.advanceUntil(inputAt);
-      cast = branch.timeline.length;
-      if (member) startMarkInput(branch, member, actor, action);
-      const at = Math.min(
-        branch.lastPendingEffectAt(cast, Infinity) ?? branch.time,
-        branch.actionDeadline,
-      );
-      branch.advanceUntil(at);
-      return { hits, stock: branch.markStock(), at: branch.time };
-    },
-    {
-      observe: {
-        hit(_branch, hit) {
-          if (hit.cast === cast) hits.push(hit);
-        },
+  function* observeInput() {
+    yield* advanceTo(inputAt);
+    const state = yield* projectedState();
+    cast = state.timeline.length;
+    if (member) yield* projectExactAction(member, actor, action);
+    const through = state.lastPendingEffectAt(cast, Infinity);
+    if (through !== undefined) yield* advanceTo(through);
+    return { hits, stock: state.markStock(), at: state.time };
+  }
+  return yield* project(combat, observeInput(), {
+    observe: {
+      hit(_state, hit) {
+        if (hit.cast === cast) hits.push(hit);
       },
     },
-  );
-}
-
-export function* markStockAt(combat: Combat, at: number): Decision<MarkStock> {
-  return yield* explore(combat, (branch) => {
-    branch.advanceUntil(at);
-    return branch.markStock();
   });
 }
 
+export function* markStockAt(combat: CombatState, at: number) {
+  return yield* evaluateAt(combat, at, (state) => state.markStock());
+}
+
 export function* requestsForActions(
-  combat: Combat,
+  combat: CombatState,
   member: Member,
   actions: readonly Action[],
   hitCount: number,
@@ -188,7 +158,7 @@ export function* requestsForActions(
 }
 
 export function* pendingMarkConflict(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
   requests: readonly MarkRequest[],
@@ -220,46 +190,41 @@ export function* pendingMarkConflict(
   ) {
     const before = new Map<number, MarkStock>();
     const repetition: MarkRepeat[] = [];
-    return yield* explore(
-      combat,
-      (branch) => {
-        let pendingInput = inputAt;
-        const stocks = relevant.map(({ at, pendingOrder }) => {
-          if (pendingInput !== undefined && pendingInput <= at) {
-            branch.advanceUntil(pendingInput);
-            startMarkInput(branch, supplier, actor, action);
-            pendingInput = undefined;
-          }
-          branch.advanceUntil(at);
-          return (
-            (pendingOrder === undefined
-              ? undefined
-              : before.get(pendingOrder)) ?? branch.markStock()
-          );
-        });
-        return { stocks, repetition };
-      },
-      {
-        omitReservedMarkGrants,
-        observe: {
-          event: requestedOrders.size
-            ? (state, { order }) => {
-                if (requestedOrders.has(order) && !before.has(order))
-                  before.set(order, state.markStock());
-              }
-            : undefined,
-          repeatMark(_state, { at, order, element }) {
-            if (
-              order !== undefined &&
-              repeats.some(
-                (repeat) => repeat.order === order && repeat.at === at,
-              )
-            )
-              repetition.push({ at, order, element });
-          },
+    function* measureStocks(supplier: Member) {
+      const state = yield* projectedState();
+      const stocks: MarkStock[] = [];
+      for (const { at, pendingOrder } of relevant) {
+        if (inputAt !== undefined && inputAt <= at) {
+          yield* advanceTo(inputAt);
+          yield* projectExactAction(supplier, actor, action);
+          inputAt = undefined;
+        }
+        yield* advanceTo(at);
+        stocks.push(
+          (pendingOrder === undefined ? undefined : before.get(pendingOrder)) ??
+            state.markStock(),
+        );
+      }
+      return { stocks, repetition };
+    }
+    return yield* project(combat, measureStocks(supplier), {
+      omitReservedMarkGrants,
+      observe: {
+        event: requestedOrders.size
+          ? (state, { order }) => {
+              if (requestedOrders.has(order))
+                before.set(order, state.markStock());
+            }
+          : undefined,
+        repeatMark(_state, { at, order, element }) {
+          if (
+            order !== undefined &&
+            repeats.some((repeat) => repeat.order === order && repeat.at === at)
+          )
+            repetition.push({ at, order, element });
         },
       },
-    );
+    });
   };
   const reserved = yield* observeReservations();
   const precedesRequest = (

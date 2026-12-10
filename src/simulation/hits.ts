@@ -1,9 +1,9 @@
-import type { Combat } from "./combat.ts";
+import type { CombatState } from "./combat.ts";
 import { frameTimes, intervalTimes } from "./timing.ts";
 import type { Action, Actor, DamageElement, Hit } from "./types.ts";
 
 export function actionHits(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
 ): readonly Hit[] {
@@ -46,7 +46,7 @@ function overrideHits(
 }
 
 export function actionHitsAfterEnd(
-  combat: Combat,
+  combat: CombatState,
   actor: Actor,
   action: Action,
 ) {

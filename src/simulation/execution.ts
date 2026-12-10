@@ -1,9 +1,9 @@
-import type { Combat } from "./combat.ts";
+import type { Combat, CombatState } from "./combat.ts";
 import { type Decision, resolveDecision } from "./search.ts";
 import type { Action, Marks, Member, PlannedAction } from "./types.ts";
 
 export function* rotationFor(
-  combat: Combat,
+  combat: CombatState,
   member: Member,
   missingMarks?: Readonly<Marks>,
 ): Decision<readonly PlannedAction[]> {
@@ -12,14 +12,14 @@ export function* rotationFor(
   );
 }
 
-export function* supportRotationsFor(combat: Combat, member: Member) {
+export function* supportRotationsFor(combat: CombatState, member: Member) {
   return yield* resolveDecision(
     member.character.supportRotations?.(combat, member) ?? [],
   );
 }
 
 export function* resolveActions(
-  combat: Combat,
+  combat: CombatState,
   planned: PlannedAction,
 ): Decision<readonly Action[]> {
   const resolved = yield* resolveDecision(
@@ -28,14 +28,20 @@ export function* resolveActions(
   return Array.isArray(resolved) ? resolved : [resolved];
 }
 
-export function enterMember(combat: Combat, member: Member): boolean {
+export function waitForMemberInput(combat: Combat, member: Member): boolean {
   if (combat.active !== member) {
     combat.advanceUntil(
       Math.max(combat.specialResumeAt, combat.inputReadyAt()),
     );
-    if (combat.stopped || combat.time >= combat.actionDeadline) return false;
-    combat.switchTo(member, { waitForEffects: false });
+    if (combat.time >= combat.actionDeadline) return false;
   }
+  return !combat.stopped;
+}
+
+export function enterMember(combat: Combat, member: Member): boolean {
+  if (!waitForMemberInput(combat, member)) return false;
+  if (combat.active !== member)
+    combat.switchTo(member, { waitForEffects: false });
   return !combat.stopped;
 }
 
@@ -58,11 +64,35 @@ export function inputAction(
   return cast;
 }
 
-export function actionInputAt(combat: Combat, action: Action): number {
+export function actionInputAt(combat: CombatState, action: Action): number {
   return Math.max(
     combat.time,
     combat.specialResumeAt,
     combat.inputReadyAt({ category: "星響スキル" }),
     combat.inputReadyAt(action),
   );
+}
+
+export function* performExplicitRotation(
+  combat: Combat,
+  member: Member,
+  rotation: readonly PlannedAction[],
+  special: Action | undefined,
+  skip?: ReadonlySet<string>,
+): Decision<void> {
+  if (special && !combat.stopped && combat.canStartKiboSpecial(member))
+    combat.startKiboSpecial(member, rotation[0]);
+  for (const planned of rotation) {
+    combat.advanceUntil(
+      Math.max(
+        combat.specialResumeAt,
+        combat.inputReadyAt({ category: "星響スキル" }),
+      ),
+    );
+    if (combat.stopped || combat.time >= combat.actionDeadline) return;
+    const actions = yield* resolveActions(combat, planned);
+    for (const [index, action] of actions.entries())
+      if (!skip?.has(action.id))
+        inputAction(combat, member, action, actions.slice(index + 1));
+  }
 }

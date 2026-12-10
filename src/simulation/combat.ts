@@ -151,18 +151,90 @@ export type ObservedHit = {
 };
 type ObservedEvent = { at: number; order: number };
 type ObservedMarkRepeat = { at: number; order?: number; element?: Element };
+export type ReadonlyData<T> = T extends (...args: never[]) => unknown
+  ? T
+  : { readonly [K in keyof T]: ReadonlyData<T[K]> };
+
+type CombatProperty =
+  | "actionDeadline"
+  | "active"
+  | "activeBuffExpiries"
+  | "animaFor"
+  | "availableJointAttack"
+  | "battleTime"
+  | "battleTimeAt"
+  | "breakBattleEnd"
+  | "breakDamageBattleEnd"
+  | "breakDamageEnd"
+  | "breakTimeRemaining"
+  | "buffStacks"
+  | "canStartKiboSpecial"
+  | "canTriggerKiboSkill"
+  | "characterStageFor"
+  | "countMarks"
+  | "finalJointTiming"
+  | "firstPendingHitAt"
+  | "hasBreakBonus"
+  | "hasBuff"
+  | "hasPendingEventsAt"
+  | "hasPendingStanceEffects"
+  | "inputReady"
+  | "inputReadyAt"
+  | "isEnemyBroken"
+  | "jointCooldownEnd"
+  | "lastPendingEffectAt"
+  | "lastPendingHitAt"
+  | "main"
+  | "mainFollowUpInputs"
+  | "markStock"
+  | "memberForActor"
+  | "members"
+  | "pendingMarkRepeats"
+  | "pursuitStacks"
+  | "ready"
+  | "requestMarks"
+  | "resource"
+  | "returnToMainForBreak"
+  | "specialResumeAt"
+  | "stanceDepleted"
+  | "stopped"
+  | "time"
+  | "timeline"
+  | "timingOverride"
+  | "totalDamage"
+  | "trace"
+  | "traceDecisionState";
+
+export type CombatState = {
+  readonly [K in keyof Combat as K extends CombatProperty
+    ? K
+    : never]: Combat[K] extends (...args: infer Args) => infer R
+    ? (...args: Args) => ReadonlyData<R>
+    : ReadonlyData<Combat[K]>;
+};
+
 export type CombatObserver = {
-  buff?: (combat: Combat, buff: AppliedBuff) => void;
-  cast?: (combat: Combat, cast: ObservedCast) => void;
-  event?: (combat: Combat, event: ObservedEvent) => void;
-  hit?: (combat: Combat, hit: ObservedHit) => void;
-  observesHit?: (actor: Actor, hit: ObservedHit["hit"]) => boolean;
+  buff?: (combat: CombatState, buff: ReadonlyData<AppliedBuff>) => void;
+  cast?: (combat: CombatState, cast: ReadonlyData<ObservedCast>) => void;
+  event?: (combat: CombatState, event: ReadonlyData<ObservedEvent>) => void;
+  hit?: (combat: CombatState, hit: ReadonlyData<ObservedHit>) => void;
+  observesHit?: (
+    actor: Actor,
+    hit: ReadonlyData<ObservedHit["hit"]>,
+  ) => boolean;
   observesHitBuffs?: (actor: Actor) => boolean;
   hitAt?: (actor: Actor, action: Action, cast: number, at: number) => void;
-  repeatMark?: (combat: Combat, repeat: ObservedMarkRepeat) => void;
-  request?: (combat: Combat, requests: readonly MarkRequest[]) => void;
+  markGrant?: (cast: number, element: Element, declared: boolean) => void;
+  repeatMark?: (
+    combat: CombatState,
+    repeat: ReadonlyData<ObservedMarkRepeat>,
+  ) => void;
+  request?: (
+    combat: CombatState,
+    requests: ReadonlyData<MarkRequest[]>,
+  ) => void;
 };
-export type CombatStop = (combat: Readonly<Combat>) => boolean;
+export type CombatStop = (combat: CombatState) => boolean;
 type FieldBuff = {
   effect: Omit<Buff, "target">;
   expiresAt: number;
@@ -967,7 +1039,7 @@ export class Combat {
     return this.characterMembers.get(actor)?.characterStage ?? 0;
   }
 
-  gainMarks(element: Element, amount: number): number {
+  gainMarks(element: Element, amount: number, declared = false): number {
     if (
       this.currentEventOrder !== undefined &&
       this.reservedMarkOrder !== undefined &&
@@ -980,6 +1052,8 @@ export class Combat {
     if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
     if (granted && this.active)
       gainAnimaCharge(this, this.active.character.actor);
+    if (granted && this.entryIndex !== undefined)
+      this.observer?.markGrant?.(this.entryIndex, element, declared);
     return granted;
   }
 
@@ -994,7 +1068,8 @@ export class Combat {
     let obtained: Element | undefined;
     for (const element of elements) {
       const amount = marks?.[element];
-      if (amount && this.gainMarks(element, amount) > 0) obtained = element;
+      if (amount && this.gainMarks(element, amount, true) > 0)
+        obtained = element;
     }
     if (grant === "repeatLast")
       this.observer?.repeatMark?.(this, {
@@ -2068,7 +2143,7 @@ export class Combat {
         consumeMarkWithEquipment(this, actor);
         hit.onConsumeMarks?.(this, actor);
         const refund = refundedMarks(hit, element, consumes, count);
-        if (refund) this.gainMarks(element, refund);
+        if (refund) this.gainMarks(element, refund, true);
       }
       if (consumed) this.grantMarks(hit.grantsMarksOnConsume);
     }

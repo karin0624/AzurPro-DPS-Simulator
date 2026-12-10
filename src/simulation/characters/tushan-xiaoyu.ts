@@ -1,6 +1,6 @@
 import { gainFlowerDance } from "../anima.ts";
 import { shouldHoldForBreak } from "../break-decisions.ts";
-import type { Combat } from "../combat.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { castEquipment } from "../equipment.ts";
 import {
   evenHits,
@@ -220,7 +220,7 @@ const enhancedSpecialChargedAttack: Action = {
   hits: specialChargeHits(evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416)),
 };
 
-function specialChargedFollowUp(combat: Combat): Action {
+function specialChargedFollowUp(combat: CombatState): Action {
   return combat.hasBuff(bond, actor.id)
     ? enhancedSpecialChargedAttack
     : specialChargedAttack;

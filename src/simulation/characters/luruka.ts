@@ -1,4 +1,4 @@
-import type { Combat } from "../combat.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { intervalTimes } from "../timing.ts";
 import {
@@ -184,7 +184,7 @@ export const luruka: Character = {
       ? [{ rotation: [resonance, charge] }]
       : [],
   rotation: (combat, { character: { actor } }, missing) => {
-    const useUltimate = (combat: Combat): Action[] => {
+    const useUltimate = (combat: CombatState): Action[] => {
       if (!combat.ready(actor, ultimate)) return [];
       return combat.characterStageFor(actor) >= 4
         ? [ultimate, fullCharge]

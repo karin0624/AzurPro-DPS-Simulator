@@ -3,12 +3,20 @@ import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { resolveActions, rotationFor } from "../src/simulation/execution.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
-import { explore, runDecision } from "../src/simulation/search.ts";
+import {
+  advanceTo,
+  type Decision,
+  project,
+  projectAction,
+  projectedState,
+  runDecision,
+} from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
   Actor,
   Member,
+  PlannedAction,
   Result,
   Scenario,
 } from "../src/simulation/types.ts";
@@ -449,6 +457,18 @@ test("ファランタの追加の追撃は星極が使った刻印を引いた�
   const [, member] = scenario.members;
   const { actor, ultimate } = member.character;
   assert.ok(ultimate);
+  function* afterUltimate(
+    action: Action,
+    followUps: PlannedAction,
+  ): Decision<readonly Action[]> {
+    const cast = yield* projectAction(member, action);
+    assert.ok(cast !== undefined);
+    const state = yield* projectedState();
+    const lastHit = state.lastPendingHitAt(cast);
+    assert.ok(lastHit !== undefined);
+    yield* advanceTo(lastHit);
+    return yield* resolveActions(state, followUps);
+  }
   for (const startingMarks of [3, 4]) {
     const combat = new Combat(scenario);
     combat.switchTo(member);
@@ -456,11 +476,8 @@ test("ファランタの追加の追撃は星極が使った刻印を引いた�
     combat.gainMarks("lightning", startingMarks);
     const followUps = runDecision(rotationFor(combat, member)).at(-1);
     assert.ok(followUps);
-    const projected = runDecision(
-      explore(combat, function* (branch) {
-        branch.perform(member, actor, ultimate);
-        return yield* resolveActions(branch, followUps);
-      }),
+    const projected: readonly Action[] = runDecision(
+      project(combat, afterUltimate(ultimate, followUps)),
     );
     assert.equal(combat.countMarks("lightning"), startingMarks);
     combat.perform(member, actor, ultimate);

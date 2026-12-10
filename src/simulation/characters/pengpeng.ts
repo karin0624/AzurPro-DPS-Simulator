@@ -1,5 +1,5 @@
 import { readyDuringBreak } from "../break-decisions.ts";
-import type { Combat } from "../combat.ts";
+import type { Combat, CombatState } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import {
   type Action,
@@ -172,7 +172,7 @@ const ultimate: Action = {
 
 const normalToCharge = [...normalCombo, derivedCharge];
 
-function supportsMain(combat: Combat): boolean {
+function supportsMain(combat: CombatState): boolean {
   const mainElements = combat.main.character.elements;
   return elements.some((element) => mainElements.includes(element));
 }

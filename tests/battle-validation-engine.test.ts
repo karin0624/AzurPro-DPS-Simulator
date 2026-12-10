@@ -4,7 +4,14 @@ import { canFinishAction } from "../src/simulation/break-decisions.ts";
 import { Combat } from "../src/simulation/combat.ts";
 import { inputAction } from "../src/simulation/execution.ts";
 import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
-import { explore, runDecision } from "../src/simulation/search.ts";
+import {
+  advanceTo,
+  project,
+  projectAction,
+  projectedState,
+  projectResult,
+  runDecision,
+} from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Action, Member, Scenario } from "../src/simulation/types.ts";
 
@@ -87,14 +94,24 @@ test("同じ入力列の刻印・体勢・ダメージが探索と通常実行�
   };
   const source = createCombat();
   const startingState = source.traceDecisionState();
-  const play = (state: Combat) => {
-    assert.notEqual(inputAction(state, state.main, ultimate), undefined);
-    state.advanceUntil(state.actionDeadline);
-    return { result: state.result(), state: state.traceDecisionState() };
+  const normal = createCombat();
+  assert.notEqual(inputAction(normal, normal.main, ultimate), undefined);
+  normal.advanceUntil(normal.actionDeadline);
+  const expected = {
+    result: normal.result(),
+    state: normal.traceDecisionState(),
   };
-  const expected = play(createCombat());
   assert.ok(expected.result.damageEvents.length > 2);
-  assert.deepEqual(runDecision(explore(source, play)), expected);
+  function* play() {
+    assert.notEqual(yield* projectAction(source.main, ultimate), undefined);
+    const state = yield* projectedState();
+    yield* advanceTo(state.actionDeadline);
+    return {
+      result: yield* projectResult(),
+      state: state.traceDecisionState(),
+    };
+  }
+  assert.deepEqual(runDecision(project(source, play())), expected);
   assert.deepEqual(source.traceDecisionState(), startingState);
 });
 

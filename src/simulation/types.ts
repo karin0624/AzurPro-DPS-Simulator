@@ -1,5 +1,5 @@
 import type { AnimaId, AnimaStage } from "./anima.ts";
-import type { Combat } from "./combat.ts";
+import type { Combat, CombatState } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { Decision } from "./search.ts";
@@ -138,9 +138,11 @@ export type Action = ActionTiming & {
   sharedCooldown?: Cooldown;
   chargeCost?: number;
   holdForBreak?: boolean;
-  inputRequirement?: (combat: Combat, actor: Actor) => string | undefined;
+  inputRequirement?: (combat: CombatState, actor: Actor) => string | undefined;
   heldMarkAlternatives?: Marks;
-  hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
+  hits?:
+    | readonly Hit[]
+    | ((combat: CombatState, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
   grantsMarksOnEnd?: MarkGrant;
@@ -181,9 +183,9 @@ export type MarkRequest = {
 
 export type PlannedAction =
   | Action
-  | ((combat: Combat) => Action | Action[] | Decision<Action | Action[]>);
+  | ((combat: CombatState) => Action | Action[] | Decision<Action | Action[]>);
 export type Rotation = (
-  combat: Combat,
+  combat: CombatState,
   member: Member,
   missingMarks?: Readonly<Marks>,
 ) => readonly PlannedAction[] | Decision<readonly PlannedAction[]>;
@@ -205,17 +207,17 @@ export type Character = {
   jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
   onExit?: Action;
-  blocksSwitch?: (combat: Combat) => boolean;
+  blocksSwitch?: (combat: CombatState) => boolean;
   protectsFollowUp?: (previous: Action, next: Action) => boolean;
-  wantsReentry?: (combat: Combat, member: Member) => boolean;
+  wantsReentry?: (combat: CombatState, member: Member) => boolean;
   kiboTrigger?: PlannedAction;
   rotation: Rotation;
   supportRotations?: (
-    combat: Combat,
+    combat: CombatState,
     member: Member,
   ) => SupportRotations | Decision<SupportRotations>;
   pursuitFollowUp?: Action;
-  wantsFieldTime?: (combat: Combat, member: Member) => boolean;
+  wantsFieldTime?: (combat: CombatState, member: Member) => boolean;
 };
 
 type KiboSupportPlan = {
@@ -235,7 +237,7 @@ export type Kibo = {
   };
   onBattleStart?: Effect;
   onEntry?: Effect;
-  planSupport?: (combat: Combat, member: Member) => KiboSupportPlan;
+  planSupport?: (combat: CombatState, member: Member) => KiboSupportPlan;
 };
 
 export type Member = {

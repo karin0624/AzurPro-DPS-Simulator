@@ -1,8 +1,7 @@
-import { evaluateActionHits } from "../action-evaluation.ts";
-import { type Combat, second } from "../combat.ts";
+import { evaluateActionHits, evaluateAt } from "../action-evaluation.ts";
+import { type Combat, type CombatState, second } from "../combat.ts";
 import { actionInputAt } from "../execution.ts";
 import { frameHits, lastHitTime } from "../hits.ts";
-import { explore } from "../search.ts";
 import {
   type Action,
   type Actor,
@@ -150,10 +149,9 @@ const chargedAttacks = [
       );
       const target = hanYouyou.actor.id;
       const ignites = combat.hasPendingEventsAt(through)
-        ? yield* explore(combat, (branch) => {
-            branch.advanceUntil(through);
-            return branch.hasBuff(fireworks, target);
-          })
+        ? yield* evaluateAt(combat, through, (state) =>
+            state.hasBuff(fireworks, target),
+          )
         : combat.hasBuff(fireworks, target, through);
       return ignites ? detonation : charged;
     };
@@ -228,14 +226,14 @@ const normalAttacks = [
   }),
 );
 
-function* canHitFireworks(combat: Combat, member: Member) {
+function* canHitFireworks(combat: CombatState, member: Member) {
   const { actor } = member.character;
   return yield* evaluateActionHits(combat, member, [ultimate], (state) =>
     state.hasBuff(fireworks, actor.id),
   );
 }
 
-function* chargeUltimate(combat: Combat, member: Member) {
+function* chargeUltimate(combat: CombatState, member: Member) {
   const { actor } = member.character;
   if (combat.characterStageFor(actor) < 4 || combat.ready(actor, ultimate))
     return [];
@@ -310,7 +308,7 @@ export const hanYouyou: Character = {
         rotation: [
           tunedResonance,
           ...chargedAttacks,
-          function* (combat: Combat) {
+          function* (combat: CombatState) {
             return (yield* canHitFireworks(combat, member)) ? ultimate : [];
           },
         ],
@@ -321,7 +319,7 @@ export const hanYouyou: Character = {
   *rotation(combat, member, missingMarks) {
     const { actor } = member.character;
     const stage = combat.characterStageFor(actor);
-    function* useUltimate(combat: Combat) {
+    function* useUltimate(combat: CombatState) {
       return combat.ready(actor, ultimate) &&
         (stage < 6 ||
           (yield* canHitFireworks(combat, member)) ||
@@ -342,7 +340,7 @@ export const hanYouyou: Character = {
         selectedResonance,
         ...chargedAttacks,
         (combat) => chargeUltimate(combat, member),
-        function* (combat: Combat) {
+        function* (combat: CombatState) {
           return (yield* useUltimate(combat)) ?? [];
         },
       ];

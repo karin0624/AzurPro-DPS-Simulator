@@ -7,7 +7,12 @@ import {
   supportRotationsFor,
 } from "../src/simulation/execution.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
-import { explore, runDecision } from "../src/simulation/search.ts";
+import {
+  advanceTo,
+  project,
+  projectedState,
+  runDecision,
+} from "../src/simulation/search.ts";
 import type { Action } from "../src/simulation/types.ts";
 
 test("出場中の命中チャージは出場者の回復効率を反映して控え2人に半分ずつ入る", () => {
@@ -155,15 +160,14 @@ test("分岐前に入力した寒悠悠の星極は各分岐と元の戦闘で�
   assert.ok(ultimate && typeof ultimate !== "function");
   combat.buff({ id: "焔火", target: actor.id, duration: 10 });
   combat.startAction(member, ultimate);
-  for (let i = 0; i < 2; i++) {
-    const activated = runDecision(
-      explore(combat, (branch) => {
-        branch.advanceUntil(branch.actionDeadline, (state) =>
-          state.hasBuff("宝物発見！"),
-        );
-        return branch.hasBuff("宝物発見！");
-      }),
+  function* observeTreasure() {
+    yield* advanceTo(combat.actionDeadline, (state) =>
+      state.hasBuff("宝物発見！"),
     );
+    return (yield* projectedState()).hasBuff("宝物発見！");
+  }
+  for (let i = 0; i < 2; i++) {
+    const activated = runDecision(project(combat, observeTreasure()));
     assert.ok(activated);
     assert.equal(combat.hasBuff("宝物発見！"), false);
   }

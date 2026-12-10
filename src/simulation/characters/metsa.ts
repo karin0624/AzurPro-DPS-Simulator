@@ -239,7 +239,9 @@ export const metsa: Character = {
       actions.push(charge);
     }
     if (stage >= 1)
-      actions.push((combat) => (combat.buff(brambles, 0) < 2 ? [charge] : []));
+      actions.push((combat) =>
+        combat.buffStacks(brambles.id, brambles.target) < 2 ? [charge] : [],
+      );
     return actions;
   },
 };

@@ -1,4 +1,4 @@
-import type { Combat } from "../combat.ts";
+import type { CombatState } from "../combat.ts";
 import { frameHits } from "../hits.ts";
 import { requestsForActions } from "../marks.ts";
 import {
@@ -128,7 +128,7 @@ const normalAttack: Action = {
   hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
 };
 
-function* chargeBeforeUltimate(combat: Combat, member: Member) {
+function* chargeBeforeUltimate(combat: CombatState, member: Member) {
   const requests = yield* requestsForActions(
     combat,
     member,
