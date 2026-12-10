@@ -1,29 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { evaluateActionHits } from "../src/simulation/action-evaluation.ts";
 import { Combat } from "../src/simulation/combat.ts";
-import { observeActionHits } from "../src/simulation/lookahead.ts";
 import {
   markRequestFromHit,
   pendingMarkConflict,
 } from "../src/simulation/marks.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Action, Hit, Member } from "../src/simulation/types.ts";
 
 function prepareReservation(
   marks: number,
   hits: readonly Hit[],
-  specialHits?: readonly Hit[],
+  special?: Pick<Action, "grantsMarks" | "hits">,
 ) {
   const scenario = scenarioWithParty(
     ["rubina", "faridah", "starborn"],
     [{ kibo: "dragblaze" }, { kibo: "dream-nine-tail" }, { kibo: "radiva" }],
   );
   const [, faridah, starborn] = scenario.members;
-  if (specialHits)
+  if (special)
     faridah.kibo = {
       ...faridah.kibo,
-      special: { ...faridah.kibo.special, hits: specialHits },
+      special: { ...faridah.kibo.special, ...special },
     };
   const combat = new Combat(scenario);
   combat.switchTo(starborn, { waitForEffects: false });
@@ -48,9 +49,9 @@ test("予約済みの消費で刻印の枠が空く場合は、後続の複製�
     occurrence: 0,
   };
 
-  const waitUntil = pendingMarkConflict(combat, kibo.actor, kibo.special, [
-    request,
-  ]);
+  const waitUntil = runDecision(
+    pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+  );
   assert.equal(waitUntil, 250);
   while (combat.time < waitUntil) combat.wait(waitUntil);
   assert.equal(combat.countMarks("lightning"), 2);
@@ -69,19 +70,25 @@ test("期限内の複数の複製で刻印が揃うときに、必要な複製�
   };
 
   assert.equal(
-    pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+    runDecision(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+    ),
     400,
   );
   assert.equal(
-    pendingMarkConflict(combat, kibo.actor, kibo.special, [
-      { ...request, missing: { lightning: 1 } },
-    ]),
+    runDecision(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [
+        { ...request, missing: { lightning: 1 } },
+      ]),
+    ),
     250,
   );
   assert.equal(
-    pendingMarkConflict(combat, kibo.actor, kibo.special, [
-      { ...request, at: 350 },
-    ]),
+    runDecision(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [
+        { ...request, at: 350 },
+      ]),
+    ),
     undefined,
   );
 });
@@ -94,7 +101,11 @@ test("特殊スキルが必要時刻までに付与できる刻印だけを数�
     const { combat, kibo } = prepareReservation(
       1,
       [{ at: 0.25, element: "wind", multiplier: 0, grantsMarks: "repeatLast" }],
-      [{ at, element: "wind", multiplier: 0, grantsMarks: { lightning: 1 } }],
+      {
+        hits: [
+          { at, element: "wind", multiplier: 0, grantsMarks: { lightning: 1 } },
+        ],
+      },
     );
     const request = {
       at: 500,
@@ -103,24 +114,33 @@ test("特殊スキルが必要時刻までに付与できる刻印だけを数�
       occurrence: 0,
     };
     assert.equal(
-      pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+      runDecision(
+        pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+      ),
       waitUntil,
     );
   }
 });
 
 test("予約済みの属性指定の付与と複製を合わせて刻印の不足を補う", () => {
-  const { combat, kibo } = prepareReservation(1, [
-    { at: 0.2, element: "wind", multiplier: 0, grantsMarks: { lightning: 1 } },
-    { at: 0.4, element: "wind", multiplier: 0, grantsMarks: "repeatLast" },
-  ]);
-  const input: Action = {
-    id: "input-with-delayed-mark",
-    name: "刻印を後から与える入力",
-    hits: [
-      { at: 0.3, element: "fire", multiplier: 0, grantsMarks: { fire: 1 } },
+  const { combat, kibo } = prepareReservation(
+    1,
+    [
+      {
+        at: 0.2,
+        element: "wind",
+        multiplier: 0,
+        grantsMarks: { lightning: 1 },
+      },
+      { at: 0.4, element: "wind", multiplier: 0, grantsMarks: "repeatLast" },
     ],
-  };
+    {
+      grantsMarks: undefined,
+      hits: [
+        { at: 0.3, element: "fire", multiplier: 0, grantsMarks: { fire: 1 } },
+      ],
+    },
+  );
   const request = {
     at: 500,
     missing: { lightning: 2 },
@@ -128,14 +148,24 @@ test("予約済みの属性指定の付与と複製を合わせて刻印の不�
     occurrence: 0,
   };
 
-  assert.equal(pendingMarkConflict(combat, kibo.actor, input, [request]), 400);
+  assert.equal(
+    runDecision(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
+    ),
+    400,
+  );
 });
 
 test("複製後に刻印を消費するだけの技は複製を待たない", () => {
   const { combat, kibo } = prepareReservation(
     1,
     [{ at: 0.5, element: "wind", multiplier: 0, grantsMarks: "repeatLast" }],
-    [{ at: 0.6, element: "wind", multiplier: 0, consumes: { lightning: 1 } }],
+    {
+      grantsMarks: undefined,
+      hits: [
+        { at: 0.6, element: "wind", multiplier: 0, consumes: { lightning: 1 } },
+      ],
+    },
   );
   const request = {
     at: 700,
@@ -144,11 +174,8 @@ test("複製後に刻印を消費するだけの技は複製を待たない", ()
     occurrence: 0,
   };
   assert.equal(
-    pendingMarkConflict(
-      combat,
-      kibo.actor,
-      { ...kibo.special, grantsMarks: undefined },
-      [request],
+    runDecision(
+      pendingMarkConflict(combat, kibo.actor, kibo.special, [request]),
     ),
     undefined,
   );
@@ -234,16 +261,17 @@ test("必要な複製が二つなら両方を待ち、待つ技のバフが切�
       ultimate: undefined,
       wantsFieldTime: (combat) => combat.ready(support.kibo.actor, special),
       rotation: () => [
-        (combat) => {
-          let ready = false;
-          observeActionHits(combat, supportSlot, [markConsumer], (_, hit) => {
-            const request = markRequestFromHit(hit);
-            if (!request) return;
-            ready = request.consumed === 3;
-            if (!ready) combat.requestMarks([request]);
-            return true;
-          });
-          return ready ? markConsumer : [];
+        function* (combat) {
+          const request = yield* evaluateActionHits(
+            combat,
+            supportSlot,
+            [markConsumer],
+            (_, hit) => markRequestFromHit(hit),
+          );
+          if (!request) return [];
+          if (request.consumed === 3) return markConsumer;
+          combat.requestMarks([request]);
+          return [];
         },
       ],
     },

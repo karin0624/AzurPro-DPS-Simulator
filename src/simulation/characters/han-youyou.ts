@@ -1,11 +1,14 @@
+import { evaluateActionHits } from "../action-evaluation.ts";
 import { type Combat, second } from "../combat.ts";
+import { actionInputAt } from "../execution.ts";
 import { frameHits, lastHitTime } from "../hits.ts";
-import { observeActionHits } from "../lookahead.ts";
+import { explore } from "../search.ts";
 import {
   type Action,
   type Actor,
   type Character,
   type Member,
+  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 
@@ -116,7 +119,7 @@ const chargedAttacks = [
       explosionBreakMultiplier,
     },
     index,
-  ): Action => {
+  ): PlannedAction => {
     const hits = frameHits("fire", frames, 0.315, charge, breakMultiplier);
     const explosions = frameHits(
       "fire",
@@ -125,21 +128,34 @@ const chargedAttacks = [
       explosionCharge,
       explosionBreakMultiplier,
     );
-    return {
+    const charged: Action = {
       id: `charged-${index + 1}`,
       name: `チャージ攻撃 ${index + 1}段目`,
       category: "チャージ攻撃",
       grantsMarks: index === 1 ? { fire: 1 } : undefined,
-      hits: (combat, actor, inputAt) => {
-        const firstHitAt = inputAt + Math.round(hits[0].at * second);
-        return combat.hasBuffAfterPendingHits(fireworks, actor.id, firstHitAt)
-          ? [
-              ...hits,
-              { ...explosions[0], onHit: detonateFireworks },
-              ...explosions.slice(1),
-            ]
-          : hits;
-      },
+      hits,
+    };
+    const detonation: Action = {
+      ...charged,
+      hits: [
+        ...hits,
+        { ...explosions[0], onHit: detonateFireworks },
+        ...explosions.slice(1),
+      ],
+    };
+    return function* (combat) {
+      const through = Math.min(
+        actionInputAt(combat, charged) + Math.round(hits[0].at * second),
+        combat.actionDeadline,
+      );
+      const target = hanYouyou.actor.id;
+      const ignites = combat.hasPendingEventsAt(through)
+        ? yield* explore(combat, (branch) => {
+            branch.advanceUntil(through);
+            return branch.hasBuff(fireworks, target);
+          })
+        : combat.hasBuff(fireworks, target, through);
+      return ignites ? detonation : charged;
     };
   },
 );
@@ -212,24 +228,23 @@ const normalAttacks = [
   }),
 );
 
-function canHitFireworks(combat: Combat, member: Member): boolean {
-  let fireworkActive = false;
-  observeActionHits(combat, member, [ultimate], (branch) => {
-    fireworkActive = branch.hasBuff(fireworks, member.character.actor.id);
-    return true;
-  });
-  return fireworkActive;
+function* canHitFireworks(combat: Combat, member: Member) {
+  const { actor } = member.character;
+  return yield* evaluateActionHits(combat, member, [ultimate], (state) =>
+    state.hasBuff(fireworks, actor.id),
+  );
 }
 
-function chargeUltimate(combat: Combat, member: Member): Action[] {
+function* chargeUltimate(combat: Combat, member: Member) {
   const { actor } = member.character;
   if (combat.characterStageFor(actor) < 4 || combat.ready(actor, ultimate))
     return [];
-  let ready = false;
-  observeActionHits(combat, member, normalAttacks, (branch) => {
-    ready = branch.ready(actor, ultimate);
-    return ready;
-  });
+  const ready = yield* evaluateActionHits(
+    combat,
+    member,
+    normalAttacks,
+    (state) => state.ready(actor, ultimate) || undefined,
+  );
   return ready ? normalAttacks : [];
 }
 
@@ -278,7 +293,7 @@ export const hanYouyou: Character = {
       (stage >= 6 && !combat.hasBuff(treasureDebut))
     );
   },
-  supportRotations: (combat, member) => {
+  *supportRotations(combat, member) {
     const { actor } = member.character;
     if (combat.characterStageFor(actor) < 6 || !combat.ready(actor, ultimate))
       return [];
@@ -286,7 +301,7 @@ export const hanYouyou: Character = {
       !combat.ready(actor, tunedResonance) ||
       !combat.hasBuff(scorchingFlames) ||
       !combat.hasBuff(fireworkDamageTaken) ||
-      canHitFireworks(combat, member)
+      (yield* canHitFireworks(combat, member))
     )
       return [{ rotation: [ultimate] }];
     return [
@@ -295,20 +310,25 @@ export const hanYouyou: Character = {
         rotation: [
           tunedResonance,
           ...chargedAttacks,
-          (combat) => (canHitFireworks(combat, member) ? ultimate : []),
+          function* (combat: Combat) {
+            return (yield* canHitFireworks(combat, member)) ? ultimate : [];
+          },
         ],
       },
       { rotation: [ultimate] },
     ];
   },
-  rotation: (combat, member, missingMarks) => {
+  *rotation(combat, member, missingMarks) {
     const { actor } = member.character;
     const stage = combat.characterStageFor(actor);
-    const useUltimate = (combat: Combat) =>
-      combat.ready(actor, ultimate) &&
-      (stage < 6 || canHitFireworks(combat, member) || missingMarks?.fire)
+    function* useUltimate(combat: Combat) {
+      return combat.ready(actor, ultimate) &&
+        (stage < 6 ||
+          (yield* canHitFireworks(combat, member)) ||
+          missingMarks?.fire)
         ? ultimate
         : undefined;
+    }
 
     const selectedResonance = stage >= 2 ? tunedResonance : resonance;
     const canUseResonance = combat.ready(actor, selectedResonance);
@@ -322,10 +342,12 @@ export const hanYouyou: Character = {
         selectedResonance,
         ...chargedAttacks,
         (combat) => chargeUltimate(combat, member),
-        (combat) => useUltimate(combat) ?? [],
+        function* (combat: Combat) {
+          return (yield* useUltimate(combat)) ?? [];
+        },
       ];
     }
-    const availableUltimate = useUltimate(combat);
+    const availableUltimate = yield* useUltimate(combat);
     return availableUltimate ? [availableUltimate] : [];
   },
 };

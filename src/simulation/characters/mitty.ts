@@ -1,13 +1,12 @@
-import { type Combat, grantedMarks, type MarkStockRequest } from "../combat.ts";
+import type { Combat } from "../combat.ts";
+import { enterMember, inputAction } from "../execution.ts";
 import { frameHits, intervalHits } from "../hits.ts";
-import { enterLookaheadMember, startLookaheadAction } from "../lookahead.ts";
-import { markInputs } from "../mark-inputs.ts";
+import { explore } from "../search.ts";
 import { framesPerSecond, intervalTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
   type Character,
-  type MarkGrant,
   partyTarget,
 } from "../types.ts";
 
@@ -216,88 +215,60 @@ export const mitty: Character = {
       }),
     ),
   },
-  rotation: (combat, member, missingMarks) => {
+  *rotation(combat, member, missingMarks) {
     const { actor } = member.character;
     const needed = missingMarks?.lightning ?? 0;
     const actions: Action[] = [];
     if (combat.ready(actor, resonance)) actions.push(resonance);
     if (actions.length && !needed && !combat.hasBuff(swiftCharge, actor.id))
       return actions;
-    const branch = combat.fork({});
-    if (!enterLookaheadMember(branch, member)) return actions;
-    const firstCast = branch.timeline.length;
-    let lastHit = branch.time;
-    const cast = (action: Action) => {
-      const index = startLookaheadAction(branch, member, action);
-      if (index !== undefined)
-        lastHit = Math.max(
-          lastHit,
-          branch.lastPendingHitAt(index) ?? branch.time,
-        );
-    };
-    const suppliesNeededMarks = () => {
-      if (!needed) return true;
-      const switchAt =
-        branch.active === branch.main
-          ? branch.time
-          : Math.max(
-              branch.time,
-              branch.specialResumeAt,
-              branch.inputReadyAt(),
-            );
-      const through = Math.min(
-        branch.actionDeadline,
-        Math.max(lastHit, switchAt),
-      );
-      let supplied = 0;
-      const requests: (MarkStockRequest & { amount: number })[] = [];
-      const countGrant = (request: MarkStockRequest, grant?: MarkGrant) => {
-        const amount = typeof grant === "object" && grant.lightning;
-        if (amount && request.at <= through)
-          requests.push({ ...request, amount });
+    return yield* explore(combat, function* (branch) {
+      if (!enterMember(branch, member)) return actions;
+      const firstCast = branch.timeline.length;
+      let lastHit = branch.time;
+      const cast = (action: Action) => {
+        const index = inputAction(branch, member, action);
+        if (index !== undefined)
+          lastHit = Math.max(
+            lastHit,
+            branch.lastPendingHitAt(index) ?? branch.time,
+          );
       };
-      for (let cast = firstCast; cast < branch.timeline.length; cast++) {
-        const entry = branch.timeline[cast];
-        if (entry.actor !== actor) continue;
-        supplied += entry.marks.lightning ?? 0;
-        if (supplied >= needed) return true;
-        for (const event of branch.pendingMarkGrants(cast))
-          countGrant(event, event.grantsMarks);
+      const supplied = (state: Combat) => {
+        let count = 0;
+        for (let cast = firstCast; cast < state.timeline.length; cast++) {
+          const entry = state.timeline[cast];
+          if (entry.actor === actor) count += entry.marks.lightning ?? 0;
+        }
+        return count >= needed;
+      };
+      function* suppliesNeededMarks() {
+        if (supplied(branch)) return true;
+        return yield* explore(branch, (candidate) => {
+          if (candidate.active !== candidate.main)
+            enterMember(candidate, candidate.main);
+          candidate.advanceUntil(lastHit);
+          return supplied(candidate);
+        });
       }
-      const inputs =
-        switchAt < branch.actionDeadline
-          ? markInputs(branch, [{ member: branch.main, rotation: [] }])
-          : [];
-      for (const input of inputs) {
-        if (input.actor !== actor) continue;
-        for (const event of input.events)
-          countGrant({ at: event.at, before: event }, event.grantsMarks);
+      for (const action of actions) cast(action);
+      let needsCharge = !(yield* suppliesNeededMarks());
+      if (branch.ready(actor, ultimate) && (!actions.length || needsCharge)) {
+        actions.push(ultimate);
+        cast(ultimate);
+        needsCharge = !(yield* suppliesNeededMarks());
       }
-      const stocks = branch.markStocksAt(
-        requests,
-        inputs.flatMap(({ events }) => events),
+      branch.advanceUntil(
+        Math.max(branch.inputReadyAt(charged), branch.inputReadyAt(resonance)),
       );
-      for (const [index, { amount }] of requests.entries())
-        supplied += grantedMarks(stocks[index].lightning, amount);
-      return supplied >= needed;
-    };
-    for (const action of actions) cast(action);
-    let needsCharge = !suppliesNeededMarks();
-    if (branch.ready(actor, ultimate) && (!actions.length || needsCharge)) {
-      actions.push(ultimate);
-      cast(ultimate);
-      needsCharge = !suppliesNeededMarks();
-    }
-    branch.advanceUntil(
-      Math.max(branch.inputReadyAt(charged), branch.inputReadyAt(resonance)),
-    );
-    const canCharge = branch.hasBuff(
-      chargedPower,
-      actor.id,
-      branch.time + (fullChargeFrame * 1000) / framesPerSecond,
-    );
-    if (canCharge && (hasSwiftCharge(branch, actor) || needsCharge))
-      actions.push(charged);
-    return actions;
+      const canCharge = branch.hasBuff(
+        chargedPower,
+        actor.id,
+        branch.time + (fullChargeFrame * 1000) / framesPerSecond,
+      );
+      if (canCharge && (hasSwiftCharge(branch, actor) || needsCharge))
+        actions.push(charged);
+      return actions;
+    });
   },
 };

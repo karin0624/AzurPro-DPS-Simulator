@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+  nextJointAttack,
+  startJointInput,
+} from "../src/simulation/break-decisions.ts";
 import { Combat } from "../src/simulation/combat.ts";
 import { preset } from "../src/simulation/preset.ts";
+import { runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -235,10 +240,10 @@ test("未保留のスターリンク攻撃は現在の入力候補と比べる",
   combat.switchTo(support, { waitForEffects: false });
   combat.startAction(support, supportAttack);
   while (combat.time < 500) combat.wait(500);
-  const joint = combat.nextJointAttack();
+  const joint = runDecision(nextJointAttack(combat));
   assert.ok(joint);
   assert.equal(joint.member, support);
-  combat.startJointAttack(joint);
+  runDecision(startJointInput(combat, joint));
   combat.switchTo(main, { waitForEffects: false });
   while (!combat.inputReady(attack)) combat.wait();
   combat.startAction(main, attack);

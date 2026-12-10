@@ -6,11 +6,10 @@ export function actionHits(
   combat: Combat,
   actor: Actor,
   action: Action,
-  inputAt = combat.time,
 ): readonly Hit[] {
   const hits =
     (typeof action.hits === "function"
-      ? action.hits(combat, actor, inputAt)
+      ? action.hits(combat, actor)
       : action.hits) ?? [];
   const override = combat.timingOverride(actor, action);
   return override

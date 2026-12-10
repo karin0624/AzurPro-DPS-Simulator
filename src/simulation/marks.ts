@@ -1,10 +1,6 @@
-import {
-  type Combat,
-  consumedMarks,
-  markLimit,
-  type ObservedHit,
-  wantedMarks,
-} from "./combat.ts";
+import { evaluateActionHits } from "./action-evaluation.ts";
+import { type Combat, markLimit, type ObservedHit } from "./combat.ts";
+import { type Decision, explore } from "./search.ts";
 import {
   type Action,
   type Actor,
@@ -19,14 +15,6 @@ import {
 
 export type { MarkRequest } from "./types.ts";
 
-export function resolveActions(
-  combat: Combat,
-  planned: PlannedAction,
-): readonly Action[] {
-  const resolved = typeof planned === "function" ? planned(combat) : planned;
-  return Array.isArray(resolved) ? resolved : [resolved];
-}
-
 export type MarkConsumption = {
   attack?: Action;
   actorId: string;
@@ -38,7 +26,7 @@ export type MarkConsumption = {
 export type MemberPlan = {
   recipient: Member;
   reenterVia?: Member;
-  rotation: (combat: Combat) => readonly PlannedAction[];
+  rotation?: readonly PlannedAction[];
   special?: Action;
 };
 
@@ -101,29 +89,114 @@ function missingMarks(
   return missing;
 }
 
-export function markRequestForHit(
-  hit: Pick<Hit, "consumes" | "minimumMarks">,
-  before: Readonly<Required<Marks>>,
-): { missing: Marks; consumed: number } | undefined {
-  const wanted = wantedMarks(hit, before);
-  if (!wanted) return;
-  let consumed = 0;
-  for (const element of elements)
-    consumed +=
-      consumedMarks(before[element], wanted[element] ?? 0, hit.minimumMarks) ??
-      0;
-  return { missing: missingMarks(hit, before, wanted, consumed), consumed };
-}
-
 type MarkStock = Readonly<Required<Marks>>;
 type MarkRepeat = { order: number; at: number; element?: Element };
 
-export function pendingMarkConflict(
+function startMarkInput(
+  combat: Combat,
+  member: Member,
+  actor: Actor,
+  action: Action,
+): boolean {
+  if (combat.time >= combat.actionDeadline) return false;
+  if (actor === member.character.actor) {
+    if (
+      combat.active !== member ||
+      combat.specialResumeAt > combat.time ||
+      !combat.inputReady({ category: "星響スキル" }) ||
+      combat.inputRejection(actor, action)
+    )
+      return false;
+    combat.startAction(member, action);
+    return true;
+  }
+  if (
+    actor !== member.kibo.actor ||
+    action !== member.kibo.special ||
+    !combat.canStartKiboSpecial(member) ||
+    combat.actionRejection(actor, action)
+  )
+    return false;
+  combat.startKiboSpecial(member);
+  return true;
+}
+
+export function* observeMarkInput(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+  inputAt = combat.time,
+): Decision<{
+  hits: readonly ObservedHit[];
+  stock: MarkStock;
+  at: number;
+  started: boolean;
+}> {
+  const member = combat.members.find(
+    ({ character, kibo }) => actor === character.actor || actor === kibo.actor,
+  );
+  const hits: ObservedHit[] = [];
+  let cast = Infinity;
+  return yield* explore(
+    combat,
+    (branch) => {
+      branch.advanceUntil(inputAt);
+      cast = branch.timeline.length;
+      const started = member
+        ? startMarkInput(branch, member, actor, action)
+        : false;
+      const at = Math.min(
+        branch.lastPendingEffectAt(cast, Infinity) ?? branch.time,
+        branch.actionDeadline,
+      );
+      branch.advanceUntil(at);
+      return { hits, stock: branch.markStock(), at: branch.time, started };
+    },
+    {
+      observe: {
+        hit(_branch, hit) {
+          if (hit.cast === cast) hits.push(hit);
+        },
+      },
+    },
+  );
+}
+
+export function* markStockAt(combat: Combat, at: number): Decision<MarkStock> {
+  return yield* explore(combat, (branch) => {
+    branch.advanceUntil(at);
+    return branch.markStock();
+  });
+}
+
+export function* requestsForActions(
+  combat: Combat,
+  member: Member,
+  actions: readonly Action[],
+  hitCount: number,
+): Decision<readonly MarkRequest[]> {
+  const requests: MarkRequest[] = [];
+  yield* evaluateActionHits(
+    combat,
+    member,
+    actions,
+    (_branch, hit) => {
+      const request = markRequestFromHit(hit);
+      if (!request) return;
+      requests.push(request);
+      if (requests.length === hitCount) return true;
+    },
+    { continueAfterDeadline: true },
+  );
+  return requests;
+}
+
+export function* pendingMarkConflict(
   combat: Combat,
   actor: Actor,
   action: Action,
   requests: readonly MarkRequest[],
-): number | undefined {
+): Decision<number | undefined> {
   const relevant = requests
     .filter(
       ({ at, missing }) =>
@@ -132,76 +205,126 @@ export function pendingMarkConflict(
     .sort((a, b) => a.at - b.at);
   const last = relevant.at(-1);
   if (!last) return;
-  const repeats = new Set(combat.pendingMarkRepeats(last.at));
-  if (!repeats.size) return;
+  const repeats = combat.pendingMarkRepeats(last.at);
+  if (!repeats.length) return;
   const supplier = combat.members.find(
     ({ character, kibo }) => actor === character.actor || actor === kibo.actor,
   );
   if (!supplier) return;
 
   if (supplier.disabledKibo && actor === supplier.kibo.actor) return;
-  const stocks = (
-    inputAt: number,
-    observeRepeat?: (order: number, at: number, element?: Element) => void,
-  ) =>
-    combat.markStocksAt(
-      relevant,
-      combat.ready(actor, action, inputAt)
-        ? combat.actionMarkEvents(actor, action, inputAt)
-        : [],
-      false,
-      observeRepeat,
-    );
-  const withoutGrants = combat.markStocksAt(relevant, [], true);
-  const reservedRepeats: MarkRepeat[] = [];
-  const reserved = combat.markStocksAt(
-    relevant,
-    [],
-    false,
-    (order, at, element) => reservedRepeats.push({ order, at, element }),
+  const requestedOrders = new Set(
+    relevant.flatMap(({ pendingOrder }) =>
+      pendingOrder === undefined ? [] : [pendingOrder],
+    ),
   );
-  let immediate: readonly MarkStock[] | undefined;
-  const changedRepeats: MarkRepeat[] = [];
-  let repeatIndex = 0;
+  const observeReservations = function* (
+    inputAt?: number,
+    omitReservedMarkGrants = false,
+  ) {
+    const before = new Map<number, MarkStock>();
+    const repetition: MarkRepeat[] = [];
+    return yield* explore(
+      combat,
+      (branch) => {
+        let pendingInput = inputAt;
+        const stocks = relevant.map(({ at, pendingOrder }) => {
+          if (pendingInput !== undefined && pendingInput <= at) {
+            branch.advanceUntil(pendingInput);
+            startMarkInput(branch, supplier, actor, action);
+            pendingInput = undefined;
+          }
+          branch.advanceUntil(at);
+          return (
+            (pendingOrder === undefined
+              ? undefined
+              : before.get(pendingOrder)) ?? branch.markStock()
+          );
+        });
+        return { stocks, repetition };
+      },
+      {
+        omitReservedMarkGrants,
+        observe: {
+          event: requestedOrders.size
+            ? (state, { order }) => {
+                if (requestedOrders.has(order) && !before.has(order))
+                  before.set(order, state.markStock());
+              }
+            : undefined,
+          repeatMark(_state, { at, order, element }) {
+            if (
+              order !== undefined &&
+              repeats.some(
+                (repeat) => repeat.order === order && repeat.at === at,
+              )
+            )
+              repetition.push({ at, order, element });
+          },
+        },
+      },
+    );
+  };
+  const reserved = yield* observeReservations();
+  const precedesRequest = (
+    repeat: MarkRepeat,
+    { at, pendingOrder }: Pick<MarkRequest, "at" | "pendingOrder">,
+  ) =>
+    repeat.at < at ||
+    (repeat.at === at &&
+      (pendingOrder === undefined || repeat.order < pendingOrder));
+  const relevantRepeats = reserved.repetition.filter((repeat) => {
+    const { element } = repeat;
+    return (
+      element !== undefined &&
+      relevant.some(
+        (request) =>
+          request.missing[element] && precedesRequest(repeat, request),
+      )
+    );
+  });
+  if (!relevantRepeats.length) return;
+  const withoutGrants = (yield* observeReservations(undefined, true)).stocks;
   const conflicts = relevant.flatMap(({ at, missing, pendingOrder }, index) => {
     const required: Marks = {};
     for (const element of elements) {
       const shortage = missing[element];
       if (!shortage) continue;
       const count = withoutGrants[index][element] + shortage;
-      if (reserved[index][element] >= count) required[element] = count;
+      if (reserved.stocks[index][element] >= count) required[element] = count;
     }
-    if (
-      Object.keys(required).length &&
-      !holdsAnyMarks(required, (element) => {
-        immediate ??= stocks(combat.time, (_order, _at, obtained) => {
-          const repeat = reservedRepeats[repeatIndex++];
-          if (repeat.element && repeat.element !== obtained)
-            changedRepeats.push(repeat);
-        });
-        return immediate[index][element];
-      }) &&
+    return Object.keys(required).length
+      ? [{ index, required, at, pendingOrder }]
+      : [];
+  });
+  if (!conflicts.length) return;
+  const immediate = yield* observeReservations(combat.time);
+  const changedRepeats = relevantRepeats.filter(
+    ({ at, order, element }) =>
+      !immediate.repetition.some(
+        (repeat) =>
+          repeat.at === at &&
+          repeat.order === order &&
+          repeat.element === element,
+      ),
+  );
+  const endangered = conflicts.filter(
+    ({ index, required, at, pendingOrder }) =>
+      !holdsAnyMarks(required, (element) => immediate.stocks[index][element]) &&
       changedRepeats.some(
         (repeat) =>
           repeat.element &&
           required[repeat.element] !== undefined &&
-          (repeat.at < at ||
-            (repeat.at === at &&
-              (pendingOrder === undefined || repeat.order < pendingOrder))),
-      )
-    )
-      return [{ index, required }];
-    return [];
-  });
-  if (!conflicts.length) return;
-  const deadline = Math.min(
-    ...conflicts.map(({ index }) => relevant[index].at),
+          precedesRequest(repeat, { at, pendingOrder }),
+      ),
   );
-  for (const at of repeats) {
+  if (!endangered.length) return;
+  const deadline = Math.min(...endangered.map(({ at }) => at));
+  for (const at of new Set(repeats.map(({ at }) => at))) {
     if (at >= deadline) break;
-    const delayed = stocks(at);
+    const delayed = (yield* observeReservations(at)).stocks;
     if (
-      conflicts.every(({ index, required }) =>
+      endangered.every(({ index, required }) =>
         holdsAnyMarks(required, (element) => delayed[index][element]),
       )
     )

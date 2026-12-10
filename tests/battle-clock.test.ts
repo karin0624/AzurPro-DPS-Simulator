@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { canFinishAction } from "../src/simulation/break-decisions.ts";
 import { Combat, type ObservedHit } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import {
+  type Decision,
+  explore,
+  runDecision,
+} from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import { supportCoverage } from "../src/simulation/support-effects.ts";
 import { type Action, partyTarget } from "../src/simulation/types.ts";
@@ -87,30 +93,43 @@ test("直前の星極演出を除いた戦闘時計で次の攻撃が終了ま�
     category: "通常攻撃",
     hits: [{ at: 0.2, element: "fire", multiplier: 1 }],
   };
-  assert.equal(combat.canFinishAction(actor, followUp, [ultimate]), true);
   assert.equal(
-    combat.canFinishAction(actor, followUp, [
-      {
-        id: "resonance",
-        name: "星響スキル",
-        category: "星響スキル",
-        hits: ultimate.hits,
-      },
-    ]),
+    runDecision(canFinishAction(combat, actor, followUp, [ultimate])),
+    true,
+  );
+  assert.equal(
+    runDecision(
+      canFinishAction(combat, actor, followUp, [
+        {
+          id: "resonance",
+          name: "星響スキル",
+          category: "星響スキル",
+          hits: ultimate.hits,
+        },
+      ]),
+    ),
     false,
   );
   assert.equal(combat.actionDeadline, 1_000);
-  const paused = combat.fork();
-  paused.switchTo(member, { waitForEffects: false });
-  paused.startAction(member, ultimate);
+  const paused = runDecision(
+    explore(combat, (branch) => {
+      branch.switchTo(member, { waitForEffects: false });
+      branch.startAction(member, ultimate);
+      return branch;
+    }),
+  );
   assert.equal(paused.actionDeadline, 2_000);
   for (const [start, fits] of [
     [1_800, true],
     [1_801, false],
   ] as const) {
-    const branch = paused.fork();
-    branch.advanceUntil(start);
-    assert.equal(branch.canFinishAction(actor, followUp), fits);
+    const result: boolean = runDecision(
+      explore(paused, function* (branch): Decision<boolean> {
+        branch.advanceUntil(start);
+        return yield* canFinishAction(branch, actor, followUp);
+      }),
+    );
+    assert.equal(result, fits);
   }
 });
 
@@ -170,15 +189,20 @@ test("星極演出をまたぐ予約命中では強化・弱体とブレイク�
     hits: [{ at: 0.6, ...impact }],
   } satisfies Action;
   assert.equal(
-    combat.canFinishAction(actor, ultimate, [], combat.breakDamageEnd),
+    runDecision(
+      canFinishAction(combat, actor, ultimate, [], combat.breakDamageEnd),
+    ),
     true,
   );
   assert.equal(
-    combat.canFinishAction(
-      actor,
-      { id: "attack", name: "通常攻撃", hits: ultimate.hits },
-      [],
-      combat.breakDamageEnd,
+    runDecision(
+      canFinishAction(
+        combat,
+        actor,
+        { id: "attack", name: "通常攻撃", hits: ultimate.hits },
+        [],
+        combat.breakDamageEnd,
+      ),
     ),
     false,
   );
@@ -235,19 +259,26 @@ test("支援の事前判定でも星極演出をまたぐ付与の期限を計�
     [{ ...attack, category: "星極スキル", battleClockPause: 1 }, true],
   ] as const) {
     const hits: ObservedHit[] = [];
-    const branch = combat.fork({
-      observe: {
-        hit: (_, hit) => {
-          hits.push(hit);
+    runDecision(
+      explore(
+        combat,
+        (branch) => {
+          branch.switchTo(support, { waitForEffects: false });
+          branch.startAction(support, supportAction);
+          branch.advanceUntil(400);
+          branch.switchTo(main, { waitForEffects: false });
+          branch.startAction(main, action);
+          branch.advanceUntil(1_100);
         },
-      },
-    });
-    branch.switchTo(support, { waitForEffects: false });
-    branch.startAction(support, supportAction);
-    branch.advanceUntil(400);
-    branch.switchTo(main, { waitForEffects: false });
-    branch.startAction(main, action);
-    branch.advanceUntil(1_100);
+        {
+          observe: {
+            hit: (_, hit) => {
+              hits.push(hit);
+            },
+          },
+        },
+      ),
+    );
     assert.equal(hits.find((hit) => hit.action === action)?.at, 1_100);
     assert.equal(
       supportCoverage(hits, [actor], combat.timeline.length).provides([

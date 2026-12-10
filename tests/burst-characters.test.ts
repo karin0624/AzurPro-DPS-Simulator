@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
+import { resolveActions, rotationFor } from "../src/simulation/execution.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Element } from "../src/simulation/types.ts";
 
@@ -12,18 +14,22 @@ for (const [id, name, element] of [
   test(`${name}は同属性の刻印2つでチャージ攻撃を強化し、刻印を保持する`, () => {
     const scenario = scenarioWithParty([id, "maple", "mitty"]);
     const [main] = scenario.members;
-    const { actor, rotation } = main.character;
+    const { actor } = main.character;
     function attack(extraMark?: Element) {
       const combat = new Combat({
         ...scenario,
         enemy: { ...scenario.enemy, stance: undefined },
       });
-      const [resonance] = rotation(combat, main);
-      combat.perform(main, actor, resonance);
+      const [resonance] = runDecision(rotationFor(combat, main));
+      combat.perform(
+        main,
+        actor,
+        runDecision(resolveActions(combat, resonance)),
+      );
       if (extraMark) combat.gainMarks(extraMark, 2);
-      const charged = rotation(combat, main)[0];
+      const charged = runDecision(rotationFor(combat, main))[0];
       const stock = [combat.countMarks(element), combat.countMarks("light")];
-      combat.perform(main, actor, charged);
+      combat.perform(main, actor, runDecision(resolveActions(combat, charged)));
       assert.deepEqual(
         [combat.countMarks(element), combat.countMarks("light")],
         stock,
@@ -46,9 +52,15 @@ for (const [id, name, element] of [
 test("修行中はEXを伴わない地・光属性の命中でも効果を発動する", () => {
   const scenario = scenarioWithParty(["peipei", "maple", "mitty"]);
   const [main] = scenario.members;
-  const { actor, rotation } = main.character;
+  const { actor } = main.character;
   const combat = new Combat(scenario);
-  combat.perform(main, actor, rotation(combat, main)[0]);
+  combat.perform(
+    main,
+    actor,
+    runDecision(
+      resolveActions(combat, runDecision(rotationFor(combat, main))[0]),
+    ),
+  );
   assert.ok(combat.hasBuff("in-training/光", actor.id));
   assert.ok(combat.hasBuff("in-training/チャージ攻撃", actor.id));
   assert.equal(
@@ -178,13 +190,13 @@ test("ペイペイはブレイクに収まる段までチャージして星極�
 test("ルビーナは火の刻印が待ち時間中でもリロードして強化通常攻撃を撃つ", () => {
   const scenario = scenarioWithParty(["rubina", "maple", "mitty"]);
   const [main] = scenario.members;
-  const { actor, rotation } = main.character;
+  const { actor } = main.character;
   const combat = new Combat(scenario);
-  const [, resonance] = rotation(combat, main);
-  combat.perform(main, actor, resonance);
+  const [, resonance] = runDecision(rotationFor(combat, main));
+  combat.perform(main, actor, runDecision(resolveActions(combat, resonance)));
   function performNext() {
-    const [action] = rotation(combat, main);
-    combat.perform(main, actor, action);
+    const [action] = runDecision(rotationFor(combat, main));
+    combat.perform(main, actor, runDecision(resolveActions(combat, action)));
     const entry = combat.timeline.at(-1);
     assert.ok(entry);
     return entry;

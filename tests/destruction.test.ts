@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat, second } from "../src/simulation/combat.ts";
-import { resolveActions } from "../src/simulation/marks.ts";
+import { resolveActions, rotationFor } from "../src/simulation/execution.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { explore, runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -446,21 +447,24 @@ test("星臨者がファランタに先行して雷の刻印を補い、シャ�
 test("ファランタの追加の追撃は星極が使った刻印を引いた後に判定する", () => {
   const scenario = scenarioWithParty(["rubina", "faridah", "starborn"]);
   const [, member] = scenario.members;
-  const { actor, ultimate, rotation } = member.character;
+  const { actor, ultimate } = member.character;
   assert.ok(ultimate);
   for (const startingMarks of [3, 4]) {
     const combat = new Combat(scenario);
     combat.switchTo(member);
     combat.gainFixedCharge(actor, 100);
     combat.gainMarks("lightning", startingMarks);
-    const followUps = rotation(combat, member).at(-1);
+    const followUps = runDecision(rotationFor(combat, member)).at(-1);
     assert.ok(followUps);
-    const branch = combat.fork({});
-    branch.perform(member, actor, ultimate);
-    const projected = resolveActions(branch, followUps);
+    const projected = runDecision(
+      explore(combat, function* (branch) {
+        branch.perform(member, actor, ultimate);
+        return yield* resolveActions(branch, followUps);
+      }),
+    );
     assert.equal(combat.countMarks("lightning"), startingMarks);
     combat.perform(member, actor, ultimate);
-    const actual = resolveActions(combat, followUps);
+    const actual = runDecision(resolveActions(combat, followUps));
     assert.deepEqual(projected, actual);
     assert.equal(actual.length, startingMarks === 3 ? 0 : 4);
   }
@@ -484,9 +488,7 @@ test("予約済みの雷の刻印が追い打ちに必要なときはキボの�
         onBattleStart: (combat: Combat, actor: Actor) => {
           main.character.onBattleStart?.(combat, actor);
           combat.gainMarks("ice", 5);
-          combat.schedule(3.5, () => combat.gainMarks("ice", 1), {
-            grantsMarks: { ice: 1 },
-          });
+          combat.schedule(3.5, () => combat.gainMarks("ice", 1));
         },
       },
     },

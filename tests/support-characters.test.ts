@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Combat } from "../src/simulation/combat.ts";
+import {
+  resolveActions,
+  rotationFor,
+  supportRotationsFor,
+} from "../src/simulation/execution.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { explore, runDecision } from "../src/simulation/search.ts";
 import type { Action } from "../src/simulation/types.ts";
 
 test("出場中の命中チャージは出場者の回復効率を反映して控え2人に半分ずつ入る", () => {
@@ -83,7 +89,7 @@ test("星臨者は上限まで直近の属性の刻印を補い、上限に達�
   combat.gainMarks("water", 4);
   combat.perform(member, actor, onExit);
   assert.equal(combat.countMarks("water"), 5);
-  const [resonance] = member.character.rotation(combat, member);
+  const [resonance] = runDecision(rotationFor(combat, member));
   assert.equal(typeof resonance, "object");
   if (typeof resonance === "function") throw new Error();
   combat.perform(member, actor, resonance);
@@ -98,10 +104,10 @@ test("秘流の源は2回分を順次回復し、派生チャージ攻撃は水�
   const [, member] = scenario.members;
   const { actor } = member.character;
   const combat = new Combat(scenario);
-  const [resonance, charge] = member.character.rotation(combat, member);
+  const [resonance, charge] = runDecision(rotationFor(combat, member));
   assert.ok(typeof resonance === "object");
   combat.perform(member, actor, resonance);
-  combat.perform(member, actor, charge);
+  combat.perform(member, actor, runDecision(resolveActions(combat, charge)));
   assert.equal(combat.countMarks("water"), 1);
   assert.ok(combat.hasBuff("流水のアウラ"));
   combat.perform(member, actor, resonance);
@@ -118,8 +124,9 @@ test("アニスの6凸は星極で光の刻印を消費して、味方全員に�
   const { actor } = member.character;
   const combat = new Combat(scenario);
   combat.gainFixedCharge(actor, 100);
-  const rotation = member.character.rotation(combat, member);
-  for (const action of rotation) combat.perform(member, actor, action);
+  const rotation = runDecision(rotationFor(combat, member));
+  for (const action of rotation)
+    combat.perform(member, actor, runDecision(resolveActions(combat, action)));
   assert.equal(combat.countMarks("light"), 0);
   assert.deepEqual(
     combat.timeline.find(({ action }) => action === "治療の時間")?.marks,
@@ -138,22 +145,26 @@ test("アニスの6凸は星極で光の刻印を消費して、味方全員に�
 test("分岐前に入力した寒悠悠の星極は各分岐と元の戦闘で宝物発見！を発動する", () => {
   const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
   const [, member] = scenario.members;
-  const { actor, supportRotations } = member.character;
+  const { actor } = member.character;
   const combat = new Combat(scenario);
   combat.switchTo(member);
   combat.gainFixedCharge(actor, 100);
-  const ultimate = supportRotations?.(combat, member).find(
+  const ultimate = runDecision(supportRotationsFor(combat, member)).find(
     ({ effect }) => !effect,
   )?.rotation[0];
   assert.ok(ultimate && typeof ultimate !== "function");
   combat.buff({ id: "焔火", target: actor.id, duration: 10 });
   combat.startAction(member, ultimate);
-  const siblings = [combat.fork({}), combat.fork({})];
-  for (const sibling of siblings) {
-    sibling.advanceUntil(sibling.actionDeadline, (state) =>
-      state.hasBuff("宝物発見！"),
+  for (let i = 0; i < 2; i++) {
+    const activated = runDecision(
+      explore(combat, (branch) => {
+        branch.advanceUntil(branch.actionDeadline, (state) =>
+          state.hasBuff("宝物発見！"),
+        );
+        return branch.hasBuff("宝物発見！");
+      }),
     );
-    assert.ok(sibling.hasBuff("宝物発見！"));
+    assert.ok(activated);
     assert.equal(combat.hasBuff("宝物発見！"), false);
   }
   combat.advanceUntil(combat.actionDeadline, (state) =>

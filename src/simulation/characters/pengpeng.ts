@@ -1,3 +1,4 @@
+import { readyDuringBreak } from "../break-decisions.ts";
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import {
@@ -215,8 +216,9 @@ export const pengpeng: Character = {
     (supportsMain(combat) &&
       combat.ready(actor, ultimate) &&
       !combat.hasBuff(ultimate.name)),
-  rotation: (combat, { character: { actor }, isMain }, missingMarks) => {
-    if (isMain && combat.readyDuringBreak(actor, ultimate)) return [ultimate];
+  *rotation(combat, { character: { actor }, isMain }, missingMarks) {
+    if (isMain && (yield* readyDuringBreak(combat, actor, ultimate)))
+      return [ultimate];
     if (combat.ready(actor, resonance)) {
       if (combat.resource(enhancedResonance))
         return [strengthenedResonance, ultimate];

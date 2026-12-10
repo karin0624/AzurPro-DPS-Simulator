@@ -1,3 +1,4 @@
+import { canFinishAction, shouldHoldForBreak } from "../break-decisions.ts";
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
 import { holdsAnyMarks } from "../marks.ts";
@@ -183,41 +184,45 @@ const chargedCombo = chargedStages.map(
       : (combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
 );
 
-function canUseUltimate(combat: Combat, actor: Actor): boolean {
+function* canUseUltimate(combat: Combat, actor: Actor) {
   return (
-    combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
+    combat.ready(actor, ultimate) &&
+    !(yield* shouldHoldForBreak(combat, actor, ultimate))
   );
 }
 
-function needsUltimateBefore(
+function* needsUltimateBefore(
   combat: Combat,
   actor: Actor,
   preceding: readonly Action[],
-): boolean {
+) {
   const deadline =
     combat.time < combat.breakDamageEnd ? combat.breakDamageEnd : Infinity;
   return (
-    canUseUltimate(combat, actor) &&
-    combat.canFinishAction(actor, ultimate, [], deadline) &&
-    !combat.canFinishAction(actor, ultimate, preceding, deadline)
+    (yield* canUseUltimate(combat, actor)) &&
+    (yield* canFinishAction(combat, actor, ultimate, [], deadline)) &&
+    !(yield* canFinishAction(combat, actor, ultimate, preceding, deadline))
   );
 }
 
 function chargesBeforeUltimate(combat: Combat, actor: Actor): PlannedAction[] {
   const ultimateUses = combat.resource(ultimate.name);
-  return chargedStages.map((action, index) => (combat) => {
-    if (index !== 0 && !combat.hasBuff(yinYang, actor.id)) return [];
-    if (combat.resource(ultimate.name) !== ultimateUses) return action;
-    const preceding =
-      combat.time < combat.breakDamageEnd
-        ? [action]
-        : index === 0
-          ? chargedStages
-          : undefined;
-    if (preceding && needsUltimateBefore(combat, actor, preceding))
-      return [ultimate, ...chargedStages.slice(0, index + 1)];
-    return action;
-  });
+  return chargedStages.map(
+    (action, index) =>
+      function* (combat: Combat) {
+        if (index !== 0 && !combat.hasBuff(yinYang, actor.id)) return [];
+        if (combat.resource(ultimate.name) !== ultimateUses) return action;
+        const preceding =
+          combat.time < combat.breakDamageEnd
+            ? [action]
+            : index === 0
+              ? chargedStages
+              : undefined;
+        if (preceding && (yield* needsUltimateBefore(combat, actor, preceding)))
+          return [ultimate, ...chargedStages.slice(0, index + 1)];
+        return action;
+      },
+  );
 }
 
 const normalAttack: Action = {
@@ -273,16 +278,18 @@ export const peipei: Character = {
         (previous === ultimate ||
           previous === resonance ||
           chargedStages.includes(previous)),
-  rotation: (combat, { character: { actor } }) => {
+  *rotation(combat, { character: { actor } }) {
     if (combat.ready(actor, resonance))
       return [
-        (combat) =>
-          needsUltimateBefore(combat, actor, [resonance])
+        function* (combat: Combat) {
+          return (yield* needsUltimateBefore(combat, actor, [resonance]))
             ? ultimate
-            : resonance,
+            : resonance;
+        },
         ...chargesBeforeUltimate(combat, actor),
       ];
-    if (canUseUltimate(combat, actor)) return [ultimate, ...chargedCombo];
+    if (yield* canUseUltimate(combat, actor))
+      return [ultimate, ...chargedCombo];
     if (combat.hasBuff(yinYang, actor.id)) return chargedCombo;
     return [normalAttack];
   },

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { canFinishAction } from "../src/simulation/break-decisions.ts";
+import { Combat } from "../src/simulation/combat.ts";
+import { inputAction } from "../src/simulation/execution.ts";
 import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
+import { explore, runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type { Action, Member, Scenario } from "../src/simulation/types.ts";
 
@@ -70,6 +74,30 @@ function scenario(character: Partial<Member["character"]> = {}): Scenario {
   };
 }
 
+test("同じ入力列の刻印・体勢・ダメージが探索と通常実行で一致する", () => {
+  const battle = { ...scenario(), duration: 2_500 };
+  const createCombat = () => {
+    const state = new Combat(battle, {
+      initialState: { opening: "already-active" },
+    });
+    state.gainFixedCharge(state.main.character.actor, 100);
+    assert.notEqual(inputAction(state, state.main, opener), undefined);
+    state.advanceUntil(200);
+    return state;
+  };
+  const source = createCombat();
+  const startingState = source.traceDecisionState();
+  const play = (state: Combat) => {
+    assert.notEqual(inputAction(state, state.main, ultimate), undefined);
+    state.advanceUntil(state.actionDeadline);
+    return { result: state.result(), state: state.traceDecisionState() };
+  };
+  const expected = play(createCombat());
+  assert.ok(expected.result.damageEvents.length > 2);
+  assert.deepEqual(runDecision(explore(source, play)), expected);
+  assert.deepEqual(source.traceDecisionState(), startingState);
+});
+
 const startingState = {
   opening: "already-active",
   charges: { main: 100 },
@@ -118,6 +146,77 @@ test("分岐の終了条件を満たした命中で同時刻の残りの処理�
     [[200, "星響スキル"]],
   );
   assert.equal(result.timeline[0]?.marks.fire, 1);
+});
+
+test("分岐先でスターリンク攻撃を待つ間も特殊スキルの入力待ちを引き継ぐ", () => {
+  const normal = {
+    ...opener,
+    hits: [
+      { ...opener.hits[0], breakMultiplier: 0.6 },
+      { ...opener.hits[0], at: 0.4, breakMultiplier: 0 },
+    ],
+  };
+  const fight = scenario({ normalAttack: normal, rotation: () => [normal] });
+  const base = fight.members[0];
+  const member = {
+    ...base,
+    disabledKibo: undefined,
+    kibo: {
+      ...base.kibo,
+      actor: { ...base.kibo.actor, id: "kibo", breakValue: 1 },
+      special: { id: "special", name: "特殊スキル", cooldown: 12 },
+      skills: [],
+      onBattleStart: undefined,
+      onEntry: undefined,
+      jointAttack: base.kibo.jointAttack && {
+        ...base.kibo.jointAttack,
+        hit: { ...base.kibo.jointAttack.hit, breakMultiplier: 0.001 },
+      },
+    },
+  };
+  assert.ok(fight.enemy.stance && member.kibo.jointAttack);
+  const { trace } = simulate(
+    {
+      ...fight,
+      members: [member],
+      duration: 2_000,
+      enemy: {
+        ...fight.enemy,
+        stance: { ...fight.enemy.stance, jointAttackPoints: [0.8, 0.1] },
+      },
+    },
+    {
+      trace: true,
+      initialState: {
+        opening: "already-active",
+        cooldowns: [{ actorId: "kibo", actionId: "special", remaining: 100 }],
+      },
+      branchSearch: {
+        alternatives: ({ trace }, automatic) => {
+          if (automatic.kind !== "joint") return;
+          if (trace?.decisions.length === 1) return [{ kind: "special" }];
+          if (trace?.decisions.at(-1)?.selected.kind === "special")
+            return [{ kind: "wait" }];
+        },
+        score: ({ trace }) =>
+          Number(trace?.decisions[1]?.selected.kind === "special") +
+          Number(trace?.decisions[2]?.selected.kind === "wait"),
+        maxDepth: 2,
+        maxCandidates: 10,
+      },
+    },
+  );
+  assert.deepEqual(
+    trace?.actions.map(({ actionId, at }) => [actionId, at]),
+    [
+      ["normal", 0],
+      ["special", 200],
+      ["joint", 300],
+      ["normal", 1_200],
+      ["normal", 1_510],
+      ["normal", 1_820],
+    ],
+  );
 });
 
 test("刻印と体勢を追い、同じ入力列の次の1回だけ星極スキルに置き換える", () => {
@@ -248,11 +347,14 @@ test("連続する攻撃の命中と入力受付にケースの計測値を使�
 
 test("行動の長さを変えると星極スキルの終了時刻の事前判定も変わる", () => {
   const party = scenario({
-    rotation: (combat) =>
-      combat.ready(combat.main.character.actor, ultimate) &&
-      combat.canFinishAction(combat.main.character.actor, ultimate, [opener])
+    rotation: function* (combat) {
+      return combat.ready(combat.main.character.actor, ultimate) &&
+        (yield* canFinishAction(combat, combat.main.character.actor, ultimate, [
+          opener,
+        ]))
         ? [opener, ultimate]
-        : [opener],
+        : [opener];
+    },
   });
   const slowOpener = {
     actorId: "main",
@@ -447,17 +549,51 @@ test("次の着弾まで一度待っても入力待ちの通常攻撃を続け�
   const second: Action = { ...opener, id: "normal-2" };
   const party = scenario({ rotation: () => [first, second] });
   const initialState = { opening: "already-active" } as const;
-  const { trace } = simulate(party, {
+  const expectedInput = {
+    kind: "action",
+    actorId: "main",
+    actionId: second.id,
+  } as const;
+  const wait = { kind: "wait" } as const;
+  const { trace, ...ordinary } = simulate(party, {
     initialState,
     intervention: {
       decision: 2,
-      expected: { kind: "action", actorId: "main", actionId: "normal-2" },
-      input: { kind: "wait" },
+      expected: expectedInput,
+      input: wait,
     },
   });
-  assert.equal(trace?.intervention?.status, "applied");
+  const {
+    trace: searchedTrace,
+    branchSearch,
+    ...searched
+  } = simulate(party, {
+    initialState,
+    trace: true,
+    branchSearch: {
+      alternatives: (combat, automatic) =>
+        combat.trace?.decisions.length === 1 &&
+        automatic.kind === "action" &&
+        automatic.actionId === expectedInput.actionId
+          ? [wait]
+          : undefined,
+      score: (combat) =>
+        Number(combat.trace?.decisions[1]?.selected.kind === wait.kind),
+      maxDepth: 1,
+      maxCandidates: 2,
+    },
+  });
+  assert.ok(trace && searchedTrace);
+  const { intervention, ...ordinaryTrace } = trace;
+  assert.equal(intervention?.status, "applied");
+  assert.deepEqual(branchSearch, {
+    evaluatedCandidates: 2,
+    limitReached: false,
+  });
+  assert.deepEqual(searched, ordinary);
+  assert.deepEqual(searchedTrace, ordinaryTrace);
   assert.deepEqual(
-    trace?.actions
+    trace.actions
       .filter(({ source }) => source === "input")
       .slice(0, 2)
       .map(({ actionId, at }) => [actionId, at]),

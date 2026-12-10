@@ -1,6 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import { markInputs, markRequestsForInputs } from "../mark-inputs.ts";
+import { requestsForActions } from "../marks.ts";
 import {
   type Action,
   type Actor,
@@ -172,13 +172,18 @@ const normalAttack: Action = {
 };
 
 const normalFollowUps = [normalAttack, ...followUps];
+const followUpMarkCount = 2;
 
-function repeatFollowUps(combat: Combat, member: Member): Action[] {
-  const inputs = markInputs(combat, [{ member, rotation: normalFollowUps }]);
-  const requests = markRequestsForInputs(combat, inputs).filter(
-    ({ attack }) => attack && normalFollowUps.includes(attack),
+function* repeatFollowUps(combat: Combat, member: Member) {
+  const requests = yield* requestsForActions(
+    combat,
+    member,
+    normalFollowUps,
+    followUpMarkCount,
   );
-  if (requests.filter(({ consumed }) => consumed > 0).length === 2)
+  if (
+    requests.filter(({ consumed }) => consumed > 0).length === followUpMarkCount
+  )
     return normalFollowUps;
   combat.requestMarks(
     requests.flatMap((request) =>

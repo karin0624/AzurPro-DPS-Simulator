@@ -2,6 +2,7 @@ import type { AnimaId, AnimaStage } from "./anima.ts";
 import type { Combat } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
+import type { Decision } from "./search.ts";
 import type { StatSource } from "./stats.ts";
 import type { SimulationTrace } from "./validation.ts";
 
@@ -139,9 +140,7 @@ export type Action = ActionTiming & {
   holdForBreak?: boolean;
   inputRequirement?: (combat: Combat, actor: Actor) => string | undefined;
   heldMarkAlternatives?: Marks;
-  hits?:
-    | readonly Hit[]
-    | ((combat: Combat, actor: Actor, inputAt: number) => readonly Hit[]);
+  hits?: readonly Hit[] | ((combat: Combat, actor: Actor) => readonly Hit[]);
   hitsAfterEnd?: readonly Hit[];
   grantsMarks?: Marks | ((combat: Combat, actor: Actor) => Marks);
   grantsMarksOnEnd?: MarkGrant;
@@ -180,12 +179,19 @@ export type MarkRequest = {
   pendingOrder?: number;
 };
 
-export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
+export type PlannedAction =
+  | Action
+  | ((combat: Combat) => Action | Action[] | Decision<Action | Action[]>);
 export type Rotation = (
   combat: Combat,
   member: Member,
   missingMarks?: Readonly<Marks>,
-) => readonly PlannedAction[];
+) => readonly PlannedAction[] | Decision<readonly PlannedAction[]>;
+
+type SupportRotations = readonly {
+  rotation: readonly PlannedAction[];
+  effect?: string;
+}[];
 
 export type Character = {
   actor: Actor;
@@ -207,7 +213,7 @@ export type Character = {
   supportRotations?: (
     combat: Combat,
     member: Member,
-  ) => readonly { rotation: readonly PlannedAction[]; effect?: string }[];
+  ) => SupportRotations | Decision<SupportRotations>;
   pursuitFollowUp?: Action;
   wantsFieldTime?: (combat: Combat, member: Member) => boolean;
 };

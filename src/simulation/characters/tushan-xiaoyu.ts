@@ -1,4 +1,5 @@
 import { gainFlowerDance } from "../anima.ts";
+import { shouldHoldForBreak } from "../break-decisions.ts";
 import type { Combat } from "../combat.ts";
 import { castEquipment } from "../equipment.ts";
 import {
@@ -319,10 +320,10 @@ export const tushanXiaoyu: Character = {
     (previous === ultimate ||
       previous === resonance ||
       previous === bondedNormalAttack),
-  rotation: (combat, { character: { actor } }) => {
+  *rotation(combat, { character: { actor } }) {
     if (
       combat.ready(actor, ultimate) &&
-      !combat.shouldHoldForBreak(actor, ultimate)
+      !(yield* shouldHoldForBreak(combat, actor, ultimate))
     )
       return [ultimate, specialChargedFollowUp];
     const bonded = combat.hasBuff(bond, actor.id);

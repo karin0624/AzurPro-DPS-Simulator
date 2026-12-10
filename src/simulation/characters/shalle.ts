@@ -1,6 +1,7 @@
+import { evaluateActionHits } from "../action-evaluation.ts";
+import { canFinishAction, shouldHoldForBreak } from "../break-decisions.ts";
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
-import { observeActionHits } from "../lookahead.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character } from "../types.ts";
@@ -215,23 +216,31 @@ export const shalle: Character = {
   normalAttack: normals[0],
   protectsFollowUp: (previous, next) =>
     next === skillSpear && (previous === resonance || previous === ultimate),
-  rotation: (combat, member) => {
+  *rotation(combat, member) {
     const { actor } = member.character;
     const breakEnd = combat.breakDamageEnd;
     if (
       combat.time < breakEnd &&
       combat.ready(actor, ultimate) &&
-      combat.canFinishAction(actor, ultimate, [], breakEnd)
+      (yield* canFinishAction(combat, actor, ultimate, [], breakEnd))
     ) {
       if (combat.ready(actor, resonance)) {
-        let buffOnLastHit = false;
-        observeActionHits(combat, member, [ultimate], (branch) => {
-          buffOnLastHit = branch.hasBuff(pegasus.id, actor.id);
-          return false;
-        });
+        const buffOnLastHit = yield* evaluateActionHits(
+          combat,
+          member,
+          [ultimate],
+          (state) => state.hasBuff(pegasus.id, actor.id),
+          { sample: "last" },
+        );
         if (
-          !buffOnLastHit &&
-          combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
+          buffOnLastHit === false &&
+          (yield* canFinishAction(
+            combat,
+            actor,
+            ultimate,
+            resonanceCombo,
+            breakEnd,
+          ))
         )
           return [...resonanceCombo, ultimate, skillSpear];
       }
@@ -242,7 +251,7 @@ export const shalle: Character = {
     if (combat.ready(actor, resonance)) return resonanceCombo;
     if (
       combat.ready(actor, ultimate) &&
-      !combat.shouldHoldForBreak(actor, ultimate)
+      !(yield* shouldHoldForBreak(combat, actor, ultimate))
     )
       return [ultimate, skillSpear];
     if (hasCourage(combat, actor)) return [spear];

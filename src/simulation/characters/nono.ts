@@ -1,6 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import { markInputs, markRequestsForInputs } from "../mark-inputs.ts";
+import { requestsForActions } from "../marks.ts";
 import {
   type Action,
   type Actor,
@@ -128,11 +128,13 @@ const normalAttack: Action = {
   hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
 };
 
-function chargeBeforeUltimate(combat: Combat, member: Member): Action[] {
-  const inputs = markInputs(combat, [
-    { member, rotation: [charged, ultimate] },
-  ]);
-  const requests = markRequestsForInputs(combat, inputs);
+function* chargeBeforeUltimate(combat: Combat, member: Member) {
+  const requests = yield* requestsForActions(
+    combat,
+    member,
+    [charged, ultimate],
+    2,
+  );
   const chargedConsumes =
     requests.find(({ attack }) => attack === charged)?.consumed ===
     chargedMarkCount;

@@ -9,6 +9,7 @@
 | バフ、刻印、交代、スターリンク攻撃の優先順位       | [行動選択の検証](action-priority.md)               |
 | 複数の編成で確認した技順・効果・ダメージ差の原因   | [編成ごとの調査結果](team-findings.md)             |
 | 1分・4分の推奨編成と更新前後のDPS                  | [推奨編成の比較](recommended-parties.md)           |
+| 共通探索への移行前後のDPSと計算時間               | [共通探索への移行前後の比較](shared-search-comparison.md) |
 | ペイペイ・蘭香子・カタルの−15.26%                  | [18.73秒の短尺比較](peipei-lan-xiangzi-katalua.md) |
 | シャル・アビィ・星臨者の−12.78%                    | [初回ブレイクと連続交代](shalle-abby-starborn.md)  |
 

@@ -27,8 +27,10 @@ export class BattleClock {
     return this.duration + this.paused;
   }
 
-  fork(): BattleClock {
-    const branch = new BattleClock(this.duration);
+  fork(continueAfterDeadline = false): BattleClock {
+    const branch = new BattleClock(
+      continueAfterDeadline ? Infinity : this.duration,
+    );
     branch.paused = this.paused;
     branch.pauses.push(...this.pauses);
     return branch;

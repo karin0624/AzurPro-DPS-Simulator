@@ -1,3 +1,4 @@
+import { readyDuringBreak } from "../break-decisions.ts";
 import { type Combat, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
@@ -275,7 +276,7 @@ function resumeEnhancedAttack(combat: Combat): Action | [] {
   return enhancedAttackFor(combat) ?? [];
 }
 
-const rotation: Rotation = (combat, member) => {
+const rotation: Rotation = function* (combat, member) {
   const memberActor = member.character.actor;
   const enhanced = enhancedAttackFor(combat);
   const useUltimate = combat.ready(memberActor, ultimate);
@@ -284,7 +285,11 @@ const rotation: Rotation = (combat, member) => {
 
   const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
   const fireMarks = combat.countMarks(fire);
-  const prioritizeUltimate = combat.readyDuringBreak(memberActor, ultimate);
+  const prioritizeUltimate = yield* readyDuringBreak(
+    combat,
+    memberActor,
+    ultimate,
+  );
   const skill = useUltimate
     ? ultimate
     : combat.ready(memberActor, resonance)
@@ -302,7 +307,9 @@ const rotation: Rotation = (combat, member) => {
       canGainFireMark &&
       fireMarks === 0 &&
       (!prioritizeUltimate ||
-        combat.readyDuringBreak(memberActor, ultimate, [fireMarkCharge]));
+        (yield* readyDuringBreak(combat, memberActor, ultimate, [
+          fireMarkCharge,
+        ])));
     if (skill === resonance && canReloadWithResonance(combat, memberActor)) {
       return chargeFirst
         ? [fireMarkCharge, resonance, resumeEnhancedAttack]

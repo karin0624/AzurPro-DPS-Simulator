@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { shouldHoldForBreak } from "../src/simulation/break-decisions.ts";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
+import { resolveActions, rotationFor } from "../src/simulation/execution.ts";
 import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
+import { runDecision } from "../src/simulation/search.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import type {
   Action,
@@ -296,12 +299,12 @@ test("ルビーナは1凸で雷の刻印を消費すると強化通常攻撃の7
       [{ characterStage }],
     );
     const [main] = scenario.members;
-    const { actor, rotation } = main.character;
+    const { actor } = main.character;
     const combat = new Combat(scenario);
     combat.gainMarks("lightning", 1);
     combat.switchTo(main);
-    const [attack] = rotation(combat, main);
-    combat.perform(main, actor, attack);
+    const [attack] = runDecision(rotationFor(combat, main));
+    combat.perform(main, actor, runDecision(resolveActions(combat, attack)));
     return combat
       .result()
       .damageEvents.filter(
@@ -702,7 +705,9 @@ test("ブレイクが近くてもルビーナは星極を温存しない", () =>
   const start = new Combat(scenario);
   start.switchTo(main, { waitForEffects: false });
   assert.ok(start.ready(main.character.actor, skill));
-  assert.ok(start.shouldHoldForBreak(main.character.actor, skill));
+  assert.ok(
+    runDecision(shouldHoldForBreak(start, main.character.actor, skill)),
+  );
 
   const result = simulate(scenario);
   const ultimate = mainUltimate(result, scenario);
@@ -1065,12 +1070,20 @@ test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞
   const { actor, normalAttack } = main.character;
   const combat = new Combat({ ...preset, members: [main] });
   combat.switchTo(main);
-  combat.perform(main, actor, normalAttack);
+  combat.perform(
+    main,
+    actor,
+    runDecision(resolveActions(combat, normalAttack)),
+  );
   assert.equal(combat.countMarks("wind"), 1);
   assert.ok(combat.hasBuff("花舞", actor.id));
 
   combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
-  combat.perform(main, actor, normalAttack);
+  combat.perform(
+    main,
+    actor,
+    runDecision(resolveActions(combat, normalAttack)),
+  );
   assert.equal(combat.countMarks("wind"), 1);
   assert.ok(
     combat.timeline.some(
@@ -1086,7 +1099,11 @@ test("縁結び中の通常攻撃は前段の命中を残して次の段へ進�
     const combat = new Combat({ ...preset, members: [main], duration });
     combat.switchTo(main);
     combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
-    combat.perform(main, actor, normalAttack);
+    combat.perform(
+      main,
+      actor,
+      runDecision(resolveActions(combat, normalAttack)),
+    );
     return combat
       .result()
       .damageEvents.filter((event) => event.category === "通常攻撃")
@@ -1102,7 +1119,11 @@ test("小玉の通常時の3・4段の合算は4段目開始の12フレーム後
   const damageAt = (duration: number) => {
     const combat = new Combat({ ...preset, members: [main], duration });
     combat.switchTo(main);
-    combat.perform(main, actor, normalAttack);
+    combat.perform(
+      main,
+      actor,
+      runDecision(resolveActions(combat, normalAttack)),
+    );
     const attack = combat.timeline.find(
       (entry) => entry.action === "通常攻撃（5段）",
     );
@@ -1122,8 +1143,8 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
   combat.switchTo(main);
   combat.buff({ id: "縁結び", target: actor.id, duration: 0.5 });
   combat.gainMarks("wind", 1);
-  for (const action of main.character.rotation(combat, main)) {
-    combat.perform(main, actor, action);
+  for (const action of runDecision(rotationFor(combat, main))) {
+    combat.perform(main, actor, runDecision(resolveActions(combat, action)));
   }
 
   const followUp = combat.timeline
@@ -1136,24 +1157,24 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
 
 test("長押し連携は途中で縁結びが切れても強化特殊チャージまで続く", () => {
   const [main] = preset.members;
-  const { actor, rotation } = main.character;
+  const { actor } = main.character;
   const combat = new Combat({ ...preset, members: [main] });
   combat.switchTo(main);
   combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
-  const [resonance] = rotation(combat, main);
-  combat.perform(main, actor, resonance);
+  const [resonance] = runDecision(rotationFor(combat, main));
+  combat.perform(main, actor, runDecision(resolveActions(combat, resonance)));
 
   combat.buff({ id: "縁結び", target: actor.id, duration: 2 });
   combat.gainMarks("wind", 1);
   const start = combat.timeline.length;
-  for (const action of rotation(combat, main)) {
-    combat.perform(main, actor, action);
+  for (const action of runDecision(rotationFor(combat, main))) {
+    combat.perform(main, actor, runDecision(resolveActions(combat, action)));
   }
   assert.equal(combat.hasBuff("縁結び", actor.id), false);
   assert.equal(combat.resource("縁結び値"), 0);
 
-  const [next] = rotation(combat, main);
-  combat.perform(main, actor, next);
+  const [next] = runDecision(rotationFor(combat, main));
+  combat.perform(main, actor, runDecision(resolveActions(combat, next)));
 
   const actions = combat.timeline
     .slice(start)
@@ -1172,15 +1193,15 @@ test("6凸の小玉は特殊チャージで風の刻印を2つ消費したとき
     [{ characterStage: 6 }],
   );
   const [main] = scenario.members;
-  const { actor, rotation } = main.character;
+  const { actor } = main.character;
   function attack(windMarks: number) {
     const combat = new Combat(scenario);
     combat.switchTo(main);
     combat.gainMarks("wind", windMarks);
     combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
     const damageEvents = combat.result().damageEvents.length;
-    const [, followUp] = rotation(combat, main);
-    combat.perform(main, actor, followUp);
+    const [, followUp] = runDecision(rotationFor(combat, main));
+    combat.perform(main, actor, runDecision(resolveActions(combat, followUp)));
     const exDamage = combat
       .result()
       .damageEvents.slice(damageEvents)
@@ -1203,8 +1224,8 @@ test("メーツァの星響は最初の命中より前に風の刻印を付与�
   const { actor } = metsa.character;
   const combat = new Combat({ ...preset, duration: 1 });
   combat.switchTo(metsa);
-  const [action] = metsa.character.rotation(combat, metsa);
-  combat.perform(metsa, actor, action);
+  const [action] = runDecision(rotationFor(combat, metsa));
+  combat.perform(metsa, actor, runDecision(resolveActions(combat, action)));
   assert.equal(combat.countMarks("wind"), 1);
   assert.equal(combat.result().totalDamage, 0);
 
@@ -1222,12 +1243,12 @@ test("2凸のメーツァは星響で星極がたまれば星極から短縮チ�
     [{}, { characterStage: 2 }],
   );
   const [, metsa] = scenario.members;
-  const { actor, rotation } = metsa.character;
+  const { actor } = metsa.character;
   const combat = new Combat(scenario);
   combat.switchTo(metsa);
   combat.gainFixedCharge(actor, 99);
-  for (const action of rotation(combat, metsa))
-    combat.perform(metsa, actor, action);
+  for (const action of runDecision(rotationFor(combat, metsa)))
+    combat.perform(metsa, actor, runDecision(resolveActions(combat, action)));
 
   const result = combat.result();
   const [resonance, ultimate, charge] = result.timeline.filter(
@@ -1288,7 +1309,11 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   const combat = new Combat(preset);
   combat.switchTo(metsa);
   for (let attack = 0; attack < 8; attack += 1)
-    combat.perform(metsa, actor, normalAttack);
+    combat.perform(
+      metsa,
+      actor,
+      runDecision(resolveActions(combat, normalAttack)),
+    );
 
   const skills = combat.timeline.filter(
     (entry) => entry.actor === metsa.kibo.actor,
@@ -1315,7 +1340,7 @@ test("蘭香子とルルカのキボ特殊から星響への間隔を組み合�
     const [, member] = scenario.members;
     const combat = new Combat({ ...scenario, duration: 2 * second });
     combat.switchTo(member);
-    const [next] = member.character.rotation(combat, member);
+    const [next] = runDecision(rotationFor(combat, member));
     assert.ok(
       next && typeof next !== "function" && next.category === "星響スキル",
     );
@@ -1400,7 +1425,11 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
       combat.switchTo(member);
       if (member === lanXiangzi || metsaUsesSpecial)
         combat.perform(member, kibo.actor, kibo.special);
-      combat.perform(member, character.actor, character.normalAttack);
+      combat.perform(
+        member,
+        character.actor,
+        runDecision(resolveActions(combat, character.normalAttack)),
+      );
       if (member === metsa) {
         assert.equal(combat.canTriggerKiboSkill(metsa), false);
         assert.ok(combat.canTriggerKiboSkill(lanXiangzi));
@@ -1437,8 +1466,12 @@ test("星極チャージが不足している蘭香子は通常攻撃4段と星�
   const [main, lanXiangzi] = scenario.members;
   const combat = new Combat(scenario);
   combat.switchTo(lanXiangzi);
-  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
-    combat.perform(lanXiangzi, lanXiangzi.character.actor, action);
+  for (const action of runDecision(rotationFor(combat, lanXiangzi)))
+    combat.perform(
+      lanXiangzi,
+      lanXiangzi.character.actor,
+      runDecision(resolveActions(combat, action)),
+    );
   combat.switchTo(main);
 
   const actions = combat.timeline.filter(
@@ -1488,11 +1521,11 @@ test("4凸の蘭香子は氷の刻印を2つ得てから退場星閃で木棺を
     [{}, { characterStage: 4 }],
   );
   const [main, lan] = scenario.members;
-  const { actor, rotation } = lan.character;
+  const { actor } = lan.character;
   const combat = new Combat(scenario);
   combat.switchTo(lan);
-  for (const action of rotation(combat, lan))
-    combat.perform(lan, actor, action);
+  for (const action of runDecision(rotationFor(combat, lan)))
+    combat.perform(lan, actor, runDecision(resolveActions(combat, action)));
   assert.equal(combat.countMarks("ice"), 2);
   combat.switchTo(main);
   assert.deepEqual(
@@ -1516,8 +1549,12 @@ test("星響の命中で星極チャージが満タンになった蘭香子は�
   const combat = new Combat(scenario);
   combat.switchTo(lanXiangzi);
   combat.gainFixedCharge(actor, 99);
-  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
-    combat.perform(lanXiangzi, actor, action);
+  for (const action of runDecision(rotationFor(combat, lanXiangzi)))
+    combat.perform(
+      lanXiangzi,
+      actor,
+      runDecision(resolveActions(combat, action)),
+    );
 
   const actions = combat.timeline.filter(
     (entry) => entry.actor === actor && entry.category,
@@ -1605,12 +1642,12 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
 
   combat.switchTo(metsa);
   combat.gainFixedCharge(actor, 100);
-  const [ultimate, resonance, charge] = metsa.character.rotation(combat, metsa);
-  combat.perform(metsa, actor, ultimate);
-  combat.perform(metsa, actor, resonance);
+  const [ultimate, resonance, charge] = runDecision(rotationFor(combat, metsa));
+  combat.perform(metsa, actor, runDecision(resolveActions(combat, ultimate)));
+  combat.perform(metsa, actor, runDecision(resolveActions(combat, resonance)));
   assert.equal(canSpend(1), false);
 
-  combat.perform(metsa, actor, charge);
+  combat.perform(metsa, actor, runDecision(resolveActions(combat, charge)));
   assert.ok(canSpend(7));
   assert.equal(canSpend(7.01), false);
 
@@ -1869,7 +1906,7 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
   const carry = maple.character.actor;
   combat.switchTo(maple);
   combat.gainCharge(carry, 100);
-  const [ultimate] = maple.character.rotation(combat, maple);
+  const [ultimate] = runDecision(rotationFor(combat, maple));
   assert.ok(ultimate && typeof ultimate !== "function");
   assert.equal(ultimate.name, "肉球インパクト");
   const startedAt = combat.time;
@@ -1909,8 +1946,12 @@ test("メイプルの調律1は交代先の命中に24秒間ニャンニャン�
     };
     const combat = new Combat({ ...scenario, members: [main, maple] });
     combat.switchTo(maple);
-    const [charge] = maple.character.rotation(combat, maple);
-    combat.perform(maple, maple.character.actor, charge);
+    const [charge] = runDecision(rotationFor(combat, maple));
+    combat.perform(
+      maple,
+      maple.character.actor,
+      runDecision(resolveActions(combat, charge)),
+    );
     combat.switchTo(main);
     assert.equal(
       combat.hasBuff("ニャンニャンラッシュ", maple.character.actor.id),
@@ -2179,7 +2220,11 @@ test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす",
   const { actor, normalAttack } = main.character;
   const combat = new Combat({ ...scenario, members: [main] });
   combat.switchTo(main);
-  combat.perform(main, actor, normalAttack);
+  combat.perform(
+    main,
+    actor,
+    runDecision(resolveActions(combat, normalAttack)),
+  );
   assert.equal(
     combat.result().damageEvents[0]?.damage,
     expectedDamage(
@@ -2248,8 +2293,12 @@ test("装着できるすべてのアニマでランクを上げると効果が�
       const { character } = member;
       combat.switchTo(member);
       combat.gainFixedCharge(character.actor, 100);
-      for (const action of character.rotation(combat, member))
-        combat.perform(member, character.actor, action);
+      for (const action of runDecision(rotationFor(combat, member)))
+        combat.perform(
+          member,
+          character.actor,
+          runDecision(resolveActions(combat, action)),
+        );
       return combat.result().totalDamage;
     });
     assert.ok(
