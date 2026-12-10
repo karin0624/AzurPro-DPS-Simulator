@@ -1,6 +1,7 @@
 ---
 import { ArrowUpRight, ChevronDown, Play } from "@lucide/astro";
 import "@fontsource-variable/noto-sans-jp";
+import CalculationLoading from "../components/CalculationLoading.astro";
 import CharacterPicker from "../components/CharacterPicker.astro";
 import DamageCharts from "../components/DamageCharts.astro";
 import LoadoutPicker from "../components/LoadoutPicker.astro";
@@ -42,8 +43,8 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             </div>
           </fieldset>
           <button type="button" id="calculate">
-            <Play aria-hidden="true" size={18} />
-            計算する
+            <Play class="calculate-icon" aria-hidden="true" size={18} />
+            <span id="calculate-label">計算する</span>
           </button>
         </div>
       </header>
@@ -72,27 +73,33 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           <h2 id="result-heading">結果</h2>
           <p>ボス Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍 <span>·</span> 体勢ゲージ {stance}</p>
         </div>
-        <dl class="metrics">
-          <div><dt>総ダメージ</dt><dd><output id="total" for="calculate">—</output></dd></div>
-          <div><dt>平均DPS</dt><dd><output id="dps" for="calculate">—</output></dd></div>
-        </dl>
-        <p id="status" class="visually-hidden" role="status"></p>
-        <DamageCharts />
-        <div id="timeline" hidden>
-          <h3>タイムライン</h3>
-          <table aria-label="行動タイムライン">
-            <thead>
-              <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
-            </thead>
-            <tbody id="actions"></tbody>
-          </table>
-          <template id="timeline-chevron-template"><ChevronDown size={16} aria-hidden="true" /></template>
+        <div id="result-content" aria-busy="false">
+          <CalculationLoading />
+          <div id="result-data">
+            <dl class="metrics">
+              <div><dt>総ダメージ</dt><dd><output id="total" for="calculate">—</output></dd></div>
+              <div><dt>平均DPS</dt><dd><output id="dps" for="calculate">—</output></dd></div>
+            </dl>
+            <DamageCharts />
+            <div id="timeline" hidden>
+              <h3>タイムライン</h3>
+              <table aria-label="行動タイムライン">
+                <thead>
+                  <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
+                </thead>
+                <tbody id="actions"></tbody>
+              </table>
+              <template id="timeline-chevron-template"><ChevronDown size={16} aria-hidden="true" /></template>
+            </div>
+          </div>
         </div>
+        <p id="status" class="visually-hidden" role="status"></p>
         <noscript><p>計算するには JavaScript を有効にしてください。</p></noscript>
       </section>
 
       <footer>
         <a href="https://github.com/karin0624/AzurPro-DPS-Simulator/blob/main/docs/simulation.md">計算条件・出典</a>
+        <a href="https://peak.nexon.com/project/azurpromilia/resource?resourceId=1">SD絵文字の配布元</a>
         <a class="kibodex-link" href="https://karin0624.github.io/AzurPro-Kibodex/">
           キボ図鑑はこちら <ArrowUpRight size={14} aria-hidden="true" />
         </a>
@@ -101,11 +108,11 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     <script>
       import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
-      import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, scenarioFromSelection, writeSimulationQuery } from "../components/simulation-query.ts";
+      import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
+      import type { SimulationResponse } from "../components/simulation-worker.ts";
       import { second } from "../simulation/combat.ts";
       import { fourMinutes, type Loadout, partyPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
-      import { simulate } from "../simulation/simulate.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
 
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
@@ -125,7 +132,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const optimizeButton = document.querySelector<HTMLButtonElement>("#optimize-party");
       const battleDuration = document.querySelector("#battle-duration");
       const durationChoices = [...(battleDuration?.querySelectorAll<HTMLInputElement>("input") ?? [])];
+      const calculateButton = document.querySelector<HTMLButtonElement>("#calculate");
+      const calculateLabel = document.querySelector("#calculate-label");
       const resultHeading = document.querySelector("#result-heading");
+      const resultContent = document.querySelector("#result-content");
+      const resultData = document.querySelector<HTMLElement>("#result-data");
+      const calculationLoading = document.querySelector<HTMLElement>("#calculation-loading");
       const totalOutput = document.querySelector<HTMLOutputElement>("#total");
       const dpsOutput = document.querySelector<HTMLOutputElement>("#dps");
       const damageCharts = createDamageCharts();
@@ -133,6 +145,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       const actions = document.querySelector("#actions");
       const timelineChevron = document.querySelector<HTMLTemplateElement>("#timeline-chevron-template");
       const status = document.querySelector("#status");
+      let activeCalculation: Worker | undefined;
 
       const openPicker = new Map<string, (trigger: HTMLButtonElement) => void>();
       const loadoutOptions = new Map<string, Map<string, HTMLButtonElement>>();
@@ -213,17 +226,24 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         return changed;
       }
 
-      function resetResult(message: string): void {
+      function setStatus(message: string, visible = false): void {
+        if (!status) return;
+        status.classList.toggle("visually-hidden", !visible);
+        status.textContent = message;
+      }
+
+      function resetResult(message: string, failed = false): void {
         if (resultHeading) resultHeading.textContent = "結果";
         if (totalOutput) totalOutput.value = totalOutput.defaultValue;
         if (dpsOutput) dpsOutput.value = dpsOutput.defaultValue;
         damageCharts?.clear();
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
-        if (status) status.textContent = message;
+        setStatus(message, failed);
       }
 
       function settingsChanged(message = "編成が変わりました。"): void {
+        stopCalculation();
         const selection = currentSelection();
         if (selection) updateUrl(selection, false);
         resetResult(message);
@@ -231,7 +251,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
 
       optimizeButton?.addEventListener("click", () => {
         if (applyPartyPreset()) settingsChanged("編成を切り替えました。");
-        else if (status) status.textContent = "編成の変更はありません。";
+        else if (!activeCalculation) setStatus("編成の変更はありません。");
       });
       battleDuration?.addEventListener("change", () => settingsChanged("戦闘時間が変わりました。"));
 
@@ -397,25 +417,69 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         return row;
       }
 
-      function calculate(selection: SimulationSelection): void {
-        const scenario = scenarioFromSelection(selection);
-        const { duration } = scenario;
-        const result = simulate(scenario);
+      function renderResult({ scenario, result }: SimulationResponse): void {
         const { totalDamage, damagePerSecond, timeline, breakWindows } = result;
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 
-        if (resultHeading) resultHeading.textContent = `${duration / second}秒の結果`;
+        if (resultHeading) resultHeading.textContent = `${scenario.duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
         const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [character.actor.id, kibo.actor.name]));
         actions?.replaceChildren(...timeline.map((entry, index) => timelineRow(entry, index, kiboNames.get(entry.memberId))));
         if (timelinePanel) timelinePanel.hidden = false;
-        if (status) status.textContent = `総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`;
         damageCharts?.render(scenario, result);
+        setStatus(`総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`);
+      }
+
+      function setCalculating(pending: boolean): void {
+        calculateButton?.setAttribute("aria-disabled", String(pending));
+        if (calculateLabel) calculateLabel.textContent = pending ? "計算中…" : "計算する";
+        resultContent?.setAttribute("aria-busy", String(pending));
+        if (calculationLoading) calculationLoading.hidden = !pending;
+        if (resultData) resultData.hidden = pending;
+      }
+
+      function stopCalculation(): void {
+        activeCalculation?.terminate();
+        activeCalculation = undefined;
+        setCalculating(false);
+      }
+
+      function calculationFailed(): void {
+        stopCalculation();
+        resetResult("計算に失敗しました。「計算する」からもう一度お試しください。", true);
+      }
+
+      function calculate(selection: SimulationSelection, saveResult = false): void {
+        resetResult("ダメージを計算中です。");
+        setCalculating(true);
+        try {
+          const worker = new Worker(new URL("../components/simulation-worker.ts", import.meta.url), { type: "module" });
+          activeCalculation = worker;
+          worker.addEventListener("message", ({ data }: MessageEvent<SimulationResponse>) => {
+            if (activeCalculation !== worker) return;
+            stopCalculation();
+            try {
+              renderResult(data);
+              if (saveResult) updateUrl(selection, true);
+            } catch {
+              calculationFailed();
+            }
+          });
+          const fail = () => {
+            if (activeCalculation === worker) calculationFailed();
+          };
+          worker.addEventListener("error", fail);
+          worker.addEventListener("messageerror", fail);
+          worker.postMessage(selection);
+        } catch {
+          calculationFailed();
+        }
       }
 
       function restoreFromUrl(): void {
+        stopCalculation();
         const url = new URL(location.href);
         if (migrateSimulationQuery(url.searchParams)) history.replaceState(history.state, "", url);
         const { selection, calculated } = readSimulationQuery(url.searchParams, fourMinutes);
@@ -439,11 +503,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         else resetResult("");
       }
 
-      document.querySelector("#calculate")?.addEventListener("click", () => {
+      calculateButton?.addEventListener("click", () => {
+        if (activeCalculation) return;
         const selection = currentSelection();
-        if (!selection) return;
-        calculate(selection);
-        updateUrl(selection, true);
+        if (selection) calculate(selection, true);
       });
       window.addEventListener("popstate", () => {
         for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog[open]")) dialog.close();

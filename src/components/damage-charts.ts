@@ -15,9 +15,9 @@ import {
   type DamageEvent,
   jointAttackCategory,
   type Result,
-  type Scenario,
 } from "../simulation/types.ts";
 import { jointAttackLabel } from "./party.ts";
+import type { ResultScenario } from "./simulation-worker.ts";
 
 Chart.register(
   ArcElement,
@@ -252,7 +252,7 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
 }
 
 function partySlices(
-  scenario: Scenario,
+  scenario: ResultScenario,
   totals: ReadonlyMap<Actor, number>,
   jointTotals?: ReadonlyMap<Actor, number>,
 ): Slice[] {
@@ -374,7 +374,7 @@ export function createDamageCharts() {
 
   return {
     clear,
-    render(scenario: Scenario, result: Result): void {
+    render(scenario: ResultScenario, result: Result): void {
       const previous = select.value;
       clear();
       panel.hidden = false;

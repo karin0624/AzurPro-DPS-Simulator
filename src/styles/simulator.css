@@ -149,7 +149,7 @@ input:focus-visible + .segment-option {
   justify-content: center;
   gap: 0.55rem;
   min-height: 3rem;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--primary);
   color: white;
@@ -160,6 +160,25 @@ input:focus-visible + .segment-option {
 
 #calculate:hover {
   background: #423186;
+}
+
+#calculate[aria-disabled="true"] {
+  border-color: #dfd7f1;
+  background: #f0edf9;
+  color: var(--primary);
+  cursor: default;
+}
+
+#calculate[aria-disabled="true"] .calculate-icon {
+  display: none;
+}
+
+#calculate[aria-disabled="true"]::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
 }
 
 .party-heading {
@@ -568,6 +587,11 @@ dd {
 footer {
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+#status:not(.visually-hidden) {
+  margin-top: 0.75rem;
+  color: #85233b;
 }
 
 .metrics {
