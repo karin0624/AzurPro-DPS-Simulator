@@ -51,6 +51,7 @@ import {
 import {
   type Action,
   type Actor,
+  type Bonuses,
   type BreakWindow,
   type Buff,
   type Cooldown,
@@ -288,6 +289,35 @@ const hitStateBonuses = [
 ] as const;
 const chargeBonuses = ["chargeRecovery"] as const;
 const overlimitStateBonuses = ["exCriticalRate"] as const;
+type BonusKey =
+  | (typeof hitStateBonuses)[number]
+  | (typeof chargeBonuses)[number]
+  | (typeof overlimitStateBonuses)[number];
+
+function addBattleBonuses(
+  bonuses: DamageBonuses,
+  effect: Bonuses,
+  stacks: number,
+  keys?: readonly BonusKey[],
+) {
+  if (keys) {
+    for (const key of keys)
+      bonuses[key] = (bonuses[key] ?? 0) + (effect[key] ?? 0) * stacks;
+    return;
+  }
+  const { attackRate, flatAttack, exStrength, ...effects } = effect;
+  addBonuses(
+    bonuses,
+    {
+      ...effects,
+      temporaryAttackRate: attackRate,
+      temporaryFlatAttack: flatAttack,
+      temporaryExStrength: exStrength,
+    },
+    stacks,
+  );
+}
+
 const maxBreakWait = 4 * second;
 const fullCharge = 100;
 export const lightOverlimitCooldown: Cooldown = {
@@ -431,6 +461,7 @@ export class Combat {
   private stanceRemaining: number;
   private lastStanceHitAt = 0;
   private brokenUntil = 0;
+  private damageOverTimeUntil = -1;
   private stanceRecoveryAt?: number;
   private breakPursuit = 0;
   private breaksOnEntry = 0;
@@ -781,6 +812,7 @@ export class Combat {
         resonanceCooldowns: [...this.resonanceCooldowns],
         buffs: [...this.buffs],
         fieldBuffs: [...this.fieldBuffs],
+        damageOverTimeUntil: this.damageOverTimeUntil,
         pendingEvents: this.events.map(
           ({ at, order, cast, hit, repeatsMark }) => [
             at,
@@ -981,10 +1013,22 @@ export class Combat {
     return this.characterMembers.get(actor)?.characterStage ?? 0;
   }
 
+  applyDamageOverTime(duration: number): void {
+    this.damageOverTimeUntil = Math.max(
+      this.damageOverTimeUntil,
+      this.time + duration * second,
+    );
+  }
+
   gainMarks(element: Element, amount: number): number {
     const granted = grantedMarks(this.marks[element], amount);
     this.changeMarks(element, granted);
-    if (granted > 0) this.lastObtainedMark = element;
+    if (granted > 0) {
+      this.lastObtainedMark = element;
+      for (const { kibo, disabledKibo } of this.members) {
+        if (!disabledKibo) kibo.onMarkGained?.(this, kibo.actor, element);
+      }
+    }
     if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
     if (granted && this.active)
       gainAnimaCharge(this, this.active.character.actor);
@@ -2346,6 +2390,7 @@ export class Combat {
           this.dealOverlimit(entry, element, 0.4 * count);
         }
         if (element === "fire") {
+          this.applyDamageOverTime(6);
           const snapshot = this.lookahead
             ? {}
             : this.bonuses(actor, { element, periodic: true });
@@ -2835,6 +2880,23 @@ export class Combat {
     });
   }
 
+  additionalDamage(
+    actor: Actor,
+    element: DamageElement,
+    multiplier: number,
+    category: string,
+  ): void {
+    if (this.lookahead || !this.entry) return;
+    this.recordDamage(this.entry, category, {
+      kind: "normal",
+      actor,
+      enemy: this.scenario.enemy,
+      bonuses: this.bonuses(actor, { element }),
+      element,
+      multiplier,
+    });
+  }
+
   private recordDamage(
     entry: TimelineEntry,
     category: string,
@@ -2943,11 +3005,7 @@ export class Combat {
       category?: Action["category"];
       periodic?: boolean;
     } = {},
-    keys?: readonly (
-      | (typeof hitStateBonuses)[number]
-      | (typeof chargeBonuses)[number]
-      | (typeof overlimitStateBonuses)[number]
-    )[],
+    keys?: readonly BonusKey[],
   ): DamageBonuses {
     const bonuses: DamageBonuses = keys ? {} : { ...actor.bonuses };
     if (keys) {
@@ -2972,34 +3030,21 @@ export class Combat {
         (bonuses.elementDamageBonus ?? 0) +
         (actor.elementBonuses?.[element] ?? 0);
     }
+    const intrinsic = actor.combatBonuses?.(this, actor);
+    if (intrinsic) addBattleBonuses(bonuses, intrinsic, 1, keys);
     const elapsed = this.battleTime;
     for (const buff of this.buffs.values()) {
       const forActor = buff.target === partyTarget || buff.target === actor.id;
       if (!forActor || buff.expiresAt <= elapsed || buff.id === excludeBuff)
         continue;
       if (buff.duringBreak && !this.isEnemyBroken) continue;
+      if (buff.duringDamageOverTime && this.time > this.damageOverTimeUntil)
+        continue;
       if (periodic && buff.directOnly) continue;
       if (buff.elements && (!element || !buff.elements.includes(element)))
         continue;
       if (buff.category && buff.category !== category) continue;
-      if (keys) {
-        for (const key of keys)
-          bonuses[key] =
-            (bonuses[key] ?? 0) + (buff.bonuses?.[key] ?? 0) * buff.stacks;
-        continue;
-      }
-      const { attackRate, flatAttack, exStrength, ...effects } =
-        buff.bonuses ?? {};
-      addBonuses(
-        bonuses,
-        {
-          ...effects,
-          temporaryAttackRate: attackRate,
-          temporaryFlatAttack: flatAttack,
-          temporaryExStrength: exStrength,
-        },
-        buff.stacks,
-      );
+      addBattleBonuses(bonuses, buff.bonuses ?? {}, buff.stacks, keys);
     }
     return bonuses;
   }

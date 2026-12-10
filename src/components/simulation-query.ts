@@ -7,7 +7,7 @@ import {
 } from "../simulation/anima.ts";
 import { second } from "../simulation/combat.ts";
 import { type EquipmentId, equipmentOptions } from "../simulation/equipment.ts";
-import { type KiboId, kiboOptions } from "../simulation/kibo.ts";
+import { kiboOptions, resolveKiboShiny } from "../simulation/kibo.ts";
 import {
   availableMembers,
   battleDurations,
@@ -42,6 +42,7 @@ const slots = ["main", "support1", "support2"] as const;
 const loadoutFields = [
   "characterStage",
   "kibo",
+  "kiboShiny",
   "anima",
   "animaStage",
   "equipment",
@@ -155,15 +156,20 @@ export function readSimulationQuery(
         : defaults.anima;
     const characterStage = read("characterStage");
     const animaStage = read("animaStage");
+    const selectedKibo = option(read("kibo"), kiboOptions);
+    const kibo = selectedKibo ?? defaults.kiboId;
+    const kiboShiny = resolveKiboShiny(
+      kibo,
+      selectedKibo ? read("kiboShiny") : undefined,
+    );
     return {
       id,
       loadout: {
         characterStage:
           characterStages.find((stage) => String(stage) === characterStage) ??
           defaults.characterStage,
-        kibo:
-          option(read("kibo"), kiboOptions) ??
-          (defaults.kibo.actor.id.split("/").at(-1) as KiboId),
+        kibo,
+        kiboShiny: kiboShiny.id,
         anima,
         animaStage:
           animaStages.find((stage) => String(stage) === animaStage) ??

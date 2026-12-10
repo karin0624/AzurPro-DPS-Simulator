@@ -108,9 +108,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
     <script>
       import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
+      import { registerKiboPicker } from "../components/kibo-picker.ts";
+      import { partyImage } from "../components/party.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import type { SimulationResponse } from "../components/simulation-worker.ts";
       import { second } from "../simulation/combat.ts";
+      import { type KiboId, kiboOptions, resolveKiboShiny } from "../simulation/kibo.ts";
       import { fourMinutes, type Loadout, partyPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
       import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
@@ -163,6 +166,20 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         return true;
       }
 
+      function updateKibo(trigger: HTMLButtonElement, id: KiboId, shinyId?: string): boolean {
+        const shiny = resolveKiboShiny(id, shinyId);
+        if (trigger.value === id && trigger.dataset.kiboShiny === shiny.id) return false;
+        const name = trigger.querySelector("[data-loadout-name]");
+        const factor = trigger.querySelector("[data-loadout-factor]");
+        const portrait = trigger.querySelector("img");
+        if (name) name.textContent = kiboOptions[id].kibo.actor.name;
+        if (factor) factor.textContent = shiny.name;
+        if (portrait) portrait.src = partyImage(id);
+        trigger.value = id;
+        trigger.dataset.kiboShiny = shiny.id;
+        return true;
+      }
+
       function selectMember(member: HTMLElement, id: string, retained?: Node[]) {
         const template = templates.get(id);
         if (!template) return;
@@ -185,11 +202,13 @@ const stance = formatNumber.format(preset.enemy.stance.max);
           ) as Pick<Loadout, "kibo" | "anima" | "equipment">;
           const characterStage = member.querySelector<HTMLElement>(".character-action")?.dataset.stage;
           const animaStage = member.querySelector<HTMLElement>('[data-loadout="anima"]')?.dataset.stage;
-          if (characterStage === undefined || animaStage === undefined) return undefined;
+          const shinyId = member.querySelector<HTMLElement>('[data-loadout="kibo"]')?.dataset.kiboShiny;
+          if (characterStage === undefined || animaStage === undefined || shinyId === undefined) return undefined;
           const loadout = {
             ...cards,
             characterStage: Number(characterStage),
             animaStage: Number(animaStage),
+            kiboShiny: resolveKiboShiny(cards.kibo, shinyId).id,
           };
           return { id, loadout };
         });
@@ -221,7 +240,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             changed = true;
           }
           const kiboCard = slot.querySelector<HTMLButtonElement>('[data-loadout="kibo"]');
-          if (kiboCard && updateLoadout(kiboCard, loadoutOptions.get("kibo-picker")?.get(kibo))) changed = true;
+          if (kiboCard && kiboCard.value !== kibo && updateKibo(kiboCard, kibo)) changed = true;
         }
         return changed;
       }
@@ -332,6 +351,12 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       }
 
       for (const dialog of document.querySelectorAll<HTMLDialogElement>(".loadout-picker")) {
+        if (dialog.id === "kibo-picker") {
+          openPicker.set(dialog.id, registerKiboPicker(dialog, (trigger, id, shinyId) => {
+            if (updateKibo(trigger, id, shinyId)) settingsChanged();
+          }));
+          continue;
+        }
         const options = [...dialog.querySelectorAll<HTMLButtonElement>(".loadout-option")];
         loadoutOptions.set(dialog.id, new Map(options.map((option) => [option.value, option])));
 
@@ -343,7 +368,6 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             option.hidden = animaRole !== undefined && animaRole !== role;
             option.setAttribute("aria-pressed", String(option.value === trigger.value));
           }
-          for (const details of dialog.querySelectorAll<HTMLDetailsElement>(".kibo-factors[open]")) details.open = false;
         }, (trigger, choice) => updateLoadout(trigger, choice) ? trigger : undefined);
       }
 
@@ -491,8 +515,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
             : selectMember(member, id);
           if (character) applyStage(character, String(loadout.characterStage));
 
-          const { kibo, anima, equipment, animaStage } = loadout;
-          for (const [kind, value] of Object.entries({ kibo, anima, equipment })) {
+          const { kibo, kiboShiny, anima, equipment, animaStage } = loadout;
+          const kiboCard = member.querySelector<HTMLButtonElement>('[data-loadout="kibo"]');
+          if (kiboCard) updateKibo(kiboCard, kibo, kiboShiny);
+          for (const [kind, value] of Object.entries({ anima, equipment })) {
             const card = member.querySelector<HTMLButtonElement>(`[data-loadout="${kind}"]`);
             if (!card) continue;
             updateLoadout(card, loadoutOptions.get(`${kind}-picker`)?.get(value));

@@ -433,6 +433,9 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   const lanCard = page.getByRole("listitem").filter({ has: lan });
   await lanCard.getByRole("button", { name: "黒白無安", exact: true }).click();
   await kiboPicker
+    .getByRole("searchbox", { name: "キボの名前を検索" })
+    .fill("フログ");
+  await kiboPicker
     .getByRole("button", { name: "フログレーミ", exact: true })
     .click();
   await expect(
@@ -713,73 +716,117 @@ test("行動指針の文字と説明アイコンの中心が揃う", async ({ pa
   }
 });
 
-test("キボを比較し、固定因子を確認してから編成に反映する", async ({ page }) => {
+test("最終進化のキボを探し、同じキボの因子だけを変更して計算できる", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("./");
+  await page.goto("./?duration=60");
   const main = page.getByRole("listitem").filter({ hasText: "塗山小玉" });
   const picker = page.getByRole("dialog", { name: "キボを選択" });
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
-  const original = main.getByRole("button", { name: "モルフォーレ" });
+  const original = main.getByRole("button", {
+    name: "モルフォーレ",
+    exact: true,
+  });
+  const search = picker.getByRole("searchbox", { name: "キボの名前を検索" });
+  const frog = picker.getByRole("button", {
+    name: "フログレーミ",
+    exact: true,
+  });
+  const morphoreFactors = picker.getByLabel("モルフォーレの因子", {
+    exact: true,
+  });
+  const shiny = picker.getByRole("combobox", { name: "輝く因子", exact: true });
 
   await calculate.click();
-  const initial = await total.textContent();
+  await expect(total).toHaveText(/^[1-9][\d,]+$/);
+  const initial = (await total.textContent()) ?? "";
+  const initialUrl = page.url();
   await original.click();
   await expect(
     picker.getByRole("button", { name: "モルフォーレ", pressed: true }),
   ).toBeVisible();
-  for (const name of [
-    "モルフォーレ",
-    "フログレーミ",
-    "モフリーネ",
-    "ドラグブレイズ",
-    "夢華の九尾",
-    "ルルネフィ",
-  ])
+  for (const label of ["火", "風", "地", "木", "氷", "水", "雷", "光", "闇"])
     await expect(
-      picker.getByRole("button", { name, exact: true }),
+      picker
+        .getByText(`${label}の刻印付与`, { exact: true })
+        .filter({ visible: true })
+        .first(),
     ).toBeVisible();
-  await expect(picker.getByText(/計算対応のキボ|キボごとに固定/)).toHaveCount(
-    0,
-  );
-  await picker.getByLabel("フログレーミの因子", { exact: true }).press("Enter");
-  await expect(picker.getByRole("heading", { name: "先天因子" })).toBeVisible();
-  await expect(picker.getByRole("heading", { name: "輝く因子" })).toBeVisible();
+  await expect(picker.getByRole("heading", { name: /その他/ })).toBeVisible();
+  await expect(frog).toBeHidden();
+  await search.fill("フログ");
+  await expect(frog).toBeVisible();
+  const filter = picker.getByRole("button", { name: "戦闘効果で絞り込む" });
+  const waterMark = picker.getByRole("button", {
+    name: "水の刻印付与",
+    exact: true,
+  });
+  await filter.click();
+  await waterMark.click();
+  await expect(frog).toBeHidden();
+  await search.fill("");
   await expect(
-    picker.getByText("頭脳明晰", { exact: true }).filter({ visible: true }),
+    picker.getByRole("button", { name: "メイルジャーク", exact: true }),
   ).toBeVisible();
+  await filter.click();
+  await expect(waterMark).toHaveAttribute("aria-pressed", "true");
+  await expect(waterMark).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(original).toBeFocused();
+  await expect(total).toHaveText(initial);
+
+  await original.click();
+  await picker.getByRole("button", { name: "すべてのキボを見る" }).click();
+  await expect(frog).toBeVisible();
+  await picker.getByRole("button", { name: "代表キボに戻る" }).click();
+  await expect(frog).toBeHidden();
+  await morphoreFactors.press("Enter");
   await expect(
-    picker.getByText(/全属性ダメージが15%増加/).filter({ visible: true }),
+    picker.getByText("破竹の勢い", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(shiny).toHaveValue("533815");
+  await shiny.selectOption({ label: "力持ち" });
+  await expect(
+    picker.getByText(/EX強度が170/).filter({ visible: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(original).toBeFocused();
-  await expect(total).toHaveText(initial ?? "");
+  await expect(original).toHaveAccessibleDescription("抜け目ない");
+  await expect(page).toHaveURL(initialUrl);
+  await expect(total).toHaveText(initial);
 
   await original.click();
-  await expect(
-    picker.getByRole("button", { name: "モルフォーレ", pressed: true }),
-  ).toBeVisible();
-  await picker.getByLabel("モフリーネの因子", { exact: true }).click();
-  await expect(
-    picker.getByText("焦燥", { exact: true }).filter({ visible: true }),
-  ).toBeVisible();
-  await picker.getByRole("button", { name: "モフリーネ" }).press("Space");
-  await expect(picker).toBeHidden();
-  await expect(main.getByRole("button", { name: "モフリーネ" })).toBeFocused();
-  await expect(
-    page
-      .getByRole("listitem")
-      .filter({
-        has: page.getByRole("button", { name: "メイプル", exact: true }),
-      })
-      .getByRole("button", { name: "モフリーネ", exact: true }),
-  ).toBeVisible();
+  await morphoreFactors.press("Enter");
+  await expect(shiny).toHaveValue("533815");
+  await shiny.selectOption({ label: "力持ち" });
+  await picker.getByRole("button", { name: "この設定で選択" }).click();
+  await expect(original).toBeFocused();
+  await expect(original).toHaveAccessibleDescription("力持ち");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("main.kiboShiny") === "533818",
+  );
   await expect(total).toHaveText("—");
   await calculate.click();
-  const table = page.getByRole("table", { name: "行動タイムライン" });
-  await expect(table.getByText("幻惑の風")).toHaveCount(0);
-  await expect(table.getByText("もふもふ爆弾").first()).toBeVisible();
-  await expect(total).not.toHaveText(initial ?? "");
+  await expect(total).toHaveText(/^[1-9][\d,]+$/);
+  await expect(total).not.toHaveText(initial);
+  const changed = (await total.textContent()) ?? "";
+  await page.reload();
+  await expect(original).toHaveAccessibleDescription("力持ち");
+  await expect(total).toHaveText(changed);
+
+  await original.click();
+  await picker
+    .getByRole("button", { name: "メイルジャーク", exact: true })
+    .click();
+  await expect(
+    main.getByRole("button", { name: "メイルジャーク", exact: true }),
+  ).toHaveAccessibleDescription("抜け目ない");
+  await calculate.click();
+  await expect(
+    page.getByRole("row", { name: /メイルジャークの潜行.*水\+1/ }).first(),
+  ).toBeVisible();
 });
 
 test("同じロールのアニマだけを選べ、装備セットも変更できる", async ({
@@ -945,13 +992,13 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await calculate.click();
   const mainCard = cards.first();
   const mainKibo = mainCard.getByTitle("キボを変更");
-  await expect(mainKibo).toHaveText("アマルテイア");
+  await expect(mainKibo).toHaveAccessibleName("アマルテイア");
 
   await optimize.press("Enter");
   await expect(
     mainCard.getByRole("button", { name: "シャル", exact: true }),
   ).toBeVisible();
-  await expect(mainKibo).toHaveText("モルフォーレ");
+  await expect(mainKibo).toHaveAccessibleName("モルフォーレ");
   await expect(
     cards.nth(1).getByRole("button", { name: "ファランタ", exact: true }),
   ).toBeVisible();
@@ -973,7 +1020,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
 
   await page.goto("./");
   await selectShalle(true);
-  await expect(mainKibo).toHaveText("モルフォーレ");
+  await expect(mainKibo).toHaveAccessibleName("モルフォーレ");
   await expect(
     cards.nth(1).getByRole("button", { name: "ルルカ", exact: true }),
   ).toBeVisible();
@@ -1001,7 +1048,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await kiboPicker
     .getByRole("button", { name: "ギガンシャウラ", exact: true })
     .click();
-  await expect(mainKibo).toHaveText("ギガンシャウラ");
+  await expect(mainKibo).toHaveAccessibleName("ギガンシャウラ");
   expect((await currentCards()).slice(1)).toEqual(optimizedParty.slice(1));
   await optimize.press("Enter");
   expect(await currentCards()).toEqual(optimizedParty);

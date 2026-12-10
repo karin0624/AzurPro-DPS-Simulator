@@ -17,6 +17,7 @@ import {
   kiboFactorModel,
   kiboOptions,
   maxKiboBondStats,
+  resolveKiboShiny,
 } from "../simulation/kibo.ts";
 import {
   animaStatsFor,
@@ -499,7 +500,7 @@ function kiboConfiguration(
       : (factorNames ?? []);
   const active = factors.filter((factor) => {
     const factorPath = pointer(path, "factors");
-    const classification = !custom && known && kiboFactorModel(known, factor);
+    const classification = !custom && known && kiboFactorModel(factor);
     if (!classification) {
       note(
         factorPath,
@@ -508,7 +509,13 @@ function kiboConfiguration(
       );
       return false;
     }
-    if (classification === "stats" && statsIncludeFactors)
+    if (classification === "stats and effect" && statsIncludeFactors)
+      note(
+        factorPath,
+        "computed",
+        `Applies the effect of ${factor} and assumes the supplied stats include its static bonuses.`,
+      );
+    else if (classification === "stats" && statsIncludeFactors)
       note(
         factorPath,
         "ignored",
@@ -652,10 +659,10 @@ function memberConfiguration(
       "computed",
       "Uses the explicit, fully developed production preset.",
     );
-    const kiboId = preset.kibo.actor.id.split("/")[1] as KiboId;
-    const { innate, shiny } = kiboOptions[kiboId];
+    const { innate } = kiboOptions[preset.kiboId];
+    const shiny = resolveKiboShiny(preset.kiboId, preset.kiboShiny);
     const kiboFactors = [innate.name, shiny.name].filter((factor) => {
-      if (kiboFactorModel(kiboId, factor)) return true;
+      if (kiboFactorModel(factor)) return true;
       note(
         pointer(path, "kibo"),
         "unsupported",

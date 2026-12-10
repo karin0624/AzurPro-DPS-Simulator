@@ -21,6 +21,7 @@ function calculate(selection: SimulationSelection): SimulationResponse {
     const existing = actors.get(actor);
     if (existing) return existing;
     const copy = { ...actor };
+    delete copy.combatBonuses;
     delete copy.onCast;
     delete copy.onDamage;
     delete copy.onOverlimitDamage;

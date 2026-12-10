@@ -26,7 +26,13 @@ import { tushanXiaoyu } from "./characters/tushan-xiaoyu.ts";
 import { second } from "./combat.ts";
 import { type EquipmentId, equipmentOptions } from "./equipment.ts";
 import { fixedEquipment } from "./equipment-stats.ts";
-import { equipKibo, type KiboId, maxKiboBondStats } from "./kibo.ts";
+import {
+  equipKibo,
+  type KiboId,
+  maxKiboBondStats,
+  resolveKiboShiny,
+} from "./kibo.ts";
+import type { KiboFactorId } from "./kibo-catalog.ts";
 import {
   equipActor,
   fourStarTuningStats,
@@ -39,6 +45,7 @@ import type { Member, Scenario } from "./types.ts";
 
 export type Loadout = {
   kibo: KiboId;
+  kiboShiny?: KiboFactorId;
   anima: AnimaId;
   equipment: EquipmentId;
   characterStage?: number;
@@ -130,6 +137,8 @@ export const characterStages = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export type ConfiguredMember = Member & {
   characterStage: (typeof characterStages)[number];
+  kiboId: KiboId;
+  kiboShiny: KiboFactorId;
   actionGuide: { label: string; summary: string };
 };
 
@@ -165,6 +174,7 @@ function equip(
   const { character, isMain } = member;
   const equipment = overrides?.equipment ?? member.equipment;
   const kiboId = overrides?.kibo ?? member.kibo;
+  const kiboShiny = resolveKiboShiny(kiboId, overrides?.kiboShiny).id;
   const characterStage =
     characterStages.find((stage) => stage === overrides?.characterStage) ??
     (member.rarity === 4 ? 6 : 0);
@@ -200,7 +210,9 @@ function equip(
     characterStage,
     isMain,
     actionGuide: member.actionGuide,
-    kibo: equipKibo(kiboId, actor),
+    kibo: equipKibo(kiboId, actor, kiboShiny),
+    kiboId,
+    kiboShiny,
   };
 }
 

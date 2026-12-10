@@ -63,6 +63,7 @@ export type Actor = {
   elementBonuses?: Partial<Record<DamageElement, number>>;
   actionBonuses?: Partial<Record<NonNullable<Action["category"]>, number>>;
   bonuses?: Bonuses;
+  combatBonuses?: (combat: Combat, actor: Actor) => Bonuses;
   onCast?: (combat: Combat, actor: Actor, action: Action) => void;
   onDamage?: Effect;
   onOverlimitDamage?: (combat: Combat, actor: Actor, element: Element) => void;
@@ -87,6 +88,17 @@ export type Enemy = {
 };
 
 export type Effect = (combat: Combat, actor: Actor) => void;
+
+export function combineEffects<Args extends unknown[]>(
+  first?: (...args: Args) => void,
+  next?: (...args: Args) => void,
+): ((...args: Args) => void) | undefined {
+  if (!first || !next) return first ?? next;
+  return (...args) => {
+    first(...args);
+    next(...args);
+  };
+}
 
 export type Cooldown = { id: string; duration: number; maxCharges?: number };
 
@@ -158,6 +170,7 @@ export type Buff = {
   target: string;
   duration: number;
   duringBreak?: boolean;
+  duringDamageOverTime?: boolean;
   bonuses?: Bonuses;
   elements?: readonly DamageElement[];
   category?: Action["category"];
@@ -229,6 +242,7 @@ export type Kibo = {
   };
   onBattleStart?: Effect;
   onEntry?: Effect;
+  onMarkGained?: (combat: Combat, actor: Actor, element: Element) => void;
   planSupport?: (combat: Combat, member: Member) => KiboSupportPlan;
 };
 

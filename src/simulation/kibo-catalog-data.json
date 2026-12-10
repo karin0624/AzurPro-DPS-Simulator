@@ -1,0 +1,3544 @@
+{
+  "entries": {
+    "cloneck": {
+      "gameId": "500260",
+      "number": "003",
+      "name": "クローネック",
+      "aliases": [],
+      "elements": ["wood"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "会心率上昇",
+        "木の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 698.775,
+        "baseDefense": 204.6312,
+        "baseHp": 7576.4898,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.3156
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500246": {
+      "gameId": "500246",
+      "number": "006",
+      "name": "タウリック",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "攻撃力上昇", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 97.7954,
+        "baseHp": 6110.364,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500263": {
+      "gameId": "500263",
+      "number": "009",
+      "name": "マスティーバ",
+      "aliases": [],
+      "elements": ["water"],
+      "role": "一撃",
+      "battleEffects": [
+        "ブレイク効率上昇",
+        "ダメージ",
+        "攻撃力低下",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 500.61,
+        "baseDefense": 249.1542,
+        "baseHp": 10344.2316,
+        "baseExStrength": 226.5588,
+        "breakValue": 240,
+        "criticalRate": 0.1731
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500132": {
+      "gameId": "500132",
+      "number": "010",
+      "name": "ドゥル",
+      "aliases": ["鳥", "とり"],
+      "elements": ["earth"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532079",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 491.755,
+        "baseDefense": 177.9562,
+        "baseHp": 6634.626,
+        "baseExStrength": 204.2696,
+        "breakValue": 160,
+        "criticalRate": 0.2395
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500748": {
+      "gameId": "500748",
+      "number": "011A",
+      "name": "糖啾",
+      "aliases": ["とうしゅう"],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "被ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532051",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 689.205,
+        "baseDefense": 113.393,
+        "baseHp": 5172.1158,
+        "baseExStrength": 217.0416,
+        "breakValue": 160,
+        "criticalRate": 0.3766
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500024": {
+      "gameId": "500024",
+      "number": "013",
+      "name": "キャバード",
+      "aliases": ["キャベツ"],
+      "elements": ["wood"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "木の刻印付与", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 533.335,
+        "baseDefense": 200.1886,
+        "baseHp": 7105.5579,
+        "baseExStrength": 229.8136,
+        "breakValue": 160,
+        "criticalRate": 0.2597
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500298": {
+      "gameId": "500298",
+      "number": "013A",
+      "name": "キャバード",
+      "aliases": ["キャベツ", "舞茸", "まいたけ"],
+      "elements": ["wood"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "木の刻印付与", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 533.335,
+        "baseDefense": 200.1886,
+        "baseHp": 7105.5579,
+        "baseExStrength": 229.8136,
+        "breakValue": 160,
+        "criticalRate": 0.2597
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "karabird": {
+      "gameId": "500818",
+      "number": "015",
+      "name": "カラバード",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "被ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533825",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 648.23,
+        "baseDefense": 216.2324,
+        "baseHp": 6723.2082,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.2928
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500897": {
+      "gameId": "500897",
+      "number": "017",
+      "name": "蒜鳥",
+      "aliases": ["さんちょう"],
+      "elements": ["wood"],
+      "role": "一撃",
+      "battleEffects": [
+        "ダメージ",
+        "被ダメージ上昇",
+        "ブレイク効率上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532067",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 487.41,
+        "baseDefense": 168.1398,
+        "baseHp": 6494.5215,
+        "baseExStrength": 229.8136,
+        "breakValue": 320,
+        "criticalRate": 0.2267
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500093": {
+      "gameId": "500093",
+      "number": "018",
+      "name": "メロウミー",
+      "aliases": ["ウサギ"],
+      "elements": ["light"],
+      "role": "回復",
+      "battleEffects": ["味方のHP回復", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532082",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 285.34,
+        "baseDefense": 249.193,
+        "baseHp": 9475.5837,
+        "baseExStrength": 158.5788,
+        "breakValue": 160,
+        "criticalRate": 0.1076
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500213": {
+      "gameId": "500213",
+      "number": "019",
+      "name": "グルル",
+      "aliases": [],
+      "elements": ["dark"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "移動速度低下",
+        "被ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 355.795,
+        "baseDefense": 221.6062,
+        "baseHp": 7252.8936,
+        "baseExStrength": 135.9188,
+        "breakValue": 160,
+        "criticalRate": 0.123
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500007": {
+      "gameId": "500007",
+      "number": "022",
+      "name": "イグネスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["fire"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "与ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 428.23,
+        "baseDefense": 291.9312,
+        "baseHp": 8630.4372,
+        "baseExStrength": 181.2388,
+        "breakValue": 160,
+        "criticalRate": 0.148
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500128": {
+      "gameId": "500128",
+      "number": "025",
+      "name": "テンペスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["wind"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "引き寄せ",
+        "風の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532049",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 279.895,
+        "baseDefense": 413.026,
+        "baseHp": 9486.4305,
+        "baseExStrength": 181.2388,
+        "breakValue": 160,
+        "criticalRate": 0.1176
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500149": {
+      "gameId": "500149",
+      "number": "028",
+      "name": "バインデスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["wood"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "木の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532094",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 343.475,
+        "baseDefense": 256.3128,
+        "baseHp": 9628.3428,
+        "baseExStrength": 204.2696,
+        "breakValue": 160,
+        "criticalRate": 0.209
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500116": {
+      "gameId": "500116",
+      "number": "031",
+      "name": "フローゼスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["ice"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "被ダメージ上昇",
+        "氷の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 343.475,
+        "baseDefense": 320.4104,
+        "baseHp": 7846.7559,
+        "baseExStrength": 204.2696,
+        "breakValue": 160,
+        "criticalRate": 0.209
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500004": {
+      "gameId": "500004",
+      "number": "034",
+      "name": "タイダレスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["water"],
+      "role": "回復",
+      "battleEffects": [
+        "味方のHP回復",
+        "自身のHP回復",
+        "味方のHP回復効果上昇",
+        "水の刻印付与",
+        "ダメージ",
+        "攻撃力低下",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532094",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 311.685,
+        "baseDefense": 284.8114,
+        "baseHp": 10198.7037,
+        "baseExStrength": 181.2388,
+        "breakValue": 160,
+        "criticalRate": 0.1176
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500175": {
+      "gameId": "500175",
+      "number": "037",
+      "name": "ヴォルテスト",
+      "aliases": ["エレメンタル"],
+      "elements": ["lightning"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "雷の刻印消費",
+        "感電",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 491.755,
+        "baseDefense": 177.9562,
+        "baseHp": 6634.626,
+        "baseExStrength": 204.2696,
+        "breakValue": 160,
+        "criticalRate": 0.2395
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500120": {
+      "gameId": "500120",
+      "number": "038",
+      "name": "ハーチャ",
+      "aliases": [],
+      "elements": ["wind"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "風の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532046",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 512.545,
+        "baseDefense": 189.0724,
+        "baseHp": 6869.64,
+        "baseExStrength": 217.0416,
+        "breakValue": 160,
+        "criticalRate": 0.2496
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500035": {
+      "gameId": "500035",
+      "number": "039",
+      "name": "カメレウス",
+      "aliases": ["恐竜", "きょうりゅう"],
+      "elements": ["wood"],
+      "role": "支援",
+      "battleEffects": [
+        "挑発",
+        "自身のHP回復",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532094",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 264.165,
+        "baseDefense": 476.6774,
+        "baseHp": 9453.8901,
+        "baseExStrength": 192.5688,
+        "breakValue": 160,
+        "criticalRate": 0.1225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500125": {
+      "gameId": "500125",
+      "number": "042",
+      "name": "フルネフィ",
+      "aliases": [],
+      "elements": ["wind"],
+      "role": "支援",
+      "battleEffects": ["与ダメージ上昇", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 291.72,
+        "baseDefense": 355.5826,
+        "baseHp": 11299.6539,
+        "baseExStrength": 192.5688,
+        "breakValue": 160,
+        "criticalRate": 0.1225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500048": {
+      "gameId": "500048",
+      "number": "045",
+      "name": "ツルネフィ",
+      "aliases": [],
+      "elements": ["wood"],
+      "role": "回復",
+      "battleEffects": [
+        "シールド付与",
+        "味方のHP回復",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532094",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 479.435,
+        "baseDefense": 257.1858,
+        "baseHp": 8198.373,
+        "baseExStrength": 192.5688,
+        "breakValue": 160,
+        "criticalRate": 0.1543
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "lulunefi": {
+      "gameId": "500166",
+      "number": "048",
+      "name": "ルルネフィ",
+      "aliases": [],
+      "elements": ["lightning"],
+      "role": "支援",
+      "battleEffects": [
+        "与ダメージ上昇",
+        "雷の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 446.325,
+        "baseDefense": 310.1672,
+        "baseHp": 8936.8593,
+        "baseExStrength": 192.5688,
+        "breakValue": 160,
+        "criticalRate": 0.1543
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500158": {
+      "gameId": "500158",
+      "number": "051",
+      "name": "スカーレック",
+      "aliases": ["鳥", "とり"],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "火の刻印付与", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 717.2,
+        "baseDefense": 87.9984,
+        "baseHp": 4967.8344,
+        "baseExStrength": 229.8136,
+        "breakValue": 160,
+        "criticalRate": 0.3919
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500065": {
+      "gameId": "500065",
+      "number": "054",
+      "name": "スカイホーク",
+      "aliases": ["鳥", "とり"],
+      "elements": ["wind"],
+      "role": "一撃",
+      "battleEffects": [
+        "ブレイク効率上昇",
+        "風の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 92.8872,
+        "baseHp": 5920.545,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500296": {
+      "gameId": "500296",
+      "number": "054A",
+      "name": "パモーラ",
+      "aliases": ["鳥", "とり"],
+      "elements": ["lightning", "wind"],
+      "role": "一撃",
+      "battleEffects": ["ブレイク効率上昇", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532061",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 673.53,
+        "baseDefense": 118.2818,
+        "baseHp": 7025.1108,
+        "baseExStrength": 215.2288,
+        "breakValue": 320,
+        "criticalRate": 0.3042
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500001": {
+      "gameId": "500001",
+      "number": "056",
+      "name": "シュネルフ",
+      "aliases": [],
+      "elements": ["wind"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 717.2,
+        "baseDefense": 87.9984,
+        "baseHp": 4967.8344,
+        "baseExStrength": 229.8136,
+        "breakValue": 160,
+        "criticalRate": 0.3919
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "gayaku": {
+      "gameId": "500134",
+      "number": "058",
+      "name": "ガヤック",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "支援",
+      "battleEffects": [
+        "防御力上昇",
+        "地の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 303.6,
+        "baseDefense": 360.4714,
+        "baseHp": 11686.5231,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1275
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500209": {
+      "gameId": "500209",
+      "number": "061",
+      "name": "ファウンディ",
+      "aliases": [],
+      "elements": ["wood"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "攻撃力上昇",
+        "木の刻印付与",
+        "裂傷",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532073",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 384.7214,
+        "baseHp": 12073.3923,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1668
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500751": {
+      "gameId": "500751",
+      "number": "061A",
+      "name": "レイドス",
+      "aliases": [],
+      "elements": ["wood"],
+      "role": "支援",
+      "battleEffects": [
+        "与ダメージ上昇",
+        "木の刻印付与",
+        "ダメージ",
+        "裂傷",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532084",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 397.409,
+        "baseHp": 12073.3923,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "trango": {
+      "gameId": "500206",
+      "number": "062",
+      "name": "トランゴ",
+      "aliases": [],
+      "elements": ["light"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "攻撃力上昇",
+        "光の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532103",
+      "shiny": "533825",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 464.42,
+        "baseDefense": 312.3982,
+        "baseHp": 9243.2814,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1606
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500367": {
+      "gameId": "500367",
+      "number": "065",
+      "name": "スピークル",
+      "aliases": [],
+      "elements": ["light"],
+      "role": "回復",
+      "battleEffects": [
+        "シールド付与",
+        "味方のHP回復",
+        "光の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532103",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 498.905,
+        "baseDefense": 272.3178,
+        "baseHp": 9243.2814,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1606
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500131": {
+      "gameId": "500131",
+      "number": "068",
+      "name": "グルマンク",
+      "aliases": [],
+      "elements": ["lightning"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "会心ダメージ上昇",
+        "雷の刻印付与",
+        "感電",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 554.125,
+        "baseDefense": 211.3242,
+        "baseHp": 7340.5719,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.2698
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500096": {
+      "gameId": "500096",
+      "number": "070",
+      "name": "フォローグ",
+      "aliases": [],
+      "elements": ["dark"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "被ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532085",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 303.6,
+        "baseDefense": 456.6372,
+        "baseHp": 9777.4863,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1275
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "froglemi": {
+      "gameId": "500370",
+      "number": "073",
+      "name": "フログレーミ",
+      "aliases": ["蛙", "かえる"],
+      "elements": ["wind", "lightning"],
+      "role": "支援",
+      "battleEffects": [
+        "エネルギー回復",
+        "味方のHP回復",
+        "風の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532085",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 482.515,
+        "baseDefense": 323.398,
+        "baseHp": 9352.6533,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1668
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500820": {
+      "gameId": "500820",
+      "number": "075",
+      "name": "ララッポ",
+      "aliases": [],
+      "elements": ["lightning"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "被ダメージ上昇",
+        "感電",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 303.6,
+        "baseDefense": 456.6372,
+        "baseHp": 9777.4863,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1275
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500358": {
+      "gameId": "500358",
+      "number": "077",
+      "name": "ホワッポ",
+      "aliases": [],
+      "elements": ["wind", "wood"],
+      "role": "回復",
+      "battleEffects": [
+        "味方のHP回復",
+        "移動速度上昇",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532103",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 351.23,
+        "baseDefense": 372.0338,
+        "baseHp": 12073.3923,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500039": {
+      "gameId": "500039",
+      "number": "080",
+      "name": "ブレイオス",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "火の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 126.7402,
+        "baseHp": 5920.545,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500022": {
+      "gameId": "500022",
+      "number": "083",
+      "name": "フィンヴォルフ",
+      "aliases": ["狼", "おおかみ"],
+      "elements": ["ice"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 126.7402,
+        "baseHp": 5526.4446,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500072": {
+      "gameId": "500072",
+      "number": "083A",
+      "name": "ウル",
+      "aliases": ["狼", "おおかみ"],
+      "elements": ["ice"],
+      "role": "攻撃",
+      "battleEffects": [
+        "防御貫通上昇",
+        "ダメージ",
+        "凍結",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532048",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 135.1986,
+        "baseHp": 5920.545,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500356": {
+      "gameId": "500356",
+      "number": "083B",
+      "name": "大狼ウル",
+      "aliases": [
+        "たいろううる",
+        "だいろううる",
+        "おおかみうる",
+        "狼",
+        "おおかみ"
+      ],
+      "elements": ["ice"],
+      "role": "攻撃",
+      "battleEffects": [
+        "与ダメージ上昇",
+        "ダメージ",
+        "凍結",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 142.299,
+        "baseHp": 6110.364,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500468": {
+      "gameId": "500468",
+      "number": "085",
+      "name": "ヘヴィーロ",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "一撃",
+      "battleEffects": ["ダメージ", "ブレイク効率上昇", "体勢ゲージダメージ"],
+      "innate": "532061",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 387.035,
+        "baseDefense": 346.6586,
+        "baseHp": 9076.0599,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.2355
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500371": {
+      "gameId": "500371",
+      "number": "086",
+      "name": "モーキュン",
+      "aliases": [],
+      "elements": ["wind"],
+      "role": "支援",
+      "battleEffects": ["味方のHP回復", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532100",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 303.6,
+        "baseDefense": 370.4818,
+        "baseHp": 11495.8002,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.1275
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500058": {
+      "gameId": "500058",
+      "number": "087",
+      "name": "サラマンド",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "火の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 633.325,
+        "baseDefense": 73.332,
+        "baseHp": 4473.4011,
+        "baseExStrength": 191.5388,
+        "breakValue": 160,
+        "criticalRate": 0.3461
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500606": {
+      "gameId": "500606",
+      "number": "089",
+      "name": "ホーミーロウ",
+      "aliases": [],
+      "elements": ["wind"],
+      "role": "回復",
+      "battleEffects": ["味方のHP回復", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532094",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 351.23,
+        "baseDefense": 338.2002,
+        "baseHp": 11285.1915,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500470": {
+      "gameId": "500470",
+      "number": "091",
+      "name": "オータミット",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "被ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 92.8872,
+        "baseHp": 5920.545,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500816": {
+      "gameId": "500816",
+      "number": "093",
+      "name": "ニートミット",
+      "aliases": [],
+      "elements": ["dark", "earth"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "闇の刻印消費",
+        "引き寄せ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532043",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 92.8872,
+        "baseHp": 5132.3442,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500602": {
+      "gameId": "500602",
+      "number": "094",
+      "name": "ミミック",
+      "aliases": [],
+      "elements": ["dark"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "被ダメージ上昇",
+        "毒",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 648.23,
+        "baseDefense": 220.2288,
+        "baseHp": 6914.835,
+        "baseExStrength": 203.8988,
+        "breakValue": 160,
+        "criticalRate": 0.2928
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500249": {
+      "gameId": "500249",
+      "number": "097",
+      "name": "フルーフォウス",
+      "aliases": [],
+      "elements": ["lightning"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "雷の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 554.125,
+        "baseDefense": 245.1578,
+        "baseHp": 7735.5762,
+        "baseExStrength": 242.5856,
+        "breakValue": 240,
+        "criticalRate": 0.2698
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500137": {
+      "gameId": "500137",
+      "number": "099",
+      "name": "ブローモル",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "一撃",
+      "battleEffects": [
+        "ブレイク効率上昇",
+        "ダメージ",
+        "地の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532061",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 388.9506,
+        "baseHp": 10377.6759,
+        "baseExStrength": 215.2288,
+        "breakValue": 320,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500085": {
+      "gameId": "500085",
+      "number": "102",
+      "name": "マグマロス",
+      "aliases": [],
+      "elements": ["fire", "earth"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "防御力上昇", "体勢ゲージダメージ"],
+      "innate": "532085",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 469.3248,
+        "baseHp": 10496.0868,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500053": {
+      "gameId": "500053",
+      "number": "105",
+      "name": "グランザロス",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "挑発", "防御力上昇", "体勢ゲージダメージ"],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 448.1788,
+        "baseHp": 9706.9821,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500140": {
+      "gameId": "500140",
+      "number": "108",
+      "name": "クリムゾル",
+      "aliases": [],
+      "elements": ["fire", "earth"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "火の刻印付与", "体勢ゲージダメージ"],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 465.0956,
+        "baseHp": 10496.0868,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500715": {
+      "gameId": "500715",
+      "number": "111",
+      "name": "コボルターグ",
+      "aliases": [],
+      "elements": ["ice", "earth"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "攻撃力低下", "体勢ゲージダメージ"],
+      "innate": "532073",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 482.515,
+        "baseDefense": 346.6586,
+        "baseHp": 9154.6992,
+        "baseExStrength": 215.2288,
+        "breakValue": 240,
+        "criticalRate": 0.1668
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500068": {
+      "gameId": "500068",
+      "number": "114",
+      "name": "メテオール",
+      "aliases": ["エイ"],
+      "elements": ["water"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "水の刻印消費",
+        "被ダメージ上昇",
+        "攻撃力低下",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 554.125,
+        "baseDefense": 211.3242,
+        "baseHp": 7340.5719,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.2698
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500118": {
+      "gameId": "500118",
+      "number": "116",
+      "name": "スターミィ",
+      "aliases": [],
+      "elements": ["light"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "光の刻印消費", "体勢ゲージダメージ"],
+      "innate": "532043",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 92.8872,
+        "baseHp": 5132.3442,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "dying-light-starmie": {
+      "gameId": "500753",
+      "number": "116A",
+      "name": "滅びゆく光のスターミィ",
+      "aliases": ["ほろびゆくひかりのすたーみぃ"],
+      "elements": ["dark", "fire"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "防御力低下", "体勢ゲージダメージ"],
+      "innate": "532051",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 673.53,
+        "baseDefense": 228.241,
+        "baseHp": 6946.4715,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.3042
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500355": {
+      "gameId": "500355",
+      "number": "118",
+      "name": "ニィトール",
+      "aliases": [],
+      "elements": ["dark"],
+      "role": "一撃",
+      "battleEffects": ["ダメージ", "被ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532061",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 673.53,
+        "baseDefense": 152.1154,
+        "baseHp": 7419.2112,
+        "baseExStrength": 215.2288,
+        "breakValue": 240,
+        "criticalRate": 0.3042
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500181": {
+      "gameId": "500181",
+      "number": "121",
+      "name": "チェシャバット",
+      "aliases": [],
+      "elements": ["dark"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "攻撃力上昇",
+        "闇の刻印付与",
+        "引き寄せ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532085",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 315.425,
+        "baseDefense": 465.0956,
+        "baseHp": 10299.0366,
+        "baseExStrength": 215.2288,
+        "breakValue": 160,
+        "criticalRate": 0.1325
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "black-white-wuan": {
+      "gameId": "500558",
+      "number": "123",
+      "name": "黒白無安",
+      "aliases": ["こくびゃくむあん", "こくはくむあん"],
+      "elements": ["dark"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "会心ダメージ上昇",
+        "闇の刻印付与",
+        "引き寄せ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532070",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 482.515,
+        "baseDefense": 350.8878,
+        "baseHp": 9352.6533,
+        "baseExStrength": 215.2288,
+        "breakValue": 240,
+        "criticalRate": 0.1668
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500216": {
+      "gameId": "500216",
+      "number": "126",
+      "name": "レオバーンド",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 97.7954,
+        "baseHp": 5296.854,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500399": {
+      "gameId": "500399",
+      "number": "127",
+      "name": "クロディーメ",
+      "aliases": ["羊", "ひつじ"],
+      "elements": ["water"],
+      "role": "回復",
+      "battleEffects": [
+        "味方のHP回復",
+        "水の刻印付与",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532100",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 364.375,
+        "baseDefense": 356.0094,
+        "baseHp": 12461.1654,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.1374
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500752": {
+      "gameId": "500752",
+      "number": "127A",
+      "name": "カエア",
+      "aliases": ["羊", "ひつじ"],
+      "elements": ["water"],
+      "role": "支援",
+      "battleEffects": [
+        "防御力上昇",
+        "味方のHP回復効果上昇",
+        "ダメージ",
+        "味方のHP回復",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532078",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 327.25,
+        "baseDefense": 418.3416,
+        "baseHp": 12461.1654,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.1374
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500601": {
+      "gameId": "500601",
+      "number": "130",
+      "name": "メーウルフ",
+      "aliases": ["羊", "ひつじ"],
+      "elements": ["earth"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "裂傷",
+        "地の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532073",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 745.14,
+        "baseDefense": 92.8872,
+        "baseHp": 5132.3442,
+        "baseExStrength": 242.5856,
+        "breakValue": 160,
+        "criticalRate": 0.4072
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500212": {
+      "gameId": "500212",
+      "number": "132",
+      "name": "フィーロック",
+      "aliases": [],
+      "elements": ["fire"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "シールド付与",
+        "火の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532073",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 296.285,
+        "baseDefense": 449.498,
+        "baseHp": 12053.5065,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.1374
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500098": {
+      "gameId": "500098",
+      "number": "134",
+      "name": "シーロック",
+      "aliases": [],
+      "elements": ["water"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "挑発",
+        "防御力上昇",
+        "水の刻印付与",
+        "被ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532079",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 327.25,
+        "baseDefense": 404.975,
+        "baseHp": 12461.1654,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.1374
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500933": {
+      "gameId": "500933",
+      "number": "136",
+      "name": "イエローアルビ",
+      "aliases": [],
+      "elements": ["light"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "与ダメージ上昇",
+        "会心ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532067",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 525.415,
+        "baseDefense": 186.822,
+        "baseHp": 6924.7779,
+        "baseExStrength": 255.3576,
+        "breakValue": 320,
+        "criticalRate": 0.2443
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500187": {
+      "gameId": "500187",
+      "number": "138",
+      "name": "ブルーシィグナ",
+      "aliases": ["白鳥", "はくちょう"],
+      "elements": ["water"],
+      "role": "一撃",
+      "battleEffects": [
+        "ブレイク効率上昇",
+        "ダメージ",
+        "攻撃力低下",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532067",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 500.61,
+        "baseDefense": 284.7726,
+        "baseHp": 10344.2316,
+        "baseExStrength": 226.5588,
+        "breakValue": 320,
+        "criticalRate": 0.1731
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500421": {
+      "gameId": "500421",
+      "number": "141",
+      "name": "グレイターグ",
+      "aliases": [],
+      "elements": ["wood", "earth"],
+      "role": "回復",
+      "battleEffects": [
+        "エネルギー回復",
+        "味方のHP回復",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532094",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 364.375,
+        "baseDefense": 378.2612,
+        "baseHp": 12053.5065,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.1374
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500256": {
+      "gameId": "500256",
+      "number": "144",
+      "name": "ガルティガー",
+      "aliases": [],
+      "elements": ["ice"],
+      "role": "攻撃",
+      "battleEffects": ["会心率上昇", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "532073",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 97.7954,
+        "baseHp": 5296.854,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500231": {
+      "gameId": "500231",
+      "number": "147",
+      "name": "キングラーガ",
+      "aliases": ["イノシシ"],
+      "elements": ["lightning", "earth"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "与ダメージ上昇", "体勢ゲージダメージ"],
+      "innate": "532061",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 708.895,
+        "baseDefense": 145.1508,
+        "baseHp": 7134.4827,
+        "baseExStrength": 377.9276,
+        "breakValue": 240,
+        "criticalRate": 0.275
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500814": {
+      "gameId": "500814",
+      "number": "150",
+      "name": "フレイムラーガ",
+      "aliases": ["イノシシ"],
+      "elements": ["fire", "earth"],
+      "role": "一撃",
+      "battleEffects": ["ダメージ", "燃焼", "体勢ゲージダメージ"],
+      "innate": "532058",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 708.895,
+        "baseDefense": 163.3092,
+        "baseHp": 8164.9287,
+        "baseExStrength": 231.0908,
+        "breakValue": 240,
+        "criticalRate": 0.3201
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500518": {
+      "gameId": "500518",
+      "number": "153",
+      "name": "フォーリー",
+      "aliases": [],
+      "elements": ["wood"],
+      "role": "攻撃",
+      "battleEffects": [
+        "木の刻印消費",
+        "会心ダメージ上昇",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 574.915,
+        "baseDefense": 222.4404,
+        "baseHp": 6762.0759,
+        "baseExStrength": 543.222,
+        "breakValue": 160,
+        "criticalRate": 0.1909
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500295": {
+      "gameId": "500295",
+      "number": "156",
+      "name": "メイルジャーク",
+      "aliases": [],
+      "elements": ["water", "fire"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "水の刻印付与",
+        "攻撃力低下",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 97.7954,
+        "baseHp": 5296.854,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500321": {
+      "gameId": "500321",
+      "number": "159",
+      "name": "獄鬼面",
+      "aliases": ["ごくきめん"],
+      "elements": ["dark", "fire"],
+      "role": "一撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532049",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 115.5852,
+        "baseHp": 5500.2315,
+        "baseExStrength": 255.3576,
+        "breakValue": 240,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "giganshaura": {
+      "gameId": "500042",
+      "number": "162",
+      "name": "ギガンシャウラ",
+      "aliases": [],
+      "elements": ["earth"],
+      "role": "攻撃",
+      "battleEffects": ["攻撃力上昇", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "536028",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 806.63,
+        "baseDefense": 103.6542,
+        "baseHp": 4649.6616,
+        "baseExStrength": 575.8112,
+        "breakValue": 160,
+        "criticalRate": 0.3479
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500082": {
+      "gameId": "500082",
+      "number": "164",
+      "name": "ライカウモ",
+      "aliases": [],
+      "elements": ["lightning", "earth"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532052",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 784.245,
+        "baseDefense": 117.9132,
+        "baseHp": 6186.2916,
+        "baseExStrength": 260.4664,
+        "breakValue": 160,
+        "criticalRate": 0.4286
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500309": {
+      "gameId": "500309",
+      "number": "165A",
+      "name": "ロイレー",
+      "aliases": [],
+      "elements": ["light"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "体勢ゲージダメージ"],
+      "innate": "532048",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 773.08,
+        "baseDefense": 133.3944,
+        "baseHp": 5703.609,
+        "baseExStrength": 255.3576,
+        "breakValue": 160,
+        "criticalRate": 0.4225
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "radiva": {
+      "gameId": "500168",
+      "number": "167",
+      "name": "ラディーバ",
+      "aliases": [],
+      "elements": ["lightning"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "被ダメージ上昇",
+        "雷の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "532082",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 698.775,
+        "baseDefense": 240.2496,
+        "baseHp": 7168.8309,
+        "baseExStrength": 226.5588,
+        "breakValue": 160,
+        "criticalRate": 0.3156
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "morphore": {
+      "gameId": "500185",
+      "number": "171",
+      "name": "モルフォーレ",
+      "aliases": [],
+      "elements": ["wind", "light"],
+      "role": "攻撃",
+      "battleEffects": ["風の刻印付与", "ダメージ", "体勢ゲージダメージ"],
+      "innate": "536026",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 522.335,
+        "baseDefense": 386.7972,
+        "baseHp": 10223.109,
+        "baseExStrength": 240.196,
+        "breakValue": 240,
+        "criticalRate": 0.1806
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500360": {
+      "gameId": "500360",
+      "number": "175",
+      "name": "ナイトフォール",
+      "aliases": [],
+      "elements": ["dark", "wind"],
+      "role": "攻撃",
+      "battleEffects": [
+        "会心率上昇",
+        "ダメージ",
+        "裂傷",
+        "自身のHP回復",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536019",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 806.63,
+        "baseDefense": 103.6542,
+        "baseHp": 5493.9042,
+        "baseExStrength": 270.684,
+        "breakValue": 160,
+        "criticalRate": 0.4408
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500070": {
+      "gameId": "500070",
+      "number": "177",
+      "name": "エレキカッター",
+      "aliases": [],
+      "elements": ["lightning", "light"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "会心率上昇",
+        "雷の刻印付与",
+        "感電",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536016",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 795.465,
+        "baseDefense": 101.6948,
+        "baseHp": 5427.9195,
+        "baseExStrength": 265.5752,
+        "breakValue": 160,
+        "criticalRate": 0.4347
+      },
+      "development": {
+        "flatAttack": 490,
+        "flatDefense": 346,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500081": {
+      "gameId": "500081",
+      "number": "180",
+      "name": "シャルビット",
+      "aliases": [],
+      "elements": ["ice"],
+      "role": "一撃",
+      "battleEffects": [
+        "ブレイク効率上昇",
+        "ダメージ",
+        "氷の刻印付与",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536027",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 515.13,
+        "baseDefense": 296.1604,
+        "baseHp": 10184.2413,
+        "baseExStrength": 235.6228,
+        "breakValue": 320,
+        "criticalRate": 0.1781
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "dream-nine-tail": {
+      "gameId": "500611",
+      "number": "183",
+      "name": "夢華の九尾",
+      "aliases": ["むかのきゅうび", "ゆめかのきゅうび", "狐", "きつね"],
+      "elements": ["fire", "wind"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "火の刻印付与",
+        "縁獲得",
+        "与ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536020",
+      "shiny": "533825",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 515.13,
+        "baseDefense": 379.5028,
+        "baseHp": 10101.0825,
+        "baseExStrength": 235.6228,
+        "breakValue": 240,
+        "criticalRate": 0.1781
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500056": {
+      "gameId": "500056",
+      "number": "186",
+      "name": "ウィングリフ",
+      "aliases": ["鳥", "とり"],
+      "elements": ["wind", "light"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "会心率上昇", "体勢ゲージダメージ"],
+      "innate": "536017",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 795.465,
+        "baseDefense": 120.2218,
+        "baseHp": 6263.1231,
+        "baseExStrength": 265.5752,
+        "breakValue": 160,
+        "criticalRate": 0.4347
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0.3375,
+        "exCriticalRate": 0,
+        "exStrength": 0
+      }
+    },
+    "kibo-500306": {
+      "gameId": "500306",
+      "number": "189",
+      "name": "クックルク",
+      "aliases": [],
+      "elements": ["wind", "water"],
+      "role": "攻撃",
+      "battleEffects": [
+        "ダメージ",
+        "引き寄せ",
+        "攻撃力上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536029",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 591.58,
+        "baseDefense": 254.4892,
+        "baseHp": 8598.8007,
+        "baseExStrength": 265.5752,
+        "breakValue": 160,
+        "criticalRate": 0.2881
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500026": {
+      "gameId": "500026",
+      "number": "192",
+      "name": "アズドラーン",
+      "aliases": ["アビィ", "準伝説", "じゅんでんせつ", "準伝", "じゅんでん"],
+      "elements": ["water", "wood"],
+      "role": "一撃",
+      "battleEffects": ["ダメージ", "ブレイク効率上昇", "体勢ゲージダメージ"],
+      "innate": "536018",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533809",
+        "533815",
+        "533817",
+        "533821",
+        "533823",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 795.465,
+        "baseDefense": 138.7294,
+        "baseHp": 5845.5213,
+        "baseExStrength": 296.3928,
+        "breakValue": 160,
+        "criticalRate": 0.4347
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "dragblaze": {
+      "gameId": "500766",
+      "number": "195",
+      "name": "ドラグブレイズ",
+      "aliases": ["準伝説", "じゅんでんせつ", "準伝", "じゅんでん"],
+      "elements": ["fire"],
+      "role": "攻撃",
+      "battleEffects": [
+        "会心率上昇",
+        "会心ダメージ上昇",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536024",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 795.465,
+        "baseDefense": 101.6948,
+        "baseHp": 4593.6198,
+        "baseExStrength": 564.9344,
+        "breakValue": 160,
+        "criticalRate": 0.343
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500537": {
+      "gameId": "500537",
+      "number": "196",
+      "name": "セレーシャ",
+      "aliases": ["伝説", "でんせつ", "伝ポケ", "でんぽけ"],
+      "elements": ["wood", "light"],
+      "role": "回復",
+      "battleEffects": [
+        "味方のHP回復",
+        "攻撃力上昇",
+        "防御力上昇",
+        "ダメージ",
+        "被ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536012",
+      "shiny": "533809",
+      "shinyChoices": ["533803", "533809", "533810", "533818", "533825"],
+      "growth": {
+        "baseAttack": 385.495,
+        "baseDefense": 422.9588,
+        "baseHp": 13080.3369,
+        "baseExStrength": 244.728,
+        "breakValue": 160,
+        "criticalRate": 0.1454
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "amaltheia": {
+      "gameId": "500364",
+      "number": "197",
+      "name": "アマルテイア",
+      "aliases": ["伝説", "でんせつ", "伝ポケ", "でんぽけ"],
+      "elements": ["water", "light"],
+      "role": "支援",
+      "battleEffects": [
+        "与ダメージ上昇",
+        "味方のHP回復",
+        "ダメージ",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536010",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 346.17,
+        "baseDefense": 432.5618,
+        "baseHp": 13080.3369,
+        "baseExStrength": 244.728,
+        "breakValue": 160,
+        "criticalRate": 0.1454
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500871": {
+      "gameId": "500871",
+      "number": "198",
+      "name": "ジェイディオン",
+      "aliases": ["準伝説", "じゅんでんせつ", "準伝", "じゅんでん"],
+      "elements": ["ice"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "氷の刻印付与", "体勢ゲージダメージ"],
+      "innate": "536031",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 346.17,
+        "baseDefense": 413.3364,
+        "baseHp": 12226.1514,
+        "baseExStrength": 244.728,
+        "breakValue": 160,
+        "criticalRate": 0.1454
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500220": {
+      "gameId": "500220",
+      "number": "199",
+      "name": "ネビュリオン",
+      "aliases": ["準伝説", "じゅんでんせつ", "準伝", "じゅんでん"],
+      "elements": ["dark", "lightning"],
+      "role": "支援",
+      "battleEffects": [
+        "ダメージ",
+        "攻撃力上昇",
+        "被ダメージ上昇",
+        "体勢ゲージダメージ"
+      ],
+      "innate": "536001",
+      "shiny": "533817",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 708.895,
+        "baseDefense": 245.0608,
+        "baseHp": 7258.317,
+        "baseExStrength": 231.0908,
+        "breakValue": 160,
+        "criticalRate": 0.3201
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "mofline": {
+      "gameId": "500313",
+      "number": "200",
+      "name": "モフリーネ",
+      "aliases": ["準伝説", "じゅんでんせつ", "準伝", "じゅんでん"],
+      "elements": ["light", "fire"],
+      "role": "支援",
+      "battleEffects": ["ダメージ", "光の刻印付与", "体勢ゲージダメージ"],
+      "innate": "536002",
+      "shiny": "533823",
+      "shinyChoices": ["533809", "533817", "533823", "533824", "533825"],
+      "growth": {
+        "baseAttack": 407.33,
+        "baseDefense": 281.3776,
+        "baseHp": 11132.4324,
+        "baseExStrength": 260.4664,
+        "breakValue": 160,
+        "criticalRate": 0.2479
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 346,
+        "flatHp": 13700,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    },
+    "kibo-500755": {
+      "gameId": "500755",
+      "number": "200A",
+      "name": "ベルベット",
+      "aliases": [],
+      "elements": ["light", "fire"],
+      "role": "攻撃",
+      "battleEffects": ["ダメージ", "攻撃力上昇", "体勢ゲージダメージ"],
+      "innate": "536005",
+      "shiny": "533815",
+      "shinyChoices": [
+        "533810",
+        "533815",
+        "533818",
+        "533821",
+        "533824",
+        "533825"
+      ],
+      "growth": {
+        "baseAttack": 407.33,
+        "baseDefense": 281.3776,
+        "baseHp": 9483.7188,
+        "baseExStrength": 554.0988,
+        "breakValue": 160,
+        "criticalRate": 0.1575
+      },
+      "development": {
+        "flatAttack": 466,
+        "flatDefense": 352,
+        "flatHp": 13580,
+        "breakValue": 25,
+        "criticalRate": 0,
+        "exCriticalRate": 0.36,
+        "exStrength": 336
+      }
+    }
+  },
+  "factors": {
+    "532043": {
+      "name": "闘志・卓越",
+      "description": "自身がダメージを与えた後、攻撃力が0.8%上昇する。最大16%まで上昇する（効果時間：16秒）。"
+    },
+    "532046": {
+      "name": "愉快・卓越",
+      "description": "エネミーがブレイクした時、自身のEXダメージが100%増加する。"
+    },
+    "532048": {
+      "name": "剛胆・優良",
+      "description": "自身のキボ特殊スキルの会心率が8%上昇し、会心ダメージが17%増加する。"
+    },
+    "532049": {
+      "name": "剛胆・卓越",
+      "description": "自身のキボ特殊スキルの会心率が10%上昇し、会心ダメージが22.7%増加する。"
+    },
+    "532051": {
+      "name": "猛烈・優良",
+      "description": "自身がキボ特殊スキルを発動した時、攻撃力が15%上昇する（効果時間：8秒）。"
+    },
+    "532052": {
+      "name": "猛烈・卓越",
+      "description": "自身がキボ特殊スキルを発動した時、攻撃力が20%上昇する（効果時間：8秒）。"
+    },
+    "532058": {
+      "name": "手際・卓越",
+      "description": "戦闘開始時、自身の攻撃力と防御力がそれぞれ10%上昇する（効果時間：15秒）。"
+    },
+    "532061": {
+      "name": "行動派・卓越",
+      "description": "自身が10回ダメージを与えるごとに、攻撃力が17.5%上昇する（スタック不可、効果時間：8秒）。"
+    },
+    "532067": {
+      "name": "無私・卓越",
+      "description": "自身の会心率とEX会心率が2%低下し、味方全員のブレイク効率が6%上昇する。"
+    },
+    "532070": {
+      "name": "質素・卓越",
+      "description": "キボスキルを発動した後、自身のエネルギーをエネルギー上限の1.2%回復する。"
+    },
+    "532073": {
+      "name": "快活・卓越",
+      "description": "戦闘開始後、味方全員の会心率が5%上昇する（効果時間：10秒）。"
+    },
+    "532078": {
+      "name": "悠然・優良",
+      "description": "自身は20秒ごとにエネルギーを6獲得する。"
+    },
+    "532079": {
+      "name": "悠然・卓越",
+      "description": "自身は20秒ごとにエネルギーを8獲得する。"
+    },
+    "532082": {
+      "name": "明朗・卓越",
+      "description": "味方全員の攻撃力が2%上昇し、会心率が2%上昇し、会心ダメージが3%増加する。"
+    },
+    "532084": {
+      "name": "応援上手・優良",
+      "description": "自身がキボ特殊スキルを発動した後、味方全員のEX強度が4%、EX会心率が4%上昇する（スタック不可、効果時間：10秒）。"
+    },
+    "532085": {
+      "name": "応援上手・卓越",
+      "description": "自身がキボ特殊スキルを発動した後、味方全員のEX強度が5%、EX会心率が6%上昇する（スタック不可、効果時間：10秒）。"
+    },
+    "532094": {
+      "name": "粘り強い・卓越",
+      "description": "味方全員の被回復効果が3.2%上昇する。"
+    },
+    "532100": {
+      "name": "忍耐・卓越",
+      "description": "自身がスキルを1回発動するごとに、回復効果が5.3%上昇する（最大5スタック、効果時間：10秒）。"
+    },
+    "532103": {
+      "name": "博愛・卓越",
+      "description": "自身がキボ特殊スキルを発動した時、味方全員のHPをそれぞれのHP上限の2%回復する。"
+    },
+    "533803": {
+      "name": "元気いっぱい",
+      "description": "8秒ごとに、自身とパートナーのHPをそれぞれのHP上限の4%回復する。"
+    },
+    "533809": {
+      "name": "迅速果断",
+      "description": "自身のスキルのクールタイム効率が10%、エネルギー回復効率が11%上昇する。エネルギー回復効率上昇の効果はキボファイトでは適用されない。"
+    },
+    "533810": {
+      "name": "奇想天外",
+      "description": "自身の攻撃力が11%上昇する。キボ特殊スキルを発動した後、100%の確率でキボスキルのクールタイムがただちにリセットされる。"
+    },
+    "533815": {
+      "name": "抜け目ない",
+      "description": "自身の防御貫通が21%上昇する。"
+    },
+    "533817": {
+      "name": "頭脳明晰",
+      "description": "自身が敵にダメージを与えた時、敵が受ける全属性ダメージが15%増加する（10秒間）。"
+    },
+    "533818": {
+      "name": "力持ち",
+      "description": "自身の攻撃力が10%、EX強度が170上昇する。"
+    },
+    "533821": {
+      "name": "全能",
+      "description": "自身の全属性ダメージが12.5%増加し、受ける全属性ダメージが12.5%減少する。"
+    },
+    "533823": {
+      "name": "焦燥",
+      "description": "スキルのクールタイム効率が21%上昇する。"
+    },
+    "533824": {
+      "name": "幸運",
+      "description": "自身がキボ特殊スキルまたはキボスキルを発動した時、30%の確率で自身のEX強度が30%上昇し、会心ダメージが30%増加する（効果時間：10秒）。"
+    },
+    "533825": {
+      "name": "非凡",
+      "description": "自身のHPが3%増加し、会心率が8%、EX強度が300上昇する。"
+    },
+    "536001": {
+      "name": "星灯りの引力",
+      "description": "キボ特殊スキルを発動した後、自身のエネルギー回復速度が19%上昇する（効果時間：16秒）。"
+    },
+    "536002": {
+      "name": "享楽主義",
+      "description": "自身の防御力が4.2%低下し、与ダメージが25%増加する。"
+    },
+    "536005": {
+      "name": "あざとかわいい",
+      "description": "自身がキボ特殊スキルを発動した時、会心率が3.8%上昇する（最大5スタック、効果時間：30秒）。"
+    },
+    "536010": {
+      "name": "自然の友",
+      "description": "自身の防御力が10%上昇する。"
+    },
+    "536012": {
+      "name": "大地の慈愛",
+      "description": "味方全員の被回復効果が20%上昇する（スタック不可）。"
+    },
+    "536016": {
+      "name": "雷鳴の遣い",
+      "description": "雷の刻印を獲得した時、自身の攻撃力が13.5%上昇する（効果時間：16秒）。"
+    },
+    "536017": {
+      "name": "自由奔放",
+      "description": "自身とパートナーの風属性ダメージが20%増加する。"
+    },
+    "536018": {
+      "name": "純粋無垢",
+      "description": "自身の水属性ダメージが20%増加する。"
+    },
+    "536019": {
+      "name": "虎視眈々",
+      "description": "自身が継続ダメージを受けているエネミーに与えるダメージが20%増加する。"
+    },
+    "536020": {
+      "name": "烈日",
+      "description": "味方全員の火属性ダメージが5%増加し、会心率と攻撃力がそれぞれ5%上昇する（スタック不可）。"
+    },
+    "536024": {
+      "name": "オーバーヒート",
+      "description": "自身の火属性ダメージが10%、会心ダメージが15%増加する。"
+    },
+    "536026": {
+      "name": "破竹の勢い",
+      "description": "自身の防御貫通が17%上昇する。"
+    },
+    "536027": {
+      "name": "剛力無双",
+      "description": "自身がダメージを1回与えるごとに、ブレイク効率がさらに3%上昇する（最大5スタック、効果時間：10秒）。"
+    },
+    "536028": {
+      "name": "鋼の魂",
+      "description": "自身のHPが50%未満の時、攻撃力が28.5%上昇する。"
+    },
+    "536029": {
+      "name": "威光",
+      "description": "自身の与ダメージが12%増加し、全属性ダメージも12%増加する。"
+    },
+    "536031": {
+      "name": "超伝導体",
+      "description": "自身のEX強度が110上昇し、受ける木属性ダメージと雷属性ダメージが10%減少する。"
+    }
+  },
+  "effectCategories": {
+    "刻印": [
+      "光の刻印付与",
+      "光の刻印消費",
+      "地の刻印付与",
+      "木の刻印付与",
+      "木の刻印消費",
+      "水の刻印付与",
+      "水の刻印消費",
+      "氷の刻印付与",
+      "火の刻印付与",
+      "火の刻印消費",
+      "闇の刻印付与",
+      "闇の刻印消費",
+      "雷の刻印付与",
+      "雷の刻印消費",
+      "風の刻印付与",
+      "風の刻印消費"
+    ],
+    "攻撃": ["ダメージ", "体勢ゲージダメージ"],
+    "回復": ["エネルギー回復", "味方のHP回復", "自身のHP回復"],
+    "強化": [
+      "シールド付与",
+      "ブレイク効率上昇",
+      "与ダメージ上昇",
+      "会心ダメージ上昇",
+      "会心率上昇",
+      "味方のHP回復効果上昇",
+      "攻撃力上昇",
+      "移動速度上昇",
+      "防御力上昇",
+      "防御貫通上昇"
+    ],
+    "弱体・妨害": [
+      "凍結",
+      "引き寄せ",
+      "感電",
+      "挑発",
+      "攻撃力低下",
+      "毒",
+      "燃焼",
+      "移動速度低下",
+      "被ダメージ上昇",
+      "裂傷",
+      "防御力低下"
+    ],
+    "特殊スタック": ["縁獲得"]
+  }
+}

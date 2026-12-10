@@ -1,6 +1,15 @@
 import type { Combat } from "./combat.ts";
 import { attackPower } from "./damage.ts";
 import { evenHits, frameHits, intervalHits } from "./hits.ts";
+import {
+  type KiboFactorId,
+  type KiboId,
+  kiboCatalog,
+  kiboFactors,
+} from "./kibo-catalog.ts";
+import { applyKiboFactors } from "./kibo-factors.ts";
+import { buildCatalogKiboSkills, kiboSkillCooldown } from "./kibo-skills.ts";
+import { applyCatalogKiboTraits } from "./kibo-traits.ts";
 import { equipActor, type StatSource } from "./stats.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
 import {
@@ -13,33 +22,7 @@ import {
   partyTarget,
 } from "./types.ts";
 
-const supportExpert = "応援上手・卓越";
-const clearMind = "頭脳明晰";
 const burstingSweetness = "弾ける甘さ";
-const kiboSkillCooldown = { id: "kibo-skill", duration: 2 };
-const clearMindFactor = {
-  name: clearMind,
-  description:
-    "自身が敵にダメージを与えた時、敵が受ける全属性ダメージが15%増加する（10秒間）。",
-};
-const shrewdFactor = {
-  name: "抜け目ない",
-  description: "自身の防御貫通が21%上昇する。",
-};
-function hasFactor(actor: Actor, name: string): boolean {
-  const configured = actor as Actor & { validationFactors?: readonly string[] };
-  return configured.validationFactors?.includes(name) ?? true;
-}
-
-const clearMindBuff: PartyBuff = {
-  id: clearMind,
-  duration: 10,
-  bonuses: { elementDamageTaken: 0.15 },
-};
-const applyClearMind: Effect = (combat, actor) => {
-  if (hasFactor(actor, clearMind))
-    combat.buff({ ...clearMindBuff, target: partyTarget });
-};
 function applyTargetedBuffs(
   buffs: (combat: Combat, actor: Actor) => readonly Buff[],
 ): Effect {
@@ -62,99 +45,57 @@ export const maxKiboBondStats: StatSource = {
 const maxKiboPotential = 1.65;
 const maxKiboCriticalPotential = 0.182;
 const maxKiboBondInheritance = 0.18;
-const maxKiboGrowthStats: StatSource = {
-  flatAttack: 450 + 16,
-  flatDefense: 338 + 8,
-  flatHp: 13_500 + 80,
-};
-const attackSurvey: StatSource = { flatAttack: 24 };
-const defenseSurvey: StatSource = { flatDefense: 6 };
-const hpSurvey: StatSource = { flatHp: 120 };
-const criticalPulse: StatSource = { bonuses: { criticalRate: 0.3375 } };
-const exPulse: StatSource = {
-  bonuses: { exStrength: 336 * maxKiboPotential, exCriticalRate: 0.36 },
-};
-const unstoppable = "破竹の勢い";
-const hedonism = "享楽主義";
-const overheat = "オーバーヒート";
-const natureFriend = "自然の友";
-const unstoppableStats = { bonuses: { defensePenetration: 0.17 } };
-const shrewdStats = { bonuses: { defensePenetration: 0.21 } };
-const hedonismStats = { defenseRate: -0.042, bonuses: { damageBonus: 0.25 } };
-const overheatStats = {
-  bonuses: { criticalDamageBonus: 0.15 },
-  elementBonuses: { fire: 0.1 },
-};
-const natureFriendStats = { defenseRate: 0.1 };
-const nonordinaryStats: StatSource = {
-  hpRate: 0.03,
-  bonuses: { criticalRate: 0.08, exStrength: 300 },
-};
-
-type KiboGrowth = Required<
-  Pick<
-    Actor,
-    "baseAttack" | "baseDefense" | "baseHp" | "baseExStrength" | "breakValue"
-  >
-> & { criticalRate: number };
-
 function developedKiboActor(
-  {
+  id: KiboId,
+  traits?: Pick<Actor, "bonuses" | "onDamage">,
+): Actor {
+  const { name, growth, development } = kiboCatalog[id];
+  const {
     baseAttack,
     baseDefense,
     baseHp,
     baseExStrength,
     breakValue,
     criticalRate,
-    ...actor
-  }: Omit<Actor, "level" | keyof KiboGrowth> & KiboGrowth,
-  pulse: StatSource,
-  survey: StatSource,
-  ...factorStats: readonly StatSource[]
-): Actor {
+  } = growth;
   return equipActor(
     {
-      ...actor,
+      id,
+      name,
+      ...traits,
       level: 100,
       baseAttack: baseAttack * maxKiboPotential,
       baseDefense: baseDefense * maxKiboPotential,
       baseHp: baseHp * maxKiboPotential,
       baseExStrength: baseExStrength * maxKiboPotential,
-      breakValue: (breakValue + 25) * maxKiboPotential,
+      breakValue: (breakValue + development.breakValue) * maxKiboPotential,
     },
     [
-      maxKiboGrowthStats,
-      { bonuses: { criticalRate: criticalRate + maxKiboCriticalPotential } },
-      pulse,
-      survey,
-      ...factorStats,
+      {
+        flatAttack: development.flatAttack,
+        flatHp: development.flatHp,
+        flatDefense: development.flatDefense,
+        bonuses: {
+          criticalRate:
+            criticalRate + maxKiboCriticalPotential + development.criticalRate,
+          ...(development.exStrength
+            ? { exStrength: development.exStrength * maxKiboPotential }
+            : {}),
+          ...(development.exCriticalRate
+            ? { exCriticalRate: development.exCriticalRate }
+            : {}),
+        },
+      },
     ],
   );
 }
-
-const morphore: Actor = developedKiboActor(
-  {
-    id: "morphore",
-    name: "モルフォーレ",
-    baseAttack: 522.335,
-    baseDefense: 386.7972,
-    baseHp: 10223.109,
-    baseExStrength: 240.196,
-    breakValue: 240,
-    criticalRate: 0.1806,
-  },
-  exPulse,
-  defenseSurvey,
-  unstoppableStats,
-  shrewdStats,
-);
 
 const morphoreKibo: Kibo = {
   jointAttack: {
     name: "霊蝶の舞",
     hit: { element: "wind", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: morphore,
+  actor: developedKiboActor("morphore"),
   planSupport: () => ({ special: "whenActive" }),
   onEntry: (combat, actor) =>
     combat.buff({
@@ -223,27 +164,6 @@ const morphoreKibo: Kibo = {
   ],
 };
 
-const froglemi: Actor = developedKiboActor(
-  {
-    id: "froglemi",
-    name: "フログレーミ",
-    baseAttack: 482.515,
-    baseDefense: 323.398,
-    baseHp: 9352.6533,
-    baseExStrength: 215.2288,
-    breakValue: 160,
-    criticalRate: 0.1668,
-    onDamage: applyClearMind,
-  },
-  criticalPulse,
-  defenseSurvey,
-);
-
-const supportExpertBuff: PartyBuff = {
-  id: supportExpert,
-  duration: 10,
-  bonuses: { exStrengthRate: 0.05, exCriticalRate: 0.06 },
-};
 const performanceBuff: PartyBuff = {
   id: "演奏家",
   duration: 24,
@@ -255,22 +175,14 @@ const froglemiKibo: Kibo = {
     name: "フログレーミの跳躍",
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: froglemi,
-  planSupport: (combat, { kibo }) => ({
-    special: !hasFactor(kibo.actor, supportExpert)
-      ? "whenActive"
-      : combat.hasBuff(supportExpert)
-        ? undefined
-        : "requestFieldTime",
-  }),
+  actor: developedKiboActor("froglemi"),
+  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: "暴風の音域",
     category: "特殊スキル",
     cooldown: 24,
     grantsMarks: { wind: 1 },
-    partyBuffsOnStart: (_combat, actor) =>
-      hasFactor(actor, supportExpert) ? [supportExpertBuff] : [],
     onStart: (combat) => {
       if (combat.active) {
         for (const target of [
@@ -311,24 +223,7 @@ const froglemiKibo: Kibo = {
   ],
 };
 
-const mofline: Actor = developedKiboActor(
-  {
-    id: "mofline",
-    name: "モフリーネ",
-    baseAttack: 407.33,
-    baseDefense: 281.3776,
-    baseHp: 11132.4324,
-    baseExStrength: 260.4664,
-    breakValue: 160,
-    criticalRate: 0.2479,
-  },
-  exPulse,
-  hpSurvey,
-  hedonismStats,
-);
-
 const chargedLight = "チャージ耀星";
-const impatience = 1.21;
 const burstingSweetnessBuff: PartyBuff = {
   id: burstingSweetness,
   duration: 16,
@@ -340,7 +235,7 @@ const moflineKibo: Kibo = {
     name: "もふもふハンマー",
     hit: { element: "light", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: mofline,
+  actor: developedKiboActor("mofline"),
   planSupport: (combat, { kibo }) => ({
     special: combat.hasBuff(burstingSweetness, kibo.actor.id)
       ? undefined
@@ -366,7 +261,7 @@ const moflineKibo: Kibo = {
       id: "charged-light",
       name: chargedLight,
       category: "スキル",
-      cooldown: 1 / impatience,
+      cooldown: 1,
       hits: (combat, actor) => {
         const enhanced = combat.resource(`${actor.id}/${chargedLight}`) === 6;
         return evenHits(
@@ -388,7 +283,7 @@ const moflineKibo: Kibo = {
       id: "light-wind",
       name: "光耀旋風",
       category: "スキル",
-      cooldown: 5 / impatience,
+      cooldown: 5,
       hits: [
         ...evenHits("light", 0.1, 0.4, 4, 0.128, 0, 0.004),
         ...intervalHits("light", 0.5, 0.5, 6, 0.119, 0, 0.004),
@@ -403,22 +298,7 @@ const dragblazeKibo: Kibo = {
     name: "ドラグブレイズの堅翼",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: developedKiboActor(
-    {
-      id: "dragblaze",
-      name: "ドラグブレイズ",
-      baseAttack: 795.465,
-      baseDefense: 101.6948,
-      baseHp: 4593.6198,
-      baseExStrength: 564.9344,
-      breakValue: 160,
-      criticalRate: 0.343,
-    },
-    exPulse,
-    defenseSurvey,
-    overheatStats,
-    shrewdStats,
-  ),
+  actor: developedKiboActor("dragblaze"),
   planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
@@ -468,7 +348,6 @@ const dragblazeKibo: Kibo = {
 
 const fate = "縁";
 const connectedFate = "繋がる縁";
-const blazingSun = "烈日";
 const fateDuration = 16;
 const fateMaxStacks = 9;
 const fateStacks = 3;
@@ -496,40 +375,10 @@ const dreamNineTailKibo: Kibo = {
     name: "夢華の九尾の打撃",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: developedKiboActor(
-    {
-      id: "dream-nine-tail",
-      name: "夢華の九尾",
-      baseAttack: 515.13,
-      baseDefense: 379.5028,
-      baseHp: 10101.0825,
-      baseExStrength: 235.6228,
-      breakValue: 240,
-      criticalRate: 0.1781,
-    },
-    exPulse,
-    defenseSurvey,
-    nonordinaryStats,
-  ),
+  actor: developedKiboActor("dream-nine-tail"),
   planSupport: (combat) => ({
     special: combat.hasBuff(connectedFate) ? undefined : "requestFieldTime",
   }),
-  onBattleStart: (combat, actor) => {
-    if (!hasFactor(actor, blazingSun)) return;
-    combat.buff({
-      id: blazingSun,
-      target: partyTarget,
-      duration: Infinity,
-      bonuses: { attackRate: 0.05, criticalRate: 0.05 },
-    });
-    combat.buff({
-      id: `${blazingSun}/火`,
-      target: partyTarget,
-      duration: Infinity,
-      elements: ["fire"],
-      bonuses: { elementDamageBonus: 0.05 },
-    });
-  },
   special: {
     id: "special",
     name: "緋霞熾炎",
@@ -572,51 +421,17 @@ const dreamNineTailKibo: Kibo = {
 };
 
 const lulunefiMovement = "ルルネフィの楽章";
-const cheerful = "明朗・卓越";
-const cheerfulFactor = {
-  name: cheerful,
-  description:
-    "味方全員の攻撃力が2%上昇し、会心率が2%上昇し、会心ダメージが3%増加する。",
-};
-const addCheerful: Effect = (combat, actor) => {
-  if (!hasFactor(actor, cheerful)) return;
-  combat.buff({
-    id: `${actor.id}/${cheerful}`,
-    target: partyTarget,
-    duration: Infinity,
-    bonuses: {
-      attackRate: 0.02,
-      criticalRate: 0.02,
-      criticalDamageBonus: 0.03,
-    },
-  });
-};
 const lulunefiKibo: Kibo = {
   jointAttack: {
     name: "ルルネフィの突撃",
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  actor: developedKiboActor(
-    {
-      id: "lulunefi",
-      name: "ルルネフィ",
-      baseAttack: 446.325,
-      baseDefense: 310.1672,
-      baseHp: 8936.8593,
-      baseExStrength: 192.5688,
-      breakValue: 160,
-      criticalRate: 0.1543,
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    defenseSurvey,
-  ),
+  actor: developedKiboActor("lulunefi"),
   planSupport: (combat, { character }) => ({
     special: combat.hasBuff(lulunefiMovement, character.actor.id)
       ? undefined
       : "requestFieldTime",
   }),
-  onBattleStart: addCheerful,
   special: {
     id: "special",
     name: lulunefiMovement,
@@ -664,21 +479,6 @@ const lulunefiKibo: Kibo = {
   ],
 };
 
-const nonordinaryFactor = {
-  name: "非凡",
-  description: "自身のHPが3%増加し、会心率が8%、EX強度が300上昇する。",
-};
-const simpleFactor = {
-  name: "質素・卓越",
-  description:
-    "キボスキルを発動した後、自身のエネルギーをエネルギー上限の1.2%回復する。",
-};
-const fierceFactor = {
-  name: "猛烈・卓越",
-  description:
-    "自身がキボ特殊スキルを発動した時、攻撃力が20%上昇する（効果時間：8秒）。",
-};
-
 const shiningSpring = "輝光の甘露";
 const waterLight: readonly Element[] = ["water", "light"];
 const heavyWaveBuff: PartyBuff = {
@@ -699,26 +499,12 @@ function heavyWaveTargets(combat: Combat): string[] {
     .map(({ actor }) => actor.id);
 }
 const amaltheiaKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "amaltheia",
-      name: "アマルテイア",
-      baseAttack: 346.17,
-      baseDefense: 432.5618,
-      baseHp: 13080.3369,
-      baseExStrength: 244.728,
-      breakValue: 160,
-      criticalRate: 0.1454,
-      onDamage: (combat, actor) => {
-        applyClearMind(combat, actor);
-        for (const target of heavyWaveTargets(combat))
-          combat.buff({ ...heavyWaveBuff, target });
-      },
+  actor: developedKiboActor("amaltheia", {
+    onDamage: (combat) => {
+      for (const target of heavyWaveTargets(combat))
+        combat.buff({ ...heavyWaveBuff, target });
     },
-    exPulse,
-    hpSurvey,
-    natureFriendStats,
-  ),
+  }),
   jointAttack: {
     name: "輝光の奔流",
     hit: { element: "water", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -767,23 +553,8 @@ const amaltheiaKibo: Kibo = {
 };
 
 const groundEcho = "地揺れの残響";
-const philanthropic = "博愛・卓越";
 const trangoKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "trango",
-      name: "トランゴ",
-      baseAttack: 464.42,
-      baseDefense: 312.3982,
-      baseHp: 9243.2814,
-      baseExStrength: 203.8988,
-      breakValue: 160,
-      criticalRate: 0.1606,
-    },
-    criticalPulse,
-    defenseSurvey,
-    nonordinaryStats,
-  ),
+  actor: developedKiboActor("trango"),
   jointAttack: {
     name: "トランゴの重圧",
     hit: { element: "light", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -819,10 +590,6 @@ const trangoKibo: Kibo = {
         },
       },
     ],
-    onStart: (combat, actor) => {
-      if (hasFactor(actor, philanthropic))
-        combat.healParty(actor, "特殊スキル");
-    },
   },
   skills: [
     {
@@ -846,21 +613,7 @@ const trangoKibo: Kibo = {
 
 const soulField = "吸魂結界";
 const blackWhiteWuanKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "black-white-wuan",
-      name: "黒白無安",
-      baseAttack: 482.515,
-      baseDefense: 350.8878,
-      baseHp: 9352.6533,
-      baseExStrength: 215.2288,
-      breakValue: 240,
-      criticalRate: 0.1668,
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    defenseSurvey,
-  ),
+  actor: developedKiboActor("black-white-wuan"),
   jointAttack: {
     name: "黒白無安の力",
     hit: { element: "dark", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -921,21 +674,7 @@ const blackWhiteWuanKibo: Kibo = {
 
 const gigandSmash = "ギガンドスマッシュ";
 const giganshauraKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "giganshaura",
-      name: "ギガンシャウラ",
-      baseAttack: 806.63,
-      baseDefense: 103.6542,
-      baseHp: 4649.6616,
-      baseExStrength: 575.8112,
-      breakValue: 160,
-      criticalRate: 0.3479,
-    },
-    criticalPulse,
-    attackSurvey,
-    shrewdStats,
-  ),
+  actor: developedKiboActor("giganshaura"),
   jointAttack: {
     name: "ギガンシャウラの猛刺",
     hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -1002,26 +741,11 @@ const giganshauraKibo: Kibo = {
 
 const greenBreath = "万緑の息吹";
 const cloneckKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "cloneck",
-      name: "クローネック",
-      baseAttack: 698.775,
-      baseDefense: 204.6312,
-      baseHp: 7576.4898,
-      baseExStrength: 226.5588,
-      breakValue: 160,
-      criticalRate: 0.3156,
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    attackSurvey,
-  ),
+  actor: developedKiboActor("cloneck"),
   jointAttack: {
     name: "クローネックの尻尾なぎ払い",
     hit: { element: "wood", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  onBattleStart: addCheerful,
   planSupport: (combat) => ({
     special: combat.hasBuff(greenBreath) ? undefined : "requestFieldTime",
   }),
@@ -1081,27 +805,13 @@ const cloneckKibo: Kibo = {
 const thunderFlash = "雷霆の閃撃";
 const majorDamageTaken = "被ダメージ増加・大";
 const radivaKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "radiva",
-      name: "ラディーバ",
-      baseAttack: 698.775,
-      baseDefense: 240.2496,
-      baseHp: 7168.8309,
-      baseExStrength: 226.5588,
-      breakValue: 160,
-      criticalRate: 0.3156,
-      bonuses: { damageBonus: 0.07 },
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    attackSurvey,
-  ),
+  actor: developedKiboActor("radiva", {
+    bonuses: { damageBonus: 0.07 },
+  }),
   jointAttack: {
     name: "ラディーバの突撃",
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  onBattleStart: addCheerful,
   planSupport: (combat) => ({
     special: combat.hasBuff(majorDamageTaken) ? undefined : "requestFieldTime",
   }),
@@ -1154,26 +864,11 @@ const guardianFieldBuff = (actor: Actor): PartyBuff => ({
   },
 });
 const gayakuKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "gayaku",
-      name: "ガヤック",
-      baseAttack: 303.6,
-      baseDefense: 360.4714,
-      baseHp: 11686.5231,
-      baseExStrength: 203.8988,
-      breakValue: 160,
-      criticalRate: 0.1275,
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    defenseSurvey,
-  ),
+  actor: developedKiboActor("gayaku"),
   jointAttack: {
     name: "ガヤックの突進",
     hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  onBattleStart: addCheerful,
   planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
@@ -1206,38 +901,14 @@ const gayakuKibo: Kibo = {
 const fadingLight = "滅びゆく光";
 const starlight = "星灯り";
 const burnout = "全焼";
-const goodFierceFactor = {
-  name: "猛烈・優良",
-  description:
-    "自身がキボ特殊スキルを発動した時、攻撃力が15%上昇する（効果時間：8秒）。",
-};
 const burnoutBuff: PartyBuff = {
   id: burnout,
   duration: 16,
   maxStacks: 10,
   bonuses: { defenseReduction: 0.016 },
 };
-const goodFierceBuff: PartyBuff = {
-  id: goodFierceFactor.name,
-  duration: 8,
-  bonuses: { attackRate: 0.15 },
-};
 const dyingLightStarmieKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "dying-light-starmie",
-      name: "滅びゆく光のスターミィ",
-      baseAttack: 673.53,
-      baseDefense: 228.241,
-      baseHp: 6946.4715,
-      baseExStrength: 215.2288,
-      breakValue: 160,
-      criticalRate: 0.3042,
-      onDamage: applyClearMind,
-    },
-    criticalPulse,
-    defenseSurvey,
-  ),
+  actor: developedKiboActor("dying-light-starmie"),
   jointAttack: {
     name: "滅びゆく光のスターミィ",
     hit: { element: "dark", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -1275,8 +946,6 @@ const dyingLightStarmieKibo: Kibo = {
     },
     onStart: (combat, actor) => {
       combat.setResource(`${actor.id}/${starlight}`, 0);
-      if (hasFactor(actor, goodFierceBuff.id))
-        combat.buff({ ...goodFierceBuff, target: actor.id });
     },
   },
   skills: [
@@ -1288,6 +957,7 @@ const dyingLightStarmieKibo: Kibo = {
       sharedCooldown: kiboSkillCooldown,
       hits: evenHits("dark", 0.4, 1.4, 6, 0.07, 0, 0.002),
       onEnd: (combat, actor) => {
+        combat.applyDamageOverTime(6);
         const curse = `${actor.id}/鬼火`;
         const application = combat.resource(curse) + 1;
         combat.setResource(curse, application);
@@ -1321,11 +991,6 @@ const dyingLightStarmieKibo: Kibo = {
 };
 
 const burnedOut = "燃え尽きた";
-const fieryBuff: PartyBuff = {
-  id: fierceFactor.name,
-  duration: 8,
-  bonuses: { attackRate: 0.2 },
-};
 const burnedOutBuff = (actor: Actor): PartyBuff => ({
   id: burnedOut,
   duration: 16,
@@ -1338,21 +1003,7 @@ const burnedOutBuff = (actor: Actor): PartyBuff => ({
   },
 });
 const karabirdKibo: Kibo = {
-  actor: developedKiboActor(
-    {
-      id: "karabird",
-      name: "カラバード",
-      baseAttack: 648.23,
-      baseDefense: 216.2324,
-      baseHp: 6723.2082,
-      baseExStrength: 203.8988,
-      breakValue: 160,
-      criticalRate: 0.2928,
-    },
-    criticalPulse,
-    defenseSurvey,
-    nonordinaryStats,
-  ),
+  actor: developedKiboActor("karabird"),
   jointAttack: {
     name: "カラバードの突進",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
@@ -1366,10 +1017,6 @@ const karabirdKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 18,
     hits: frameHits("fire", [120], 19.731, 0, 1.212),
-    onStart: (combat, actor) => {
-      if (hasFactor(actor, fieryBuff.id))
-        combat.buff({ ...fieryBuff, target: actor.id });
-    },
     onEnd: (combat, actor) =>
       combat.buff({ ...burnedOutBuff(actor), target: partyTarget }),
   },
@@ -1397,192 +1044,122 @@ const karabirdKibo: Kibo = {
   ],
 };
 
-type KiboFactor = { name: string; description: string };
+const existingKibos: Partial<Record<KiboId, { kibo: Kibo; summary: string }>> =
+  {
+    morphore: { kibo: morphoreKibo, summary: "風の刻印・風属性のEX強度" },
+    froglemi: { kibo: froglemiKibo, summary: "風の刻印・味方のEX強化" },
+    mofline: { kibo: moflineKibo, summary: "光の刻印を2つ供給" },
+    dragblaze: {
+      kibo: dragblazeKibo,
+      summary: "火属性のパートナーの会心率・会心ダメージ",
+    },
+    "dream-nine-tail": {
+      kibo: dreamNineTailKibo,
+      summary: "火の刻印・味方の火属性ダメージ",
+    },
+    lulunefi: { kibo: lulunefiKibo, summary: "雷の刻印・味方の雷属性ダメージ" },
+    amaltheia: { kibo: amaltheiaKibo, summary: "味方の水・光属性ダメージ" },
+    trango: {
+      kibo: trangoKibo,
+      summary: "光の刻印・味方の攻撃力と光属性EXダメージ",
+    },
+    "black-white-wuan": {
+      kibo: blackWhiteWuanKibo,
+      summary: "闇の刻印・味方の会心率と会心ダメージ",
+    },
+    giganshaura: {
+      kibo: giganshauraKibo,
+      summary: "地属性のパートナーの攻撃力",
+    },
+    cloneck: {
+      kibo: cloneckKibo,
+      summary: "木の刻印・味方の会心率と会心ダメージ",
+    },
+    radiva: { kibo: radivaKibo, summary: "雷の刻印・敵の被ダメージ増加" },
+    gayaku: {
+      kibo: gayakuKibo,
+      summary: "地の刻印・味方の会心率と会心ダメージ",
+    },
+    "dying-light-starmie": {
+      kibo: dyingLightStarmieKibo,
+      summary: "敵の防御力低下",
+    },
+    karabird: { kibo: karabirdKibo, summary: "敵の火属性被ダメージ増加" },
+  };
 
-type KiboOption = {
-  kibo: Kibo;
-  elements: readonly Element[];
-  summary: string;
-  innate: KiboFactor;
-  shiny: KiboFactor;
-};
+export type { KiboId } from "./kibo-catalog.ts";
 
-export const kiboOptions = {
-  morphore: {
-    kibo: morphoreKibo,
-    elements: ["wind", "light"],
-    summary: "風の刻印・風属性のEX強度",
-    innate: {
-      name: unstoppable,
-      description: "自身の防御貫通が17%上昇する。",
-    },
-    shiny: shrewdFactor,
-  },
-  froglemi: {
-    kibo: froglemiKibo,
-    elements: ["wind", "lightning"],
-    summary: "風の刻印・味方のEX強化",
-    innate: {
-      name: supportExpert,
-      description:
-        "自身がキボ特殊スキルを発動した後、味方全員のEX強度が5%、EX会心率が6%上昇する（スタック不可、効果時間：10秒）。",
-    },
-    shiny: clearMindFactor,
-  },
-  mofline: {
-    kibo: moflineKibo,
-    elements: ["light", "fire"],
-    summary: "光の刻印を2つ供給",
-    innate: {
-      name: hedonism,
-      description: "自身の防御力が4.2%低下し、与ダメージが25%増加する。",
-    },
-    shiny: {
-      name: "焦燥",
-      description: "スキルのクールタイム効率が21%上昇する。",
-    },
-  },
-  dragblaze: {
-    kibo: dragblazeKibo,
-    elements: ["fire"],
-    summary: "火属性のパートナーの会心率・会心ダメージ",
-    innate: {
-      name: overheat,
-      description: "自身の火属性ダメージが10%、会心ダメージが15%増加する。",
-    },
-    shiny: shrewdFactor,
-  },
-  "dream-nine-tail": {
-    kibo: dreamNineTailKibo,
-    elements: ["fire", "wind"],
-    summary: "火の刻印・味方の火属性ダメージ",
-    innate: {
-      name: blazingSun,
-      description:
-        "味方全員の火属性ダメージが5%増加し、会心率と攻撃力がそれぞれ5%上昇する（スタック不可）。",
-    },
-    shiny: nonordinaryFactor,
-  },
-  lulunefi: {
-    kibo: lulunefiKibo,
-    elements: ["lightning"],
-    summary: "雷の刻印・味方の雷属性ダメージ",
-    innate: cheerfulFactor,
-    shiny: clearMindFactor,
-  },
-  amaltheia: {
-    kibo: amaltheiaKibo,
-    elements: waterLight,
-    summary: "味方の水・光属性ダメージ",
-    innate: {
-      name: natureFriend,
-      description: "自身の防御力が10%上昇する。",
-    },
-    shiny: clearMindFactor,
-  },
-  trango: {
-    kibo: trangoKibo,
-    elements: ["light"],
-    summary: "光の刻印・味方の攻撃力と光属性EXダメージ",
-    innate: {
-      name: philanthropic,
-      description:
-        "自身がキボ特殊スキルを発動した時、味方全員のHPをそれぞれのHP上限の2%回復する。",
-    },
-    shiny: nonordinaryFactor,
-  },
-  "black-white-wuan": {
-    kibo: blackWhiteWuanKibo,
-    elements: ["dark"],
-    summary: "闇の刻印・味方の会心率と会心ダメージ",
-    innate: simpleFactor,
-    shiny: clearMindFactor,
-  },
-  giganshaura: {
-    kibo: giganshauraKibo,
-    elements: ["earth"],
-    summary: "地属性のパートナーの攻撃力",
-    innate: {
-      name: "鋼の魂",
-      description: "自身のHPが50%未満の時、攻撃力が28.5%上昇する。",
-    },
-    shiny: shrewdFactor,
-  },
-  cloneck: {
-    kibo: cloneckKibo,
-    elements: ["wood"],
-    summary: "木の刻印・味方の会心率と会心ダメージ",
-    innate: cheerfulFactor,
-    shiny: clearMindFactor,
-  },
-  radiva: {
-    kibo: radivaKibo,
-    elements: ["lightning"],
-    summary: "雷の刻印・敵の被ダメージ増加",
-    innate: cheerfulFactor,
-    shiny: clearMindFactor,
-  },
-  gayaku: {
-    kibo: gayakuKibo,
-    elements: ["earth"],
-    summary: "地の刻印・味方の会心率と会心ダメージ",
-    innate: cheerfulFactor,
-    shiny: clearMindFactor,
-  },
-  "dying-light-starmie": {
-    kibo: dyingLightStarmieKibo,
-    elements: ["dark", "fire"],
-    summary: "敵の防御力低下",
-    innate: goodFierceFactor,
-    shiny: clearMindFactor,
-  },
-  karabird: {
-    kibo: karabirdKibo,
-    elements: ["fire"],
-    summary: "敵の火属性被ダメージ増加",
-    innate: fierceFactor,
-    shiny: nonordinaryFactor,
-  },
-} satisfies Record<string, KiboOption>;
+function catalogFactor(id: KiboFactorId) {
+  return { id, ...kiboFactors[id] };
+}
 
-export type KiboId = keyof typeof kiboOptions;
+const existingSkills = new Map(
+  Object.values(existingKibos).flatMap(({ kibo }) =>
+    kibo.skills.map((skill) => [skill.name, skill] as const),
+  ),
+);
 
-export function equipKibo(id: KiboId, partner: Actor): Kibo {
-  const { kibo, elements } = kiboOptions[id];
+function kiboOption(id: KiboId) {
+  const row = kiboCatalog[id];
+  const original = existingKibos[id];
+  const kibo: Kibo =
+    original?.kibo ??
+    applyCatalogKiboTraits(row.gameId, {
+      actor: developedKiboActor(id),
+      ...buildCatalogKiboSkills(row.gameId, existingSkills),
+    });
+  return {
+    kibo,
+    elements: row.elements,
+    summary: original?.summary ?? row.battleEffects.join("・"),
+    role: row.role,
+    battleEffects: row.battleEffects,
+    aliases: row.aliases,
+    number: row.number,
+    innate: catalogFactor(row.innate),
+    shiny: catalogFactor(row.shiny),
+    shinyFactors: row.shinyChoices.map(catalogFactor),
+  };
+}
+
+export const kiboOptions = Object.fromEntries(
+  (Object.keys(kiboCatalog) as KiboId[]).map((id) => [id, kiboOption(id)]),
+) as Record<KiboId, ReturnType<typeof kiboOption>>;
+
+export function resolveKiboShiny(id: KiboId, shinyId?: string | null) {
+  const { shinyFactors, shiny } = kiboOptions[id];
+  return shinyFactors.find((factor) => factor.id === shinyId) ?? shiny;
+}
+
+export function equipKibo(
+  id: KiboId,
+  partner: Actor,
+  shinyId?: string | null,
+): Kibo {
+  const { kibo, elements, innate } = kiboOptions[id];
   const { actor } = kibo;
+  const equipped = applyKiboFactors(
+    { ...kibo, elements },
+    { ...actor, id: `${partner.id}/${id}` },
+    [innate.name, resolveKiboShiny(id, shinyId).name],
+    { defense: actor.baseDefense, hp: actor.baseHp },
+  );
   const inherit = (stat: number) =>
     Math.floor(Math.max(0, stat) * maxKiboBondInheritance);
   return {
-    ...kibo,
-    elements,
+    ...equipped,
     actor: {
-      ...actor,
-      id: `${partner.id}/${id}`,
+      ...equipped.actor,
       flatAttack:
-        (actor.flatAttack ?? 0) +
+        (equipped.actor.flatAttack ?? 0) +
         inherit(attackPower(partner, partner.bonuses ?? {})),
-      defense: (actor.defense ?? 0) + inherit(partner.defense ?? 0),
-      maxHp: (actor.maxHp ?? 0) + inherit(partner.maxHp ?? 0),
+      defense: (equipped.actor.defense ?? 0) + inherit(partner.defense ?? 0),
+      maxHp: (equipped.actor.maxHp ?? 0) + inherit(partner.maxHp ?? 0),
     },
   };
 }
 
-const factorStats: Readonly<Partial<Record<string, StatSource>>> = {
-  [unstoppable]: unstoppableStats,
-  [shrewdFactor.name]: shrewdStats,
-  [hedonism]: hedonismStats,
-  [overheat]: overheatStats,
-  [nonordinaryFactor.name]: nonordinaryStats,
-  [natureFriend]: natureFriendStats,
-};
-
-export function kiboFactorModel(id: KiboId, factor: string) {
-  const { innate, shiny } = kiboOptions[id];
-  if (Object.hasOwn(factorStats, factor)) return "stats";
-  if (factor !== innate.name && factor !== shiny.name) return undefined;
-  if (factor === simpleFactor.name || factor === "鋼の魂") return undefined;
-  return "effect";
-}
+export { factorModel as kiboFactorModel } from "./kibo-factors.ts";
 
 export function configureKibo(
   id: KiboId,
@@ -1591,39 +1168,10 @@ export function configureKibo(
   applyStatFactors = true,
 ): Kibo {
   const { kibo, elements } = kiboOptions[id];
-  const sources = applyStatFactors
-    ? factors.flatMap((factor) => {
-        const source = factorStats[factor];
-        return source ? [source] : [];
-      })
-    : [];
-  const stats = equipActor(actor, sources);
-  const defenseRate = sources.reduce(
-    (total, source) => total + (source.defenseRate ?? 0),
-    0,
+  return applyKiboFactors(
+    { ...kibo, elements },
+    actor,
+    factors,
+    applyStatFactors ? { defense: actor.defense, hp: actor.maxHp } : undefined,
   );
-  const hpRate = sources.reduce(
-    (total, source) => total + (source.hpRate ?? 0),
-    0,
-  );
-  const validationActor = {
-    ...stats,
-    defense:
-      actor.defense === undefined
-        ? stats.defense
-        : actor.defense * (1 + defenseRate),
-    maxHp: actor.maxHp === undefined ? stats.maxHp : actor.maxHp * (1 + hpRate),
-    validationFactors: factors,
-  };
-  const skills =
-    id === "mofline" && !factors.includes(kiboOptions.mofline.shiny.name)
-      ? kibo.skills.map((skill) => ({
-          ...skill,
-          cooldown:
-            skill.cooldown === undefined
-              ? undefined
-              : skill.cooldown * impatience,
-        }))
-      : kibo.skills;
-  return { ...kibo, actor: validationActor, elements, skills };
 }

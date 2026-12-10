@@ -1,14 +1,12 @@
 ---
-import { Check, ChevronDown, X } from "@lucide/astro";
+import { Check, X } from "@lucide/astro";
 import { animaOptions, animaStages } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
-import { kiboOptions } from "../simulation/kibo.ts";
 import type { Role } from "../simulation/roles.ts";
-import { elementNames } from "../simulation/types.ts";
-import { elementGlyphStyle, partyImage } from "./party.ts";
+import KiboPicker from "./KiboPicker.astro";
+import { partyImage } from "./party.ts";
 import StagePicker from "./StagePicker.astro";
 
-const kibos = Object.entries(kiboOptions);
 type CatalogOption = {
   name: string;
   summary: string;
@@ -30,50 +28,7 @@ const catalogs: { kind: string; title: string; options: Record<string, CatalogOp
 ];
 ---
 
-<dialog id="kibo-picker" class="picker-dialog loadout-picker" aria-labelledby="kibo-picker-title" closedby="any">
-  <div class="picker-panel">
-    <header class="picker-header">
-      <h2 id="kibo-picker-title">キボを選択</h2>
-      <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
-        <X size={22} aria-hidden="true" />
-      </button>
-    </header>
-    <div class="picker-content loadout-picker-content">
-      <div class="kibo-grid">
-        {kibos.map(([id, { kibo, elements, summary, innate, shiny }]) => (
-          <div class="kibo-entry">
-            <button type="button" value={id} class="loadout-option kibo-option" aria-labelledby={`kibo-name-${id}`} aria-describedby={`kibo-elements-${id} kibo-effect-${id}`}>
-              <img class="kibo-portrait" src={partyImage(id)} alt="" width="76" height="76" />
-              <span class="kibo-option-copy">
-                <span id={`kibo-name-${id}`} class="loadout-option-name">{kibo.actor.name}</span>
-                <span id={`kibo-elements-${id}`} class="visually-hidden">{elements.map((element) => `${elementNames[element]}属性`).join("・")}。</span>
-                <span class="kibo-elements" aria-hidden="true">
-                  {elements.map((element) => (
-                    <span><span class="element-glyph" style={elementGlyphStyle(element)}></span>{elementNames[element]}</span>
-                  ))}
-                </span>
-                <span id={`kibo-effect-${id}`} class="loadout-option-effect">{summary}</span>
-              </span>
-              <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
-            </button>
-            <details class="kibo-factors">
-              <summary aria-label={`${kibo.actor.name}の因子`}>因子<ChevronDown size={16} aria-hidden="true" /></summary>
-              <div class="factor-groups">
-                {Object.entries({ 先天因子: innate, 輝く因子: shiny }).map(([label, factor]) => (
-                  <section class="factor-group">
-                    <h3>{label}</h3>
-                    <strong>{factor.name}</strong>
-                    <p>{factor.description}</p>
-                  </section>
-                ))}
-              </div>
-            </details>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-</dialog>
+<KiboPicker />
 
 {catalogs.map(({ kind, title, options }) => (
   <dialog id={`${kind}-picker`} class="picker-dialog loadout-picker" aria-labelledby={`${kind}-picker-title`} closedby="any">

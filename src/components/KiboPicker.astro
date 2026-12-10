@@ -1,0 +1,178 @@
+---
+import { Check, ChevronDown, Search, X } from "@lucide/astro";
+import { type KiboId, kiboOptions } from "../simulation/kibo.ts";
+import { kiboBattleEffectCategories } from "../simulation/kibo-catalog.ts";
+import { partyPresets } from "../simulation/preset.ts";
+import { elementNames, elements } from "../simulation/types.ts";
+import { elementGlyphStyle, partyImage } from "./party.ts";
+
+const representatives: readonly KiboId[] = [
+  "dream-nine-tail",
+  "morphore",
+  "gayaku",
+  "cloneck",
+  "kibo-500116",
+  "kibo-500295",
+  "radiva",
+  "mofline",
+  "black-white-wuan",
+];
+const mainKibos = new Set(
+  Object.values(partyPresets).flatMap((presets) =>
+    Object.values(presets ?? {}).flatMap((preset) =>
+      preset ? [preset.mainKibo] : [],
+    ),
+  ),
+);
+const kibos = Object.entries(kiboOptions) as [
+  KiboId,
+  (typeof kiboOptions)[KiboId],
+][];
+const nameCounts = new Map<string, number>();
+for (const [, { kibo }] of kibos) {
+  const { name } = kibo.actor;
+  nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+}
+
+const byName = [...kibos].sort(
+  ([, first], [, second]) =>
+    first.kibo.actor.name.localeCompare(second.kibo.actor.name, "ja") ||
+    first.number.localeCompare(second.number, "ja"),
+);
+const catalogPositions = new Map(byName.map(([id], index) => [id, index]));
+const sections = [
+  { key: "equipped", title: "装備中", entries: [] },
+  {
+    key: "marks",
+    title: "刻印付与",
+    entries: representatives.map((id) => [id, kiboOptions[id]] as const),
+  },
+  {
+    key: "main",
+    title: "その他（主力向け）",
+    entries: byName.filter(([id]) => mainKibos.has(id) && !representatives.includes(id)),
+  },
+  {
+    key: "all",
+    title: "キボ一覧",
+    entries: byName.filter(([id]) => !mainKibos.has(id) && !representatives.includes(id)),
+  },
+];
+const markTags = elements.map((element) => ({
+  element,
+  label: `${elementNames[element]}の刻印付与`,
+}));
+---
+
+<dialog id="kibo-picker" class="picker-dialog loadout-picker" aria-labelledby="kibo-picker-title" closedby="any">
+  <div class="picker-panel">
+    <header class="picker-header">
+      <h2 id="kibo-picker-title">キボを選択</h2>
+      <button type="button" class="icon-button" data-dismiss aria-label="閉じる" autofocus>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </header>
+    <div class="kibo-picker-controls">
+      <label class="kibo-search">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" aria-label="キボの名前を検索" placeholder="キボの名前を検索" autocomplete="off" />
+      </label>
+      <button type="button" class="kibo-filter-toggle" aria-controls="kibo-effect-tags" aria-expanded="false">
+        戦闘効果で絞り込む<ChevronDown size={16} aria-hidden="true" />
+      </button>
+    </div>
+    <div class="picker-content loadout-picker-content kibo-picker-content">
+      <div id="kibo-effect-tags" class="kibo-effect-tags" data-expanded="false">
+        {Object.entries(kiboBattleEffectCategories).map(([category, tags]) => (
+          <section class="kibo-tag-group" aria-label={category}>
+            <h3>{category}</h3>
+            <div class="kibo-tags">
+              {tags.map((tag) => (
+                <button type="button" class="kibo-tag" value={tag} aria-pressed="false">
+                  <Check size={14} aria-hidden="true" />{tag}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <p class="kibo-search-status" role="status"></p>
+      {sections.map(({ key, title, entries }) => (
+        <section class="picker-section" aria-labelledby={`kibo-section-${key}`} data-kibo-section={key} hidden={key === "all" || entries.length === 0}>
+          <h3 id={`kibo-section-${key}`}>{title}</h3>
+          <div class="kibo-grid">
+            {entries.map(([id, { kibo, elements, summary, innate, shiny, shinyFactors, battleEffects, number }]) => {
+              const name = kibo.actor.name;
+              const displayNumber = (nameCounts.get(name) ?? 0) > 1;
+              const marks = markTags.filter(({ label }) => battleEffects.includes(label));
+              const markLabels = marks.flatMap(({ element, label }) => [label, `${elementNames[element]}の刻印`]);
+              const effects = summary.split("・").filter((effect) => !markLabels.includes(effect)).join("・");
+              const descriptionIds = [
+                `kibo-elements-${id}`,
+                marks.length && `kibo-marks-${id}`,
+                effects && `kibo-effect-${id}`,
+              ].filter(Boolean).join(" ");
+              return (
+                <div class="kibo-entry" data-catalog-position={catalogPositions.get(id)}>
+                  <button
+                    type="button"
+                    value={id}
+                    class="loadout-option kibo-option"
+                    aria-labelledby={`kibo-name-${id}`}
+                    aria-describedby={descriptionIds}
+                    aria-pressed="false"
+                  >
+                    <img class="kibo-portrait" src={partyImage(id)} alt="" width="76" height="76" loading="lazy" />
+                    <span class="kibo-option-copy">
+                      <span id={`kibo-name-${id}`} class="loadout-option-name">
+                        {name}{displayNumber && <small>{` No. ${number}`}</small>}
+                      </span>
+                      <span id={`kibo-elements-${id}`} class="visually-hidden">{elements.map((element) => `${elementNames[element]}属性`).join("・")}。</span>
+                      <span class="kibo-elements" aria-hidden="true">
+                        {elements.map((element) => (
+                          <span><span class="element-glyph" style={elementGlyphStyle(element)}></span>{elementNames[element]}</span>
+                        ))}
+                      </span>
+                      {marks.length > 0 && (
+                        <span id={`kibo-marks-${id}`} class="kibo-marks">
+                          {marks.map(({ element, label }) => (
+                            <span><span class="element-glyph" style={elementGlyphStyle(element)} aria-hidden="true"></span>{label}</span>
+                          ))}
+                        </span>
+                      )}
+                      {effects && <span id={`kibo-effect-${id}`} class="loadout-option-effect">{effects}</span>}
+                    </span>
+                    <span class="loadout-option-check" aria-hidden="true"><Check size={14} /></span>
+                  </button>
+                  <details class="kibo-factors">
+                    <summary aria-label={`${name}${displayNumber ? ` No. ${number}` : ""}の因子`}>因子<ChevronDown size={16} aria-hidden="true" /></summary>
+                    <div class="factor-groups">
+                      <section class="factor-group">
+                        <h3>先天因子</h3>
+                        <strong>{innate.name}</strong>
+                        <p>{innate.description}</p>
+                      </section>
+                      <section class="factor-group">
+                        <h3><label for={`kibo-shiny-${id}`}>輝く因子</label></h3>
+                        <select id={`kibo-shiny-${id}`} aria-describedby={`kibo-shiny-effect-${id}`}>
+                          {shinyFactors.map((factor) => (
+                            <option value={factor.id} selected={factor.id === shiny.id}>{factor.name}</option>
+                          ))}
+                        </select>
+                        <p id={`kibo-shiny-effect-${id}`} class="kibo-shiny-effect">{shiny.description}</p>
+                      </section>
+                      <button type="button" class="kibo-confirm">この設定で選択</button>
+                    </div>
+                  </details>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+    <footer class="kibo-picker-footer">
+      <button type="button" class="kibo-show-all">すべてのキボを見る</button>
+    </footer>
+  </div>
+</dialog>

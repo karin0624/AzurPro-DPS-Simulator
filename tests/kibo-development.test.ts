@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+  readSimulationQuery,
+  scenarioFromSelection,
+} from "../src/components/simulation-query.ts";
+import { Combat, second } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 
 test("選択したキボに最大の育成と編成キャラクターからの絆継承を適用する", () => {
@@ -29,4 +34,74 @@ test("選択したキボに最大の育成と編成キャラクターからの�
 
   assert.equal(blackWhiteWuan.bonuses?.criticalRate, 0.6863);
   assert.equal(blackWhiteWuan.bonuses?.exCriticalRate, undefined);
+});
+
+test("共有URLの輝く因子を計算に反映し、先天因子の効果を保つ", () => {
+  const query = new URLSearchParams({ "main.kibo": "morphore" });
+  const equippedActor = () => {
+    const { selection } = readSimulationQuery(query);
+    return scenarioFromSelection(selection).members[0].kibo.actor;
+  };
+
+  const original = equippedActor();
+  assert.equal(original.bonuses?.defensePenetration, 0.38);
+
+  query.set("main.kiboShiny", "533818");
+  const changed = equippedActor();
+  assert.equal(changed.bonuses?.defensePenetration, 0.17);
+  assert.equal(changed.bonuses?.attackRate, 0.1);
+  assert.equal(
+    changed.bonuses?.exStrength,
+    (original.bonuses?.exStrength ?? 0) + 170,
+  );
+
+  query.set("main.kiboShiny", "533817");
+  const fallback = equippedActor();
+  assert.deepEqual(fallback.bonuses, original.bonuses);
+});
+
+test("頭脳明晰を別の因子に変更すると、キボが命中しても被ダメージ上昇が付かない", () => {
+  for (const [shiny, expected] of [
+    ["533817", true],
+    ["533823", false],
+  ] as const) {
+    const scenario = scenarioWithParty(
+      ["tushan-xiaoyu", "metsa", "maple"],
+      [{ kibo: "radiva", kiboShiny: shiny }],
+    );
+    const main = scenario.members[0];
+    const combat = new Combat(scenario);
+    combat.switchTo(main);
+    combat.startKiboSpecial(main);
+    combat.advanceUntil(second);
+
+    assert.ok(combat.result().damageEvents.some(({ damage }) => damage > 0));
+    assert.equal(combat.hasBuff("頭脳明晰"), expected);
+  }
+});
+
+test("水と氷の代表キボが特殊スキルで刻印を付与し、ダメージを与える", () => {
+  for (const [kibo, element] of [
+    ["kibo-500295", "water"],
+    ["kibo-500116", "ice"],
+  ] as const) {
+    const scenario = scenarioWithParty(
+      ["tushan-xiaoyu", "metsa", "maple"],
+      [{ kibo }],
+    );
+    const main = scenario.members[0];
+    const combat = new Combat(scenario);
+    combat.switchTo(main);
+    combat.startKiboSpecial(main);
+    combat.advanceUntil(4 * second);
+
+    assert.equal(combat.countMarks(element), 1);
+    assert.ok(
+      combat
+        .result()
+        .damageEvents.some(
+          ({ actor, damage }) => actor === main.kibo.actor && damage > 0,
+        ),
+    );
+  }
 });

@@ -439,6 +439,13 @@ button {
   font-size: 0.75rem;
 }
 
+.loadout-factor-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .character-action:hover,
 .icon-button:hover,
 .loadout-card:hover {
@@ -1153,6 +1160,150 @@ a:focus-visible {
   gap: 1.2rem;
 }
 
+.kibo-picker-controls {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: #f8f7fc;
+}
+
+.kibo-search,
+.kibo-filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  font-size: 0.88rem;
+}
+
+.kibo-search {
+  color: var(--muted);
+}
+
+.kibo-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #242237;
+  font: inherit;
+}
+
+.kibo-search:focus-within {
+  outline: 3px solid #9374d9;
+  outline-offset: 2px;
+}
+
+.kibo-search input:focus {
+  outline: none;
+}
+
+.kibo-filter-toggle {
+  justify-content: space-between;
+  color: var(--primary);
+  font-weight: 650;
+}
+
+:where(.kibo-filter-toggle[aria-expanded="true"]) svg {
+  rotate: 180deg;
+}
+
+.kibo-effect-tags {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.kibo-tag-group h3 {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.kibo-search-status {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.kibo-search-status:empty {
+  position: absolute;
+}
+
+.kibo-tags,
+.kibo-effect-tags[data-expanded="false"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.kibo-effect-tags[data-expanded="false"] .kibo-tag-group,
+.kibo-effect-tags[data-expanded="false"] .kibo-tags {
+  display: contents;
+}
+
+.kibo-effect-tags[data-expanded="false"]:not(:has([aria-pressed="true"])),
+.kibo-effect-tags[data-expanded="false"] :where(.kibo-tag-group h3),
+.kibo-effect-tags[data-expanded="false"] .kibo-tag[aria-pressed="false"] {
+  display: none;
+}
+
+.kibo-tag,
+.kibo-show-all,
+.kibo-confirm {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.kibo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  border-radius: 999px;
+}
+
+.kibo-tag:where([aria-pressed="false"]) svg {
+  display: none;
+}
+
+.kibo-tag[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: #f1edf9;
+}
+
+.kibo-confirm {
+  grid-column: 1 / -1;
+  border-color: var(--primary);
+}
+
+.kibo-tag:hover,
+.kibo-filter-toggle:hover,
+.kibo-show-all:hover,
+.kibo-confirm:hover {
+  background: #f0edf9;
+}
+
+.kibo-picker-footer {
+  flex: none;
+  padding: 0.55rem 1.25rem;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
 .kibo-grid,
 .loadout-option-grid {
   display: grid;
@@ -1255,6 +1406,13 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.kibo-option .loadout-option-name small {
+  margin-inline-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
 .loadout-option-effect {
   font-size: 0.75rem;
   color: var(--muted);
@@ -1271,22 +1429,34 @@ a:focus-visible {
 }
 
 .kibo-elements,
-.kibo-elements > span {
+.kibo-elements > span,
+.kibo-marks,
+.kibo-marks > span {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 0.25rem;
 }
 
+.kibo-marks {
+  flex-wrap: wrap;
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
 .kibo-elements {
+  flex-wrap: wrap;
   gap: 0.5rem;
   font-size: 0.72rem;
   font-weight: 650;
 }
 
-.kibo-elements .element-glyph {
+.kibo-elements .element-glyph,
+.kibo-marks .element-glyph {
   width: 0.8rem;
   height: 0.8rem;
+  flex: none;
 }
 
 .kibo-factors {
@@ -1307,6 +1477,19 @@ a:focus-visible {
   margin: 0 0 0.25rem;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.factor-group select {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
 }
 
 .kibo-factors summary {
@@ -1429,7 +1612,8 @@ a:focus-visible {
     gap: 0.1rem 0.45rem;
   }
 
-  .kibo-elements {
+  .kibo-elements,
+  .kibo-marks {
     justify-content: flex-start;
   }
 
@@ -1437,13 +1621,22 @@ a:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .kibo-option-copy > .loadout-option-effect {
+  .kibo-option-copy > .loadout-option-effect,
+  .kibo-option-copy > .kibo-marks {
     grid-column: 1 / -1;
   }
 
   .loadout-picker .picker-content,
+  .kibo-picker-controls,
+  .kibo-picker-footer,
   .picker-settings {
     padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 27rem) {
+  .kibo-picker-controls {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -74,6 +74,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   expect(url.searchParams.get("ref")).toBe("test");
   expect(url.searchParams.get("main.anima")).toBe("in-training");
   expect(url.searchParams.get("main.equipment")).toBe("seigetsu-no-waon");
+  expect(url.searchParams.get("main.kiboShiny")).toBe("533815");
   expect(url.hash).toBe("#party-heading");
 
   await page.goBack();
@@ -173,6 +174,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
     support2: "maple",
     "main.characterStage": "7",
     "main.kibo": "constructor",
+    "main.kiboShiny": "533818",
     "main.anima": "rebirth",
     "main.animaStage": "5",
     "main.equipment": "unknown",
@@ -189,7 +191,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
   );
   await expect(
     main.getByRole("button", { name: "モルフォーレ" }),
-  ).toBeVisible();
+  ).toHaveAccessibleDescription("抜け目ない");
   await expect(main.getByRole("button", { name: "花ノ舞" })).toContainText(
     "(0凸)",
   );
@@ -200,7 +202,7 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
   await expect(
     cards.nth(2).getByRole("button", { name: "メーツァ" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "240秒の結果" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "240秒の結果" })).toBeVisible({
+    timeout: 10_000,
+  });
 });

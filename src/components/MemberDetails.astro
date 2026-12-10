@@ -2,6 +2,7 @@
 import { ArrowLeftRight } from "@lucide/astro";
 import { animaOptions } from "../simulation/anima.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
+import { resolveKiboShiny } from "../simulation/kibo.ts";
 import type { ConfiguredMember } from "../simulation/preset.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
@@ -11,12 +12,11 @@ interface Props {
   member: ConfiguredMember;
 }
 
-const { character, characterStage, actionGuide, kibo, anima, animaStage, equipment, isMain } = Astro.props.member;
+const { character, characterStage, actionGuide, kibo, kiboId, kiboShiny, anima, animaStage, equipment, isMain } = Astro.props.member;
 const descriptionId = `action-guide-${character.actor.id}`;
 const metaId = `member-${character.actor.id}-metadata`;
-const kiboId = kibo.actor.id.split("/").at(-1) ?? "";
 const loadout = [
-  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, id: kiboId },
+  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, id: kiboId, shiny: resolveKiboShiny(kiboId, kiboShiny) },
   { kind: "anima", label: "アニマを変更", name: animaOptions[anima].name, id: anima, stage: animaStage },
   { kind: "equipment", label: "装備セットを変更", name: equipmentOptions[equipment].name, id: equipment },
 ];
@@ -34,12 +34,16 @@ const loadout = [
   </TextTooltip>
 </div>
 <div class="card-actions">
-  {loadout.map(({ kind, label, name, id, stage }) => {
-    const nameId = stage === undefined ? undefined : `${character.actor.id}-${kind}-name`;
+  {loadout.map(({ kind, label, name, id, shiny, stage }) => {
+    const nameId = stage !== undefined || shiny ? `${character.actor.id}-${kind}-name` : undefined;
     const stageId = stage === undefined ? undefined : `${character.actor.id}-${kind}-stage`;
+    const factorId = shiny ? `${character.actor.id}-${kind}-shiny` : undefined;
     return (
-      <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId} data-loadout={kind} data-stage={stage} value={id} title={label}>
-        <span><span id={nameId} data-loadout-name>{name}</span>{stage !== undefined && <> <span class="stage-label" id={stageId} data-stage-label>({stage}凸)</span></>}</span>
+      <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId ?? factorId} data-loadout={kind} data-stage={stage} data-kibo-shiny={shiny?.id} value={id} title={label}>
+        <span>
+          <span id={nameId} data-loadout-name>{name}</span>{stage !== undefined && <> <span class="stage-label" id={stageId} data-stage-label>({stage}凸)</span></>}
+          {shiny && <span class="loadout-factor-label" id={factorId} data-loadout-factor>{shiny.name}</span>}
+        </span>
         <img src={partyImage(id)} alt="" width="72" height="72" />
       </button>
     );
