@@ -50,7 +50,6 @@ for (const element of ["wind", "water"] as const) {
           minimumMarks: 2,
           ...(element === "wind"
             ? {
-                supportEffects: [{ buff, consumes: true }],
                 onConsumeMarks: (combat) =>
                   combat.buff({ ...buff, target: partyTarget }),
               }

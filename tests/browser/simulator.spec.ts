@@ -130,16 +130,17 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("?result=1");
+  await page.goto("?duration=60&result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
-  const toggle = timeline.getByRole("button", {
-    name: /21\.76秒 メーツァ 疾る若葉 48,530/,
-  });
+  const toggle = timeline
+    .getByRole("button", { name: /メーツァ 疾る若葉/ })
+    .nth(1);
   const row = toggle.locator("xpath=ancestor::tr");
-  const total = timeline.getByText("合計（丸め前） 48,529.77441159201", {
+  const total = timeline.getByText("合計（丸め前） 49,899.493750385765", {
     exact: true,
   });
+  await expect(toggle).toHaveAccessibleName(/49,899のダメージ計算式$/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -157,12 +158,12 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(normal.locator("details")).toHaveCount(2);
   await expect(trueDamage.locator("details")).toHaveCount(2);
   await expect(
-    trueDamage.getByText(/144\.4989454488 × 10 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/144\.4989454488 × 14 .*ニャンニャンラッシュ/),
   ).toBeVisible();
   await expect(
-    trueDamage.getByText(/125\.651256912 × 8 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/125\.651256912 × 4 .*ニャンニャンラッシュ/),
   ).toBeVisible();
-  const firstFormula = normal.getByText("2,703.79067061673 × 10", {
+  const firstFormula = normal.getByText("2,703.79067061673 × 14", {
     exact: true,
   });
   const firstSubstitution = normal.getByText(
@@ -178,7 +179,7 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 
   await firstFormula.press("Space");
   await expect(firstSubstitution).toBeHidden();
-  await normal.getByText("2,380.20852445509 × 8", { exact: true }).click();
+  await normal.getByText("2,380.20852445509 × 4", { exact: true }).click();
   await expect(
     normal
       .getByText(/属性ダメージ増加 1\.44 \+ 属性被ダメージ増加 0\.15/)
@@ -206,26 +207,25 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 test("同じ行の通常ダメージとEXダメージの計算式を比較できる", async ({
   page,
 }) => {
-  await page.goto("?result=1");
+  await page.goto("?duration=60&result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const normal = timeline.getByRole("region", { name: "通常ダメージ" });
   const ex = timeline.getByRole("region", { name: "EXダメージ" });
-  const singleEx = timeline.getByRole("button", {
-    name: /11\.52秒 塗山小玉 強化特殊チャージ攻撃/,
+  const chargedAttack = timeline.getByRole("button", {
+    name: /塗山小玉 強化特殊チャージ攻撃/,
   });
+  const singleEx = chargedAttack.first();
   await singleEx.click();
   await expect(
-    normal.getByText("6,713.41719982715 × 9", { exact: true }),
+    normal.getByText("6,713.41719982715 × 12", { exact: true }),
   ).toBeVisible();
   await expect(
     ex.getByText("200,813.954532048 × 1 風属性EXダメージ", { exact: true }),
   ).toBeVisible();
   await singleEx.click();
 
-  await timeline
-    .getByRole("button", { name: /18\.21秒 塗山小玉 強化特殊チャージ攻撃/ })
-    .click();
+  await chargedAttack.nth(2).click();
   await expect(
     normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
   ).toBeVisible();
@@ -238,7 +238,7 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
     ex.getByText("8,418.02734730283 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
 
-  await normal.getByText("6,713.41719982715 × 4", { exact: true }).click();
+  await normal.getByText("6,713.41719982715 × 6", { exact: true }).click();
   await ex
     .getByText("214,090.910203589 × 1 風属性EXダメージ", { exact: true })
     .click();

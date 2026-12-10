@@ -55,10 +55,6 @@ const resonance: Action = {
       },
     },
   ],
-  supportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 2
-      ? [{ buff: momentBuff, target: "self" }]
-      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       grantStarbornMoment(combat, actor);
@@ -88,18 +84,6 @@ const ultimate: Action = {
           : undefined,
     }));
   },
-  supportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 6
-      ? [
-          {
-            buff: momentBuff,
-            targets: combat.members.flatMap(({ character, kibo }) => [
-              character.actor.id,
-              kibo.actor.id,
-            ]),
-          },
-        ]
-      : [],
   onStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 6) return;
     for (const { character, kibo } of combat.members) {

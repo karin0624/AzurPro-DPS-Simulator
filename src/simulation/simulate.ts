@@ -1,43 +1,50 @@
 import {
+  type AppliedBuff,
   breakPursuitLimit,
   buildsBreakPursuit,
   Combat,
+  type CombatStop,
+  consumedMarks,
   type JointAttackInput,
-  kiboSpecialInput,
+  type ObservedBuff,
+  type ObservedHit,
   second,
-  usesSkillInput,
+  wantedMarks,
 } from "./combat.ts";
-import { actionHits, actionHitsAfterEnd, firstHitTime } from "./hits.ts";
+import { actionHits, actionHitsAfterEnd } from "./hits.ts";
+import { enterLookaheadMember } from "./lookahead.ts";
 import {
+  type MarkInput,
+  markInputs,
+  markRequestsForInputs,
+} from "./mark-inputs.ts";
+import {
+  holdsAnyMarks,
   type MarkConsumption,
   type MarkDemand,
   type MarkRequest,
+  type MemberPlan,
+  markRequestForHit,
+  markRequestFromHit,
   onlyGrantsMarks,
   pendingMarkConflict,
-  plannedActions,
-  projectMarks,
   resolveActions,
 } from "./marks.ts";
 import {
-  preservesSupportCoverage,
-  projectSupportEffects,
+  affectsHit,
   type SupportEffectCoverage,
-  supportEffectsBeforeHit,
-  supportEntry,
+  supportCoverage,
 } from "./support-effects.ts";
-import type { BattleClock } from "./timing.ts";
 import {
   type Action,
   type Actor,
   elements,
-  type Hit,
-  jointAttackCategory,
   type Marks,
   type Member,
   type PlannedAction,
+  partyTarget,
   type Result,
   type Scenario,
-  type TimedAction,
 } from "./types.ts";
 
 import {
@@ -58,6 +65,7 @@ export type BranchSearchOptions = {
     automatic: InputChoice,
   ) => readonly InputChoice[] | undefined;
   score?: (combat: Readonly<Combat>) => number;
+  stopWhen?: CombatStop;
   maxDepth?: number;
   maxCandidates?: number;
 };
@@ -251,6 +259,7 @@ function decide(
   return alternate.choice.kind === "wait" ? "waited" : "replaced";
 }
 
+type BuffIdentity = Pick<AppliedBuff, "id" | "target">;
 type Visit = {
   member: Member;
   priority: number;
@@ -260,10 +269,33 @@ type Visit = {
   markRequirements?: readonly MarkRequest[];
   needsMarks?: boolean;
   buffSuppliers?: readonly MarkSupply[];
+  buffSpecialOnly?: boolean;
+  supportEffect?: string;
+  renewalReasons?: readonly BuffIdentity[];
   wantsSkill: boolean;
+  renewal?: { rotation?: readonly PlannedAction[]; special?: Action };
 };
 type MarkSupply = readonly [Visit, ...Visit[]];
-type BuffRequest = { gain?: number; suppliers?: readonly MarkSupply[] };
+type BuffRequest = {
+  suppliers?: readonly MarkSupply[];
+  renewalReasons?: readonly BuffIdentity[];
+};
+type RequestBuff = (
+  visit: Visit,
+  specialOnly?: boolean,
+) => BuffRequest | undefined;
+type SupportVisitPlan = {
+  member: Member;
+  ordinary: Visit | undefined;
+  readySpecial: Action | undefined;
+  canTriggerSupport: boolean;
+  supportRotation: readonly PlannedAction[] | undefined;
+  candidates?: readonly Visit[];
+};
+type SupportPlans = {
+  preferred: SupportVisitPlan;
+  firstDemand?: SupportVisitPlan;
+};
 type RotationSpecial = {
   priority: number;
   next?: PlannedAction;
@@ -289,6 +321,9 @@ function nextInput(
   active: ActiveInput = { kind: "rotation", priority: Infinity },
   canSwitch = combat.inputReady(),
 ): Input {
+  if (support && support.priority < Math.min(jointPriority, active.priority))
+    return { kind: "support", priority: support.priority, visit: support };
+  if (active.priority < jointPriority) return active;
   const joint = combat.nextJointAttack();
   const afterSupport: Input =
     joint &&
@@ -338,35 +373,6 @@ function performJointInput(
   );
 }
 
-function immediateJointActions(combat: Combat): TimedAction[] {
-  const joint = combat.nextJointAttack();
-  if (!joint || joint.member !== combat.active || joint.readyAt > combat.time)
-    return [];
-  const { member } = joint;
-  const { character, kibo } = member;
-  const actions: TimedAction[] = [];
-  const add = (actor: Actor, name: string, hit: Omit<Hit, "at">) => {
-    actions.push([
-      actor,
-      {
-        id: jointAttackCategory,
-        name,
-        category: jointAttackCategory,
-        hits: [{ ...hit, at: 0 }],
-      },
-      0,
-      false,
-      false,
-      member,
-    ]);
-  };
-  if (character.jointAttack)
-    add(character.actor, jointAttackCategory, character.jointAttack);
-  if (kibo.jointAttack)
-    add(kibo.actor, kibo.jointAttack.name, kibo.jointAttack.hit);
-  return actions;
-}
-
 function waitForInput(
   combat: Combat,
   priority: number,
@@ -411,51 +417,52 @@ function waitAfterSpecial(
   resumeAt: number,
   priority: number,
 ): boolean {
-  while (combat.time < Math.min(resumeAt, combat.actionDeadline)) {
+  while (
+    !combat.stopped &&
+    combat.time < Math.min(resumeAt, combat.actionDeadline)
+  ) {
     if (waitForInput(combat, priority, resumeAt)) return true;
   }
   return false;
 }
 
+function visitRotation(visit: Visit): readonly PlannedAction[] {
+  const { member, rotation, wantsSkill } = visit;
+  return (
+    rotation ??
+    (wantsSkill
+      ? [member.character.kiboTrigger ?? member.character.normalAttack]
+      : [])
+  );
+}
+
 function planMemberActions(
   combat: Combat,
   recipient: Member,
-  reenter = false,
   visit = recipient === combat.main
     ? undefined
     : supportVisit(combat, recipient),
-): Pick<MarkDemand, "actions" | "recipient"> | undefined {
-  const { actor, onEntry, rotation, rotationForMarkDemand } =
-    recipient.character;
+): MemberPlan | undefined {
   if (recipient !== combat.main && !visit) return;
-  const entering =
-    !!onEntry &&
-    (reenter || combat.active !== recipient) &&
-    combat.ready(actor, onEntry);
-  const planned = visit
-    ? (visit.rotation ??
-      (visit.wantsSkill
-        ? [recipient.character.kiboTrigger ?? recipient.character.normalAttack]
-        : []))
-    : (rotationForMarkDemand?.(combat, recipient, entering) ??
-      rotation(combat, recipient));
-  const actions = planned.map((action) => [actor, action] as const);
-  const special = visit ? visit.special : recipient.kibo.special;
-  if (special && !recipient.disabledKibo)
-    actions.unshift([recipient.kibo.actor, special]);
-  if (entering) actions.unshift([actor, onEntry]);
-  return { actions, recipient };
+  return {
+    recipient,
+    rotation: visit
+      ? () => visitRotation(visit)
+      : (state) => recipient.character.rotation(state, recipient),
+    special: visit ? visit.special : recipient.kibo.special,
+  };
 }
 
 function markDemandPlan(
   combat: Combat,
   recipient: Member,
-  reenter = false,
   visit?: Visit,
+  reenterVia?: Member,
 ) {
-  const plan = planMemberActions(combat, recipient, reenter, visit);
-  if (!plan) return;
-  const original = projectSupportOrder(combat, [], plan, true);
+  const actions = planMemberActions(combat, recipient, visit);
+  if (!actions) return;
+  const plan = { ...actions, reenterVia };
+  const original = lookAheadOrder(combat, [], plan, true);
   return {
     original,
     plan: { ...plan, missing: {}, consumed: 0 } satisfies MarkDemand,
@@ -467,7 +474,7 @@ function markDemandPlan(
             ...plan,
             ...request,
             request,
-            consumption: original.consumption,
+            plannedRotation: original.recipientRotation,
           }) satisfies MarkDemand,
       ),
   };
@@ -478,22 +485,68 @@ function missingMarkDemands(
   recipient: Member,
   visit?: Visit,
 ): MarkDemand[] {
-  return markDemandPlan(combat, recipient, false, visit)?.requests ?? [];
+  const plan = planMemberActions(combat, recipient, visit);
+  if (!plan) return [];
+  const { requests, plannedRotation } = markRequestsForPlan(combat, plan);
+  return requests.map((request) => ({
+    ...plan,
+    ...request,
+    request,
+    plannedRotation,
+  }));
 }
 
-function supportVisit(
+function markRequestsForPlan(
+  combat: Combat,
+  plan: MemberPlan,
+  omitReservedGrants = false,
+) {
+  const { recipient, rotation, special } = plan;
+  const requirements: MarkRequest[] = [];
+  const inputs = markInputs(
+    combat,
+    [{ member: recipient, rotation: rotation(combat), special }],
+    requirements,
+  );
+  const { character, kibo } = recipient;
+  const requests = markRequestsForInputs(combat, inputs, omitReservedGrants);
+  for (const requirement of requirements) {
+    const previous = requests.filter(
+      ({ attack, actorId, phase }) =>
+        attack?.id === requirement.attack?.id &&
+        actorId === requirement.actorId &&
+        phase === requirement.phase,
+    ).length;
+    requests.push({ ...requirement, occurrence: previous });
+  }
+  const missing = requests.filter(
+    ({ actorId, missing }) =>
+      (actorId === character.actor.id ||
+        (!recipient.disabledKibo && actorId === kibo.actor.id)) &&
+      Object.keys(missing).length,
+  );
+  const plannedRotation = inputs
+    .filter(
+      ({ actor, action }) =>
+        actor === character.actor && action !== character.onEntry,
+    )
+    .map(({ action }) => action);
+  return { requests: missing, plannedRotation };
+}
+
+function planSupportVisit(
   combat: Combat,
   member: Member,
   demand?: MarkDemand,
-  requestsBuff?: (visit: Visit) => BuffRequest | undefined,
-): Visit | undefined {
+  considersBuffs = false,
+): SupportVisitPlan {
   const { character, kibo } = member;
   const missing =
     demand && Object.keys(demand.missing).length ? demand.missing : undefined;
   const wantsFieldTime =
     member === combat.main || character.wantsFieldTime?.(combat, member);
   const rotation =
-    wantsFieldTime || missing || requestsBuff
+    wantsFieldTime || missing || considersBuffs
       ? character.rotation(combat, member, missing)
       : [];
   const requestsFieldTime = wantsFieldTime && rotation.length > 0;
@@ -501,7 +554,7 @@ function supportVisit(
   const standaloneUltimateRotation =
     member !== combat.main &&
     !rotation.length &&
-    (missing || requestsBuff) &&
+    (missing || considersBuffs) &&
     ultimate &&
     combat.ready(actor, ultimate)
       ? [ultimate]
@@ -511,8 +564,7 @@ function supportVisit(
     : kibo.planSupport?.(combat, member);
   const canTriggerSupport =
     !member.disabledKibo &&
-    (kiboPlan?.triggerSkill ?? Boolean(kibo.actor.damageSupportEffects));
-  const kiboRequestsFieldTime = kiboPlan?.special === "requestFieldTime";
+    (kiboPlan?.triggerSkill ?? Boolean(kibo.actor.onDamage));
   const readySpecial =
     !member.disabledKibo && combat.ready(kibo.actor, kibo.special)
       ? kibo.special
@@ -532,45 +584,33 @@ function supportVisit(
     standaloneUltimateRotation && !candidate.special
       ? { ...candidate, rotation: [character.normalAttack] }
       : candidate;
-  const markPlan =
+  const supplied =
     !requestsFieldTime &&
     demand &&
     missing &&
     (candidate.rotation ||
       candidate.special ||
       (combat.active !== member && (character.onEntry || character.onExit)))
-      ? projectSupportOrder(combat, [markSupplier], demand)
+      ? suppliedMarks(combat, [markSupplier], demand)
       : undefined;
-  const suppliesMarks = !!(
-    demand &&
-    markPlan &&
-    improvesConsumption(combat, markSupplier, demand, markPlan)
-  );
+  const suppliesMarks = supplied !== undefined;
   const extraSpecial =
     availableSpecial === undefined ? readySpecial : undefined;
-  const supplied =
-    (standaloneUltimateRotation || extraSpecial) &&
-    demand &&
-    markPlan &&
-    suppliesMarks
-      ? projectedMarkRequest(markPlan, demand)
-      : undefined;
   const remainingDemand =
-    demand && supplied
+    demand && supplied && (standaloneUltimateRotation || extraSpecial)
       ? {
           ...demand,
           missing: supplied.missing,
           consumed: supplied.consumed,
-          consumption: markPlan?.consumption,
         }
       : demand;
   const ultimateRotationForMarks =
     standaloneUltimateRotation &&
     remainingDemand &&
     Object.keys(remainingDemand.missing).length &&
-    improvesConsumption(
+    suppliedMarks(
       combat,
-      { ...candidate, rotation: standaloneUltimateRotation },
+      [{ ...candidate, rotation: standaloneUltimateRotation }],
       remainingDemand,
     )
       ? standaloneUltimateRotation
@@ -580,9 +620,9 @@ function supportVisit(
     extraSpecial &&
     remainingDemand &&
     Object.keys(remainingDemand.missing).length &&
-    improvesConsumption(
+    suppliedMarks(
       combat,
-      { ...candidate, special: extraSpecial },
+      [{ ...candidate, special: extraSpecial }],
       remainingDemand,
     )
       ? extraSpecial
@@ -591,16 +631,18 @@ function supportVisit(
     missing &&
     !requestsFieldTime &&
     !suppliesMarks &&
-    plannedActions(combat, actor, rotation).some(([actor, action]) =>
-      [
-        ...actionHits(combat, actor, action),
-        ...actionHitsAfterEnd(combat, actor, action),
-      ].some(({ grantsMarksOnConsume }) =>
-        elements.some(
-          (element) => missing[element] && grantsMarksOnConsume?.[element],
+    rotation
+      .flatMap((step) => resolveActions(combat, step))
+      .some((action) =>
+        [
+          ...actionHits(combat, actor, action),
+          ...actionHitsAfterEnd(combat, actor, action),
+        ].some(({ grantsMarksOnConsume }) =>
+          elements.some(
+            (element) => missing[element] && grantsMarksOnConsume?.[element],
+          ),
         ),
-      ),
-    )
+      )
   );
   const visitsForMarks =
     suppliesMarks ||
@@ -627,397 +669,419 @@ function supportVisit(
           wantsSkill: false,
         }
       : undefined;
-  if (!requestsBuff) return ordinary;
-  const base: Visit = ordinary ?? {
+  return {
     member,
-    priority: buffPriority,
-    wantsSkill: false,
+    ordinary,
+    readySpecial,
+    canTriggerSupport,
+    supportRotation: standaloneUltimateRotation ?? candidate.rotation,
   };
-  const candidates: Visit[] = [];
-  if (ordinary || combat.active !== member) candidates.push(base);
-  if (readySpecial && !base.special && (!ordinary || kiboRequestsFieldTime))
-    candidates.push({ ...base, special: readySpecial });
-  if (canTriggerSupport && !base.rotation)
-    candidates.push({ ...base, wantsSkill: true });
-  const supportRotation = standaloneUltimateRotation ?? candidate.rotation;
-  if (supportRotation && supportRotation !== base.rotation)
-    candidates.push({ ...base, rotation: supportRotation });
-  const alternatives = character.supportRotations?.(combat, member) ?? [];
-  for (const rotation of alternatives) candidates.push({ ...base, rotation });
-  let best: Visit | undefined;
-  let gain = -Infinity;
-  for (const visit of candidates) {
-    const request = requestsBuff(visit);
-    if (!request || (request.gain ?? 0) <= gain) continue;
-    best = {
-      ...visit,
-      priority: buffPriority,
-      buffSuppliers: request.suppliers,
-    };
-    if (
-      !alternatives.length &&
-      !(kiboRequestsFieldTime && !base.special) &&
-      !canTriggerSupport
-    )
-      return best;
-    gain = request.gain ?? 0;
-  }
-  return best ?? ordinary;
 }
 
-function projectSupportOrder(
+function chooseSupportVisit(
+  combat: Combat,
+  plan: SupportVisitPlan,
+  requestsBuff?: RequestBuff,
+): Visit | undefined {
+  const { member, ordinary, readySpecial, canTriggerSupport, supportRotation } =
+    plan;
+  if (!requestsBuff) return ordinary;
+  if (ordinary && readySpecial && !ordinary.special) {
+    const withSpecial = {
+      ...ordinary,
+      special: readySpecial,
+      buffSpecialOnly: true,
+    };
+    const request = requestsBuff(withSpecial, true);
+    if (request)
+      return {
+        ...withSpecial,
+        priority: buffPriority,
+        buffSuppliers: request.suppliers,
+        renewalReasons: ordinary.needsMarks
+          ? request.renewalReasons
+          : undefined,
+      };
+  }
+  if (!plan.candidates) {
+    const base: Visit = ordinary ?? {
+      member,
+      priority: buffPriority,
+      wantsSkill: false,
+    };
+    const alternatives =
+      member.character.supportRotations?.(combat, member) ?? [];
+    const candidates: Visit[] = alternatives.flatMap(({ effect, rotation }) =>
+      effect && !ordinary?.markRequirement
+        ? [{ ...base, rotation, supportEffect: effect }]
+        : [],
+    );
+    if (ordinary || combat.active !== member) candidates.push(base);
+    if (!ordinary && readySpecial)
+      candidates.push({ ...base, special: readySpecial });
+    if (!ordinary && canTriggerSupport)
+      candidates.push({ ...base, wantsSkill: true });
+    if (supportRotation && supportRotation !== base.rotation)
+      candidates.push({ ...base, rotation: supportRotation });
+    for (const { effect, rotation } of alternatives)
+      if (!effect && !ordinary?.markRequirement)
+        candidates.push({ ...base, rotation });
+    plan.candidates = candidates;
+  }
+  for (const visit of plan.candidates) {
+    const request = requestsBuff(visit);
+    if (request)
+      return {
+        ...visit,
+        priority: buffPriority,
+        buffSuppliers: request.suppliers,
+        renewalReasons:
+          ordinary && !ordinary.needsMarks ? undefined : request.renewalReasons,
+      };
+  }
+  return ordinary;
+}
+
+function supportVisit(
+  combat: Combat,
+  member: Member,
+  demand?: MarkDemand,
+): Visit | undefined {
+  return planSupportVisit(combat, member, demand).ordinary;
+}
+
+type SupportOrder = {
+  hits: readonly ObservedHit[];
+  recipientRotation: readonly Action[];
+  firstNewCast: number;
+  canAttack: boolean;
+  inBreak: boolean;
+  pursuit: number;
+  followUpPursuit: boolean;
+  consumption: readonly MarkConsumption[];
+  requests: readonly MarkRequest[];
+  requirements: readonly MarkRequest[];
+  kiboTriggerCasts: ReadonlyMap<Visit, readonly number[]>;
+  kiboSpecialCasts: ReadonlyMap<Visit, number>;
+};
+
+function lookAheadOrder(
   combat: Combat,
   visits: readonly Visit[],
-  main: Pick<MarkDemand, "recipient" | "actions" | "request">,
+  main: MemberPlan & { request?: MarkRequest },
   allRequests = main.request !== undefined,
   pursuitFollowUp?: { actor: Actor; action: Action },
-  { startAt = combat.time, waitForReservedMarks = true } = {},
-) {
-  const actions: TimedAction[] = [];
-  const kiboTriggerCasts = new Map<Visit, number[]>();
+): SupportOrder {
+  const firstNewCast = combat.timeline.length;
+  const hits: ObservedHit[] = [];
+  const consumption: MarkConsumption[] = [];
+  const requests: MarkRequest[] = [];
   const requirements: MarkRequest[] = [];
+  const occurrences = new Map<string, Map<MarkRequest["phase"], number>>();
+  const ultimateCasts: number[] = [];
+  const recipientRotation: Action[] = [];
+  let recipientStart = Infinity;
   const recipient = main.recipient;
-  const alreadyUsed = (actor: Actor, action: Action) =>
-    actions.some(
-      ([source, previous]) => source === actor && previous === action,
-    );
-  const readyForEntry = (actor: Actor, action: Action) =>
-    combat.ready(actor, action) &&
-    !(action.cooldown && alreadyUsed(actor, action));
-  let active = combat.active;
-  let time = startAt;
-  let waitedForMarks = false;
-  const clock = combat.projectBattleClock();
-  let skill = combat.inputReadyAt();
-  let attack = combat.inputReadyAt({ category: "通常攻撃" });
-  let resonance = combat.inputReadyAt({ category: "星響スキル" });
-  let firstAttack = Infinity;
-  let firstManualAttack = Infinity;
-  const offset = (at: number) => (at - combat.time) / second;
-  const inputReadyAt = (action: Action) => {
-    const input =
-      action.category === "星響スキル"
-        ? resonance
-        : usesSkillInput(action)
-          ? skill
-          : attack;
-    return Math.max(time, resonance, input);
-  };
-  const projection = {
-    actions,
-    clock,
-    inputReadyAt,
-    requestMarks: (requests: readonly MarkRequest[]) => {
-      requirements.push(...requests);
-    },
-    get deadline() {
-      return clock.deadline;
-    },
-  };
-  const resolvePlanned = (planned: PlannedAction) =>
-    resolveActions(combat, planned, projection);
-  function scheduleAction(
-    actor: Actor,
-    action: Action,
-    mainAction: boolean,
-    withExit: boolean,
-    member = active,
-  ): boolean {
-    if (time >= clock.deadline) return false;
-    actions.push([actor, action, offset(time), mainAction, withExit, member]);
-    clock.applyAction(time, combat.clockAction(actor, action));
-    return true;
-  }
-  function cast(
-    actor: Actor,
-    action: Action,
-    mainAction = false,
-    withExit = false,
-  ) {
-    time = inputReadyAt(action);
-    if (!scheduleAction(actor, action, mainAction, withExit)) return false;
-    const hits = actionHits(combat, actor, action);
-    const delays = combat.motionInputs(actor, action, hits);
-    skill = resonance = time + delays.skill;
-    attack = time + delays.attack;
-    if (mainAction && hits.length) {
-      const hitAt = time + Math.round(firstHitTime(hits) * second);
-      firstAttack = Math.min(firstAttack, hitAt);
-      if (action !== recipient.character.onEntry)
-        firstManualAttack = Math.min(firstManualAttack, hitAt);
+  const { actor, onEntry } = recipient.character;
+  const belongsToRecipient = (source: Actor) =>
+    source === actor ||
+    (!recipient.disabledKibo && source === recipient.kibo.actor);
+  const recordRequest = (request: MarkRequest, list: MarkRequest[]) => {
+    const actionId = JSON.stringify([request.actorId, request.attack?.id]);
+    let phases = occurrences.get(actionId);
+    if (!phases) {
+      phases = new Map();
+      occurrences.set(actionId, phases);
     }
-    return true;
-  }
-  function enter(member: Member, mainAction = false) {
-    time = Math.max(time, skill);
-    if (active === member) return;
-    const exit = active?.character;
-    const withExit = !!(exit?.onExit && readyForEntry(exit.actor, exit.onExit));
-    scheduleAction(member.character.actor, supportEntry, false, false, member);
-    if (withExit && exit?.onExit)
-      scheduleAction(exit.actor, exit.onExit, false, false, member);
-    active = member;
-    skill = attack = resonance = time;
-    const { actor, onEntry } = member.character;
-    if (onEntry && readyForEntry(actor, onEntry))
-      cast(actor, onEntry, mainAction, withExit);
-  }
-  function useSpecial(
-    member: Member,
-    special: Action,
-    next: PlannedAction | undefined,
-    mainAction = false,
-    markRequirements?: readonly MarkRequest[],
-  ) {
-    if (member.disabledKibo) return;
-    if (waitForReservedMarks && markRequirements?.length) {
-      const until = pendingMarkConflict(
-        combat,
-        member.kibo.actor,
-        special,
-        markRequirements,
-        { actions, at: time, recipient: member },
-      );
-      if (until !== undefined) {
-        time = until;
-        waitedForMarks = true;
-      }
-    }
-    if (!scheduleAction(member.kibo.actor, special, mainAction, false, member))
-      return;
-    const timing = kiboSpecialInput(
-      member,
-      next,
-      time,
-      skill,
-      attack,
-      combat.timingOverride(member.kibo.actor, special),
-    );
-    time = timing.resumeAt;
-    skill = timing.skill;
-    attack = timing.attack;
-    resonance = timing.resonance ?? resonance;
-  }
-  for (const visit of visits) {
-    const { member, rotation, special, wantsSkill, markRequirements } = visit;
-    enter(member);
-    if (special)
-      useSpecial(member, special, rotation?.[0], false, markRequirements);
-    const { actor, kiboTrigger, normalAttack } = member.character;
-    const planned =
-      rotation ?? (wantsSkill ? [kiboTrigger ?? normalAttack] : []);
-    const triggerCasts: number[] | undefined =
-      wantsSkill && !rotation ? [] : undefined;
-    for (const step of planned)
-      for (const action of resolvePlanned(step)) {
-        if (!combat.ready(actor, action)) continue;
-        const index = actions.length;
-        if (cast(actor, action)) triggerCasts?.push(index);
-      }
-    if (triggerCasts?.length) kiboTriggerCasts.set(visit, triggerCasts);
-  }
-  const member = recipient;
-  const wasActive = active === member;
-  enter(member, true);
-  const { actor, onEntry, ultimate } = member.character;
-  const mainActions = main.actions.filter(
-    ([source, action]) => source === actor && action !== onEntry,
-  );
-  if (
-    wasActive &&
-    onEntry &&
-    readyForEntry(actor, onEntry) &&
-    main.actions.some(
-      ([source, action]) => source === actor && action === onEntry,
-    )
-  )
-    cast(actor, onEntry, true);
-  if (
-    main.actions.some(([source]) => source === member.kibo.actor) &&
-    combat.ready(member.kibo.actor, member.kibo.special) &&
-    (member !== combat.main ||
-      combat.canUseMainSpecial(time, skill, undefined, clock)) &&
-    !alreadyUsed(member.kibo.actor, member.kibo.special)
-  )
-    useSpecial(member, member.kibo.special, mainActions[0]?.[1], true);
-  let ultimateAt: number | undefined;
-  for (const [, step] of mainActions)
-    for (const action of resolvePlanned(step)) {
-      if (
-        !combat.ready(actor, action) ||
-        (visits.some((visit) => visit.member === member) &&
-          alreadyUsed(actor, action) &&
-          (action.cooldown || action.sharedCooldown || action.chargeCost))
-      )
-        continue;
-      if (cast(actor, action, true) && action === ultimate) ultimateAt = time;
-    }
-  const pursuitThrough = Number.isFinite(firstManualAttack)
-    ? firstManualAttack
-    : firstAttack;
-  const markContext = {
-    pursuitThrough: offset(Math.min(pursuitThrough, clock.deadline)),
-    deadline: clock.deadline,
-    recipient,
-    allRequests,
+    const occurrence = phases.get(request.phase) ?? 0;
+    phases.set(request.phase, occurrence + 1);
+    if (allRequests || !requests.length || list === requirements)
+      list.push({ ...request, occurrence });
   };
-  const followUpCast = pursuitFollowUp
-    ? actions.findLastIndex(
-        ([actor, action]) =>
-          actor === pursuitFollowUp.actor && action === pursuitFollowUp.action,
-      )
-    : -1;
-  let followUpPursuit = false;
-  const { consumption, requests, pursuitGain } = projectMarks(
-    combat,
-    actions,
-    followUpCast < 0
-      ? markContext
-      : {
-          ...markContext,
-          observe(event, marks) {
-            if (
-              event.cast === followUpCast &&
-              event.at <= markContext.pursuitThrough &&
-              buildsBreakPursuit(event) &&
-              Object.values(marks.consumed).some((count) => count > 0)
-            )
-              followUpPursuit = true;
+  const branch = combat.fork({
+    observe: {
+      cast(state, event) {
+        const { actor: source, action, at, cast } = event;
+        if (cast >= recipientStart && source === actor && action !== onEntry)
+          recipientRotation.push(action);
+        if (source === actor && action.category === "星極スキル")
+          ultimateCasts.push(cast);
+        if (!belongsToRecipient(source)) return;
+        const alternatives = action.heldMarkAlternatives;
+        if (!alternatives) return;
+        const hasMarks = holdsAnyMarks(alternatives, (element) =>
+          state.countMarks(element),
+        );
+        const missing: Marks = {};
+        if (!hasMarks)
+          for (const element of elements) {
+            const required = alternatives[element];
+            if (required)
+              missing[element] = required - state.countMarks(element);
+          }
+        recordRequest(
+          {
+            at,
+            actorId: source.id,
+            attack: action,
+            phase: "start",
+            occurrence: 0,
+            consumed: Number(hasMarks),
+            missing,
           },
-        },
+          requests,
+        );
+      },
+      hit(_state, hit) {
+        hits.push(hit);
+        if (!belongsToRecipient(hit.actor)) return;
+        const request = markRequestFromHit(hit);
+        if (!request) return;
+        const pendingOrder = hit.cast < firstNewCast ? hit.order : undefined;
+        consumption.push({
+          attack: hit.action,
+          actorId: hit.actor.id,
+          count: request.consumed,
+          byElement: typeof hit.hit.consumes === "function" ? {} : hit.consumed,
+          pendingOrder,
+        });
+        recordRequest({ ...request, pendingOrder }, requests);
+      },
+      request(state, requested) {
+        if (state.active !== recipient) return;
+        for (const request of requested) recordRequest(request, requirements);
+      },
+    },
+  });
+
+  const enter = (member: Member) => {
+    if (branch.active !== member) branch.clearJointHandoff();
+    return enterLookaheadMember(branch, member);
+  };
+  const kiboTriggerCasts = new Map<Visit, number[]>();
+  const kiboSpecialCasts = new Map<Visit, number>();
+  for (const visit of visits) {
+    const { member, special, markRequirements } = visit;
+    if (!enter(member)) break;
+    const firstCast = branch.timeline.length;
+    const rotation = visitRotation(visit);
+    performRotation(branch, member, () => rotation, {
+      lookahead: true,
+      priority: visit.priority < jointPriority ? visit.priority : Infinity,
+      special: special && { priority: visit.priority, next: rotation[0] },
+      markRequirements,
+    });
+    if (visit.wantsSkill && !visit.rotation) {
+      const casts: number[] = [];
+      for (let cast = firstCast; cast < branch.timeline.length; cast++)
+        if (branch.timeline[cast].actor === member.character.actor)
+          casts.push(cast);
+      if (casts.length) kiboTriggerCasts.set(visit, casts);
+    }
+    if (special && visit.buffSpecialOnly)
+      for (let cast = firstCast; cast < branch.timeline.length; cast++) {
+        const entry = branch.timeline[cast];
+        if (
+          entry.actor === member.kibo.actor &&
+          entry.action === special.name
+        ) {
+          kiboSpecialCasts.set(visit, cast);
+          break;
+        }
+      }
+  }
+  if (!visits.length && branch.active === recipient && main.reenterVia)
+    enter(main.reenterVia);
+  recipientStart = branch.timeline.length;
+  if (enter(recipient)) {
+    const rotation = () => main.rotation(branch);
+    performRotation(branch, recipient, rotation, {
+      lookahead: true,
+      special:
+        main.special && branch.canStartKiboSpecial(recipient)
+          ? {
+              priority: Infinity,
+              next:
+                recipient.kibo.resonanceInputAfterSpecial?.[actor.id] ===
+                undefined
+                  ? undefined
+                  : rotation()[0],
+            }
+          : undefined,
+    });
+  }
+
+  for (
+    let nextHit = branch.lastHitAtThrough(branch.actionDeadline);
+    nextHit !== undefined;
+    nextHit = branch.lastHitAtThrough(branch.actionDeadline)
+  )
+    branch.advanceUntil(nextHit);
+  const attacks = hits.filter(
+    (hit) =>
+      hit.cast >= recipientStart &&
+      hit.actor === actor &&
+      hit.phase !== "joint" &&
+      (hit.hit.multiplier > 0 || hit.canDamageStance),
   );
-  const projected = {
-    pursuit: Math.min(breakPursuitLimit, combat.pursuitStacks + pursuitGain),
-    followUpPursuit,
-    canAttack: firstAttack <= clock.deadline,
-    clock,
-    markContext,
-    ultimateAt,
+  const first = attacks.find(({ action }) => action !== onEntry) ?? attacks[0];
+  const ultimateCastsHere = ultimateCasts.filter(
+    (cast) => cast >= recipientStart,
+  );
+  const breakEnd = combat.battleTimeAt(combat.breakDamageEnd);
+  const firstAttack = first?.at ?? Infinity;
+  const through = firstAttack;
+  const lastBeforeAttack = hits.findLast(({ at }) => at <= through);
+  return {
+    hits,
+    recipientRotation,
+    firstNewCast,
+    canAttack: first !== undefined,
+    inBreak: ultimateCastsHere.length
+      ? ultimateCastsHere.every((cast) => {
+          if (branch.lastPendingHitAt(cast) !== undefined) return false;
+          const lastHit = attacks.findLast((hit) => hit.cast === cast);
+          return lastHit !== undefined && lastHit.battleAt < breakEnd;
+        })
+      : first !== undefined && first.battleAt < breakEnd,
+    pursuit: lastBeforeAttack?.pursuitAfter ?? branch.pursuitStacks,
+    followUpPursuit:
+      !!pursuitFollowUp &&
+      hits.some(
+        ({ actor, action, at, consumed, hit }) =>
+          actor === pursuitFollowUp.actor &&
+          action === pursuitFollowUp.action &&
+          at <= through &&
+          buildsBreakPursuit(hit) &&
+          Object.values(consumed).some(Boolean),
+      ),
     consumption,
     requests,
     requirements,
-    actions,
     kiboTriggerCasts,
-    firstAttack: pursuitThrough,
+    kiboSpecialCasts,
   };
-  if (!waitedForMarks) return projected;
-  const immediate: typeof projected = projectSupportOrder(
-    combat,
-    visits,
-    main,
-    allRequests,
-    pursuitFollowUp,
-    { startAt, waitForReservedMarks: false },
-  );
-  return preservesAttackTiming(combat, recipient, immediate, projected)
-    ? projected
-    : immediate;
 }
 
-type AttackTiming = {
-  actions: readonly TimedAction[];
-  canAttack: boolean;
-  clock: BattleClock;
-  firstAttack: number;
-  markContext: { deadline: number };
-  ultimateAt?: number;
-};
-
-function preservesAttackTiming(
-  combat: Combat,
-  member: Member,
-  immediate: AttackTiming,
-  delayed: AttackTiming,
-): boolean {
-  if (immediate.canAttack && !delayed.canAttack) return false;
-  const { actor, ultimate } = member.character;
-  if (combat.time < combat.breakDamageEnd) {
-    const fits = (projection: typeof immediate) => {
-      const breakEnd = combat.breakDamageEndAt(projection.clock);
-      return projection.ultimateAt !== undefined && ultimate
-        ? combat.actionFitsDuringBreak(
-            actor,
-            ultimate,
-            projection.ultimateAt,
-            breakEnd,
-            projection.markContext.deadline,
-            projection.clock,
-          )
-        : projection.firstAttack < breakEnd;
-    };
-    if (fits(immediate) && !fits(delayed)) return false;
-  }
-  return preservesSupportCoverage(
-    combat,
-    immediate.actions,
-    delayed.actions,
-    [actor],
-    immediate.markContext.deadline,
-    delayed.markContext.deadline,
-  );
-}
-
-function projectedMarkRequest(
-  projection: Pick<ReturnType<typeof projectMarks>, "requests"> & {
-    requirements?: readonly MarkRequest[];
-  },
-  demand: MarkDemand,
+function findMarkRequest(
+  requests: readonly MarkRequest[],
+  request: MarkRequest,
 ): MarkRequest | undefined {
-  const { request } = demand;
-  if (!request) {
-    const [first] = projection.requests;
-    return first?.attack === demand.attack ? first : undefined;
-  }
-  const matches = ({ attack, phase, occurrence, pendingOrder }: MarkRequest) =>
+  const matches = ({
+    attack,
+    actorId,
+    phase,
+    occurrence,
+    pendingOrder,
+  }: MarkRequest) =>
     pendingOrder === request.pendingOrder &&
     (pendingOrder !== undefined ||
-      (attack === request.attack &&
+      (attack?.id === request.attack?.id &&
+        actorId === request.actorId &&
         phase === request.phase &&
         occurrence === request.occurrence));
-  return (
-    projection.requests.find(matches) ?? projection.requirements?.find(matches)
-  );
+  return requests.find(matches);
 }
 
-function improvesConsumption(
+function suppliedMarks(
   combat: Combat,
-  supplier: Visit,
+  visits: readonly Visit[],
   demand: MarkDemand,
-  projection = projectSupportOrder(combat, [supplier], demand),
-) {
+  input?: Action,
+): MarkRequest | undefined {
+  const { request, recipient } = demand;
+  if (!request) return;
+  const markVisits = visits.map((visit) => ({
+    ...visit,
+    rotation: visitRotation(visit),
+  }));
+  const rotation = [...(demand.plannedRotation ?? [])];
+  if (
+    request.attack &&
+    request.pendingOrder === undefined &&
+    request.actorId === recipient.character.actor.id &&
+    request.attack !== recipient.character.onEntry &&
+    request.occurrence >=
+      rotation.filter(({ id }) => id === request.attack?.id).length
+  ) {
+    rotation.push(...(request.plannedActions ?? [request.attack]));
+  }
+  const inputs = markInputs(combat, [
+    ...markVisits,
+    { member: recipient, rotation, special: demand.special },
+  ]);
+  const supplierActors = new Set(
+    visits.flatMap(({ member }) => [member.character.actor, member.kibo.actor]),
+  );
+  if (
+    !inputs.some(
+      ({ actor, events }) =>
+        supplierActors.has(actor) &&
+        events.some(
+          (event) =>
+            event.grantsMarks ||
+            event.hit?.grantsMarksOnConsume ||
+            event.hit?.refundsMarks,
+        ),
+    )
+  )
+    return;
+
   const shortage = (missing: Marks) =>
     elements.reduce((total, element) => total + (missing[element] ?? 0), 0);
-  const next = projectedMarkRequest(projection, demand);
-  if (
-    !next ||
-    (next.consumed <= demand.consumed &&
-      shortage(next.missing) >= shortage(demand.missing)) ||
-    (demand.consumption &&
-      !keepsMainMarkConsumption(demand.consumption, projection.consumption))
-  )
-    return false;
-  const withoutSupply = projectMarks(combat, projection.actions, {
-    ...projection.markContext,
-    omitGrantsFrom: supplier.member,
-  });
-  const without = projectedMarkRequest(withoutSupply, demand);
-  return (
-    next.consumed > (without?.consumed ?? 0) ||
-    (!!without && shortage(next.missing) < shortage(without.missing))
+  const improves = (
+    after: MarkRequest,
+    before: Pick<MarkRequest, "consumed" | "missing">,
+  ) =>
+    after.consumed > before.consumed ||
+    shortage(after.missing) < shortage(before.missing);
+  const requestsFor = (planned: readonly MarkInput[]) => {
+    const requests = markRequestsForInputs(combat, planned);
+    if (request.pendingOrder !== undefined) {
+      const hit = combat.pendingMarkHit(request.pendingOrder);
+      const [stock] = combat.markStocksAt(
+        [request],
+        planned.flatMap(({ events }) => events),
+      );
+      const result = hit && markRequestForHit(hit, stock);
+      if (result) requests.push({ ...request, ...result });
+    }
+    return requests;
+  };
+  const after = requestsFor(inputs);
+  const next = findMarkRequest(after, request);
+  if (!next || !improves(next, demand)) return;
+  const before = requestsFor(
+    inputs.filter(
+      ({ actor, action }) =>
+        !supplierActors.has(actor) || (input && input !== action),
+    ),
   );
+  const without = findMarkRequest(before, request);
+  if (!without || !improves(next, without)) return;
+  const conflicts = before.some((other) => {
+    if (other === without || !other.consumed) return false;
+    const changed = findMarkRequest(after, other);
+    return changed && changed.consumed < other.consumed;
+  });
+  if (!conflicts) return next;
 }
 
 function* markSuppliers(
   combat: Combat,
   demand: MarkDemand,
   recipients: readonly Member[] = [demand.recipient],
+  plannedVisits?: ReadonlyMap<Member, SupportVisitPlan>,
 ): Generator<MarkSupply> {
   if (!Object.keys(demand.missing).length) return;
   const main = combat.main;
   const members = [...combat.members.filter((member) => member !== main), main];
   for (const member of members) {
     if (recipients.includes(member)) continue;
-    const candidate = supportVisit(combat, member, demand);
+    const plannedVisit = plannedVisits?.get(member);
+    const candidate = plannedVisit
+      ? plannedVisit.ordinary
+      : supportVisit(combat, member, demand);
     if (!candidate) continue;
     const planned = candidate.rotation ?? [];
     const plans: Visit[] = [];
@@ -1042,119 +1106,141 @@ function* markSuppliers(
         ...plan,
         markRequirement: demand,
       };
-      const prepared = projectSupportOrder(combat, [supplier], demand);
-      const direct = improvesConsumption(combat, supplier, demand, prepared);
+      const direct = suppliedMarks(combat, [supplier], demand);
       if (direct) yield [supplier];
       if (recipients.length + 1 >= members.length) continue;
       const used = [...recipients, member];
       for (const request of missingMarkDemands(combat, member, supplier)) {
         for (const supply of markSuppliers(combat, request, used)) {
           const order = [...supply, supplier] as const;
-          const prepared = projectSupportOrder(combat, order, demand);
-          if (improvesConsumption(combat, supplier, demand, prepared))
-            yield order;
+          if (suppliedMarks(combat, order, demand)) yield order;
         }
       }
-      const remaining = projectedMarkRequest(prepared, demand)?.missing;
+      const remaining = direct?.missing;
       if (
         demand.request &&
         direct &&
         remaining &&
         Object.keys(remaining).length
       ) {
-        for (const supply of markSuppliers(combat, demand, used)) {
+        for (const supply of markSuppliers(
+          combat,
+          demand,
+          used,
+          plannedVisits,
+        )) {
           const order = [supplier, ...supply] as const;
-          const prepared = projectSupportOrder(combat, order, demand);
-          if (improvesConsumption(combat, supplier, demand, prepared))
-            yield order;
+          if (suppliedMarks(combat, order, demand)) yield order;
         }
       }
     }
   }
 }
 
-function keepsMainMarkConsumption(
-  before: readonly MarkConsumption[],
-  after: readonly MarkConsumption[],
-): boolean {
-  const remaining = [...after];
-  return before.every(({ attack, count, byElement }) => {
-    const index = remaining.findIndex((hit) => hit.attack === attack);
-    if (index === -1) return count === 0;
-    const [hit] = remaining.splice(index, 1);
-    return (
-      hit.count >= count &&
-      elements.every(
-        (element) => (hit.byElement[element] ?? 0) >= (byElement[element] ?? 0),
-      )
-    );
+function planSupportVisits(
+  combat: Combat,
+  supports: readonly Member[],
+  requests: readonly MarkDemand[],
+  considersBuffs: boolean,
+): SupportPlans[] {
+  const [firstRequest] = requests;
+  if (!firstRequest)
+    return supports.map((member) => ({
+      preferred: planSupportVisit(combat, member, undefined, considersBuffs),
+    }));
+
+  const plannedByRequest = new Map<MarkDemand, Map<Member, SupportVisitPlan>>();
+  const candidates = supports.map((member) => {
+    const first = planSupportVisit(combat, member, firstRequest);
+    let selected: SupportVisitPlan | undefined;
+    for (const request of requests) {
+      const plan =
+        request === firstRequest
+          ? first
+          : planSupportVisit(combat, member, request);
+      let plans = plannedByRequest.get(request);
+      if (!plans) {
+        plans = new Map();
+        plannedByRequest.set(request, plans);
+      }
+      plans.set(member, plan);
+      if (plan.ordinary?.markRequirement && !plan.ordinary.needsMarks) {
+        selected = plan;
+        break;
+      }
+    }
+    return { member, first, selected };
   });
+  for (const [request, plans] of plannedByRequest) {
+    const waiting = candidates.filter(
+      ({ member, selected }) =>
+        !selected && plans.get(member)?.ordinary?.needsMarks,
+    );
+    if (!waiting.length) continue;
+    for (const supply of markSuppliers(combat, request, undefined, plans)) {
+      const member = supply.at(-1)?.member;
+      const dependent = waiting.find((entry) => entry.member === member);
+      if (!dependent) continue;
+      dependent.selected = plans.get(dependent.member);
+      if (waiting.every(({ selected }) => selected)) break;
+    }
+  }
+  return candidates.map(({ first, selected }) => ({
+    preferred: selected ?? first,
+    firstDemand: first,
+  }));
 }
 
-type SupportOrder = ReturnType<typeof projectSupportOrder>;
+function compareMarkConsumption(
+  before: readonly MarkConsumption[] | undefined,
+  after: readonly MarkConsumption[],
+): boolean {
+  if (!before?.length) return true;
+  const remaining = [...after];
+  for (const { attack, actorId, count, byElement, pendingOrder } of before) {
+    const index = remaining.findIndex(
+      (hit) =>
+        hit.actorId === actorId &&
+        hit.attack?.id === attack?.id &&
+        hit.pendingOrder === pendingOrder,
+    );
+    if (index === -1) {
+      if (count && pendingOrder !== undefined) return false;
+      continue;
+    }
+    const [hit] = remaining.splice(index, 1);
+    if (
+      hit.count < count ||
+      elements.some(
+        (element) => (hit.byElement[element] ?? 0) < (byElement[element] ?? 0),
+      )
+    )
+      return false;
+  }
+  return true;
+}
 
 function prefersSupportOrder(
   original: SupportOrder,
   prepared: SupportOrder,
-  buffGain = () => 0,
+  providesBuff = () => false,
   suppliesMarks = () => false,
 ): boolean {
   if (!prepared.canAttack || prepared.pursuit < original.pursuit) return false;
   if (prepared.pursuit > original.pursuit) return true;
-  const gain = buffGain();
   return (
-    gain > 0 ||
-    (gain === 0 &&
-      suppliesMarks() &&
-      keepsMainMarkConsumption(original.consumption, prepared.consumption))
+    providesBuff() ||
+    (suppliesMarks() &&
+      compareMarkConsumption(original.consumption, prepared.consumption))
   );
-}
-
-function orderSupportEffects(
-  combat: Combat,
-  visits: readonly Visit[],
-  main: MarkDemand,
-): readonly Visit[] {
-  const [first, second, ...rest] = visits;
-  if (
-    !second ||
-    (first.priority < jointPriority && second.priority >= jointPriority)
-  )
-    return visits;
-  const original = projectSupportOrder(combat, visits, main);
-  const reversed = [second, first, ...rest];
-  const prepared = projectSupportOrder(combat, reversed, main);
-
-  const providers = visits.flatMap(({ member: { character, kibo } }) => [
-    character.actor,
-    kibo.actor,
-  ]);
-  const recipients = [
-    main.recipient,
-    ...visits.map(({ member }) => member),
-  ].map(({ character: { actor } }) => actor);
-  const effects = ({ actions, markContext }: typeof original) =>
-    supportEffectsBeforeHit(
-      combat,
-      actions,
-      recipients,
-      markContext.deadline,
-      providers,
-    );
-  return prefersSupportOrder(
-    original,
-    prepared,
-    () => effects(prepared) - effects(original),
-  )
-    ? reversed
-    : visits;
 }
 
 function preparePursuit(
   combat: Combat,
-  supports: readonly Member[],
+  supportPlans: readonly SupportPlans[],
   visits: readonly Visit[],
   main: MarkDemand,
+  withoutPreparation: SupportOrder,
 ): Visit | undefined {
   if (
     combat.isEnemyBroken ||
@@ -1163,38 +1249,24 @@ function preparePursuit(
   )
     return;
 
-  const withoutPreparation = projectSupportOrder(combat, [], main);
   const original = visits.length
-    ? projectSupportOrder(combat, visits, main)
+    ? lookAheadOrder(combat, visits, main)
     : withoutPreparation;
   let best = original;
-  let bestScore: number | undefined;
-  let first = prefersSupportOrder(withoutPreparation, original)
-    ? visits[0]
+  let selected = prefersSupportOrder(withoutPreparation, original)
+    ? visits
     : undefined;
-  const recipients = [main.recipient, ...supports].map(
-    ({ character }) => character.actor,
-  );
-  const providers = supports.flatMap(({ character, kibo }) => [
-    character.actor,
-    kibo.actor,
-  ]);
-  const effects = ({ actions, markContext }: SupportOrder) =>
-    supportEffectsBeforeHit(
-      combat,
-      actions,
-      recipients,
-      markContext.deadline,
-      providers,
-    );
-  const candidates = supports.flatMap<{
+  const candidates = supportPlans.flatMap<{
     visit: Visit;
     followUp?: { before?: Visit; action: Action };
-  }>((member) => {
+  }>(({ preferred, firstDemand }) => {
+    const plan = firstDemand ?? preferred;
+    const { member } = plan;
     const visit =
-      supportVisit(combat, member, main) ??
-      supportVisit(combat, member, main, (candidate) => {
-        const request = planMemberActions(combat, member, false, candidate);
+      plan.ordinary ??
+      visits.find((visit) => visit.member === member && !visit.buffSuppliers) ??
+      chooseSupportVisit(combat, plan, (candidate) => {
+        const request = planMemberActions(combat, member, candidate);
         if (request && hasPursuitActions(combat, request)) return {};
       });
     const followUp = member.character.pursuitFollowUp;
@@ -1212,20 +1284,26 @@ function preparePursuit(
   });
   for (const { visit, followUp } of candidates) {
     const { member } = visit;
-    const request = planMemberActions(combat, member, false, visit);
+    const request = planMemberActions(combat, member, visit);
     if (!request || !hasPursuitActions(combat, request)) continue;
     const normalOther = visits.find((support) => support.member !== member);
+    const otherFirst = normalOther === visits[0];
     const orders = normalOther
-      ? [
-          [visit, normalOther],
-          [normalOther, visit],
-        ]
+      ? otherFirst
+        ? [
+            [normalOther, visit],
+            [visit, normalOther],
+          ]
+        : [
+            [visit, normalOther],
+            [normalOther, visit],
+          ]
       : [[visit]];
     for (const requirement of missingMarkDemands(combat, member, visit))
       for (const supply of markSuppliers(combat, requirement))
         orders.push([...supply, visit]);
     for (const order of orders) {
-      const prepared = projectSupportOrder(
+      const prepared = lookAheadOrder(
         combat,
         order,
         main,
@@ -1240,38 +1318,38 @@ function preparePursuit(
         );
         if (
           prepared.pursuit <=
-          projectSupportOrder(combat, withoutFollowUp, main).pursuit
+          lookAheadOrder(combat, withoutFollowUp, main).pursuit
         )
           continue;
       }
-      let preparedScore: number | undefined;
-      if (
-        prefersSupportOrder(best, prepared, () => {
-          preparedScore = effects(prepared);
-          bestScore ??= effects(best);
-          return preparedScore - bestScore;
-        })
-      ) {
+      if (prefersSupportOrder(best, prepared)) {
         best = prepared;
-        bestScore = preparedScore;
-        [first] = order;
+        selected = order;
       }
     }
   }
-  return first && { ...first, priority: buffPriority };
+  if (!selected?.length) return;
+  const [first, ...following] = selected;
+  let renewalReasons = first.renewalReasons;
+  if (renewalReasons) {
+    const withoutFirst = lookAheadOrder(combat, following, main);
+    if (!withoutFirst.canAttack || withoutFirst.pursuit < best.pursuit)
+      renewalReasons = undefined;
+  }
+  return { ...first, priority: buffPriority, renewalReasons };
 }
 
-function hasPursuitActions(
-  combat: Combat,
-  { actions }: Pick<MarkDemand, "actions">,
-): boolean {
-  return actions.some(([actor, planned]) =>
-    resolveActions(combat, planned).some((action) =>
-      [
-        ...actionHits(combat, actor, action),
-        ...actionHitsAfterEnd(combat, actor, action),
-      ].some((hit) => hit.consumes && buildsBreakPursuit(hit)),
-    ),
+function hasPursuitActions(combat: Combat, plan: MemberPlan): boolean {
+  const { actor, onEntry } = plan.recipient.character;
+  const actions = plan
+    .rotation(combat)
+    .flatMap((step) => resolveActions(combat, step));
+  if (onEntry && combat.active !== plan.recipient) actions.unshift(onEntry);
+  return actions.some((action) =>
+    [
+      ...actionHits(combat, actor, action),
+      ...actionHitsAfterEnd(combat, actor, action),
+    ].some((hit) => hit.consumes && buildsBreakPursuit(hit)),
   );
 }
 
@@ -1281,6 +1359,27 @@ function prioritizeMainDuringBreak(combat: Combat): boolean {
     combat.returnToMainForBreak ||
     Boolean(ultimate && combat.readyDuringBreak(actor, ultimate))
   );
+}
+
+function sameBuff(left: BuffIdentity, right: BuffIdentity): boolean {
+  return left.id === right.id && left.target === right.target;
+}
+
+function buffRequest(
+  combat: Combat,
+  buffs: Iterable<ObservedBuff>,
+): BuffRequest | undefined {
+  let renewalReasons: BuffIdentity[] | undefined;
+  for (const buff of buffs) {
+    const { id } = buff;
+    const target = buff.onField ? undefined : buff.target;
+    if (combat.buffStacks(id, target) < buff.stacks) return {};
+    renewalReasons ??= [];
+    const effect = { id, target };
+    if (!renewalReasons.some((reason) => sameBuff(reason, effect)))
+      renewalReasons.push(effect);
+  }
+  return renewalReasons && { renewalReasons };
 }
 
 function nextSupport(
@@ -1302,182 +1401,159 @@ function nextSupport(
       combat.ready(character.actor, character.onEntry) &&
       character.wantsReentry?.(combat, main),
   );
+  const supports = combat.members.filter((member) => member !== main);
   const markPlan = allowMarkSupply
-    ? markDemandPlan(combat, main, reenter)
+    ? markDemandPlan(combat, main, undefined, reenter ? supports[0] : undefined)
     : undefined;
   const demand = markPlan?.plan;
   const requests = markPlan?.requests ?? [];
-  const supports = combat.members.filter((member) => member !== main);
-  const upcoming =
-    demand &&
-    planMemberActions(combat, main, reenter, {
-      member: main,
-      priority: 0,
-      rotation: character.rotation(combat, main),
-      special: combat.canUseMainSpecial() ? main.kibo.special : undefined,
-      wantsSkill: false,
-    });
   const recipients = [main.character.actor, main.kibo.actor];
-  const effects = (projection: ReturnType<typeof projectSupportOrder>) =>
-    projectSupportEffects(
-      combat,
-      projection.actions,
-      recipients,
-      projection.markContext.deadline,
-    );
+  const effects = ({ hits, firstNewCast }: SupportOrder) =>
+    supportCoverage(hits, recipients, firstNewCast);
   let reference: SupportEffectCoverage | undefined;
-  const supportScore = (visit: Visit, visits: readonly Visit[]) => {
-    if (!upcoming) return 0;
-    const prepared = projectSupportOrder(combat, visits, upcoming);
-    if (!prepared.canAttack) return 0;
-    if (!reference) {
-      const baseline = projectSupportOrder(combat, [], upcoming);
-      reference = effects({
-        ...baseline,
-        actions: [...immediateJointActions(combat), ...baseline.actions],
-      }).covers;
-    }
+  function* providedBuffs(
+    visit: Visit,
+    visits: readonly Visit[],
+    specialOnly = visit.buffSpecialOnly,
+    projected?: SupportOrder,
+  ): Generator<ObservedBuff> {
+    if (!demand) return;
+    const prepared = projected ?? lookAheadOrder(combat, visits, demand);
+    if (!prepared.canAttack) return;
+    reference ??= effects(markPlan.original).covers;
     const { character, kibo } = visit.member;
-    const providers = [character.actor, kibo.actor];
-    if (!visit.wantsSkill || visit.rotation)
-      return effects(prepared).score(providers, reference);
+    const providers = specialOnly
+      ? [kibo.actor]
+      : [character.actor, kibo.actor];
+    const coverage = effects(prepared);
+    const specialCast = prepared.kiboSpecialCasts.get(visit);
+    if (specialOnly && specialCast === undefined) return;
+    const accepts = (buff: ObservedBuff) =>
+      (!specialOnly || buff.cast === specialCast) &&
+      (!visit.supportEffect || visit.supportEffect === buff.id);
+    if (!visit.wantsSkill || visit.rotation) {
+      yield* coverage.providedBuffs(providers, accepts, reference);
+      return;
+    }
 
     const casts = prepared.kiboTriggerCasts.get(visit);
-    if (!casts) return 0;
-    const withoutTrigger = projectSupportOrder(
-      combat,
-      visits.map((step) =>
-        step === visit ? { ...step, wantsSkill: false } : step,
-      ),
-      upcoming,
-    );
-    return effects(prepared).score(providers, reference, {
-      casts,
-      withoutTrigger: effects(withoutTrigger).covers,
+    if (!casts) return;
+    const triggered = (buff: ObservedBuff) =>
+      accepts(buff) &&
+      buff.triggeredBy !== undefined &&
+      casts.includes(buff.triggeredBy);
+    let withoutTrigger: SupportEffectCoverage | undefined;
+    yield* coverage.providedBuffs(providers, triggered, (id, buff) => {
+      if (reference?.(id, buff)) return true;
+      withoutTrigger ??= effects(
+        lookAheadOrder(
+          combat,
+          visits.map((step) =>
+            step === visit ? { ...step, wantsSkill: false } : step,
+          ),
+          demand,
+        ),
+      ).covers;
+      return withoutTrigger(id, buff);
     });
-  };
-  const requestsBuff = upcoming
-    ? (visit: Visit) => {
-        const direct = supportScore(visit, [visit]);
-        if (direct > 0) return { gain: direct };
-        const suppliers = missingMarkDemands(combat, visit.member, visit)
-          .flatMap((request) => [...markSuppliers(combat, request)])
-          .map((supply) => ({
-            supply,
-            gain: supportScore(visit, [...supply, visit]),
-          }))
-          .filter(({ gain }) => gain > 0);
-        if (suppliers.length)
-          return {
-            gain: Math.max(...suppliers.map(({ gain }) => gain)),
-            suppliers: suppliers.map(({ supply }) => supply),
-          };
+  }
+  const requestsBuff = demand
+    ? (visit: Visit, specialOnly?: boolean): BuffRequest | undefined => {
+        const direct = buffRequest(
+          combat,
+          providedBuffs(visit, [visit], specialOnly),
+        );
+        if (direct) return direct;
+        const suppliers: MarkSupply[] = [];
+        for (const request of missingMarkDemands(combat, visit.member, visit))
+          for (const supply of markSuppliers(combat, request))
+            if (
+              providedBuffs(visit, [...supply, visit], specialOnly).next()
+                .done === false
+            )
+              suppliers.push(supply);
+        if (suppliers.length) return { suppliers };
       }
     : undefined;
-  const candidates = supports
-    .map((member) => {
-      const dependencies: MarkDemand[] = [];
-      const direct = requests.find((request) => {
-        const visit = supportVisit(combat, member, request);
-        if (!visit?.markRequirement) return false;
-        if (!visit.needsMarks) return true;
-        dependencies.push(request);
-        return false;
-      });
-      const indirect =
-        direct ??
-        dependencies.find((request) => {
-          for (const supply of markSuppliers(combat, request))
-            if (supply.at(-1)?.member === member) return true;
-          return false;
-        });
-      return supportVisit(
-        combat,
-        member,
-        indirect ?? requests[0],
-        requestsBuff,
-      );
-    })
+  const supportPlans = planSupportVisits(
+    combat,
+    supports,
+    requests,
+    requestsBuff !== undefined,
+  );
+  const visits = supportPlans
+    .map(({ preferred }) => chooseSupportVisit(combat, preferred, requestsBuff))
     .filter((visit) => visit !== undefined)
     .sort((a, b) => a.priority - b.priority);
   if (duringBreak) {
     if (!markPlan) return;
-    return candidates.find(
-      (visit) =>
-        !visit.buffSuppliers && preparesMainForBreak(combat, visit, markPlan),
-    );
+    for (const visit of visits) {
+      if (visit.buffSuppliers) continue;
+      const preparation = supportForBreak(combat, visit, markPlan);
+      if (preparation) return preparation;
+    }
+    return;
   }
-  const visits = demand
-    ? orderSupportEffects(combat, candidates, demand)
-    : candidates;
   const preparation =
-    demand && preparePursuit(combat, supports, visits, requests[0] ?? demand);
+    markPlan &&
+    preparePursuit(
+      combat,
+      supportPlans,
+      visits,
+      requests[0] ?? markPlan.plan,
+      markPlan.original,
+    );
   const candidate = preparation ?? visits[0];
-  const candidatePlan =
-    candidate &&
-    !candidate.buffSuppliers &&
-    markDemandPlan(combat, candidate.member, false, candidate);
-  const pendingRequirements = candidatePlan
-    ? candidatePlan.original.requirements
-    : undefined;
+  const pendingRequirements =
+    candidate && !candidate.buffSuppliers
+      ? pendingMarkRequirements(combat, candidate.member, candidate)
+      : undefined;
   const visit =
     candidate && pendingRequirements?.length
       ? { ...candidate, markRequirements: pendingRequirements }
       : candidate;
-  if (visit && demand) {
-    const requirements = candidatePlan ? candidatePlan.requests : [];
-    if (visit.buffSuppliers || requirements.length) {
-      const following = visits.filter((other) => other.member !== visit.member);
-      const original = projectSupportOrder(
-        combat,
-        [visit, ...following],
-        demand,
-      );
-      const suppliers =
-        visit.buffSuppliers ??
-        requirements.flatMap((requirement) => [
-          ...markSuppliers(combat, requirement),
-        ]);
-      let originalBuffScore: number | undefined;
-      for (const supply of suppliers) {
-        const order = [
-          ...supply,
-          visit,
-          ...following.filter(
-            (other) =>
-              !supply.some((supplier) => supplier.member === other.member),
-          ),
-        ];
-        const prepared = projectSupportOrder(
-          combat,
-          order,
-          demand,
-          visit.needsMarks,
-        );
-        if (
-          prefersSupportOrder(
-            original,
-            prepared,
-            () => {
-              if (!visit.buffSuppliers || !upcoming) return 0;
-              originalBuffScore ??= supportScore(visit, [visit, ...following]);
-              return supportScore(visit, order) - originalBuffScore;
-            },
-            () =>
-              !visit.needsMarks ||
-              (visit.markRequirement !== undefined &&
-                improvesConsumption(
-                  combat,
-                  visit,
-                  visit.markRequirement,
-                  prepared,
-                )),
-          )
-        )
-          return {
-            ...supply[0],
-            priority: visit.priority,
-          };
+  if (visit?.buffSuppliers && demand) {
+    const following = visits.filter((other) => other.member !== visit.member);
+    const original = lookAheadOrder(combat, [visit, ...following], demand);
+    const originalProvidesBuff =
+      providedBuffs(visit, [visit, ...following], undefined, original).next()
+        .done === false;
+    for (const supply of visit.buffSuppliers) {
+      const order = [
+        ...supply,
+        visit,
+        ...following.filter(
+          (other) =>
+            !supply.some((supplier) => supplier.member === other.member),
+        ),
+      ];
+      const prepared = lookAheadOrder(combat, order, demand, visit.needsMarks);
+      let renewalReasons: readonly BuffIdentity[] | undefined;
+      if (
+        prefersSupportOrder(original, prepared, () => {
+          if (originalProvidesBuff) return false;
+          const request = buffRequest(
+            combat,
+            providedBuffs(visit, order, undefined, prepared),
+          );
+          renewalReasons = request?.renewalReasons;
+          return request !== undefined;
+        })
+      )
+        return {
+          ...supply[0],
+          priority: visit.priority,
+          renewalReasons,
+        };
+    }
+  } else if (visit && demand) {
+    for (const requirement of missingMarkDemands(combat, visit.member, visit)) {
+      for (const supply of markSuppliers(combat, requirement)) {
+        return {
+          ...supply[0],
+          priority: visit.priority,
+          renewalReasons: visit.renewalReasons,
+        };
       }
     }
   }
@@ -1504,88 +1580,84 @@ function useSupportAction(
 ): boolean {
   const { actor } = member.character;
   if (!onlyGrantsMarks(actor, action)) return true;
-  const actions = [[actor, action]] as const;
   if (markRequirement) {
-    const projection = projectSupportOrder(combat, [], markRequirement);
-    const current = projectedMarkRequest(projection, markRequirement);
-    if (!current?.attack) return false;
-    const demand = {
-      ...markRequirement,
-      consumed: current.consumed,
-      missing: current.missing,
-      consumption: projection.consumption,
-    };
-    const supplier = {
+    const visit = (rotation: readonly PlannedAction[]): Visit => ({
       member,
-      rotation: [action],
+      rotation,
       priority: 0,
       wantsSkill: false,
-    };
-    if (improvesConsumption(combat, supplier, demand)) return true;
-    if (!remaining.length) return false;
-    const consumedWith = (rotation: readonly PlannedAction[]) => {
-      const next = projectedMarkRequest(
-        projectSupportOrder(combat, [{ ...supplier, rotation }], demand),
-        demand,
-      );
-      return next?.consumed ?? 0;
-    };
-    return (
-      consumedWith([action, ...remaining]) >
-      Math.max(demand.consumed, consumedWith(remaining))
+    });
+    return Boolean(
+      suppliedMarks(combat, [visit([action])], markRequirement) ??
+        (remaining.length &&
+          suppliedMarks(
+            combat,
+            [visit([action, ...remaining])],
+            markRequirement,
+            action,
+          )),
     );
   }
-  const { stock } = projectMarks(combat, actions);
-  return elements.some(
-    (element) => stock[element] > combat.countMarks(element),
-  );
+  const events = combat.actionMarkEvents(actor, action, combat.time);
+  const at = events.at(-1)?.at;
+  if (at === undefined) return false;
+  const [without] = combat.markStocksAt([{ at }]);
+  const [withAction] = combat.markStocksAt([{ at }], events);
+  return elements.some((element) => withAction[element] > without[element]);
 }
 
-function preparesMainForBreak(
+function supportForBreak(
   combat: Combat,
   visit: Visit,
   markPlan = markDemandPlan(combat, combat.main),
-): boolean {
-  if (!markPlan) return false;
+): Visit | undefined {
+  if (!markPlan) return;
   const { plan: demand, original, requests } = markPlan;
-  const prepared = projectSupportOrder(
-    combat,
-    [visit],
-    demand,
-    !!requests.length,
-  );
-  const { actor, ultimate } = combat.main.character;
-  const breakEnd = combat.breakDamageEndAt(prepared.clock);
-  const inTime =
-    prepared.canAttack &&
-    (prepared.ultimateAt !== undefined && ultimate
-      ? combat.actionFitsDuringBreak(
-          actor,
-          ultimate,
-          prepared.ultimateAt,
-          breakEnd,
-          prepared.markContext.deadline,
-          prepared.clock,
-        )
-      : prepared.firstAttack < breakEnd);
-  if (!inTime) return false;
-  const effects = ({ actions, clock, markContext }: typeof prepared) =>
-    supportEffectsBeforeHit(
-      combat,
-      actions,
-      [actor],
-      Math.min(markContext.deadline, combat.breakDamageEndAt(clock) - 1),
-      [visit.member.character.actor, visit.member.kibo.actor],
+  const prepared = lookAheadOrder(combat, [visit], demand, !!requests.length);
+  if (!prepared.inBreak) return;
+  const recipients = [combat.main.character.actor];
+  const providers = [visit.member.character.actor, visit.member.kibo.actor];
+  const breakEnd = combat.battleTimeAt(combat.breakDamageEnd);
+  const effects = ({ hits, firstNewCast }: SupportOrder) =>
+    supportCoverage(
+      hits.filter(({ battleAt }) => battleAt < breakEnd),
+      recipients,
+      firstNewCast,
     );
-  return prefersSupportOrder(
-    original,
-    prepared,
-    () => effects(prepared) - effects(original),
-    () =>
-      requests.some((request) =>
-        improvesConsumption(combat, visit, request, prepared),
-      ),
-  );
+  const suppliesMarks = () =>
+    requests.some((request) => suppliedMarks(combat, [visit], request));
+  let request: BuffRequest | undefined;
+  if (
+    !prefersSupportOrder(
+      original,
+      prepared,
+      () => {
+        request = buffRequest(
+          combat,
+          effects(prepared).providedBuffs(
+            providers,
+            undefined,
+            effects(original).covers,
+          ),
+        );
+        return request !== undefined;
+      },
+      suppliesMarks,
+    )
+  )
+    return;
+  const renewalReasons = request?.renewalReasons;
+  return {
+    ...visit,
+    renewalReasons:
+      renewalReasons &&
+      !(
+        suppliesMarks() &&
+        compareMarkConsumption(original.consumption, prepared.consumption)
+      )
+        ? renewalReasons
+        : undefined,
+  };
 }
 
 function pendingMarkRequirements(
@@ -1595,12 +1667,12 @@ function pendingMarkRequirements(
 ) {
   if (
     combat.isEnemyBroken ||
-    !combat
-      .pendingMarkEffects(combat.actionDeadline)
-      .some(({ grantsMarks }) => grantsMarks === "repeatLast")
+    !combat.pendingMarkRepeats(combat.actionDeadline).length
   )
     return;
-  return markDemandPlan(combat, member, false, visit)?.original.requirements;
+  const plan = planMemberActions(combat, member, visit);
+  if (!plan) return;
+  return markRequestsForPlan(combat, plan, true).requests;
 }
 
 function markReservationWait(
@@ -1608,44 +1680,95 @@ function markReservationWait(
   member: Member,
   action: Action,
   requests: readonly MarkRequest[],
-  following: readonly PlannedAction[],
 ) {
-  const isSpecial = action === member.kibo.special;
-  const { actor } = member.character;
-  const source = isSpecial ? member.kibo.actor : actor;
-  const until = pendingMarkConflict(combat, source, action, requests);
+  const actor =
+    action === member.kibo.special ? member.kibo.actor : member.character.actor;
+  const until = pendingMarkConflict(combat, actor, action, requests);
   if (until === undefined) return;
-  const rotation = isSpecial ? following : [action, ...following];
-  const visits =
-    member === combat.main
-      ? []
-      : [
-          {
-            member,
-            rotation,
-            special: isSpecial ? action : undefined,
-            priority: 0,
-            wantsSkill: false,
-          },
-        ];
-  const plan =
-    member === combat.main
-      ? {
-          recipient: member,
-          actions: [
-            ...(isSpecial ? ([[source, action]] as const) : []),
-            ...rotation.map((step) => [actor, step] as const),
-          ],
-        }
-      : planMemberActions(combat, combat.main);
-  if (!plan) return until;
-  const immediate = projectSupportOrder(combat, visits, plan);
-  const delayed = projectSupportOrder(combat, visits, plan, false, undefined, {
-    startAt: until,
-  });
-  return preservesAttackTiming(combat, plan.recipient, immediate, delayed)
-    ? until
-    : undefined;
+  const buffs = [...combat.activeBuffExpiries()].filter(
+    (buff): buff is typeof buff & { target: string } =>
+      buff.target === partyTarget || buff.target === actor.id,
+  );
+  if (!buffs.length) return until;
+  const hits = actionHits(combat, actor, action);
+  const afterEnd = actionHitsAfterEnd(combat, actor, action);
+  const duration = Math.round(
+    combat.motionDuration(actor, action, hits) * second,
+  );
+  const immediate = combat.battleTimeForAction(actor, action, combat.time);
+  const delayed = combat.battleTimeForAction(actor, action, until);
+  const breakEnd = combat.battleTimeAt(combat.breakEnd);
+  let stocksByPhase:
+    | Map<MarkRequest["phase"], Readonly<Required<Marks>>>
+    | undefined;
+  const losesBuff = (
+    hit: (typeof hits)[number],
+    offset: number,
+    phase: MarkRequest["phase"],
+  ) => {
+    const before = immediate(combat.time + offset);
+    const after = delayed(until + offset);
+    const expired = buffs.filter(
+      ({ expiresAt }) => before < expiresAt && after >= expiresAt,
+    );
+    if (!expired.length) return false;
+    const consumed: Marks = {};
+    if (hit.consumes) {
+      if (!stocksByPhase) {
+        const inputs = combat.actionMarkEvents(
+          actor,
+          action,
+          combat.time,
+          hits,
+        );
+        const spending = inputs.filter(({ hit }) => hit?.consumes);
+        const stocks = combat.markStocksAt(
+          spending.map((event) => ({ at: event.at, before: event })),
+          inputs,
+        );
+        stocksByPhase = new Map(
+          spending.map(({ phase }, index) => [phase, stocks[index]]),
+        );
+      }
+      const stock = stocksByPhase.get(phase);
+      if (stock) {
+        const wanted = wantedMarks(hit, stock);
+        if (wanted)
+          for (const element of elements) {
+            const count = consumedMarks(
+              stock[element],
+              wanted[element] ?? 0,
+              hit.minimumMarks,
+            );
+            if (count) consumed[element] = count;
+          }
+      }
+    }
+    return expired.some((buff) =>
+      affectsHit(buff, {
+        actor,
+        category: action.category,
+        hit,
+        consumed,
+        duringBreak: before < breakEnd,
+        canDamageStance: false,
+      }),
+    );
+  };
+  if (
+    hits.some((hit, index) =>
+      losesBuff(hit, Math.round(hit.at * second), index),
+    ) ||
+    afterEnd.some((hit, index) =>
+      losesBuff(
+        hit,
+        duration + Math.round(hit.at * second),
+        `afterEnd/${index}`,
+      ),
+    )
+  )
+    return;
+  return until;
 }
 
 function performRotation(
@@ -1658,14 +1781,18 @@ function performRotation(
     priority = Infinity,
     special,
     markRequirements,
+    lookahead = false,
+    openingRotationChosen = false,
   }: {
     markRequirement?: MarkDemand;
     prioritizeRotation?: boolean;
     priority?: number;
     special?: RotationSpecial;
     markRequirements?: readonly MarkRequest[];
+    lookahead?: boolean;
+    openingRotationChosen?: boolean;
   } = {},
-): void {
+): boolean {
   const { actor } = member.character;
   let remaining: readonly PlannedAction[] | undefined;
   let followUpDeadline: number | undefined;
@@ -1673,10 +1800,13 @@ function performRotation(
   let finalJointFollowUps = false;
   let specialHoldUntil: number | undefined;
   let heldAction: { action: Action; until: number } | undefined;
-  while (combat.time < combat.actionDeadline) {
+  while (!combat.stopped && combat.time < combat.actionDeadline) {
+    let rotationChosen = openingRotationChosen;
+    openingRotationChosen = false;
     if (member === combat.main) {
       const following = combat.takeFinalJointRotation();
       if (following !== undefined) {
+        rotationChosen = false;
         remaining = following?.inputs;
         previous = following?.protectedAfter;
         finalJointFollowUps = following !== null;
@@ -1691,7 +1821,6 @@ function performRotation(
         member,
         member.kibo.special,
         markRequirements,
-        remaining ?? rotation(),
       );
     const specialBlockedUntil =
       special &&
@@ -1700,12 +1829,13 @@ function performRotation(
         ? specialHoldUntil
         : undefined;
     if (
+      !lookahead &&
       special &&
       specialHoldUntil !== undefined &&
       member !== combat.main &&
       prioritizeMainDuringBreak(combat) &&
       (specialBlockedUntil !== undefined ||
-        !preparesMainForBreak(combat, {
+        !supportForBreak(combat, {
           member,
           rotation: remaining ?? rotation(),
           special: member.kibo.special,
@@ -1724,7 +1854,7 @@ function performRotation(
         false,
       );
       if (input.kind === "joint") {
-        if (performJointInput(combat, input.joint) === "replaced") return;
+        if (performJointInput(combat, input.joint) === "replaced") return false;
         continue;
       }
       if (member !== combat.main || combat.canUseMainSpecial()) {
@@ -1734,7 +1864,7 @@ function performRotation(
           remaining ? remaining[0] : special.next,
           special.priority,
         );
-        if (outcome === "replaced") return;
+        if (outcome === "replaced") return false;
         if (outcome === "waited") continue;
       }
       if (special.afterUse) {
@@ -1746,35 +1876,36 @@ function performRotation(
     }
     if (remaining?.length === 0) {
       if (specialBlockedUntil) {
-        if (waitForInput(combat, priority, specialBlockedUntil)) return;
+        if (waitForInput(combat, priority, specialBlockedUntil)) return false;
         continue;
       }
       if (priority < jointPriority && !combat.inputReady()) {
         combat.wait();
         continue;
       }
-      return;
+      return true;
     }
     if (!combat.inputReady({ category: "星響スキル" })) {
-      if (waitForInput(combat, priority, specialBlockedUntil)) return;
+      if (waitForInput(combat, priority, specialBlockedUntil)) return false;
       continue;
     }
     const [planned, ...rest] = remaining ?? rotation();
     if (!planned) {
       if (specialBlockedUntil) {
-        if (waitForInput(combat, priority, specialBlockedUntil)) return;
+        if (waitForInput(combat, priority, specialBlockedUntil)) return false;
         continue;
       }
-      return;
+      return true;
     }
     const [action, ...followUps] = resolveActions(combat, planned);
     const nextInputs = [...followUps, ...rest];
     if (
+      !lookahead &&
       member !== combat.main &&
       prioritizeMainDuringBreak(combat) &&
       !(
         action &&
-        preparesMainForBreak(combat, {
+        supportForBreak(combat, {
           member,
           rotation: [action, ...nextInputs],
           priority: 0,
@@ -1782,8 +1913,8 @@ function performRotation(
         })
       )
     )
-      return;
-    const ready = action && combat.ready(actor, action);
+      return false;
+    const ready = action && !combat.actionRejection(actor, action);
     const main = member === combat.main;
     const isFollowUp =
       main &&
@@ -1815,26 +1946,29 @@ function performRotation(
       (followUpDeadline === undefined || isFollowUp) &&
       !(isFollowUp && ready && !holdForBreak) &&
       !(action?.holdForBreak && combat.readyDuringBreak(actor, action));
-    const support =
-      maySwitch && combat.inputReady()
-        ? nextSupport(combat, remaining === undefined)
-        : undefined;
-    const input = nextInput(
-      combat,
-      support,
-      { kind: "rotation", priority },
-      combat.inputReady() && (!main || maySwitch),
-    );
-    if (input.kind === "support") return;
+    const rotationInput = { kind: "rotation", priority } satisfies ActiveInput;
+    const input = rotationChosen
+      ? rotationInput
+      : nextInput(
+          combat,
+          !lookahead && maySwitch && combat.inputReady()
+            ? nextSupport(combat, remaining === undefined)
+            : undefined,
+          rotationInput,
+          !lookahead && combat.inputReady() && (!main || maySwitch),
+        );
+    if (input.kind === "support") return false;
     if (input.kind === "joint") {
-      if (input.joint.member !== member) return;
-      if (performJointInput(combat, input.joint, action) === "replaced") return;
+      if (input.joint.member !== member) return false;
+      if (performJointInput(combat, input.joint, action) === "replaced")
+        return false;
       continue;
     }
     if (
       action &&
       ready &&
-      (main ||
+      (lookahead ||
+        main ||
         useSupportAction(combat, member, action, markRequirement, nextInputs))
     ) {
       if (!combat.inputReady(action)) {
@@ -1844,17 +1978,11 @@ function performRotation(
       if (heldAction?.action !== action) {
         const until =
           markRequirements &&
-          markReservationWait(
-            combat,
-            member,
-            action,
-            markRequirements,
-            nextInputs,
-          );
+          markReservationWait(combat, member, action, markRequirements);
         heldAction = until === undefined ? undefined : { action, until };
       }
       if (heldAction && combat.time < heldAction.until) {
-        if (waitForInput(combat, priority, heldAction.until)) return;
+        if (waitForInput(combat, priority, heldAction.until)) return false;
         continue;
       }
       if (holdForBreak) {
@@ -1875,7 +2003,7 @@ function performRotation(
         () => combat.startAction(member, action, nextInputs),
         action,
       );
-      if (outcome === "replaced") return;
+      if (outcome === "replaced") return false;
       if (outcome === "waited") continue;
       heldAction = undefined;
       previous = action;
@@ -1885,18 +2013,279 @@ function performRotation(
     remaining = nextInputs;
     followUpDeadline = undefined;
   }
+  return !combat.stopped && !special && remaining?.length === 0;
 }
 
-function runBattle(combat: Combat): void {
-  while (combat.time < combat.actionDeadline) {
+type SupportVisitHooks = {
+  onSwitch?: (visit: Visit, cast: number) => void;
+  onVisit: (combat: Combat, visit: Visit) => Visit;
+};
+
+function* renewalCandidates(combat: Combat, visit: Visit): Generator<Visit> {
+  const { member, special, renewal } = visit;
+  const { character, kibo } = member;
+  if (!special && !renewal?.special && combat.canStartKiboSpecial(member))
+    yield { ...visit, renewal: { ...renewal, special: kibo.special } };
+  if (renewal?.rotation) return;
+  const planned = visitRotation(visit);
+  const used = planned.flatMap((step) => resolveActions(combat, step));
+  const alternatives = character.supportRotations?.(combat, member) ?? [];
+  for (const { rotation, effect } of alternatives) {
+    if (
+      rotation.length &&
+      !rotation.some((step) =>
+        resolveActions(combat, step).some((action) =>
+          used.some(({ id }) => id === action.id),
+        ),
+      )
+    )
+      yield {
+        ...visit,
+        renewal: { ...renewal, rotation },
+        supportEffect: effect,
+      };
+  }
+  if (planned.length) return;
+  const rotation = character.rotation(combat, member);
+  if (rotation.some((step) => resolveActions(combat, step).length))
+    yield { ...visit, renewal: { ...renewal, rotation } };
+  if (kibo.actor.onDamage && combat.canTriggerKiboSkill(member))
+    yield {
+      ...visit,
+      renewal: {
+        ...renewal,
+        rotation: [character.kiboTrigger ?? character.normalAttack],
+      },
+    };
+}
+
+function observeVisitBuffs(
+  combat: Combat,
+  visit: Visit,
+  observe: (buff: AppliedBuff, at: number) => void,
+  until = Infinity,
+) {
+  const { member } = visit;
+  const firstCast = combat.timeline.length;
+  const branch = combat.fork({
+    observe: {
+      buff(state, buff) {
+        const cast = buff.triggeredBy ?? buff.cast;
+        if (
+          cast !== undefined &&
+          cast >= firstCast &&
+          (buff.source === member.character.actor ||
+            buff.source === member.kibo.actor)
+        )
+          observe(buff, state.battleTime);
+      },
+    },
+  });
+  branch.runUntil(
+    (state) => state.battleTime >= until,
+    () => {
+      performSupportVisit(branch, visit);
+      const pending = branch.lastPendingEffectAt(firstCast);
+      if (pending !== undefined) branch.advanceUntil(pending);
+    },
+  );
+}
+
+type BuffExpiry = BuffIdentity & { expiresAt: number };
+
+function hasRenewalOpportunity(
+  combat: Combat,
+  visit: Visit,
+  effects: readonly BuffExpiry[],
+): boolean {
+  const until = Math.max(...effects.map(({ expiresAt }) => expiresAt));
+  let remaining = effects;
+  const reentries: { cast: number; eligible: boolean }[] = [];
+  const { member } = visit;
+  const unmatched = (buff: AppliedBuff, at: number) => (effect: BuffExpiry) =>
+    !sameBuff(buff, effect) || at >= effect.expiresAt;
+  const branch = combat.fork({
+    observe: {
+      buff(state, buff) {
+        const buffCast = buff.triggeredBy ?? buff.cast;
+        const { source } = buff;
+        if (
+          buffCast !== undefined &&
+          (source === member.character.actor || source === member.kibo.actor) &&
+          reentries.findLast(({ cast }) => cast <= buffCast)?.eligible
+        )
+          remaining = remaining.filter(unmatched(buff, state.battleTime));
+      },
+    },
+  });
+  branch.runUntil(
+    (state) =>
+      !remaining.length ||
+      remaining.some(({ expiresAt }) => state.battleTime >= expiresAt),
+    () => {
+      performSupportVisit(branch, visit);
+      runBattle(
+        branch,
+        {
+          onSwitch(next, cast) {
+            if (next.member !== member) return;
+            const onlyRenewsSameBuffs = next.renewalReasons?.every((reason) =>
+              effects.some((effect) => sameBuff(reason, effect)),
+            );
+            reentries.push({ cast, eligible: !onlyRenewsSameBuffs });
+          },
+          onVisit(state, next) {
+            if (
+              !remaining.length ||
+              next.member !== member ||
+              !reentries.at(-1)?.eligible ||
+              prioritizeMainDuringBreak(state)
+            )
+              return next;
+            let renewal: Visit | undefined;
+            for (const candidate of renewalCandidates(state, next)) {
+              let pending = remaining;
+              observeVisitBuffs(
+                state,
+                candidate,
+                (buff, at) => {
+                  const remains = unmatched(buff, at);
+                  if (!pending.every(remains))
+                    pending = pending.filter(remains);
+                },
+                until,
+              );
+              if (!pending.length) {
+                remaining = pending;
+                return next;
+              }
+              if (pending !== remaining) renewal ??= candidate;
+            }
+            return renewal ?? next;
+          },
+        },
+        visit.member,
+      );
+    },
+  );
+  return !remaining.length;
+}
+
+function renewSupport(combat: Combat, visit: Visit): Visit {
+  if (visit.member === combat.main || prioritizeMainDuringBreak(combat))
+    return visit;
+  const { character, kibo } = combat.main;
+  const targets = [partyTarget, character.actor.id, kibo.actor.id];
+  const mainElements = [...character.elements, ...(kibo.elements ?? [])];
+  const active = [...combat.activeBuffExpiries()].filter(
+    ({ target, elements }) =>
+      (target === undefined || targets.includes(target)) &&
+      (!elements || elements.some((element) => mainElements.includes(element))),
+  );
+  if (!active.length) return visit;
+  const until = Math.max(...active.map(({ expiresAt }) => expiresAt));
+  let ordinary: { buff: AppliedBuff; at: number }[] | undefined;
+  let selected = visit;
+  for (const option of renewalCandidates(combat, visit)) {
+    const candidate = {
+      ...selected,
+      renewal: { ...selected.renewal, ...option.renewal },
+    };
+    if (option.renewal?.rotation && selected.renewal?.rotation) continue;
+    const effects: BuffExpiry[] = [];
+    observeVisitBuffs(
+      combat,
+      candidate,
+      ({ id, target }, at) => {
+        if (option.supportEffect && option.supportEffect !== id) return;
+        const effect = active.find(
+          (entry) => entry.id === id && entry.target === target,
+        );
+        if (!effect || at >= effect.expiresAt || effects.includes(effect))
+          return;
+        effects.push(effect);
+      },
+      until,
+    );
+    if (!effects.length) continue;
+    if (!ordinary) {
+      ordinary = [];
+      observeVisitBuffs(
+        combat,
+        selected,
+        (buff, at) => ordinary?.push({ buff, at }),
+        until,
+      );
+    }
+    const added = effects.filter(
+      ({ id, target, expiresAt }) =>
+        !ordinary?.some(
+          ({ buff, at }) =>
+            buff.id === id && buff.target === target && at < expiresAt,
+        ),
+    );
+    if (added.length && !hasRenewalOpportunity(combat, selected, added)) {
+      selected = candidate;
+      ordinary = undefined;
+    }
+  }
+  return selected;
+}
+
+function performSupportVisit(combat: Combat, support: Visit): void {
+  const { member } = support;
+  let visit: Visit | undefined = support;
+  const rotation = () => (visit ? visitRotation(visit) : []);
+  const markRequirements =
+    support.markRequirements ??
+    pendingMarkRequirements(combat, member, support);
+  const completed = performRotation(combat, member, rotation, {
+    markRequirement: support.markRequirement,
+    markRequirements,
+    priority: support.priority < jointPriority ? support.priority : Infinity,
+    special: support.special
+      ? {
+          priority: support.priority,
+          next: support.rotation?.[0],
+          afterUse: support.rotation
+            ? undefined
+            : () => {
+                visit = supportVisit(
+                  combat,
+                  member,
+                  support.markRequirement ??
+                    missingMarkDemands(combat, combat.main)[0],
+                );
+                return support.markRequirement ?? visit?.markRequirement;
+              },
+        }
+      : undefined,
+  });
+  const renewal = support.renewal;
+  if (!completed || !renewal || prioritizeMainDuringBreak(combat)) return;
+  performRotation(combat, member, () => renewal.rotation ?? [], {
+    markRequirements,
+    special: renewal.special && {
+      priority: Infinity,
+      next: renewal.rotation?.[0],
+    },
+  });
+}
+
+function runBattle(
+  combat: Combat,
+  hooks: SupportVisitHooks = { onVisit: renewSupport },
+  lastSupport?: Member,
+): void {
+  while (!combat.stopped && combat.time < combat.actionDeadline) {
+    if (combat.active !== lastSupport) lastSupport = undefined;
     const before = combat.time;
     const beforeActions = combat.timeline.length;
     const ready = combat.inputReady();
+    const checkSupport = ready && !combat.mainHasFinalJointRotation;
     const input = nextInput(
       combat,
-      ready && !combat.mainHasFinalJointRotation
-        ? nextSupport(combat)
-        : undefined,
+      checkSupport ? nextSupport(combat) : undefined,
     );
     if (input.kind === "joint" && input.joint.member === combat.active) {
       performJointInput(combat, input.joint);
@@ -1917,48 +2306,23 @@ function runBattle(combat: Combat): void {
               : "Selected support visit takes priority",
           () => {
             combat.clearJointHandoff();
+            hooks.onSwitch?.(support, combat.timeline.length);
             combat.switchTo(member, { waitForEffects: false });
           },
         ) !== "automatic"
       )
         continue;
-      let visit: Visit | undefined = support;
-      const rotation = () =>
-        visit?.rotation ??
-        (visit?.wantsSkill
-          ? [member.character.kiboTrigger ?? member.character.normalAttack]
-          : []);
-      performRotation(combat, member, rotation, {
-        markRequirement: support.markRequirement,
-        markRequirements:
-          support.markRequirements ??
-          pendingMarkRequirements(combat, member, support),
-        priority:
-          support.priority < jointPriority ? support.priority : Infinity,
-        special: support.special
-          ? {
-              priority: support.priority,
-              next: support.rotation?.[0],
-              afterUse: support.rotation
-                ? undefined
-                : () => {
-                    visit = supportVisit(
-                      combat,
-                      member,
-                      support.markRequirement ??
-                        missingMarkDemands(combat, combat.main)[0],
-                    );
-                    return support.markRequirement ?? visit?.markRequirement;
-                  },
-            }
-          : undefined,
-      });
+      const visit =
+        member === lastSupport ? support : hooks.onVisit(combat, support);
+      lastSupport = member;
+      performSupportVisit(combat, visit);
     } else {
       const main = combat.main;
+      const continuesMain = combat.active === main;
       const prioritizeRotation =
-        combat.active !== main && prioritizeMainDuringBreak(combat);
+        !continuesMain && prioritizeMainDuringBreak(combat);
       const handoff = input.kind === "joint" ? input.joint.handoff : undefined;
-      if (combat.active !== main) {
+      if (!continuesMain) {
         if (
           decide(
             combat,
@@ -1983,8 +2347,10 @@ function runBattle(combat: Combat): void {
         () => main.character.rotation(combat, main),
         {
           prioritizeRotation,
+          openingRotationChosen:
+            checkSupport && continuesMain && input.kind === "rotation",
           markRequirements: pendingMarkRequirements(combat, main),
-          special: combat.canUseMainSpecial()
+          special: combat.canStartKiboSpecial(main)
             ? {
                 priority: Infinity,
                 next:
@@ -2017,6 +2383,7 @@ export function simulate(
     maxDepth = 3,
     maxCandidates = 14,
     score = (state) => state.totalDamage,
+    stopWhen,
   } = search;
   if (
     !Number.isSafeInteger(maxDepth) ||
@@ -2079,8 +2446,10 @@ export function simulate(
         bestAlternative = bestAtDecision;
     });
     try {
-      firstInput?.();
-      runBattle(state);
+      state.runUntil(stopWhen, () => {
+        firstInput?.();
+        runBattle(state);
+      });
     } finally {
       branchDecisions.delete(state);
     }

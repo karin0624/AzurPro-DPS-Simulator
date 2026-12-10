@@ -85,6 +85,41 @@ const ultimateInput = {
   actionId: "ultimate",
 } as const;
 
+test("分岐の終了条件を満たした命中で同時刻の残りの処理も打ち切る", () => {
+  const alternative = {
+    ...opener,
+    id: "resonance",
+    name: "星響スキル",
+    category: "星響スキル",
+    hits: [
+      { ...opener.hits[0], multiplier: 2 },
+      { ...opener.hits[0], multiplier: 3 },
+      { ...opener.hits[0], at: 0.4 },
+    ],
+  } satisfies Action;
+  const result = simulate(scenario({ resonance: alternative }), {
+    initialState: startingState,
+    trace: true,
+    branchSearch: {
+      alternatives: (_, automatic) =>
+        automatic.kind === "action" && automatic.actionId === opener.id
+          ? [{ kind: "action", actorId: "main", actionId: alternative.id }]
+          : undefined,
+      stopWhen: (combat) => combat.countMarks("fire") === 1,
+    },
+  });
+  assert.deepEqual(result.branchSearch, {
+    evaluatedCandidates: 2,
+    limitReached: false,
+  });
+  assert.equal(result.trace?.decisions[0]?.selected.kind, "action");
+  assert.deepEqual(
+    result.damageEvents.map(({ at, category }) => [at, category]),
+    [[200, "星響スキル"]],
+  );
+  assert.equal(result.timeline[0]?.marks.fire, 1);
+});
+
 test("刻印と体勢を追い、同じ入力列の次の1回だけ星極スキルに置き換える", () => {
   const original = simulate(scenario(), {
     trace: true,

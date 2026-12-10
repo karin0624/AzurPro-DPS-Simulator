@@ -1,9 +1,8 @@
-import { type Combat, second } from "../combat.ts";
-import { actionHits, frameHits } from "../hits.ts";
-import { projectMarks } from "../marks.ts";
+import type { Combat } from "../combat.ts";
+import { frameHits } from "../hits.ts";
+import { markInputs, markRequestsForInputs } from "../mark-inputs.ts";
 import {
   type Action,
-  type ActionProjection,
   type Actor,
   type Character,
   type Member,
@@ -36,7 +35,6 @@ const bladeBonus = {
   duration: 24,
   bonuses: { damageTaken: 0.15 },
 };
-const flightSupport = [{ buff: flight, target: "field" }] as const;
 
 function grantCriticalDamage(combat: Combat): void {
   combat.buffOnField(flight);
@@ -48,7 +46,6 @@ const followUps: readonly Action[] = [2.205, 3.15, 3.78].map(
     name: `追撃 ${index + 1}段目`,
     category: "通常攻撃",
     onStart: grantCriticalDamage,
-    supportEffects: flightSupport,
     hits: (combat, actor) => [
       {
         at: [0.4, 0.47, 0.58][index],
@@ -65,9 +62,6 @@ const followUps: readonly Action[] = [2.205, 3.15, 3.78].map(
           : {}),
         ...(combat.characterStageFor(actor) >= 2
           ? {
-              supportEffects: [
-                { buff: hawkBonus, target: "self", cooldown: hawkCooldown },
-              ],
               onHit: (combat: Combat, actor: Actor) => {
                 if (combat.tryEffectCooldown(hawkCooldown))
                   combat.buff({ ...hawkBonus, target: actor.id });
@@ -91,7 +85,6 @@ const resonance: Action = {
       ...frameHits("wind", [73], 1.89, 0.56, 0.1388)[0],
       grantsMarks: { wind: 2 },
       onHit: (combat) => combat.setResource(resonanceMark, 1),
-      supportEffects: [{ buff: resonanceBreakBonus, at: "break" }],
     },
   ],
 };
@@ -107,7 +100,6 @@ const ultimate: Action = {
       ...frameHits("wind", [153], 2.52, 0, 0.25)[0],
       ...(combat.characterStageFor(actor) >= 4
         ? {
-            supportEffects: [{ buff: bladeBonus }],
             onHit: (combat: Combat) =>
               combat.buff({ ...bladeBonus, target: partyTarget }),
           }
@@ -120,7 +112,6 @@ const ultimate: Action = {
       consumes: destructionMarks("wind", "lightning", 2),
       minimumMarks: 2,
       breakMultiplierOnConsume: 1.4821,
-      supportEffects: [{ buff: stormBonus, target: "self", consumes: true }],
       onConsumeMarks: (combat, actor) =>
         combat.buff({ ...stormBonus, target: actor.id }),
     },
@@ -134,7 +125,6 @@ const entry: Action = {
   category: "星閃スキル",
   cooldown: 24,
   onStart: grantCriticalDamage,
-  supportEffects: flightSupport,
   hits: [
     ...frameHits("wind", [86], 0.525, 0.6299, 0.1583),
     ...frameHits("wind", [91, 94], 0.63, 0.6299, 0.1583),
@@ -183,36 +173,17 @@ const normalAttack: Action = {
 
 const normalFollowUps = [normalAttack, ...followUps];
 
-function repeatFollowUps(
-  combat: Combat,
-  member: Member,
-  projection?: ActionProjection,
-): Action[] {
-  const { actor } = member.character;
-  let start =
-    projection?.inputReadyAt(normalAttack) ??
-    Math.max(combat.time, combat.inputReadyAt(normalAttack));
-  const attacks = normalFollowUps.map((action) => {
-    const attack = [actor, action, (start - combat.time) / second] as const;
-    const hits = actionHits(combat, actor, action);
-    start += combat.motionInputs(actor, action, hits).attack;
-    return attack;
-  });
-  const actions = projection ? [...projection.actions, ...attacks] : attacks;
-  const { consumption, requests } = projectMarks(combat, actions, {
-    deadline: Math.min(start, projection?.deadline ?? combat.actionDeadline),
-    pursuitThrough: (start - combat.time) / second,
-    recipient: member,
-    allRequests: !!projection?.requestMarks,
-  });
-  const consumingCasts = [actions.length - 2, actions.length - 1];
-  const missing = consumingCasts.filter(
-    (index) =>
-      !consumption.some(({ cast, count }) => cast === index && count > 0),
+function repeatFollowUps(combat: Combat, member: Member): Action[] {
+  const inputs = markInputs(combat, [{ member, rotation: normalFollowUps }]);
+  const requests = markRequestsForInputs(combat, inputs).filter(
+    ({ attack }) => attack && normalFollowUps.includes(attack),
   );
-  if (!missing.length) return normalFollowUps;
-  projection?.requestMarks?.(
-    requests.filter(({ cast }) => cast !== undefined && missing.includes(cast)),
+  if (requests.filter(({ consumed }) => consumed > 0).length === 2)
+    return normalFollowUps;
+  combat.requestMarks(
+    requests.flatMap((request) =>
+      request.consumed ? [] : [{ ...request, plannedActions: normalFollowUps }],
+    ),
   );
   return [];
 }
@@ -247,10 +218,7 @@ export const faridah: Character = {
     if (followsUltimate) actions.push(ultimate);
     if (canFollowUp) actions.push(...followUps);
     if (ultimateReady && !followsUltimate) actions.push(ultimate);
-    if (canFollowUp)
-      actions.push((combat, projection) =>
-        repeatFollowUps(combat, member, projection),
-      );
+    if (canFollowUp) actions.push((combat) => repeatFollowUps(combat, member));
     return actions;
   },
 };

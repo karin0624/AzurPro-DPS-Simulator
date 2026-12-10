@@ -18,25 +18,6 @@ const fieldShield = (stage: number) => ({
   duration: shieldDuration(stage),
   bonuses: { breakEfficiency: 0.1, damageBonus: stage >= 2 ? 0.1 : 0 },
 });
-const shieldEffects: NonNullable<Action["supportEffects"]> = (
-  combat,
-  actor,
-) => {
-  const stage = combat.characterStageFor(actor);
-  return [
-    { buff: { id: shield, duration: shieldDuration(stage) }, at: "end" },
-    {
-      buff: { id: frontlineOath.id, duration: 0 },
-      at: "end",
-      cooldown: frontlineOath,
-      resonanceCooldownReduction: 1,
-    },
-    ...(stage >= 1
-      ? [{ buff: fieldShield(stage), target: "field", at: "end" } as const]
-      : []),
-  ];
-};
-
 function grantShield(combat: Combat, actor: Actor): void {
   const stage = combat.characterStageFor(actor);
   combat.buff({
@@ -66,8 +47,6 @@ const charge: Action = {
     ...frameHits("fire", [205, 225, 245], 0.378, 0.5, 0.125),
     ...frameHits("fire", [264, 271, 277, 283, 289], 0.168, 0.5, 0.125),
   ],
-  shieldsParty: ["end"],
-  supportEffects: shieldEffects,
   onEnd: grantShield,
 };
 
@@ -83,14 +62,6 @@ const resonance: Action = {
   category: "星響スキル",
   cooldown: 24,
   grantsMarks: { earth: 1 },
-  supportEffects: (combat, actor) => [
-    {
-      buff: resonanceBuff(combat.characterStageFor(actor)),
-      at: 148 / 60,
-      consumes: combat.hasBuff(shield),
-      requiresBuff: { id: shield },
-    },
-  ],
   hits: (combat) => {
     const hits = frameHits(
       "earth",
@@ -131,8 +102,6 @@ const ultimate: Action = {
     ...frameHits("earth", [204, 210], 2.1, 0, 0.3),
     ...frameHits("earth", [230, 236, 242, 248], 1.05, 0, 0.3),
   ].map((hit) => ({ ...hit, scalesWithDefense: true })),
-  shieldsParty: ["end"],
-  supportEffects: shieldEffects,
   onEnd: grantShield,
 };
 
@@ -154,14 +123,6 @@ const onExit: Action = {
     ...hit,
     scalesWithDefense: true,
   })),
-  supportEffects: (combat, actor) => [
-    {
-      buff: exitBuff(combat, actor),
-      target: "field",
-      at: "end",
-      requiresBuff: { id: shield },
-    },
-  ],
   onEnd: (combat, actor) => {
     if (!combat.hasBuff(shield)) return;
     combat.buffOnField(exitBuff(combat, actor));

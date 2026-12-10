@@ -27,15 +27,11 @@ export class BattleClock {
     return this.duration + this.paused;
   }
 
-  projectPauses(): BattleClock {
-    const projected = new BattleClock(this.duration);
-    projected.paused = this.paused;
-    projected.pauses.push(...this.pauses);
-    return projected;
-  }
-
-  deadlineAfterAction(at: number, action: ClockAction): number {
-    return this.deadline + this.pauseExtension(at, uncountedTime(action));
+  fork(): BattleClock {
+    const branch = new BattleClock(this.duration);
+    branch.paused = this.paused;
+    branch.pauses.push(...this.pauses);
+    return branch;
   }
 
   private pauseExtension(at: number, length: number): number {
@@ -58,18 +54,14 @@ export class BattleClock {
   }
 
   elapsedAt(at: number): number {
+    const last = this.pauses.at(-1);
+    if (!last) return at;
+    if (at >= last.start) return at - this.paused + Math.max(0, last.end - at);
     const paused = this.pauses.reduce(
       (total, { start, end }) => total + Math.max(0, Math.min(at, end) - start),
       0,
     );
     return at - paused;
-  }
-
-  elapsedAfterAction(at: number, action: ClockAction, eventAt: number): number {
-    const length = Math.min(uncountedTime(action), eventAt - at);
-    const elapsed = this.elapsedAt(eventAt);
-    if (length <= 0 || at >= this.deadline) return elapsed;
-    return elapsed - (this.elapsedAt(at + length) - this.elapsedAt(at));
   }
 
   actionAt(elapsed: number): number {

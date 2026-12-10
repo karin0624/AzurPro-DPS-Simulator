@@ -1,13 +1,7 @@
 import { type Combat, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
-import type {
-  Action,
-  Actor,
-  Character,
-  Rotation,
-  SupportPhase,
-} from "../types.ts";
+import type { Action, Actor, Character, Rotation } from "../types.ts";
 
 const fire = "fire";
 const lightning = "lightning";
@@ -72,15 +66,6 @@ function gainRedHot(combat: Combat, actor: Actor, stacks = 1): void {
     combat.buff({ ...buff, target: actor.id }, stacks);
 }
 
-function redHotEffects(stage: number, at: SupportPhase, stacks = 1) {
-  return redHotBuffs(stage >= 4).map((buff) => ({
-    buff,
-    at,
-    stacks,
-    target: "self" as const,
-  }));
-}
-
 function enableEnhancedAttack(combat: Combat, actor: Actor): void {
   combat.buff({ ...enhancedAttackBuff, target: actor.id });
 }
@@ -99,9 +84,6 @@ const normalAttacks: Action[] = [
   {
     id: "normal-3",
     hits: frameHits(fire, [26, 31], 0.504, 0.6299, 0.1583),
-    supportEffects: [
-      { buff: enhancedAttackBuff, target: "self", at: "end" },
-    ] as const,
     onEnd: startEnhancedCombo,
   },
 ].map((action) => ({
@@ -138,16 +120,6 @@ const enhancedAttacks: Action[] = [
         0.2599,
         0.0648,
       ),
-    supportEffects: (combat, actor) => {
-      const stage = combat.characterStageFor(actor);
-      return [
-        ...redHotEffects(stage, "start"),
-        { buff: enhancedAttackBuff, target: "self" },
-        ...(stage >= 6
-          ? [{ buff: orangeVerse, target: "self", at: "end" } as const]
-          : []),
-      ];
-    },
     onStart: (combat, actor) => {
       if (!hasInfiniteAmmo(combat))
         combat.setResource(ammo, combat.resource(ammo) - 1);
@@ -167,10 +139,6 @@ const chargedAttack = {
   name: "チャージ攻撃",
   category: "チャージ攻撃",
   effectDuration: 0.25,
-  supportEffects: (combat, actor) => [
-    ...redHotEffects(combat.characterStageFor(actor), "end"),
-    { buff: enhancedAttackBuff, target: "self", at: "end" },
-  ],
   onEnd: (combat, actor) => {
     reload(combat, 1);
     startEnhancedCombo(combat, actor);
@@ -196,7 +164,6 @@ const resonance: Action = {
     ],
     { consumes: { fire: 1 } },
   ),
-  supportEffects: [{ buff: enhancedAttackBuff, target: "self" }],
   onStart: startEnhancedCombo,
 };
 
@@ -239,16 +206,6 @@ const ultimate: Action = {
   chargeCost: 100,
   transitionReference: lastHitTime(ultimateHits),
   hits: ultimateHits,
-  supportEffects: (combat, actor) => {
-    const stage = combat.characterStageFor(actor);
-    return [
-      ...redHotEffects(stage, "start", 9),
-      { buff: enhancedAttackBuff, target: "self", at: "end" },
-      ...(stage >= 2
-        ? [{ buff: ultimateBuff, target: "self", at: "end" } as const]
-        : []),
-    ];
-  },
   onStart: (combat, actor) => gainRedHot(combat, actor, 9),
   onEnd: (combat, actor) => {
     startEnhancedCombo(combat, actor);
@@ -269,7 +226,6 @@ const entry: Action = {
     ],
     { consumes: { lightning: 1 } },
   ),
-  supportEffects: [{ buff: enhancedAttackBuff, target: "self" }],
   onStart: startEnhancedCombo,
 };
 
@@ -288,10 +244,6 @@ const actor: Actor = {
     if (combat.characterStageFor(actor) >= 1)
       combat.buff({ ...whisperBuff, target: actor.id });
   },
-  damageSupportEffects: (combat, actor) =>
-    combat.characterStageFor(actor) >= 1
-      ? [{ buff: whisperBuff, target: "self", consumes: true }]
-      : [],
 };
 
 function enhancedAttackFor(combat: Combat): Action | undefined {
@@ -350,11 +302,7 @@ const rotation: Rotation = (combat, member) => {
       canGainFireMark &&
       fireMarks === 0 &&
       (!prioritizeUltimate ||
-        combat.readyDuringBreak(
-          memberActor,
-          ultimate,
-          combat.motionDuration(memberActor, fireMarkCharge, []) * second,
-        ));
+        combat.readyDuringBreak(memberActor, ultimate, [fireMarkCharge]));
     if (skill === resonance && canReloadWithResonance(combat, memberActor)) {
       return chargeFirst
         ? [fireMarkCharge, resonance, resumeEnhancedAttack]
@@ -384,10 +332,6 @@ export const rubina: Character = {
   elements: [fire, lightning],
   normalAttack,
   onEntry: entry,
-  rotationForMarkDemand: (combat, member, entering) =>
-    entering && !combat.ready(member.character.actor, ultimate)
-      ? []
-      : rotation(combat, member),
   wantsReentry: (combat, { character: { actor } }) =>
     !hasAmmo(combat) &&
     !combat.ready(actor, resonance) &&
