@@ -18,6 +18,7 @@ import {
   second,
 } from "./combat.ts";
 import {
+  actionInputAt,
   enterMember,
   inputAction,
   resolveActions,
@@ -578,46 +579,7 @@ function* markRequestsForPlan(
       explicit: true,
       omitReservedGrants,
     });
-  const recorded = [...requests];
-  const alternatives = new Map<readonly Action[], readonly MarkRequest[]>();
-  for (const request of requirements) {
-    const { plannedActions } = request;
-    if (
-      plannedActions &&
-      canSupplyMarks(
-        plan.special,
-        request.missing,
-        combat,
-        plan.recipient.kibo.actor,
-      ) &&
-      requirements.some(
-        (other) => other !== request && other.plannedActions === plannedActions,
-      )
-    ) {
-      let earlier = alternatives.get(plannedActions);
-      if (!earlier) {
-        earlier = (yield* evaluateSupportOrder(
-          combat,
-          [],
-          { recipient: plan.recipient, rotation: plannedActions },
-          { explicit: true, allRequests: true },
-        )).requests;
-        alternatives.set(plannedActions, earlier);
-      }
-      if (
-        earlier.some(
-          ({ actorId, attack, phase, consumed }) =>
-            actorId === request.actorId &&
-            attack === request.attack &&
-            phase === request.phase &&
-            consumed > 0,
-        )
-      )
-        continue;
-    }
-    recorded.push(request);
-  }
-  const missing = recorded.filter(
+  const missing = [...requests, ...requirements].filter(
     ({ missing, pendingOrder }) =>
       pendingOrder === undefined && Object.keys(missing).length,
   );
@@ -852,7 +814,6 @@ type SupportOrder = {
   requests: readonly MarkRequest[];
   requirements: readonly MarkRequest[];
   hasMarkSupplier: boolean;
-  incidentalInputs: ReadonlyMap<Member, ReadonlySet<string>>;
   kiboTriggerCasts: readonly (readonly number[] | undefined)[];
   kiboSpecialCasts: readonly (number | undefined)[];
 };
@@ -863,68 +824,10 @@ type OrderOptions = {
   pursuitOnly?: boolean;
   explicit?: boolean;
   omitReservedGrants?: boolean;
-  supplies?: Readonly<Marks>;
-  skipInputs?: ReadonlyMap<Member, ReadonlySet<string>>;
+  observeMarkSupply?: boolean;
 };
-
-type OrderEvaluations = {
-  results: Map<string, SupportOrder>;
-  identities: Map<object, number>;
-};
-
-const orderEvaluations = new WeakMap<Combat, OrderEvaluations>();
 
 function* evaluateSupportOrder(
-  combat: Combat,
-  visits: readonly Visit[],
-  main: MemberPlan & { request?: MarkRequest },
-  options: OrderOptions = {},
-): Decision<SupportOrder> {
-  const evaluations = orderEvaluations.get(combat);
-  if (!evaluations)
-    return yield* measureSupportOrder(combat, visits, main, options);
-  const { results, identities } = evaluations;
-  const identity = (value?: object) => {
-    if (value === undefined) return 0;
-    let id = identities.get(value);
-    if (id === undefined) {
-      id = identities.size + 1;
-      identities.set(value, id);
-    }
-    return id;
-  };
-  const key = JSON.stringify([
-    identity(main.recipient),
-    identity(main.reenterVia),
-    main.rotation?.map(identity),
-    identity(main.special),
-    options.allRequests ?? main.request !== undefined,
-    !!options.explicit,
-    !!options.pursuitOnly,
-    !!options.omitReservedGrants,
-    identity(options.skipInputs),
-    options.supplies &&
-      elements.map((element) => !!options.supplies?.[element]),
-    identity(options.pursuitFollowUp?.actor),
-    identity(options.pursuitFollowUp?.action),
-    visits.map((visit) => [
-      identity(visit.member),
-      identity(visit.special),
-      visit.rotation?.map(identity),
-      visit.priority,
-      visit.wantsSkill,
-      !!visit.buffSpecialOnly,
-      options.explicit ? 0 : identity(visit.markRequirements),
-    ]),
-  ]);
-  const cached = results.get(key);
-  if (cached) return cached;
-  const result = yield* measureSupportOrder(combat, visits, main, options);
-  results.set(key, result);
-  return result;
-}
-
-function* measureSupportOrder(
   combat: Combat,
   visits: readonly Visit[],
   main: MemberPlan & { request?: MarkRequest },
@@ -934,8 +837,7 @@ function* measureSupportOrder(
     pursuitOnly = false,
     explicit = false,
     omitReservedGrants = false,
-    supplies,
-    skipInputs,
+    observeMarkSupply = false,
   }: OrderOptions = {},
 ): Decision<SupportOrder> {
   const firstNewCast = combat.timeline.length;
@@ -951,18 +853,13 @@ function* measureSupportOrder(
   const recipient = main.recipient;
   const { actor, onEntry } = recipient.character;
   let hasMarkSupplier = false;
-  const incidentalInputs = new Map<Member, Set<string>>();
-  const supplierInputs = new Map<number, { member: Member; action: Action }>();
-  const suppliers =
-    supplies &&
-    new Map(
-      visits.flatMap(
-        ({ member }) =>
-          [
-            [member.character.actor, member],
-            [member.kibo.actor, member],
-          ] as const,
-      ),
+  const supplierActors =
+    observeMarkSupply &&
+    new Set(
+      visits.flatMap(({ member }) => [
+        member.character.actor,
+        member.kibo.actor,
+      ]),
     );
   const belongsToRecipient = (source: Actor) =>
     source === actor ||
@@ -996,33 +893,22 @@ function* measureSupportOrder(
       !explicit || (belongsToRecipient(source) && !!hit.consumes),
     observesHitBuffs: (source) =>
       !explicit && !pursuitOnly && belongsToRecipient(source),
-    markGrant:
-      suppliers &&
-      ((cast, element, declared) => {
-        if (declared || !supplies?.[element]) return;
-        const source = supplierInputs.get(cast);
-        if (!source) return;
-        const { member, action } = source;
-        let inputs = incidentalInputs.get(member);
-        if (!inputs) {
-          inputs = new Set();
-          incidentalInputs.set(member, inputs);
-        }
-        inputs.add(action.id);
-      }),
     cast(state, event) {
       const { actor: source, action, at, cast } = event;
-      const supplier = suppliers?.get(source);
-      if (supplies && supplier) {
-        if (canSupplyMarks(action, supplies, state, source))
-          hasMarkSupplier = true;
-        else if (
-          source === supplier.character.actor &&
-          action !== supplier.character.onEntry &&
-          action !== supplier.character.onExit
-        )
-          supplierInputs.set(cast, { member: supplier, action });
-      }
+      if (!hasMarkSupplier && supplierActors && supplierActors.has(source))
+        hasMarkSupplier = Boolean(
+          action.grantsMarks ||
+            action.grantsMarksOnEnd ||
+            [
+              ...actionHits(state, source, action),
+              ...actionHitsAfterEnd(state, source, action),
+            ].some(
+              (hit) =>
+                hit.grantsMarks ||
+                (hit.consumes &&
+                  (hit.grantsMarksOnConsume || hit.refundsMarks)),
+            ),
+        );
       if (cast >= recipientStart && source === actor && action !== onEntry)
         recipientRotation.push(action);
       if (source === actor && action.category === "星極スキル")
@@ -1093,13 +979,7 @@ function* measureSupportOrder(
         const firstCast = branch.timeline.length;
         const rotation = visitRotation(visit);
         if (explicit) {
-          yield* performExplicitRotation(
-            branch,
-            member,
-            rotation,
-            special,
-            skipInputs?.get(member),
-          );
+          yield* performExplicitRotation(branch, member, rotation, special);
         } else {
           yield* performRotation(branch, member, () => rotation, {
             committed: true,
@@ -1207,7 +1087,6 @@ function* measureSupportOrder(
         requests,
         requirements,
         hasMarkSupplier,
-        incidentalInputs,
         kiboTriggerCasts,
         kiboSpecialCasts,
       };
@@ -1226,7 +1105,6 @@ function* performExplicitRotation(
   member: Member,
   rotation: readonly PlannedAction[],
   special: Action | undefined,
-  skip?: ReadonlySet<string>,
 ): Decision<void> {
   if (special && !combat.stopped && combat.canStartKiboSpecial(member))
     combat.startKiboSpecial(member, rotation[0]);
@@ -1239,10 +1117,8 @@ function* performExplicitRotation(
     );
     if (combat.stopped || combat.time >= combat.actionDeadline) return;
     const actions = yield* resolveActions(combat, planned);
-    for (const [index, action] of actions.entries()) {
-      if (!skip?.has(action.id))
-        inputAction(combat, member, action, actions.slice(index + 1));
-    }
+    for (const [index, action] of actions.entries())
+      inputAction(combat, member, action, actions.slice(index + 1));
   }
 }
 
@@ -1266,60 +1142,14 @@ function findMarkRequest(
   return requests.find(matches);
 }
 
-function canSupplyMarks(
-  action: PlannedAction | undefined,
-  missing: Readonly<Marks>,
-  combat?: Combat,
-  actor?: Actor,
-): boolean {
-  if (!action) return false;
-  if (typeof action === "function") return true;
-  const matches = (grant: Action["grantsMarks"] | "repeatLast") =>
-    Boolean(
-      grant &&
-        (typeof grant !== "object" ||
-          elements.some((element) => missing[element] && grant[element])),
-    );
-  return (
-    matches(action.grantsMarks) ||
-    matches(action.grantsMarksOnEnd) ||
-    (typeof action.hits === "function" && !(combat && actor)) ||
-    [
-      ...(combat && actor
-        ? actionHits(combat, actor, action)
-        : typeof action.hits === "function"
-          ? []
-          : (action.hits ?? [])),
-      ...(action.hitsAfterEnd ?? []),
-    ].some(
-      (hit) =>
-        matches(hit.grantsMarks) ||
-        matches(hit.grantsMarksOnConsume) ||
-        matches(hit.refundsMarks),
-    )
-  );
-}
-
 function* suppliedMarks(
   combat: Combat,
   visits: readonly Visit[],
   demand: MarkDemand,
   input?: Action,
 ): Decision<MarkRequest | undefined> {
-  const { request, recipient, missing } = demand;
+  const { request, recipient } = demand;
   if (!request) return;
-  if (
-    !visits.some((visit) => {
-      const { character } = visit.member;
-      return [
-        visit.special,
-        character.onEntry,
-        character.onExit,
-        ...visitRotation(visit),
-      ].some((action) => canSupplyMarks(action, missing));
-    })
-  )
-    return;
 
   const rotation: PlannedAction[] = [...(demand.plannedRotation ?? [])];
   if (
@@ -1347,7 +1177,7 @@ function* suppliedMarks(
   const options = { explicit: true, allRequests: true };
   const evaluated = yield* evaluateSupportOrder(combat, visits, plan, {
     ...options,
-    supplies: missing,
+    observeMarkSupply: true,
   });
   if (!evaluated.hasMarkSupplier) return;
   const after = evaluated.requests;
@@ -1367,16 +1197,6 @@ function* suppliedMarks(
   )).requests;
   const without = findMarkRequest(before, request);
   if (!without || !improves(next, without)) return;
-  const eligibleAfter = evaluated.incidentalInputs.size
-    ? (yield* evaluateSupportOrder(combat, visits, plan, {
-        ...options,
-        supplies: missing,
-        skipInputs: evaluated.incidentalInputs,
-      })).requests
-    : after;
-  const eligible = findMarkRequest(eligibleAfter, request);
-  if (!eligible || !improves(eligible, demand) || !improves(eligible, without))
-    return;
   const conflicts = before.some((other) => {
     if (other === without || !other.consumed) return false;
     const changed = findMarkRequest(after, other);
@@ -1742,18 +1562,6 @@ function* nextSupport(
   allowMarkSupply = true,
 ): Decision<Visit | undefined> {
   if (combat.members.length === 1) return;
-  orderEvaluations.set(combat, { results: new Map(), identities: new Map() });
-  try {
-    return yield* selectSupport(combat, allowMarkSupply);
-  } finally {
-    orderEvaluations.delete(combat);
-  }
-}
-
-function* selectSupport(
-  combat: Combat,
-  allowMarkSupply: boolean,
-): Decision<Visit | undefined> {
   const main = combat.main;
   const { character } = main;
   const duringBreak = yield* prioritizeMainDuringBreak(combat);
@@ -1998,8 +1806,12 @@ function* useSupportAction(
           ))),
     );
   }
-  const withAction = yield* observeMarkInput(combat, actor, action);
-  if (!withAction.started) return false;
+  const withAction = yield* observeMarkInput(
+    combat,
+    actor,
+    action,
+    actionInputAt(combat, action),
+  );
   const without = yield* markStockAt(combat, withAction.at);
   return elements.some(
     (element) => withAction.stock[element] > without[element],

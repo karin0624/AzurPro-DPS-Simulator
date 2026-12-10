@@ -97,8 +97,8 @@ function startMarkInput(
   member: Member,
   actor: Actor,
   action: Action,
-): boolean {
-  if (combat.time >= combat.actionDeadline) return false;
+): void {
+  if (combat.time >= combat.actionDeadline) return;
   if (actor === member.character.actor) {
     if (
       combat.active !== member ||
@@ -106,9 +106,9 @@ function startMarkInput(
       !combat.inputReady({ category: "星響スキル" }) ||
       combat.inputRejection(actor, action)
     )
-      return false;
+      return;
     combat.startAction(member, action);
-    return true;
+    return;
   }
   if (
     actor !== member.kibo.actor ||
@@ -116,9 +116,8 @@ function startMarkInput(
     !combat.canStartKiboSpecial(member) ||
     combat.actionRejection(actor, action)
   )
-    return false;
+    return;
   combat.startKiboSpecial(member);
-  return true;
 }
 
 export function* observeMarkInput(
@@ -130,7 +129,6 @@ export function* observeMarkInput(
   hits: readonly ObservedHit[];
   stock: MarkStock;
   at: number;
-  started: boolean;
 }> {
   const member = combat.members.find(
     ({ character, kibo }) => actor === character.actor || actor === kibo.actor,
@@ -142,15 +140,13 @@ export function* observeMarkInput(
     (branch) => {
       branch.advanceUntil(inputAt);
       cast = branch.timeline.length;
-      const started = member
-        ? startMarkInput(branch, member, actor, action)
-        : false;
+      if (member) startMarkInput(branch, member, actor, action);
       const at = Math.min(
         branch.lastPendingEffectAt(cast, Infinity) ?? branch.time,
         branch.actionDeadline,
       );
       branch.advanceUntil(at);
-      return { hits, stock: branch.markStock(), at: branch.time, started };
+      return { hits, stock: branch.markStock(), at: branch.time };
     },
     {
       observe: {

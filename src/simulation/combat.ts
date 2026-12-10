@@ -159,7 +159,6 @@ export type CombatObserver = {
   observesHit?: (actor: Actor, hit: ObservedHit["hit"]) => boolean;
   observesHitBuffs?: (actor: Actor) => boolean;
   hitAt?: (actor: Actor, action: Action, cast: number, at: number) => void;
-  markGrant?: (cast: number, element: Element, declared: boolean) => void;
   repeatMark?: (combat: Combat, repeat: ObservedMarkRepeat) => void;
   request?: (combat: Combat, requests: readonly MarkRequest[]) => void;
 };
@@ -968,7 +967,7 @@ export class Combat {
     return this.characterMembers.get(actor)?.characterStage ?? 0;
   }
 
-  gainMarks(element: Element, amount: number, declared = false): number {
+  gainMarks(element: Element, amount: number): number {
     if (
       this.currentEventOrder !== undefined &&
       this.reservedMarkOrder !== undefined &&
@@ -981,8 +980,6 @@ export class Combat {
     if (granted && this.entry) trackAnimaMarks(this, this.entry.actor, element);
     if (granted && this.active)
       gainAnimaCharge(this, this.active.character.actor);
-    if (granted && this.entryIndex !== undefined)
-      this.observer?.markGrant?.(this.entryIndex, element, declared);
     return granted;
   }
 
@@ -997,8 +994,7 @@ export class Combat {
     let obtained: Element | undefined;
     for (const element of elements) {
       const amount = marks?.[element];
-      if (amount && this.gainMarks(element, amount, true) > 0)
-        obtained = element;
+      if (amount && this.gainMarks(element, amount) > 0) obtained = element;
     }
     if (grant === "repeatLast")
       this.observer?.repeatMark?.(this, {
@@ -2072,7 +2068,7 @@ export class Combat {
         consumeMarkWithEquipment(this, actor);
         hit.onConsumeMarks?.(this, actor);
         const refund = refundedMarks(hit, element, consumes, count);
-        if (refund) this.gainMarks(element, refund, true);
+        if (refund) this.gainMarks(element, refund);
       }
       if (consumed) this.grantMarks(hit.grantsMarksOnConsume);
     }
