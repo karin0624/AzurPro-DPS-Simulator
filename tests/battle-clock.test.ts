@@ -3,12 +3,114 @@ import test from "node:test";
 import { actorKey } from "../src/simulation/characters/identity.ts";
 import { Combat } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { BattleClock } from "../src/simulation/timing.ts";
 import {
   type Action,
   type DamageEvent,
   partyTarget,
 } from "../src/simulation/types.ts";
 import { lanXiangziId, lurukaId, rubinaId } from "./characters/identities.ts";
+
+function applyPause(clock: BattleClock, start: number, end: number): void {
+  clock.applyAction(start, {
+    name: "星極スキル",
+    category: "星極スキル",
+    battleClockPause: (end - start) / 1_000,
+  });
+}
+
+test("停止区間が重なっても一度だけ止まり、逆変換では最初に到達した行動時刻を返す", () => {
+  const duration = 5;
+  const maxPause = 4;
+  const step = 0.5;
+  const intervals = Array.from({ length: duration }, (_, start) =>
+    Array.from({ length: maxPause }, (_, index) => ({
+      start,
+      end: start + index + 1,
+    })),
+  ).flat();
+
+  for (const first of intervals) {
+    for (const second of intervals) {
+      if (second.start < first.start) continue;
+      const pauses = [first, second];
+      const label = JSON.stringify(pauses);
+      const clock = new BattleClock(duration);
+      for (const { start, end } of pauses) applyPause(clock, start, end);
+
+      const elapsedTimes = [0];
+      let elapsed = 0;
+      for (let at = 0; at < duration + maxPause * 2 + 1; at += step) {
+        if (!pauses.some(({ start, end }) => start <= at && at < end)) {
+          elapsed += step;
+        }
+        elapsedTimes.push(elapsed);
+      }
+      elapsedTimes.forEach((expected, index) => {
+        const at = index * step;
+        assert.equal(
+          clock.elapsedAt(at),
+          expected,
+          `${label} elapsedAt(${at})`,
+        );
+      });
+      for (const time of new Set(elapsedTimes)) {
+        assert.equal(
+          clock.actionAt(time),
+          elapsedTimes.indexOf(time) * step,
+          `${label} actionAt(${time})`,
+        );
+      }
+      assert.equal(
+        clock.deadline,
+        elapsedTimes.indexOf(duration) * step,
+        label,
+      );
+    }
+  }
+});
+
+test("終了時刻より前の星極だけが終了時刻を延ばす", () => {
+  const clock = new BattleClock(5);
+  clock.applyAction(2, { name: "通常攻撃", category: "通常攻撃" });
+  assert.equal(clock.deadline, 5);
+  assert.equal(clock.elapsedAt(2), 2);
+  assert.equal(clock.actionAt(2), 2);
+
+  applyPause(clock, 4, 7);
+  assert.equal(clock.deadline, 8);
+  applyPause(clock, 6, 9);
+  assert.equal(clock.deadline, 10);
+  applyPause(clock, 10, 14);
+  applyPause(clock, 11, 15);
+  assert.equal(clock.deadline, 10);
+  assert.equal(clock.elapsedAt(10), 5);
+  assert.equal(clock.elapsedAt(11), 6);
+});
+
+test("分岐した戦闘時計はそれぞれの停止区間で進む", () => {
+  const clock = new BattleClock(20);
+  applyPause(clock, 3, 7);
+  const branch = clock.fork();
+
+  applyPause(clock, 5, 10);
+  applyPause(branch, 11, 16);
+  assert.equal(clock.deadline, 27);
+  assert.equal(clock.elapsedAt(8), 3);
+  assert.equal(clock.actionAt(7), 14);
+  assert.equal(branch.deadline, 29);
+  assert.equal(branch.elapsedAt(8), 4);
+  assert.equal(branch.actionAt(7), 11);
+});
+
+test("停止前の端数と無期限の時刻をそのまま返す", () => {
+  const clock = new BattleClock(5);
+  assert.equal(clock.actionAt(0.1), 0.1);
+  assert.equal(clock.actionAt(Infinity), Infinity);
+  applyPause(clock, 2, 4);
+  assert.equal(clock.actionAt(Infinity), Infinity);
+  assert.equal(clock.elapsedAt(Infinity), Infinity);
+});
 
 test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘時計で集計する", () => {
   const party = scenarioWithParty([rubinaId, lurukaId, lanXiangziId]);

@@ -7,6 +7,7 @@
       "!**/dist",
       "!**/playwright-report",
       "!**/test-results",
+      "!src/simulation/verified/*.js",
       "!**/package-lock.json"
     ]
   },

@@ -19,6 +19,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Install Dafny
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o dafny.zip https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-x64-ubuntu-22.04.zip
+          echo "a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179  dafny.zip" | sha256sum --check
+          unzip -q dafny.zip
+          echo "$RUNNER_TEMP/dafny" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium

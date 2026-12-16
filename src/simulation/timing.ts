@@ -1,4 +1,5 @@
 import type { ActionTiming } from "./types.ts";
+import { BattleClock as VerifiedClock } from "./verified/BattleClock.js";
 
 export const second = 1_000;
 export const framesPerSecond = 60;
@@ -16,63 +17,59 @@ function uncountedTime(action: ClockAction): number {
 }
 
 export class BattleClock {
-  private readonly duration: number;
-  private pauses: { start: number; end: number }[] = [];
-  private paused = 0;
+  readonly #clock: InstanceType<typeof VerifiedClock>;
 
-  constructor(duration: number) {
-    this.duration = duration;
+  constructor(duration: number | BattleClock) {
+    if (duration instanceof BattleClock) {
+      this.#clock = duration.#clock.Fork();
+      return;
+    }
+    if (!Number.isSafeInteger(duration) || duration < 0)
+      throw new RangeError("戦闘時間はミリ秒単位の非負整数で指定してください");
+    this.#clock = new VerifiedClock();
+    this.#clock.Init(duration);
   }
 
   get deadline(): number {
-    return this.duration + this.paused;
+    return this.#clock.Deadline();
   }
 
   fork(): BattleClock {
-    const branch = new BattleClock(this.duration);
-    branch.paused = this.paused;
-    branch.pauses = this.pauses;
-    return branch;
-  }
-
-  private pauseExtension(at: number, length: number): number {
-    if (length <= 0 || at >= this.deadline) return 0;
-    const previous = this.pauses.at(-1);
-    const start = Math.max(at, previous?.end ?? 0);
-    return Math.max(0, at + length - start);
+    return new BattleClock(this);
   }
 
   applyAction(at: number, action: ClockAction): void {
     const length = uncountedTime(action);
-    const added = this.pauseExtension(at, length);
-    if (!added) return;
-    this.pauses = this.pauses.slice();
-    this.paused += added;
-    const end = at + length;
-    const previous = this.pauses.at(-1);
-    if (previous && previous.end >= at)
-      this.pauses[this.pauses.length - 1] = { start: previous.start, end };
-    else this.pauses.push({ start: at, end });
+    if (!length) return;
+    if (
+      !Number.isSafeInteger(at) ||
+      at < 0 ||
+      !Number.isSafeInteger(length) ||
+      !this.#clock.CanApply(at, length)
+    )
+      throw new RangeError("戦闘時計の停止時刻または停止時間が不正です");
+    this.#clock.Apply(at, length);
   }
 
   elapsedAt(at: number): number {
-    const last = this.pauses.at(-1);
-    if (!last) return at;
-    if (at >= last.start) return at - this.paused + Math.max(0, last.end - at);
-    const paused = this.pauses.reduce(
-      (total, { start, end }) => total + Math.max(0, Math.min(at, end) - start),
-      0,
-    );
-    return at - paused;
+    if (Number.isSafeInteger(at) && at >= 0) return this.#clock.ElapsedAt(at);
+    if (at <= 0 || !Number.isFinite(at)) return at;
+    // Pauses start and end on integer milliseconds, so each tick is linear.
+    const tick = Math.floor(at);
+    if (!Number.isSafeInteger(tick + 1))
+      throw new RangeError("時刻が範囲外です");
+    const before = this.#clock.ElapsedAt(tick);
+    return before === this.#clock.ElapsedAt(tick + 1)
+      ? before
+      : before + (at - tick);
   }
 
   actionAt(elapsed: number): number {
-    let at = elapsed;
-    for (const { start, end } of this.pauses) {
-      if (at <= start) break;
-      at += end - start;
-    }
-    return at;
+    if (elapsed <= 0 || !Number.isFinite(elapsed)) return elapsed;
+    const tick = Math.ceil(elapsed);
+    if (!Number.isSafeInteger(tick + (this.deadline - this.#clock.duration)))
+      throw new RangeError("時刻が範囲外です");
+    return elapsed + (this.#clock.ActionAt(tick) - tick);
   }
 }
 

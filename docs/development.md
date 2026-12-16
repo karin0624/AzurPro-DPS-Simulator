@@ -1,4 +1,18 @@
-# 編成の比較と連携の更新
+# 開発用コマンド一覧
+
+Node.js 24 以上で `npm ci` を実行します。形式検証には [Dafny 4.11.0](https://github.com/dafny-lang/dafny/releases/tag/v4.11.0) を展開し、`dafny` が使えるように PATH を設定します。ブラウザテストの初回は `npx playwright install chromium` を実行します。
+
+| コマンド                                   | 用途                                                                                                 |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `npm run dev`                              | 開発サーバーを起動する                                                                               |
+| `npm run check`                            | キャラクター定義、入力条件、書式、型を確認する                                                       |
+| `npm run verify`                           | Dafny で証明の前提を監査し、戦闘時計を検証して生成した JavaScript と本番用ファイルを照合する         |
+| `npm run generate:verified`                | Dafny のソースを変更した後、監査と検証を通った JavaScript で本番用ファイルを更新する                 |
+| `npm test`                                 | 形式検証、Node.js のテスト、ビルド、ブラウザテストを順に実行する                                     |
+| `npm run benchmark -- ../before 20`        | 変更前のソースがあるディレクトリを指定し、計算結果の一致と実行時間を比較する。測定回数の既定値は20回 |
+| `npm run build` / `npm run preview`        | 公開用ファイルを作成する、または作成済みのサイトをローカルで開く                                     |
+| `npx --yes aislop@0.24.2 scan . --changes` | Git の変更分を検査する。`--changes` を外すと対象全体を検査する                                       |
+| `node scripts/dps.ts`                      | [編成を指定して計算する](../README.md#コマンドラインで計算する)                                      |
 
 ## 複数の編成をまとめて計算する
 

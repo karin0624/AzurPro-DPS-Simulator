@@ -12,7 +12,10 @@
     "preview": "astro preview",
     "check": "npm run check:characters && node scripts/generate-input-facts.mjs --check && biome check && astro check",
     "check:characters": "node scripts/check-character-boundaries.mjs",
-    "test": "node scripts/test.mjs"
+    "verify": "node scripts/verify.mjs",
+    "generate:verified": "node scripts/verify.mjs --write",
+    "benchmark": "node scripts/benchmark.mjs",
+    "test": "npm run verify && node scripts/test.mjs"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
