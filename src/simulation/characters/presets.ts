@@ -37,29 +37,29 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
     "tushan-xiaoyu": {
       mainKibo: "morphore",
       supports: [
+        { id: "starborn", kibo: "radiva" },
         { id: "faridah", kibo: "cloneck" },
-        { id: "metsa", kibo: "radiva" },
       ],
     },
     rubina: {
       mainKibo: "dragblaze",
       supports: [
-        { id: "luruka", kibo: "radiva" },
-        { id: "nono", kibo: "dream-nine-tail" },
+        { id: "nono", kibo: "cloneck" },
+        { id: "faridah", kibo: "dream-nine-tail" },
       ],
     },
     shalle: {
-      mainKibo: "morphore",
+      mainKibo: "kibo-500933",
       supports: [
-        { id: "faridah", kibo: "radiva" },
-        { id: "luruka", kibo: "cloneck" },
+        { id: "faridah", kibo: "cloneck" },
+        { id: "luruka", kibo: "radiva" },
       ],
     },
     peipei: {
       mainKibo: "giganshaura",
       supports: [
-        { id: "faridah", kibo: "cloneck" },
-        { id: "starborn", kibo: "radiva" },
+        { id: "luruka", kibo: "kibo-500220" },
+        { id: "nono", kibo: "black-white-wuan" },
       ],
     },
   },
@@ -67,29 +67,29 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
     "tushan-xiaoyu": {
       mainKibo: "morphore",
       supports: [
-        { id: "cathbelle", kibo: "mofline" },
-        { id: "starborn", kibo: "radiva" },
+        { id: "luruka", kibo: "radiva" },
+        { id: "faridah", kibo: "cloneck" },
       ],
     },
     rubina: {
       mainKibo: "dragblaze",
       supports: [
-        { id: "nono", kibo: "dream-nine-tail" },
-        { id: "luruka", kibo: "radiva" },
+        { id: "luruka", kibo: "cloneck" },
+        { id: "faridah", kibo: "dream-nine-tail" },
       ],
     },
     shalle: {
       mainKibo: "morphore",
       supports: [
-        { id: "luruka", kibo: "black-white-wuan" },
-        { id: "faridah", kibo: "radiva" },
+        { id: "luruka", kibo: "radiva" },
+        { id: "faridah", kibo: "black-white-wuan" },
       ],
     },
     peipei: {
       mainKibo: "morphore",
       supports: [
-        { id: "luruka", kibo: "lulunefi" },
-        { id: "faridah", kibo: "black-white-wuan" },
+        { id: "luruka", kibo: "radiva" },
+        { id: "faridah", kibo: "cloneck" },
       ],
     },
   },
