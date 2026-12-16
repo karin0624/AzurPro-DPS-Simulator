@@ -156,12 +156,12 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const toggle = timeline
     .getByRole("button", { name: new RegExp(`${metsaName} 疾る若葉`) })
-    .nth(1);
+    .first();
   const row = toggle.locator("xpath=ancestor::tr");
-  const total = timeline.getByText("合計（丸め前） 51,771.26896988785", {
+  const total = timeline.getByText("合計（丸め前） 50,095.22735125318", {
     exact: true,
   });
-  await expect(toggle).toHaveAccessibleName(/51,771のダメージ計算式$/);
+  await expect(toggle).toHaveAccessibleName(/50,095のダメージ計算式$/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -179,16 +179,16 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(normal.locator("details")).toHaveCount(2);
   await expect(trueDamage.locator("details")).toHaveCount(2);
   await expect(
-    trueDamage.getByText(/144\.4989454488 × 16 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/149\.56025954706 × 10 .*ニャンニャンラッシュ/),
   ).toBeVisible();
   await expect(
-    trueDamage.getByText(/125\.651256912 × 2 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/168\.57215694711 × 8 .*ニャンニャンラッシュ/),
   ).toBeVisible();
-  const firstFormula = normal.getByText("2,769.73042340035 × 16", {
+  const firstFormula = normal.getByText("2,494.14682294645 × 10", {
     exact: true,
   });
   const firstSubstitution = normal.getByText(
-    /3,926\.887272 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+    /3,884\.7011 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.35 × 1\.05/,
   );
   await firstFormula.press("Enter");
   await expect(
@@ -200,15 +200,15 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 
   await firstFormula.press("Space");
   await expect(firstSubstitution).toBeHidden();
-  await normal.getByText("2,446.14827723871 × 2", { exact: true }).click();
+  await normal.getByText("2,788.69740884264 × 8", { exact: true }).click();
   await expect(
     normal
-      .getByText(/属性ダメージ増加 1\.44 \+ 属性被ダメージ増加 0\.15/)
+      .getByText(/属性ダメージ増加 1\.2 \+ 属性被ダメージ増加 0\.15/)
       .filter({ visible: true }),
   ).toBeVisible();
   await expect(
     normal.getByText(
-      /3,468\.116772 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+      /4,343\.4716 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.35 × 1\.05/,
     ),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
@@ -228,7 +228,7 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 test("同じ行の通常ダメージとEXダメージの計算式を比較できる", async ({
   page,
 }) => {
-  await page.goto("?duration=60&result=1");
+  await page.goto("?duration=240&result=1");
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const normal = timeline.getByRole("region", { name: "通常ダメージ" });
@@ -239,32 +239,32 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   const singleEx = chargedAttack.first();
   await singleEx.click();
   await expect(
-    normal.getByText("6,823.60000029371 × 4", { exact: true }),
+    normal.getByText("6,665.74194962528 × 5", { exact: true }),
   ).toBeVisible();
   await expect(
-    normal.getByText("6,409.21133630827 × 8", { exact: true }),
+    normal.getByText("6,400.87944850374 × 7", { exact: true }),
   ).toBeVisible();
   await expect(
-    ex.getByText("217,604.640296405 × 1 風属性EXダメージ", { exact: true }),
+    ex.getByText("212,570.54622112 × 1 風属性EXダメージ", { exact: true }),
   ).toBeVisible();
   await singleEx.click();
 
-  await chargedAttack.nth(6).click();
+  await chargedAttack.nth(7).click();
   await expect(
     normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
   ).toBeVisible();
   await expect(
     ex.getByRole("heading", { name: "EXダメージ（2ヒット）" }),
   ).toBeVisible();
-  await expect(normal.locator("details")).toHaveCount(3);
+  await expect(normal.locator("details")).toHaveCount(4);
   await expect(ex.locator("details")).toHaveCount(2);
   await expect(
-    ex.getByText("2,905.06247945792 × 1 光属性EXダメージ", { exact: true }),
+    ex.getByText("9,738.51846764451 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
 
-  await normal.getByText("9,298.09131730369 × 8", { exact: true }).click();
+  await normal.getByText("6,043.76593434493 × 7", { exact: true }).click();
   await ex
-    .getByText("308,670.46843547 × 1 風属性EXダメージ", { exact: true })
+    .getByText("264,634.416847197 × 1 風属性EXダメージ", { exact: true })
     .click();
   await expect(
     normal.getByText(/÷ 4,000$/).filter({ visible: true }),
