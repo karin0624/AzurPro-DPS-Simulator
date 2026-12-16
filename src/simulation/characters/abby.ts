@@ -6,6 +6,7 @@ import {
   partyTarget,
 } from "../types.ts";
 import { destructionMarks } from "./destruction.ts";
+import { normalSequence } from "./normal-sequence.ts";
 
 const appetite = {
   id: "大食いアビィ",
@@ -162,12 +163,20 @@ const actor: Actor = {
   },
 };
 
-const normalAttack: Action = {
-  id: "normal",
-  name: "アビィラッシュ",
-  category: "通常攻撃",
-  hits: frameHits("water", [9], 0.315, 0.34, 0.0861),
-};
+/** @see [Normal attack](https://promilia.wiki/content/v2/details/hero/107003.json.gz) */
+const normals = normalSequence("アビィラッシュ", [
+  frameHits("water", [9], 0.315, 0.34, 0.0861),
+  [
+    ...frameHits("water", [9, 13], 0.105, 0.17, 0.043),
+    ...frameHits("water", [17], 0.147, 0.17, 0.043),
+    ...frameHits("water", [23, 28], 0.105, 0.17, 0.043),
+    ...frameHits("water", [33], 0.147, 0.17, 0.043),
+  ],
+  [
+    ...frameHits("water", [17, 21], 0.42, 0.3899, 0.0972),
+    ...frameHits("water", [24], 0.84, 0.3899, 0.0972),
+  ],
+]);
 
 export const abby: Character = {
   combos: {
@@ -179,26 +188,33 @@ export const abby: Character = {
       },
     },
     normalStages: 4,
+    normalSequence: normals,
     actions: [secondCharge, thirdCharge],
     addChoices({ previous, add }) {
-      if (previous === "resonance") add(secondCharge);
-      if (previous === "entry") add(thirdCharge);
+      if (previous === "resonance" || previous === "normal-2")
+        add(secondCharge);
+      if (previous === "entry" || previous === "normal-3") add(thirdCharge);
     },
     optimalCombos: [
       ["resonance", "charged-2"],
       ["ultimate"],
       ["resonance", "charged-2", "ultimate"],
-      ["charged-3"],
-      ["charged-3", "ultimate"],
-      ["charged-3", "resonance", "charged-2"],
-      ["charged-3", "resonance", "charged-2", "ultimate"],
+      { after: ["entry"], ids: ["charged-3"] },
+      { after: ["entry"], ids: ["charged-3", "ultimate"] },
+      { after: ["entry"], ids: ["charged-3", "resonance", "charged-2"] },
+      {
+        after: ["entry"],
+        ids: ["charged-3", "resonance", "charged-2", "ultimate"],
+      },
+      ["normal-1", "normal-2", "charged-2"],
+      ["normal-1", "normal-2", "normal-3", "charged-3"],
     ],
   },
   actor,
   resonance,
   ultimate,
   elements: ["water", "wood"],
-  normalAttack,
+  normalAttack: normals[0],
   onEntry: entry,
   jointAttack: { element: "water", multiplier: 18.9, breakMultiplier: 0.4416 },
   starBlessings: { baseAttack: 484, baseHp: 1860 },

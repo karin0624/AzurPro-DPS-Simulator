@@ -202,8 +202,12 @@ export const shalle: Character = {
         "normal-6",
         "charged-spear",
       ],
-      ["normal-5", "normal-6", "charged-spear"],
+      {
+        after: ["entry", "charged-spear"],
+        ids: ["normal-5", "normal-6", "charged-spear"],
+      },
       ["charged-spear"],
+      ["charged-spear", "normal-5", "normal-6", "charged-spear"],
     ],
   },
   resonance,

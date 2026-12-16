@@ -1,6 +1,7 @@
 import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
 import type { Action, Actor, Character } from "../types.ts";
+import { normalSequence } from "./normal-sequence.ts";
 
 const radiance = "輝映";
 const starResonance = "星の鳴響";
@@ -15,6 +16,20 @@ const momentBuff = {
 function grantStarbornMoment(combat: Combat, actor: Actor): void {
   combat.buff({ ...momentBuff, target: actor.id });
 }
+
+/** @see [Normal and charged attacks](https://promilia.wiki/content/v2/details/hero/199001.json.gz) */
+const normals = normalSequence("躍動する星", [
+  frameHits("neutral", [9], 0.315, 0.67, 0.1666),
+  frameHits("neutral", [8, 23, 28, 33], 0.168, 0.33, 0.0812),
+  [
+    ...frameHits("neutral", [4, 9, 14], 0.105, 0.27, 0.0666),
+    ...frameHits("neutral", [30, 35, 40], 0.21, 0.27, 0.0666),
+  ],
+  [
+    ...frameHits("neutral", [8, 17], 0.21, 0.3799, 0.0937),
+    ...frameHits("neutral", [26, 31], 0.315, 0.3799, 0.0937),
+  ],
+]);
 
 const resonance: Action = {
   id: "resonance",
@@ -61,6 +76,26 @@ const resonance: Action = {
   },
 };
 
+const charged: Action = {
+  id: "derived-charged",
+  name: "派生チャージ攻撃",
+  category: "チャージ攻撃",
+  hits: frameHits(
+    "neutral",
+    [24, 30, 36, 42, 48, 54, 60, 66, 72],
+    0.294,
+    0.2199,
+    0.0555,
+  ).map((hit) => ({
+    ...hit,
+    onHit: (combat: Combat, actor: Actor) => {
+      if (combat.characterStageFor(actor) >= 1)
+        combat.gainFixedCharge(actor, 1);
+    },
+  })),
+  partyBuffsOnStart: resonance.partyBuffsOnStart,
+};
+
 const ultimateHits = [
   ...frameHits("neutral", [103], 1.365, 0, 0.2083),
   ...frameHits("neutral", [118], 2.625, 0, 0.2083),
@@ -99,7 +134,17 @@ export const starborn: Character = {
   combos: {
     inputBounds: {},
     normalStages: 5,
-    optimalCombos: [["resonance"], ["ultimate"], ["resonance", "ultimate"]],
+    normalSequence: normals,
+    actions: [charged],
+    addChoices({ previous, add }) {
+      if (previous === "normal-4") add(charged);
+    },
+    optimalCombos: [
+      ["resonance"],
+      ["ultimate"],
+      ["resonance", "ultimate"],
+      ["normal-1", "normal-2", "normal-3", "normal-4", "derived-charged"],
+    ],
   },
   resonance,
   actor: {
@@ -126,12 +171,7 @@ export const starborn: Character = {
     multiplier: 0.84,
     breakMultiplier: 0.3333,
   },
-  normalAttack: {
-    id: "normal-1",
-    name: "躍動する星 1段目",
-    category: "通常攻撃",
-    hits: frameHits("neutral", [9], 0.315, 0.67, 0.1666),
-  },
+  normalAttack: normals[0],
   onBattleStart: (combat, actor) => {
     if (combat.characterStageFor(actor) >= 2)
       combat.scheduleEvery(5, (combat) => combat.gainFixedCharge(actor, 2));

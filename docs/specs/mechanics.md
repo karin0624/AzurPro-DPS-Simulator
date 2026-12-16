@@ -39,6 +39,14 @@
 | 蘭香子・ルルカ     | 蘭香子の星響は4発を30・35・40・45フレーム目に置く。木棺は召喚3秒後から18秒後まで3秒ごとに攻撃し、各回の同属性の多段を1回にまとめる。ルルカの「勇気のアウラ」は召喚時の一撃の後、3秒ごとに最大13回攻撃すると仮定する。 [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz)・[ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)         |
 | キボの弾・設置攻撃 | 個別の時刻が分からない弾は原則0.5秒後、回数と継続時間だけが分かる攻撃は等間隔に置く。「光耀連撃」の光線40回は最大倍率824.8%と各段の倍率からの推定。「種まきの季節」は5秒後に出場者が5粒すべてを拾うとする。 [光耀連撃](https://promilia.wiki/content/v2/details/pet/500309.json.gz)・[種まきの季節](https://promilia.wiki/pet/500421)                                        |
 
+### 通常攻撃からの派生
+
+[日本語版のスキル説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_level.json)と[調律の説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)で派生条件を確認した。各段の倍率と判定には以下のキャラクターデータを使った。
+
+- [アビィ](https://promilia.wiki/content/v2/details/hero/107003.json.gz)は通常攻撃2段目から第二形態、3段目から第三形態に派生する。[キャスベル](https://promilia.wiki/content/v2/details/hero/112001.json.gz)は2段目から第二形態、4段目から第三形態に派生する。
+- [アニス](https://promilia.wiki/content/v2/details/hero/112002.json.gz)の通常攻撃2・3段目と[ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)の2段目は弾の発射時刻が未確認のため、1段目と同じく12フレーム目から6フレーム間隔と仮定した。ルルカの3段目からの高速チャージには星響後と同じ2段階の攻撃を使う。日本語版には3段階の5撃目の効果のみ記載がある。中国版には通常攻撃3段目から2段階まで溜めた場合にも命中時に水の刻印と防御力低下が付くと明記されているため、その効果を初撃に適用した。
+- [星臨者](https://promilia.wiki/content/v2/details/hero/199001.json.gz)は通常攻撃4段目から派生チャージ攻撃につなぐ。
+
 ## 体勢と星極チャージ
 
 | 対象             | 採用値と根拠                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

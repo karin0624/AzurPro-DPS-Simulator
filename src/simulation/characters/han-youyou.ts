@@ -242,6 +242,18 @@ export const hanYouyou: Character = {
     optimalCombos: [
       ["charged-1", "charged-2"],
       ["resonance", "charged-1", "charged-2"],
+      { ids: ["resonance", "resonance"], minStage: 2 },
+      {
+        ids: [
+          "resonance",
+          "charged-1",
+          "charged-2",
+          "resonance",
+          "charged-1",
+          "charged-2",
+        ],
+        minStage: 2,
+      },
       ["ultimate"],
       ["charged-1", "charged-2", "ultimate"],
       ["resonance", "charged-1", "charged-2", "ultimate"],

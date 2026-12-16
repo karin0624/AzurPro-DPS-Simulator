@@ -1,7 +1,9 @@
 import type { Combat } from "../combat.ts";
 import type { Action, Actor, Member } from "../types.ts";
 
-type Combo = string[] | { ids: string[]; minStage?: number; maxStage?: number };
+type Combo =
+  | string[]
+  | { ids: string[]; after?: string[]; minStage?: number; maxStage?: number };
 
 type InputChoices = {
   combat: Combat;

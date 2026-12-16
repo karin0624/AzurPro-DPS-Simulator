@@ -229,7 +229,7 @@ test("初期編成の行動を60秒間再現する", () => {
     ),
   );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
-  assert.ok(Math.abs(result.totalDamage - 9_485_100.84483521) < 1e-6);
+  assert.ok(Math.abs(result.totalDamage - 10_128_003.791016283) < 1e-6);
   assert.deepEqual(
     timeline
       .filter(({ category }) => category === "特殊スキル")
@@ -237,8 +237,8 @@ test("初期編成の行動を60秒間再現する", () => {
       .map(({ memberId, at, action }) => [memberId, at, action]),
     [
       [metsaId, 0, "暴風の音域"],
-      [mapleId, 2058, "もふもふ爆弾"],
-      [tushanXiaoyuId, 3758, "幻惑の風"],
+      [mapleId, 900, "もふもふ爆弾"],
+      [tushanXiaoyuId, 2600, "幻惑の風"],
     ],
   );
   assert.deepEqual(
@@ -247,10 +247,10 @@ test("初期編成の行動を60秒間再現する", () => {
       .slice(0, 4)
       .map(({ at, action }) => [at, action]),
     [
-      [16357, "スターリンク攻撃"],
-      [16357, "霊蝶の舞"],
-      [38434, "スターリンク攻撃"],
-      [38434, "霊蝶の舞"],
+      [14914, "スターリンク攻撃"],
+      [14914, "霊蝶の舞"],
+      [36936, "スターリンク攻撃"],
+      [36936, "フログレーミの跳躍"],
     ],
   );
   assert.deepEqual(
@@ -263,9 +263,9 @@ test("初期編成の行動を60秒間再現する", () => {
       .slice(0, 3)
       .map(({ at, action }) => [at, action]),
     [
-      [2058, "チャージ攻撃"],
-      [3258, "キラキラ旋風 1段目"],
-      [3358, "キラキラ旋風 2段目"],
+      [900, "チャージ攻撃"],
+      [2100, "キラキラ旋風 1段目"],
+      [2200, "キラキラ旋風 2段目"],
     ],
   );
 });

@@ -1,4 +1,4 @@
-import { addBattleBonuses, buffApplies } from "../combat.ts";
+import { addBattleBonuses, buffApplies, markLimit } from "../combat.ts";
 import { second } from "../timing.ts";
 
 function sameList(a, b) {
@@ -45,6 +45,8 @@ function bonusKey(bonuses) {
     .join(",");
 }
 
+const radix = markLimit + 1;
+
 function markKey(marks, keys) {
   const { fire, water, dark, ice, lightning, wood } = marks;
   if (keys) {
@@ -52,33 +54,39 @@ function markKey(marks, keys) {
     const exCritical = keys.includes("exCriticalRate") ? wood : 0;
     return `${critical},${exCritical}`;
   }
-  return `${fire},${water},${dark},${ice},${lightning},${wood}`;
+  return (
+    ((((fire * radix + water) * radix + dark) * radix + ice) * radix +
+      lightning) *
+      radix +
+    wood
+  );
 }
 
 class SharedBonuses {
-  byBuff = new WeakMap();
+  byEffect = new WeakMap();
   contributions = new Map();
   byActor = new WeakMap();
   groups = 0;
   values = 0;
 
   contribution(buff, selection, keys) {
-    let variants = this.byBuff.get(buff);
+    let variants = this.byEffect.get(buff.bonuses);
     if (!variants) {
       variants = new Map();
-      this.byBuff.set(buff, variants);
+      this.byEffect.set(buff.bonuses, variants);
     }
-    const known = variants.get(selection);
+    const variant = keys ? `${selection}/${buff.stacks}` : buff.stacks;
+    const known = variants.get(variant);
     if (known) return known;
     const bonuses = {};
-    addBattleBonuses(bonuses, buff.bonuses ?? {}, buff.stacks, keys);
+    addBattleBonuses(bonuses, buff.bonuses, buff.stacks, keys);
     const key = bonusKey(bonuses);
     let result = this.contributions.get(key);
     if (!result) {
       result = { id: this.contributions.size, terms: Object.entries(bonuses) };
       this.contributions.set(key, result);
     }
-    variants.set(selection, result);
+    variants.set(variant, result);
     return result;
   }
 
@@ -88,7 +96,8 @@ class SharedBonuses {
       groups = new Map();
       this.byActor.set(actor, groups);
     }
-    const ids = contributions.map((item) => item.id).join(",");
+    let ids = "";
+    for (const item of contributions) ids += `,${item.id}`;
     const key = `${selection}/${element ?? ""}/${ids}`;
     let group = groups.get(key);
     if (!group) {
@@ -117,11 +126,13 @@ export class BonusCache {
 
   update(combat, effect, count) {
     const before = combat.buffs.get(`${effect.target}:${effect.id}`);
+    if (!before?.bonuses && !effect.bonuses) return;
     if (!isRefresh(before, effect, count, combat.battleTime))
       this.invalidate(before, effect);
   }
 
   invalidate(before, after) {
+    this.recent = undefined;
     for (const [key, { query }] of this.contexts) {
       if (
         (before && buffApplies(before, query)) ||
@@ -135,7 +146,12 @@ export class BonusCache {
     const contributions = [];
     let until = Infinity;
     for (const buff of combat.buffs.values()) {
-      if (buff.expiresAt <= elapsed || !buffApplies(buff, query)) continue;
+      if (
+        !buff.bonuses ||
+        buff.expiresAt <= elapsed ||
+        !buffApplies(buff, query)
+      )
+        continue;
       until = Math.min(until, buff.expiresAt);
       contributions.push(this.shared.contribution(buff, selection, keys));
     }
@@ -164,17 +180,28 @@ export class BonusCache {
       damageOverTime,
       periodic,
     } = query;
+    const recent = this.recent;
+    if (
+      !keys &&
+      !actor.combatBonuses &&
+      recent?.actor === actor &&
+      elapsed >= recent.from &&
+      elapsed < recent.until &&
+      recent.query.element === element &&
+      recent.query.category === category &&
+      recent.query.excludeBuff === excludeBuff &&
+      recent.query.periodic === periodic &&
+      recent.query.broken === broken &&
+      recent.query.damageOverTime === damageOverTime
+    ) {
+      const value = recent.group.values.get(markKey(combat.marks));
+      if (value) return value;
+    }
     const selection = keys ? keys.join(",") : "*";
     const flags =
       (broken ? 1 : 0) | (damageOverTime ? 2 : 0) | (periodic ? 4 : 0);
-    const key = [
-      actorId,
-      element,
-      category,
-      excludeBuff === undefined ? "-" : `+${excludeBuff}`,
-      selection,
-      flags,
-    ].join("\0");
+    const excluded = excludeBuff === undefined ? "-" : `+${excludeBuff}`;
+    const key = `${actorId}\0${element}\0${category}\0${excluded}\0${selection}\0${flags}`;
     let context = this.contexts.get(key);
     if (
       !context ||
@@ -185,18 +212,19 @@ export class BonusCache {
       context = this.context(combat, actor, query, keys, selection, elapsed);
       this.contexts.set(key, context);
     }
+    if (!keys) this.recent = context;
     const { group } = context;
     const marks = markKey(combat.marks, keys);
     const intrinsic = actor.combatBonuses?.(combat, actor);
     const index = intrinsic ? `${marks}/${bonusKey(intrinsic)}` : marks;
     const cached = group.values.get(index);
-    if (cached) return { ...cached };
+    if (cached) return cached;
     const bonuses = combat.baseBonuses(actor, element, keys);
     if (intrinsic) addBattleBonuses(bonuses, intrinsic, 1, keys);
     for (const [stat, amount] of group.terms)
       bonuses[stat] = (bonuses[stat] ?? 0) + amount;
     if (this.shared.values < 200_000) {
-      group.values.set(index, { ...bonuses });
+      group.values.set(index, bonuses);
       this.shared.values++;
     }
     return bonuses;

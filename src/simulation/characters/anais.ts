@@ -7,6 +7,7 @@ import {
   type Character,
   partyTarget,
 } from "../types.ts";
+import { normalSequence } from "./normal-sequence.ts";
 
 const healingTime = "治療の時間";
 const noMischief = "邪魔しちゃメッ！";
@@ -80,19 +81,28 @@ const resonance: Action = {
 };
 const tunedResonance: Action = { ...resonance, cooldown: 24 * 0.84 };
 
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
+const normals = normalSequence("愛ある懲罰", [
+  frameHits("light", [12, 18], 0.105, 0.18, 0.0458),
+  frameHits("light", [12, 18, 24], 0.168, 0.28, 0.0694),
+  withFirstHit(intervalHits("light", 0.2, 0.1, 7, 0.315, 0.4799, 0.1202), {
+    onHit: (combat, actor) => heal(combat, actor, "通常攻撃"),
+  }),
+]);
+
+const chargedHits = withFirstHit(
+  intervalHits("light", 0.4, 0.1, 14, 0.336, 0.2399, 0.0595),
+  { onHit: (combat, actor) => heal(combat, actor, "チャージ攻撃") },
+);
 const charged: Action = {
   id: "derived-charged",
   name: secondForm,
   category: "チャージ攻撃",
-  hits: withFirstHit(
-    intervalHits("light", 0.4, 0.1, 14, 0.336, 0.2399, 0.0595),
-    {
-      onHit: (combat, actor) => {
-        heal(combat, actor, "チャージ攻撃");
-        combat.buff({ ...detective, target: partyTarget });
-      },
-    },
-  ),
+  hits: chargedHits,
+};
+const resonanceCharge: Action = {
+  ...charged,
+  hits: withFirstHit(chargedHits, { partyBuff: detective }),
 };
 
 const ultimate: Action = {
@@ -136,10 +146,11 @@ export const anais: Character = {
     inputBounds: {
       charge: { pending: { onConsumeMarks: ultimateMarkCharge } },
     },
-    normalStages: 3,
+    normalSequence: normals,
     actions: [resonance, charged],
     addChoices({ stage, previous, add }) {
-      if (stage >= 2 && previous === "resonance") add(charged);
+      if (previous === "normal-3") add(charged);
+      if (stage >= 2 && previous === "resonance") add(resonanceCharge);
     },
     optimalCombos: [
       { ids: ["resonance"], maxStage: 1 },
@@ -147,6 +158,7 @@ export const anais: Character = {
       ["ultimate"],
       { ids: ["resonance", "ultimate"], maxStage: 1 },
       { ids: ["resonance", "derived-charged", "ultimate"], minStage: 2 },
+      ["normal-1", "normal-2", "normal-3", "derived-charged"],
     ],
   },
   resonance: (combat) =>
@@ -170,12 +182,7 @@ export const anais: Character = {
   starBlessings: { baseAttack: 420, baseHp: 2100, baseDefense: 91 },
   elements: ["light", "earth"],
   jointAttack: { element: "light", multiplier: 0.84, breakMultiplier: 0.5416 },
-  normalAttack: {
-    id: "normal-1",
-    name: "愛ある懲罰 1段目",
-    category: "通常攻撃",
-    hits: frameHits("light", [12, 18], 0.105, 0.18, 0.0458),
-  },
+  normalAttack: normals[0],
   onExit: {
     id: "exit",
     name: "後方支援",

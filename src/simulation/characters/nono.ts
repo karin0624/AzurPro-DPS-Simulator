@@ -8,6 +8,8 @@ import {
 
 const chargedMarkCount = 1;
 const ultimateMarkCount = 3;
+const entryMarkStage = 2;
+const entryMarks = 2;
 const chargedBuff = {
   id: "キラキラ",
   category: "チャージ攻撃",
@@ -92,7 +94,7 @@ const entry: Action = {
   category: "星閃スキル",
   cooldown: 24,
   grantsMarks: (combat, actor) => ({
-    earth: combat.characterStageFor(actor) >= 2 ? 2 : 0,
+    earth: combat.characterStageFor(actor) >= entryMarkStage ? entryMarks : 0,
   }),
   hits: [
     ...frameHits("earth", [33], 0.525, 0.79, 0.1966),
@@ -100,7 +102,7 @@ const entry: Action = {
     ...frameHits("earth", [93, 98, 103], 0.315, 0.79, 0.1966),
   ],
   onStart: (combat, actor) => {
-    if (combat.characterStageFor(actor) < 2) return;
+    if (combat.characterStageFor(actor) < entryMarkStage) return;
     combat.buff({ ...entryBuff, target: actor.id });
   },
 };
@@ -128,6 +130,8 @@ const normalAttack: Action = {
   hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
 };
 
+const entryCharges = Array<string>(entryMarks).fill(charged.id);
+
 export const nono: Character = {
   combos: {
     inputBounds: {
@@ -141,6 +145,16 @@ export const nono: Character = {
     normalStages: 5,
     optimalCombos: [
       ["charged"],
+      {
+        after: ["entry"],
+        minStage: entryMarkStage,
+        ids: entryCharges,
+      },
+      {
+        after: ["entry"],
+        minStage: entryMarkStage,
+        ids: [...entryCharges, "resonance", "charged"],
+      },
       ["resonance", "charged"],
       ["ultimate", "charged"],
       ["resonance", "ultimate", "charged"],

@@ -19,6 +19,7 @@ import {
   attackPower,
   calculateDamage,
   type DamageBonuses,
+  type DamageCalculation,
   type DamageInput,
   defensePower,
   levelReduction,
@@ -344,6 +345,13 @@ export class Combat {
   private readonly overrides?: Map<string, ActionTimingOverride>;
   private readonly initialCooldownCharges?: Map<string, number>;
   private currentEventOrder?: number;
+  protected lastReservedOrder?: number;
+  protected searching = false;
+  private readonly cooldownDefinitions = new WeakMap<
+    Actor,
+    WeakMap<Action, readonly Cooldown[]>
+  >();
+  private hasDamageCallback = false;
   private readonly castFlags = new Set<string>();
 
   active?: Member;
@@ -472,10 +480,12 @@ export class Combat {
       events: [...this.events],
       damageEvents: [...this.damageEvents],
       breakWindows: [...this.breakWindows],
-      stanceDamageByActor: new Map(this.stanceDamageByActor),
-      jointAttackStanceDamageByKibo: new Map(
-        this.jointAttackStanceDamageByKibo,
-      ),
+      stanceDamageByActor: this.searching
+        ? this.stanceDamageByActor
+        : new Map(this.stanceDamageByActor),
+      jointAttackStanceDamageByKibo: this.searching
+        ? this.jointAttackStanceDamageByKibo
+        : new Map(this.jointAttackStanceDamageByKibo),
       buffs: new Map(this.buffs),
       fieldBuffs: new Map(this.fieldBuffs),
       cooldowns: {
@@ -649,6 +659,7 @@ export class Combat {
     const stacks = this.buffStacks(effect.id, effect.target);
     if (count === 0) return stacks;
     const activeStacks = Math.min(stacks + count, effect.maxStacks ?? 1);
+    if (effect.onDamage) this.hasDamageCallback = true;
     this.buffs.set(key, {
       ...effect,
       stacks: activeStacks,
@@ -860,9 +871,27 @@ export class Combat {
     this.charges.set(actorKey(actor), Math.min(fullCharge, charge + amount));
   }
 
+  protected actionCooldowns(
+    actor: Actor,
+    action: Action,
+  ): readonly Readonly<Cooldown>[] {
+    if (!this.searching) return actionCooldowns(actor, action);
+    let definitions = this.cooldownDefinitions.get(actor);
+    if (!definitions) {
+      definitions = new WeakMap();
+      this.cooldownDefinitions.set(actor, definitions);
+    }
+    let cooldowns = definitions.get(action);
+    if (!cooldowns) {
+      cooldowns = actionCooldowns(actor, action);
+      definitions.set(action, cooldowns);
+    }
+    return cooldowns;
+  }
+
   ready(actor: Actor, action: Action, at = this.time): boolean {
     return (
-      actionCooldowns(actor, action).every((cooldown) =>
+      this.actionCooldowns(actor, action).every((cooldown) =>
         this.cooldownReady("action", cooldown, at),
       ) && (this.charges.get(actorKey(actor)) ?? 0) >= (action.chargeCost ?? 0)
     );
@@ -875,7 +904,7 @@ export class Combat {
   }
 
   actionRejection(actor: Actor, action: Action): string | undefined {
-    const cooldown = actionCooldowns(actor, action).find(
+    const cooldown = this.actionCooldowns(actor, action).find(
       (cooldown) => !this.cooldownReady("action", cooldown),
     );
     if (cooldown)
@@ -887,7 +916,7 @@ export class Combat {
   }
 
   reduceActionCooldown(actor: Actor, action: Action, duration: number): void {
-    for (const cooldown of actionCooldowns(actor, action)) {
+    for (const cooldown of this.actionCooldowns(actor, action)) {
       this.applyInitialCooldownCharges(cooldown);
       this.reduceCooldown(cooldown.id, duration);
     }
@@ -1397,6 +1426,7 @@ export class Combat {
       } finally {
         this.currentEventOrder = previous;
       }
+      if (event.order === this.lastReservedOrder) break;
     }
     this.time = end;
     this.expireJointAttack();
@@ -1425,7 +1455,7 @@ export class Combat {
       throw new RangeError(
         `${actorKey(actor)}/${action.id} does not pause the battle clock`,
       );
-    for (const cooldown of actionCooldowns(actor, action)) {
+    for (const cooldown of this.actionCooldowns(actor, action)) {
       this.startCooldown("action", cooldown);
       if (actor === member.character.actor && action.category === "星響スキル")
         this.resonanceCooldowns.add(cooldown.id);
@@ -1478,6 +1508,16 @@ export class Combat {
         this.schedule(
           hit.at,
           (combat) => {
+            if (
+              !triggersKibo &&
+              !hit.onHit &&
+              combat.lastReservedOrder !== undefined &&
+              combat.currentEventOrder === combat.lastReservedOrder &&
+              combat.entry
+            ) {
+              combat.applyHit(combat.entry, hit, true);
+              return;
+            }
             combat.hit(hit);
             if (triggersKibo && combat.active === member)
               combat.triggerKiboSkills(member);
@@ -1552,7 +1592,11 @@ export class Combat {
     this.damageStance(entry, damage);
   }
 
-  private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
+  private applyHit(
+    entry: TimelineEntry,
+    hit: Omit<Hit, "at">,
+    finalReservedHit = false,
+  ): number {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
     this.breakPursuit = this.pursuitStacks;
@@ -1561,15 +1605,21 @@ export class Combat {
       this.battleTime >= this.stanceRecoveryAt
     )
       this.stanceRecoveryAt = undefined;
-    const bonuses = this.bonuses(actor, {
+    let bonuses = this.bonuses(actor, {
       element: hit.element,
       category: entry.category,
     });
-    if (entry.category === "チャージ攻撃")
-      addBonuses(bonuses, chargedAnimaBonuses(this, actor));
+    const extra =
+      entry.category === "チャージ攻撃"
+        ? chargedAnimaBonuses(this, actor)
+        : undefined;
     const actionBonus =
       actor.actionBonuses?.[entry.category ?? "通常攻撃"] ?? 0;
-    bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
+    if (!this.searching || extra || actionBonus) {
+      if (this.searching) bonuses = { ...bonuses };
+      if (extra) addBonuses(bonuses, extra);
+      bonuses.damageBonus = (bonuses.damageBonus ?? 0) + actionBonus;
+    }
     let breakDamage = this.breakDamage(actor, hit, bonuses);
     const category =
       entry.category === "チャージ攻撃"
@@ -1669,6 +1719,8 @@ export class Combat {
       }
       if (consumed) this.grantMarks(hit.grantsMarksOnConsume);
     }
+    // The final scored hit and its EX damage are complete. No later hit reads these effects.
+    if (finalReservedHit) return 0;
     if (hit.charge) this.gainHitCharge(actor, hit.charge);
     this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
@@ -1677,10 +1729,12 @@ export class Combat {
     actor.onDamage?.(this, actor);
     this.criticalHit(actor, bonuses.criticalRate ?? 0);
     hitWithEquipment(this, actor, entry.category);
-    const elapsed = this.battleTime;
-    for (const buff of this.buffs.values()) {
-      if (buff.target === actorKey(actor) && buff.expiresAt > elapsed)
-        buff.onDamage?.(this, actor);
+    if (this.hasDamageCallback) {
+      const elapsed = this.battleTime;
+      for (const buff of this.buffs.values()) {
+        if (buff.target === actorKey(actor) && buff.expiresAt > elapsed)
+          buff.onDamage?.(this, actor);
+      }
     }
     hitAnima(this, actor, hit.element, entry.category);
     return breakDamage;
@@ -1738,7 +1792,7 @@ export class Combat {
     const removed = Math.min(this.stanceRemaining, damage);
     if (removed <= 0) return;
     this.stanceRemaining -= removed;
-    totals.set(actor, (totals.get(actor) ?? 0) + removed);
+    if (!this.searching) totals.set(actor, (totals.get(actor) ?? 0) + removed);
   }
 
   private stanceAtHit(stance: Stance): number {
@@ -1990,15 +2044,14 @@ export class Combat {
     });
   }
 
-  protected damageCalculation(input: DamageInput) {
+  protected applyDamageModifiers(input: DamageCalculation) {
     const duringBreak = this.battleTime < (this.stanceRecoveryAt ?? 0);
-    const breakMultiplier = duringBreak
+    input.breakMultiplier = duringBreak
       ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
       : 1;
-    const pursuitStacks =
+    input.pursuitStacks =
       duringBreak && input.kind !== "ex" ? this.breakPursuit : 0;
-    const calculation = { ...input, breakMultiplier, pursuitStacks };
-    return { duringBreak, calculation, damage: calculateDamage(calculation) };
+    return duringBreak;
   }
 
   private recordDamage(
@@ -2007,11 +2060,9 @@ export class Combat {
     input: DamageInput,
     actionCategory?: Action["category"],
   ): void {
-    const {
-      duringBreak,
-      calculation,
-      damage: dealt,
-    } = this.damageCalculation(input);
+    const calculation = input as DamageCalculation;
+    const duringBreak = this.applyDamageModifiers(calculation);
+    const dealt = calculateDamage(calculation);
     entry.damage += dealt;
     if (dealt !== 0) {
       const event = {
@@ -2089,7 +2140,10 @@ export class Combat {
 
   protected bonusQuery(actor: Actor, options: BonusOptions) {
     return {
-      ...options,
+      element: options.element,
+      category: options.category,
+      periodic: options.periodic,
+      excludeBuff: options.excludeBuff,
       actorId: actorKey(actor),
       broken: this.isEnemyBroken,
       damageOverTime: this.time <= this.damageOverTimeUntil,

@@ -319,6 +319,7 @@ export const rubina: Character = {
       ["charged", "ultimate", ...enhancedFromSeventh],
       ["charged", ...enhancedFromFirst],
       ["charged", ...enhancedFromSeventh],
+      ["charged", "enhanced-normal-1", "charged", "enhanced-normal-1"],
       ["normal-1", "normal-2", "normal-3", ...enhancedFromFirst],
       ["normal-1", "normal-2", "normal-3", ...enhancedFromSeventh],
     ],

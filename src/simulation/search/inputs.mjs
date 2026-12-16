@@ -1,5 +1,4 @@
 import { gameActions, primitiveChoices } from "../characters/combos.mjs";
-import { actionCooldowns } from "../combat.ts";
 import { specialDelay } from "./mark-delay.mjs";
 
 function manualAction(node, id) {
@@ -11,13 +10,16 @@ function manualAction(node, id) {
     return action;
 }
 
+function entryAtSwitch(c, member) {
+  const entry = member.character.onEntry;
+  return entry && c.ready(member.character.actor, entry) ? entry.id : undefined;
+}
+
 function execute(node, input, action) {
   const { c } = node;
   const { kind, member, id } = input;
   if (kind === "switch") {
-    const entry = member.character.onEntry;
-    node.previous =
-      entry && c.ready(member.character.actor, entry) ? entry.id : undefined;
+    node.previous = entryAtSwitch(c, member);
     c.active?.character.combos?.beforeDeparture?.(c);
     c.switchTo(member, { waitForEffects: false });
   } else if (kind === "action") {
@@ -44,14 +46,23 @@ function append(node, kind, member, id, action) {
   node.path = { input, parent: node.path };
 }
 
-export function replay(c, path) {
+function replayInputs(node, path) {
   const inputs = [];
-  for (; path; path = path.parent) inputs.push(path.input);
-  const node = { c };
+  for (let p = path; p !== node.path; p = p.parent) inputs.push(p.input);
   for (const input of inputs.reverse()) {
-    c.advanceUntil(input.at);
+    node.c.advanceUntil(input.at);
     execute(node, input);
   }
+  node.path = path;
+  return node;
+}
+
+export function replaySelection(root, path) {
+  return replayInputs(fork(root), path);
+}
+
+export function replay(c, path) {
+  replayInputs({ c }, path);
   c.advanceUntil(c.actionDeadline);
   return c.result();
 }
@@ -61,7 +72,7 @@ function specialAt(c) {
   if (!m || m.disabledKibo) return Infinity;
   const { actor, special } = m.kibo;
   let at = c.time;
-  for (const cd of actionCooldowns(actor, special))
+  for (const cd of c.actionCooldowns(actor, special))
     at = Math.max(at, c.cooldownAvailableAt("action", cd));
   if (at <= c.time && c.actionRejection(actor, special)) return Infinity;
   return Math.ceil(at);
@@ -84,6 +95,7 @@ export function advance(
   until,
   remaining = [],
   stopBeforeInput = false,
+  exclusive = false,
 ) {
   let node = origin;
   while (node.c.time < node.c.actionDeadline) {
@@ -95,7 +107,7 @@ export function advance(
       special <= c.time &&
       !(specialDelay(c, remaining, node.previous) > c.time);
     if (cast || link <= c.time) {
-      if (node === origin) node = fork(origin);
+      if (!exclusive && node === origin) node = fork(origin);
       append(node, cast ? "special" : "joint", c.active);
       continue;
     }
@@ -110,7 +122,7 @@ export function advance(
         ? c.ultimateInputLockUntil
         : Infinity,
     );
-    if (node === origin) node = fork(origin);
+    if (!exclusive && node === origin) node = fork(origin);
     node.c.advanceUntil(next);
   }
   return node;
@@ -126,28 +138,28 @@ export function decision(node) {
   return gate > c.time ? advance(node, gate, [], true) : node;
 }
 
-export function enter(root, member, ids) {
-  if (root.c.active === member) return advance(root, root.c.time, ids);
-  const ready = advance(root, Math.max(root.c.time, root.c.inputReadyAt()));
-  if (ready.c.time >= ready.c.actionDeadline) return;
+export function enter(ready, member) {
+  if (ready.c.active === member) return ready;
   const node = fork(ready);
   append(node, "switch", member);
-  return advance(node, node.c.time, ids);
+  return node;
 }
 
-export function prepare(node, member, ids) {
+export function prepare(node, member, ids, exclusive) {
   const id = ids[0];
   const actionDefinition = gameActions(member).get(id);
   const at = Math.max(node.c.time, node.c.inputReadyAt(actionDefinition));
   if (at >= node.c.actionDeadline) return;
-  const ready = advance(node, at, ids);
+  // An exhausted combo ends before the failed input's wait and its pending hits.
+  const reuse = exclusive && !member.character.combos.comboExhausted;
+  const ready = advance(node, at, ids, false, reuse);
   const action = manualAction(ready, id);
   if (action) return { ready, action };
 }
 
-export function play(token, member, id) {
+export function play(token, member, id, exclusive) {
   if (!token.end) {
-    token.end = fork(token.ready);
+    token.end = exclusive ? token.ready : fork(token.ready);
     append(token.end, "action", member, id, token.action);
   }
   return token.end;

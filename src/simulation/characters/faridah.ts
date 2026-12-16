@@ -192,8 +192,16 @@ export const faridah: Character = {
       { ids: ["ultimate", ...fullFollowUp], minStage: 1 },
       { ids: ["resonance", ...fullFollowUp, "ultimate"], maxStage: 0 },
       { ids: ["resonance", "ultimate", ...fullFollowUp], minStage: 1 },
-      fullFollowUp,
-      { ids: [...fullFollowUp, "ultimate"], maxStage: 0 },
+      {
+        ids: ["resonance", ...fullFollowUp, "ultimate", ...fullFollowUp],
+        minStage: 1,
+      },
+      { after: ["entry"], ids: fullFollowUp },
+      { after: ["entry"], ids: [...fullFollowUp, "ultimate"], maxStage: 0 },
+      {
+        after: ["entry"],
+        ids: [...fullFollowUp, "resonance", ...fullFollowUp],
+      },
       ["normal", ...fullFollowUp],
     ],
   },

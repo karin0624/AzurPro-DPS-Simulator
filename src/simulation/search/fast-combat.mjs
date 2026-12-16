@@ -1,8 +1,10 @@
 import { Combat } from "../combat.ts";
+import { calculateDamage } from "../damage.ts";
 import { BonusCache } from "./buffs.mjs";
 
 // Only a pending callback or the current cast can read a flag again.
 function pendingFlags(combat) {
+  if (!combat.castFlags.size) return new Set();
   const live = new Set(combat.events.map((event) => event.cast));
   live.add(combat.entryIndex);
   const flags = new Set();
@@ -20,12 +22,15 @@ const noDamageEvents = Object.freeze([]);
 class FastCombat extends Combat {
   constructor(scenario, options) {
     super(scenario, options);
+    this.searching = true;
     this.bonusCache = new BonusCache();
+    this.directDamage = new WeakMap();
     this.damageTotal ??= 0;
   }
 
   log(actor, memberId, action, category) {
     const entry = Object.freeze({
+      index: this.timeline.length,
       at: this.time,
       actor,
       memberId,
@@ -43,7 +48,9 @@ class FastCombat extends Combat {
     return this.damageTotal ?? 0;
   }
 
-  recordDamage(_entry, _category, input) {
+  recordDamage(entry, _category, input) {
+    // Earlier casts still apply their effects, but were scored when selected.
+    if (entry.index < this.firstCast) return;
     if (this.reservedOrders) {
       const order = this.currentEventOrder;
       if (!this.reservedOrders.has(order)) return;
@@ -51,7 +58,43 @@ class FastCombat extends Combat {
         this.directOrder = order;
       else if (input.kind !== "ex") return;
     }
-    this.damageTotal = this.totalDamage + this.damageCalculation(input).damage;
+    this.applyDamageModifiers(input);
+    this.damageTotal = this.totalDamage + this.damageFor(input);
+  }
+
+  damageFor(input) {
+    if (input.kind !== "normal" || input.defense || !this.directDamage)
+      return calculateDamage(input);
+
+    const {
+      bonuses,
+      actor,
+      element,
+      multiplier,
+      breakMultiplier,
+      pursuitStacks,
+    } = input;
+    const known = this.directDamage.get(bonuses);
+    if (
+      known &&
+      known.actor === actor &&
+      known.element === element &&
+      known.multiplier === multiplier &&
+      known.breakMultiplier === breakMultiplier &&
+      known.pursuitStacks === pursuitStacks
+    )
+      return known.damage;
+
+    const damage = calculateDamage(input);
+    this.directDamage.set(bonuses, {
+      actor,
+      element,
+      multiplier,
+      breakMultiplier,
+      pursuitStacks,
+      damage,
+    });
+    return damage;
   }
 
   buff(effect, count = 1) {
@@ -99,20 +142,22 @@ export function createFastCombat(scenario, options) {
 }
 
 /** @see [Scoring](../../../docs/specs/simulation.md#ダメージの比較と確定) */
-export function queuedDamage(combat) {
+export function queuedDamage(combat, exclusive) {
   const deadline = combat.actionDeadline;
   let orders;
   let last;
   for (const event of combat.events) {
     if (event.at > deadline) break;
-    if (!event.pendingHit) continue;
+    if (!event.pendingHit || event.cast < combat.firstCast) continue;
     orders ??= new Set();
     orders.add(event.order);
-    last = event.at;
+    last = event;
   }
   if (!orders) return 0;
-  const branch = combat.fork();
+  const prior = combat.totalDamage;
+  const branch = exclusive ? combat : combat.fork();
   branch.reservedOrders = orders;
-  branch.advanceUntil(last);
-  return branch.totalDamage - combat.totalDamage;
+  branch.lastReservedOrder = last.order;
+  branch.advanceUntil(last.at);
+  return branch.totalDamage - prior;
 }

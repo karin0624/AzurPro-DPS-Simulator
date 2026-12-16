@@ -7,6 +7,7 @@ import {
   type Character,
   partyTarget,
 } from "../types.ts";
+import { normalSequence } from "./normal-sequence.ts";
 
 const wisdom = "知恵のアウラ";
 const runningWater = "流水のアウラ";
@@ -33,6 +34,17 @@ const prayerBuff = (actor: Actor, stage: number) => ({
       (stage >= 6 ? 0.3 : 0),
   },
 });
+
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
+const normals = normalSequence("さざなみの舞", [
+  frameHits("water", [12, 18], 0.21, 0.37, 0.0916),
+  frameHits("water", [12, 18], 0.315, 0.4799, 0.1208),
+  [
+    ...frameHits("water", [32, 39, 46, 53, 60], 0.084, 0.2899, 0.0725),
+    ...frameHits("water", [65, 70], 0.63, 0.2899, 0.0725),
+    ...frameHits("water", [78, 82, 86], 0.084, 0.2899, 0.0725),
+  ],
+]);
 
 const waterMark = {
   grantsMarks: { water: 1 },
@@ -157,10 +169,10 @@ export const luruka: Character = {
   ultimate,
   combos: {
     inputBounds: { charge: {} },
-    normalStages: 3,
+    normalSequence: normals,
     actions: [charge, fullCharge],
     addChoices({ stage, previous, add }) {
-      if (previous === "resonance") add(charge);
+      if (previous === "resonance" || previous === "normal-3") add(charge);
       if (stage >= 4 && previous === "ultimate") add(fullCharge);
     },
     optimalCombos: [
@@ -169,6 +181,7 @@ export const luruka: Character = {
       { ids: ["ultimate", "charged-3"], minStage: 4 },
       { ids: ["resonance", "charged-2", "ultimate"], maxStage: 3 },
       { ids: ["resonance", "charged-2", "ultimate", "charged-3"], minStage: 4 },
+      ["normal-1", "normal-2", "normal-3", "charged-2"],
     ],
   },
   resonance,
@@ -187,11 +200,6 @@ export const luruka: Character = {
   elements: ["water", "ice"],
   jointAttack: { element: "water", multiplier: 0.84, breakMultiplier: 0.5416 },
   starBlessings: { baseAttack: 420, baseHp: 2100, baseDefense: 91 },
-  normalAttack: {
-    id: "normal-1",
-    name: "さざなみの舞 1段目",
-    category: "通常攻撃",
-    hits: frameHits("water", [12, 18], 0.21, 0.37, 0.0916),
-  },
+  normalAttack: normals[0],
   onExit: exit,
 };

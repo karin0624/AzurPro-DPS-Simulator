@@ -1701,14 +1701,50 @@
             },
             "minCost": 0
           },
-          "normal": {
+          "normal-1": {
             "skill": 250,
             "attack": 250,
             "hitCharge": 1.83,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
-              "id": "normal",
+              "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 367,
+            "attack": 578,
+            "hitCharge": 1.84,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 417,
+            "attack": 573,
+            "hitCharge": 2.0997,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-4": {
+            "skill": 300,
+            "attack": 411,
+            "hitCharge": 1.2000000000000002,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-4",
               "category": "通常攻撃"
             },
             "minCost": 0
@@ -1740,12 +1776,16 @@
           }
         },
         "edges": {
-          "": ["normal", "resonance", "ultimate"],
-          "entry": ["charged-2", "normal", "resonance", "ultimate"],
-          "charged-2": ["normal", "resonance", "ultimate"],
-          "charged-3": ["normal", "resonance", "ultimate"],
-          "resonance": ["charged-2", "normal", "resonance", "ultimate"],
-          "ultimate": ["charged-3", "normal", "resonance", "ultimate"]
+          "": ["normal-1", "resonance", "ultimate"],
+          "entry": ["charged-2", "normal-1", "resonance", "ultimate"],
+          "charged-2": ["normal-1", "resonance", "ultimate"],
+          "charged-3": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["charged-2", "normal-3", "resonance", "ultimate"],
+          "normal-3": ["normal-4", "resonance", "ultimate"],
+          "normal-4": ["charged-3", "resonance", "ultimate"],
+          "resonance": ["charged-2", "normal-1", "resonance", "ultimate"],
+          "ultimate": ["charged-3", "normal-1", "resonance", "ultimate"]
         }
       },
       {
@@ -1774,14 +1814,50 @@
             },
             "minCost": 0
           },
-          "normal": {
+          "normal-1": {
             "skill": 250,
             "attack": 250,
             "hitCharge": 1.83,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
-              "id": "normal",
+              "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 367,
+            "attack": 578,
+            "hitCharge": 1.84,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 417,
+            "attack": 573,
+            "hitCharge": 2.0997,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-4": {
+            "skill": 300,
+            "attack": 411,
+            "hitCharge": 1.2000000000000002,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-4",
               "category": "通常攻撃"
             },
             "minCost": 0
@@ -1813,18 +1889,22 @@
           }
         },
         "edges": {
-          "": ["normal", "resonance", "ultimate"],
-          "entry": ["charged-2", "normal", "resonance", "ultimate"],
-          "charged-2": ["normal", "resonance", "ultimate"],
-          "charged-3": ["normal", "resonance", "ultimate"],
+          "": ["normal-1", "resonance", "ultimate"],
+          "entry": ["charged-2", "normal-1", "resonance", "ultimate"],
+          "charged-2": ["normal-1", "resonance", "ultimate"],
+          "charged-3": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["charged-2", "normal-3", "resonance", "ultimate"],
+          "normal-3": ["normal-4", "resonance", "ultimate"],
+          "normal-4": ["charged-3", "resonance", "ultimate"],
           "resonance": [
             "charged-2",
             "charged-3",
-            "normal",
+            "normal-1",
             "resonance",
             "ultimate"
           ],
-          "ultimate": ["charged-3", "normal", "resonance", "ultimate"]
+          "ultimate": ["charged-3", "normal-1", "resonance", "ultimate"]
         }
       }
     ]
@@ -2037,14 +2117,38 @@
             },
             "minCost": 0
           },
-          "normal": {
+          "normal-1": {
             "skill": 150,
             "attack": 150,
             "hitCharge": 0.34,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
-              "id": "normal",
+              "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 250,
+            "attack": 370,
+            "hitCharge": 1.02,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 383,
+            "attack": 383,
+            "hitCharge": 1.1697000000000002,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
               "category": "通常攻撃"
             },
             "minCost": 0
@@ -2076,12 +2180,15 @@
           }
         },
         "edges": {
-          "": ["normal", "resonance", "ultimate"],
-          "entry": ["charged-3", "normal", "resonance", "ultimate"],
-          "charged-2": ["normal", "resonance", "ultimate"],
-          "charged-3": ["normal", "resonance", "ultimate"],
-          "resonance": ["charged-2", "normal", "resonance", "ultimate"],
-          "ultimate": ["normal", "resonance", "ultimate"]
+          "": ["normal-1", "resonance", "ultimate"],
+          "entry": ["charged-3", "normal-1", "resonance", "ultimate"],
+          "charged-2": ["normal-1", "resonance", "ultimate"],
+          "charged-3": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["charged-2", "normal-3", "resonance", "ultimate"],
+          "normal-3": ["charged-3", "resonance", "ultimate"],
+          "resonance": ["charged-2", "normal-1", "resonance", "ultimate"],
+          "ultimate": ["normal-1", "resonance", "ultimate"]
         }
       }
     ]
@@ -2156,6 +2263,18 @@
     "variants": [
       {
         "actions": {
+          "derived-charged": {
+            "skill": 500,
+            "attack": 840,
+            "hitCharge": 1.9791,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "derived-charged",
+              "category": "チャージ攻撃"
+            },
+            "minCost": 0
+          },
           "normal-1": {
             "skill": 150,
             "attack": 150,
@@ -2164,6 +2283,42 @@
             "maxCost": 0,
             "cooldown": {
               "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 233,
+            "attack": 363,
+            "hitCharge": 1.32,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 167,
+            "attack": 397,
+            "hitCharge": 1.62,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-4": {
+            "skill": 233,
+            "attack": 344,
+            "hitCharge": 1.5196,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-4",
               "category": "通常攻撃"
             },
             "minCost": 0
@@ -2196,6 +2351,11 @@
         },
         "edges": {
           "": ["normal-1", "resonance", "ultimate"],
+          "derived-charged": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["normal-4", "resonance", "ultimate"],
+          "normal-4": ["derived-charged", "resonance", "ultimate"],
           "resonance": ["normal-1", "resonance", "ultimate"],
           "ultimate": ["normal-1", "resonance", "ultimate"]
         }
@@ -2231,6 +2391,30 @@
             },
             "minCost": 0
           },
+          "normal-2": {
+            "skill": 300,
+            "attack": 300,
+            "hitCharge": 0.9598,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 633,
+            "attack": 1028,
+            "hitCharge": 2.8989999999999996,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
           "resonance": {
             "skill": 500,
             "attack": 500,
@@ -2262,6 +2446,9 @@
           "": ["normal-1", "resonance", "ultimate"],
           "charged-2": ["normal-1", "resonance", "ultimate"],
           "charged-3": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["charged-2", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged-2", "normal-1", "resonance", "ultimate"],
           "ultimate": ["normal-1", "resonance", "ultimate"]
         }
@@ -2304,6 +2491,30 @@
             },
             "minCost": 0
           },
+          "normal-2": {
+            "skill": 300,
+            "attack": 300,
+            "hitCharge": 0.9598,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 633,
+            "attack": 1028,
+            "hitCharge": 2.8989999999999996,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
           "resonance": {
             "skill": 500,
             "attack": 500,
@@ -2335,6 +2546,9 @@
           "": ["normal-1", "resonance", "ultimate"],
           "charged-2": ["normal-1", "resonance", "ultimate"],
           "charged-3": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["charged-2", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged-2", "normal-1", "resonance", "ultimate"],
           "ultimate": ["charged-3", "normal-1", "resonance", "ultimate"]
         }
@@ -2346,6 +2560,18 @@
     "variants": [
       {
         "actions": {
+          "derived-charged": {
+            "skill": 500,
+            "attack": 1115,
+            "hitCharge": 3.3586,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "derived-charged",
+              "category": "チャージ攻撃"
+            },
+            "minCost": 0
+          },
           "normal-1": {
             "skill": 300,
             "attack": 300,
@@ -2354,6 +2580,30 @@
             "maxCost": 0,
             "cooldown": {
               "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 300,
+            "attack": 310,
+            "hitCharge": 0.8400000000000001,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 300,
+            "attack": 530,
+            "hitCharge": 3.3592999999999993,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
               "category": "通常攻撃"
             },
             "minCost": 0
@@ -2387,53 +2637,9 @@
         "edges": {
           "": ["normal-1", "resonance", "ultimate"],
           "derived-charged": ["normal-1", "resonance", "ultimate"],
-          "resonance": ["normal-1", "resonance", "ultimate"],
-          "ultimate": ["normal-1", "resonance", "ultimate"]
-        }
-      },
-      {
-        "actions": {
-          "normal-1": {
-            "skill": 300,
-            "attack": 300,
-            "hitCharge": 0.36,
-            "usesSkill": false,
-            "maxCost": 0,
-            "cooldown": {
-              "id": "normal-1",
-              "category": "通常攻撃"
-            },
-            "minCost": 0
-          },
-          "resonance": {
-            "skill": 467,
-            "attack": 623,
-            "hitCharge": 1.85,
-            "usesSkill": true,
-            "maxCost": 0,
-            "cooldown": {
-              "id": "resonance",
-              "category": "星響スキル",
-              "cooldown": 20.16
-            },
-            "minCost": 0
-          },
-          "ultimate": {
-            "skill": 3533,
-            "attack": 3533,
-            "hitCharge": 0,
-            "usesSkill": true,
-            "maxCost": 100,
-            "cooldown": {
-              "id": "ultimate",
-              "category": "星極スキル"
-            },
-            "minCost": 100
-          }
-        },
-        "edges": {
-          "": ["normal-1", "resonance", "ultimate"],
-          "derived-charged": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["derived-charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["normal-1", "resonance", "ultimate"],
           "ultimate": ["normal-1", "resonance", "ultimate"]
         }
@@ -2464,6 +2670,30 @@
             },
             "minCost": 0
           },
+          "normal-2": {
+            "skill": 300,
+            "attack": 310,
+            "hitCharge": 0.8400000000000001,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 300,
+            "attack": 530,
+            "hitCharge": 3.3592999999999993,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
           "resonance": {
             "skill": 467,
             "attack": 623,
@@ -2493,6 +2723,95 @@
         "edges": {
           "": ["normal-1", "resonance", "ultimate"],
           "derived-charged": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["derived-charged", "normal-1", "resonance", "ultimate"],
+          "resonance": ["normal-1", "resonance", "ultimate"],
+          "ultimate": ["normal-1", "resonance", "ultimate"]
+        }
+      },
+      {
+        "actions": {
+          "derived-charged": {
+            "skill": 500,
+            "attack": 1115,
+            "hitCharge": 3.3586,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "derived-charged",
+              "category": "チャージ攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-1": {
+            "skill": 300,
+            "attack": 300,
+            "hitCharge": 0.36,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-1",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-2": {
+            "skill": 300,
+            "attack": 310,
+            "hitCharge": 0.8400000000000001,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-2",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "normal-3": {
+            "skill": 300,
+            "attack": 530,
+            "hitCharge": 3.3592999999999993,
+            "usesSkill": false,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "normal-3",
+              "category": "通常攻撃"
+            },
+            "minCost": 0
+          },
+          "resonance": {
+            "skill": 467,
+            "attack": 623,
+            "hitCharge": 1.85,
+            "usesSkill": true,
+            "maxCost": 0,
+            "cooldown": {
+              "id": "resonance",
+              "category": "星響スキル",
+              "cooldown": 20.16
+            },
+            "minCost": 0
+          },
+          "ultimate": {
+            "skill": 3533,
+            "attack": 3533,
+            "hitCharge": 0,
+            "usesSkill": true,
+            "maxCost": 100,
+            "cooldown": {
+              "id": "ultimate",
+              "category": "星極スキル"
+            },
+            "minCost": 100
+          }
+        },
+        "edges": {
+          "": ["normal-1", "resonance", "ultimate"],
+          "derived-charged": ["normal-1", "resonance", "ultimate"],
+          "normal-1": ["normal-2", "resonance", "ultimate"],
+          "normal-2": ["normal-3", "resonance", "ultimate"],
+          "normal-3": ["derived-charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["derived-charged", "normal-1", "resonance", "ultimate"],
           "ultimate": ["normal-1", "resonance", "ultimate"]
         }
