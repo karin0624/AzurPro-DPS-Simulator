@@ -8,26 +8,26 @@
 
 表の「停止時間」は計算に使う値で、映像から求めた下限より短く設定している場合もある。「再生位置」は動画の先頭からの秒数を示す。
 
-| キャラクター | 停止時間 | 再生位置（秒） | 残り時間 | 映像 |
-| --- | ---: | --- | --- | --- |
-| アビィ | 2.53秒 | 17.333〜20.867 | 09:53 | [17秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=17) |
-| アニス | 1.70秒 | 6.200〜8.900 | 09:57 | [6秒台](https://www.bilibili.com/video/BV17TkDzfE5R/?t=6)・[復帰後](https://www.bilibili.com/video/BV1G11MzCEmQ/?t=5) |
-| カタル | 2.00秒 | 53.767〜56.853 | 09:19 | [53秒台](https://www.bilibili.com/video/BV1hQk2zGEad/?t=53)・[別の発動](https://www.bilibili.com/video/BV1hQk2zGEad/?t=154) |
-| キャスベル | 2.77秒 | 14.348〜18.118 | 08:42 | [14秒台](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=14)・[別の発動](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=98) |
-| シャル | 2.03秒 | — | 07:44 | [51秒台](https://www.bilibili.com/video/BV1PAkpzZE3a/?t=51) |
-| 星臨者 | 0.60秒 | 4.960〜6.660 | 09:59 | [4秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=4)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=7) |
-| 塗山小玉 | 2.12秒 | 40.520〜43.640 | 09:27 | [40秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=40)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30) |
-| ノノ | 1.10秒 | 12.167〜14.267 | 09:57 | [12秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=12) |
-| 寒悠悠 | 1.73秒 | 266.400〜269.133 | 06:28 | [266秒台](https://www.bilibili.com/video/BV1VdCwzREyv/?t=266)・[別の発動](https://www.bilibili.com/video/BV1VdCwzREyv/?t=145) |
-| ファランタ | 1.30秒 | 8.460〜10.893 | 09:58 | [8秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=8)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=10) |
-| ペイペイ | 2.70秒 | — | 08:03、08:20、03:24 | [27秒台](https://www.bilibili.com/video/BV1VfCPzhE6T/?t=27)・[145秒台](https://www.bilibili.com/video/BV11KCgzcEGw/?t=145)・[128秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=128) |
-| ポンポン | 2.50秒 | 104.033〜107.533 | 03:43 | [104秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=104) |
-| ミィティ | 0.85秒 | 101.870〜103.797 | 08:43 | [101秒台](https://www.bilibili.com/video/BV1Urk4z7Eum/?t=101)・[別の実戦](https://www.bilibili.com/video/BV1tj19zcE3b/?t=1) |
-| メイプル | 1.84秒 | 4.000〜6.840 | 09:58 | [4秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=3)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30) |
-| メーツァ | 1.73秒 | 26.067〜28.800 | 09:37 | [26秒台](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=26) |
-| 蘭香子 | 2.20秒 | 26.167〜29.367 | 07:50 | [26秒台](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26) |
-| ルビーナ | 1.90秒 | 26.633〜29.533 | 09:48 | [26秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=26) |
-| ルルカ | 2.63秒 | 7.900〜11.533 | 09:03、09:02 | [8秒台](https://www.bilibili.com/video/BV15rk9zAEbx/?t=8)・[復帰後](https://www.bilibili.com/video/BV15rk9zAEbx/?t=11) |
+| キャラクター | 停止時間 | 再生位置（秒）   | 残り時間            | 映像                                                                                                                                                                                      |
+| ------------ | -------: | ---------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| アビィ       |   2.53秒 | 17.333〜20.867   | 09:53               | [17秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=17)                                                                                                                               |
+| アニス       |   1.70秒 | 6.200〜8.900     | 09:57               | [6秒台](https://www.bilibili.com/video/BV17TkDzfE5R/?t=6)・[復帰後](https://www.bilibili.com/video/BV1G11MzCEmQ/?t=5)                                                                     |
+| カタル       |   2.00秒 | 53.767〜56.853   | 09:19               | [53秒台](https://www.bilibili.com/video/BV1hQk2zGEad/?t=53)・[別の発動](https://www.bilibili.com/video/BV1hQk2zGEad/?t=154)                                                               |
+| キャスベル   |   2.77秒 | 14.348〜18.118   | 08:42               | [14秒台](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=14)・[別の発動](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=98)                                                                |
+| シャル       |   2.03秒 | —                | 07:44               | [51秒台](https://www.bilibili.com/video/BV1PAkpzZE3a/?t=51)                                                                                                                               |
+| 星臨者       |   0.60秒 | 4.960〜6.660     | 09:59               | [4秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=4)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=7)                                                                   |
+| 塗山小玉     |   2.12秒 | 40.520〜43.640   | 09:27               | [40秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=40)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30)                                                                |
+| ノノ         |   1.10秒 | 12.167〜14.267   | 09:57               | [12秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=12)                                                                                                                               |
+| 寒悠悠       |   1.73秒 | 266.400〜269.133 | 06:28               | [266秒台](https://www.bilibili.com/video/BV1VdCwzREyv/?t=266)・[別の発動](https://www.bilibili.com/video/BV1VdCwzREyv/?t=145)                                                             |
+| ファランタ   |   1.30秒 | 8.460〜10.893    | 09:58               | [8秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=8)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=10)                                                                  |
+| ペイペイ     |   2.70秒 | —                | 08:03、08:20、03:24 | [27秒台](https://www.bilibili.com/video/BV1VfCPzhE6T/?t=27)・[145秒台](https://www.bilibili.com/video/BV11KCgzcEGw/?t=145)・[128秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=128) |
+| ポンポン     |   2.50秒 | 104.033〜107.533 | 03:43               | [104秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=104)                                                                                                                             |
+| ミィティ     |   0.85秒 | 101.870〜103.797 | 08:43               | [101秒台](https://www.bilibili.com/video/BV1Urk4z7Eum/?t=101)・[別の実戦](https://www.bilibili.com/video/BV1tj19zcE3b/?t=1)                                                               |
+| メイプル     |   1.84秒 | 4.000〜6.840     | 09:58               | [4秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=3)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30)                                                                  |
+| メーツァ     |   1.73秒 | 26.067〜28.800   | 09:37               | [26秒台](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=26)                                                                                                                               |
+| 蘭香子       |   2.20秒 | 26.167〜29.367   | 07:50               | [26秒台](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26)                                                                                                                               |
+| ルビーナ     |   1.90秒 | 26.633〜29.533   | 09:48               | [26秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=26)                                                                                                                               |
+| ルルカ       |   2.63秒 | 7.900〜11.533    | 09:03、09:02        | [8秒台](https://www.bilibili.com/video/BV15rk9zAEbx/?t=8)・[復帰後](https://www.bilibili.com/video/BV15rk9zAEbx/?t=11)                                                                    |
 
 ### 映像の読み方
 
@@ -55,16 +55,16 @@
 
 ### 攻撃の時刻と命中数
 
-| キャラクター | 計算上の仮定 |
-| --- | --- |
-| [シャル](https://promilia.wiki/content/v2/details/hero/109002.json.gz) | 槍を構えてから投げるまでに89フレームかかる。槍と追撃の命中判定には正式版のデータを使う。 |
-| [塗山小玉](https://promilia.wiki/content/v2/details/hero/101010.json.gz) | 通常攻撃の3・4段目は各段の12フレーム目に当たる。特殊チャージ攻撃と強化特殊チャージ攻撃の最終撃は発動から1.8秒後に当たる。 |
-| [ペイペイ](https://promilia.wiki/content/v2/details/hero/101008.json.gz) | 星極スキルの地属性の小弾は、合計倍率と1発の倍率から7発と推定した。138〜198フレーム目に10フレームおきに当たる。 |
-| [ミィティ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) | フルチャージにかかる時間は通常78フレーム、短縮時はその半分の39フレームとする。敵1体にチャージ矢3本と雷球、星極スキルの雷矢1本が当たる。 |
-| [メイプル](https://promilia.wiki/content/v2/details/hero/199008.json.gz) | 星響スキルの1段目から1秒後に強化がかかる。法陣は設置の0.3秒後から1秒おきに10回当たる。 |
-| [メーツァ](https://promilia.wiki/content/v2/details/hero/107002.json.gz) | 星響スキルの18発は初撃から最終撃まで等間隔で当たる。初撃は0.25秒後と仮定し、最終撃には正式版の114フレーム目を使う。種はチャージ終了時にまとめて拾う。 |
-| [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz) | 星響スキルは30・35・40・45フレーム目に当たる。木棺は召喚の3秒後から18秒後まで3秒おきに攻撃する。各回で同じ属性の攻撃が複数回当たる場合は1回にまとめる。 |
-| [ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz) | 「勇気のアウラ」は召喚時の一撃に続いて、3秒おきに最大13回攻撃する。 |
+| キャラクター                                                             | 計算上の仮定                                                                                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [シャル](https://promilia.wiki/content/v2/details/hero/109002.json.gz)   | 槍を構えてから投げるまでに89フレームかかる。槍と追撃の命中判定には正式版のデータを使う。                                                                |
+| [塗山小玉](https://promilia.wiki/content/v2/details/hero/101010.json.gz) | 通常攻撃の3・4段目は各段の12フレーム目に当たる。特殊チャージ攻撃と強化特殊チャージ攻撃の最終撃は発動から1.8秒後に当たる。                               |
+| [ペイペイ](https://promilia.wiki/content/v2/details/hero/101008.json.gz) | 星極スキルの地属性の小弾は、合計倍率と1発の倍率から7発と推定した。138〜198フレーム目に10フレームおきに当たる。                                          |
+| [ミィティ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) | フルチャージにかかる時間は通常78フレーム、短縮時はその半分の39フレームとする。敵1体にチャージ矢3本と雷球、星極スキルの雷矢1本が当たる。                 |
+| [メイプル](https://promilia.wiki/content/v2/details/hero/199008.json.gz) | 星響スキルの1段目から1秒後に強化がかかる。法陣は設置の0.3秒後から1秒おきに10回当たる。                                                                  |
+| [メーツァ](https://promilia.wiki/content/v2/details/hero/107002.json.gz) | 星響スキルの18発は初撃から最終撃まで等間隔で当たる。初撃は0.25秒後と仮定し、最終撃には正式版の114フレーム目を使う。種はチャージ終了時にまとめて拾う。   |
+| [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz)   | 星響スキルは30・35・40・45フレーム目に当たる。木棺は召喚の3秒後から18秒後まで3秒おきに攻撃する。各回で同じ属性の攻撃が複数回当たる場合は1回にまとめる。 |
+| [ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)   | 「勇気のアウラ」は召喚時の一撃に続いて、3秒おきに最大13回攻撃する。                                                                                     |
 
 キボの弾は、着弾時刻が分からない場合は原則として発射の0.5秒後に当たるものとする。攻撃回数と継続時間だけが分かる場合は、各回の間隔を等しくする。
 
@@ -107,10 +107,10 @@
 
 刻印は属性ごとに5枚まで所持できる。[正式版の刻印説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/element_marks.json)には風の回復量や光の追加ダメージの倍率が記載されていないため、次の値を仮定した。
 
-| 属性 | 所持中 | 消費時 |
-| --- | --- | --- |
-| 風 | 1枚につき星極チャージ回復効率が0.4%上がる。 | 1枚につき星極チャージが0.3回復する。 |
-| 光 | 出場中のキャラクターの攻撃で、1枚につき倍率1%の追加EXダメージが発生する。再発動には5秒かかる。 | 枚数にかかわらず星極チャージが0.3799回復する。公開資料では回復すること自体を確認できていない。 |
+| 属性 | 所持中                                                                                         | 消費時                                                                                         |
+| ---- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 風   | 1枚につき星極チャージ回復効率が0.4%上がる。                                                    | 1枚につき星極チャージが0.3回復する。                                                           |
+| 光   | 出場中のキャラクターの攻撃で、1枚につき倍率1%の追加EXダメージが発生する。再発動には5秒かかる。 | 枚数にかかわらず星極チャージが0.3799回復する。公開資料では回復すること自体を確認できていない。 |
 
 木の刻印を消費すると、1枚につき味方全体のEX強度が3%上がるものとして計算する。[刻印と木EX](https://www.bilibili.com/video/BV1cYCuz9EXR/?t=549)の検証で報告された値は1枚につき0.6%で、計算に使っている値とは異なる。
 
@@ -120,11 +120,11 @@
 
 [星原档案室の計算式](https://promilia.wiki/damage)を参考に、ダメージの種類ごとに次の補正を掛ける。各係数が現行のゲームと一致するかは未確認。
 
-| ダメージ | EX強度による倍率 | 会心時の基準倍率 | 防御とレベル差の補正 |
-| --- | --- | --- | --- |
-| 通常 | 1 ＋ EX強度 ÷ 4,000 | 1.5倍 | あり |
-| EX | 1 ＋ EX強度 ÷ 100（最低1倍） | 2倍 | あり |
-| 真 | 1 ＋ EX強度 ÷ 4,000 | 会心なし | なし |
+| ダメージ | EX強度による倍率             | 会心時の基準倍率 | 防御とレベル差の補正 |
+| -------- | ---------------------------- | ---------------- | -------------------- |
+| 通常     | 1 ＋ EX強度 ÷ 4,000          | 1.5倍            | あり                 |
+| EX       | 1 ＋ EX強度 ÷ 100（最低1倍） | 2倍              | あり                 |
+| 真       | 1 ＋ EX強度 ÷ 4,000          | 会心なし         | なし                 |
 
 防御補正の基準値は「500 ＋ 攻撃側のレベル × 5」。攻撃側より敵のレベルが高い場合は、レベル差が1増すごとにダメージが0.96倍になる。
 
@@ -132,9 +132,9 @@
 
 属性相性はすべて等倍とし、どの編成でも育成条件を次のようにそろえる。
 
-| 対象 | 育成条件 | 出典 |
-| --- | --- | --- |
-| キャラクター | Lv.100、スキルLv.12、臨階と星祝は最大、好感度がある場合はLv.10 | [キャラクター](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero.json)・[臨階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)・[調律](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json) |
-| 装備 | 推奨Lv.45装備、伝説品質、強化+15、重ね+6 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果](https://game8.jp/azurpromilia/847912) |
-| アニマ | Lv.100 | [アニマ](https://promilia.ennead.cc/ja/anima) |
-| キボ | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身の図鑑報酬は最大 | [絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json) |
+| 対象         | 育成条件                                                                 | 出典                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| キャラクター | Lv.100、スキルLv.12、臨階と星祝は最大、好感度がある場合はLv.10           | [キャラクター](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero.json)・[臨階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)・[調律](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json) |
+| 装備         | 推奨Lv.45装備、伝説品質、強化+15、重ね+6                                 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果](https://game8.jp/azurpromilia/847912)                                                                                                                                                                                             |
+| アニマ       | Lv.100                                                                   | [アニマ](https://promilia.ennead.cc/ja/anima)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| キボ         | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身の図鑑報酬は最大 | [絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json)                                                                                                                  |
