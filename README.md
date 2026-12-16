@@ -1,43 +1,41 @@
 # アズールプロミリア DPSシミュレーター
 
-[Web版](https://karin0624.github.io/AzurPro-DPS-Simulator/) · [ドキュメント](docs/README.md)
+『アズールプロミリア』の編成ごとに、総ダメージと平均DPSを計算します。
 
-## ローカルで計算する
+[Web版を開く](https://karin0624.github.io/AzurPro-DPS-Simulator/)
 
-Node.js 24以上で、リポジトリ直下から実行します。CLIはWeb版と同じ計算エンジンを追加インストールなしで実行し、編成ごとの結果をMarkdown表で出します。
+主力1人とサポート2人、それぞれのキボを選び、戦闘時間を60秒か240秒に設定して「計算する」を押します。結果のタイムラインで、誰がいつどの技を使ったかを確認できます。
+
+シミュレーターは、動かない敵1体を攻撃し続けると仮定します。交代のタイミングと技の順番は、[キャラクター別の連携](docs/combos.md)を最大3つ組み合わせて試し、その結果から決めます。詳しくは[連携の選び方とDPSの計算方法](docs/specs/simulation.md)、[計算に使う数値と出典](docs/specs/mechanics.md)を参照してください。
+
+## コマンドラインで計算する
+
+Node.js 24以上があれば、依存パッケージのインストールは不要です。リポジトリのルートで次のコマンドを実行すると、初期編成のDPSを表示します。
 
 ```sh
 node scripts/dps.ts
-node scripts/dps.ts 'main=rubina&support1=han-youyou&support2=mitty&duration=240'
-node scripts/dps.ts --cases /tmp/azurpro-cases.txt
 ```
 
-ケースはWeb版の共有URLかクエリで指定します。クエリには `main.characterStage=1` や `support1.kibo=cloneck` などの条件も指定できます。ケースファイルは1行に1件で、戦闘時間や装備が異なるケースを一緒に実行できます。
+編成を指定するには、Web版のURLを引用符で囲んで渡します。URLの `?` より後の部分だけでも指定できます。次の例では、ルビーナ、寒悠悠、ミィティの編成で240秒間戦います。
 
-`--json` で各ケースの条件と編成・メンバー別DPSを保存できます。`--by-character` はキャラごとに本人＋キボDPSと、そのキャラが入った編成のDPSを平均します。`--jobs N` で並列数を調整できます。行動順や命中の内訳を調べる場合は、ローカルスクリプトから [simulate()](src/simulation/simulate.ts) の `timeline` や `damageEvents` を使えます。
+```sh
+node scripts/dps.ts 'main=rubina&support1=han-youyou&support2=mitty&duration=240'
+```
 
 ## 行動変更前後の比較
 
-編集前に基準JSONを保存し、行動を変えた後に比較します。`--baseline` は保存した条件を読み込み、変更後の計算と差分集計を実行します。次は全キャラを比較する例です。
+キャラクターの行動を変更する前に、比較する編成と計算結果を保存します。
 
 ```sh
 node scripts/dps.ts --roster --json > /tmp/azurpro-before.json
-# 行動条件を変更
+```
+
+変更後に次のコマンドを実行すると、保存した条件で再計算します。比較するのは、各キャラクターが参加した編成での「本人＋キボDPS」と「編成DPS」の平均です。
+
+```sh
 node scripts/dps.ts --baseline /tmp/azurpro-before.json
 ```
 
-`--roster` は各主力の推奨サポートの先頭を固定し、もう1枠を入れ替えて全キャラを網羅します。任意の条件で比較する場合は、基準保存時に `--cases` または共有URLを使います。
+`--roster` は主力ごとに推奨編成のサポート1人目を固定し、2人目を順に入れ替えます。特定の編成だけを比べるには、保存時に `--roster` の代わりにWeb版のURLを指定します。この場合は編成ごとのDPSの増減を表示します。
 
-## 連携を更新する
-
-[キャラクター定義](src/simulation/characters/) の `combos.optimalCombos` に技の順番と必要な調律を記載し、[連携一覧](docs/combos.md)も更新します。
-
-- 通常攻撃や派生は、まとまった攻撃が完了するところまで登録します。途中段から始められる場合や準備済みのリソースを消費する場合は、その開始位置からの連携も登録します。
-- 星響・星極の片方だけを使える場合と両方使える場合を区別します。支援役には、同じ出場中に重ねられる主要な効果をまとめて付与する連携を含めます。
-- 編成ごとの優先順位は設定しません。繰り返し回数はリソースの獲得や派生条件に基づいて決めます。
-
-技や連携を変更したら、次のコマンドで入力条件の判定に使うデータを再生成し、変更に含めます。クールタイム短縮やチャージ回復の上限を確認できない場合は `inputBounds` を省略すると、該当キャラを含む編成ではこの事前判定を使いません。
-
-```sh
-node scripts/generate-input-facts.mjs
-```
+[複数の編成の一括計算と連携の更新手順](docs/development.md)

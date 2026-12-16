@@ -2,88 +2,139 @@
 
 ## 星極スキルの停止時間
 
-戦闘時計の秒表示が切り替わる前後を読める場合は、映像の経過時間から時計が進んだ秒数を引く。演出の前後で同じ秒を表示している場合は、その間隔から秒表示の端数として最大1秒を差し引く。下表では映像から読み取れる下限を採り、星極の発動時からその秒数だけ計測を止める。映像の時刻は再生位置、「残り」は戦闘時計の表示を指す。
+星極スキルを発動すると、戦闘の残り時間がしばらく減らなくなる。シミュレーターでは、発動した瞬間から下表の秒数だけ戦闘時計を止める。
 
-| キャラクター | 採用値 | 映像の読み取り                                                                                                                             | 出典                                                                                                                                                                                      |
-| ------------ | -----: | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| アビィ       | 2.53秒 | 17.333〜20.867秒に残り09:53。                                                                                                              | [17秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=17)                                                                                                                               |
-| アニス       | 1.70秒 | 6.200〜8.900秒に残り09:57。HUD復帰までを使用。別の戦闘で復帰後も同じ秒が続くが、追加分を星極単独に帰せるかは未確認。                       | [6秒台](https://www.bilibili.com/video/BV17TkDzfE5R/?t=6)・[復帰後](https://www.bilibili.com/video/BV1G11MzCEmQ/?t=5)                                                                     |
-| カタル       | 2.00秒 | 53.767〜56.853秒に時計が隠れ、その前後は残り09:19。                                                                                        | [53秒台](https://www.bilibili.com/video/BV1hQk2zGEad/?t=53)・[別の発動](https://www.bilibili.com/video/BV1hQk2zGEad/?t=154)                                                               |
-| キャスベル   | 2.77秒 | 14.348〜18.118秒に残り08:42。                                                                                                              | [14秒台](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=14)・[別の発動](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=98)                                                                |
-| シャル       | 2.03秒 | 残り07:44を挟む秒表示の遷移が映像で約3.03〜3.10秒。                                                                                        | [51秒台](https://www.bilibili.com/video/BV1PAkpzZE3a/?t=51)                                                                                                                               |
-| 星臨者       | 0.60秒 | 4.960〜6.660秒に時計が隠れ、その前後は残り09:59。                                                                                          | [4秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=4)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=7)                                                                   |
-| 塗山小玉     | 2.12秒 | 40.520〜43.640秒に残り09:27。別の戦闘では秒切替から2.20〜2.27秒の遅れを読める。                                                            | [40秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=40)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30)                                                                |
-| ノノ         | 1.10秒 | 12.167〜14.267秒に残り09:57。                                                                                                              | [12秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=12)                                                                                                                               |
-| 寒悠悠       | 1.73秒 | 266.400〜269.133秒に残り06:28。HUD復帰までを使用。                                                                                         | [266秒台](https://www.bilibili.com/video/BV1VdCwzREyv/?t=266)・[別の発動](https://www.bilibili.com/video/BV1VdCwzREyv/?t=145)                                                             |
-| ファランタ   | 1.30秒 | 残り09:58を挟み、8.460〜10.893秒に時計が隠れる。                                                                                           | [8秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=8)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=10)                                                                  |
-| ペイペイ     | 2.70秒 | 3本で残り08:03、08:20、03:24をそれぞれ3.70秒以上表示。前後の秒切替を取ると3本とも映像112フレーム（30 fps、約3.733秒）で戦闘時計が1秒進む。 | [27秒台](https://www.bilibili.com/video/BV1VfCPzhE6T/?t=27)・[145秒台](https://www.bilibili.com/video/BV11KCgzcEGw/?t=145)・[128秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=128) |
-| ポンポン     | 2.50秒 | 104.033〜107.533秒に残り03:43。                                                                                                            | [104秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=104)                                                                                                                             |
-| ミィティ     | 0.85秒 | 101.870〜103.797秒に時計が隠れ、その前後は残り08:43。別の実戦でも演出の長さを確認。                                                        | [101秒台](https://www.bilibili.com/video/BV1Urk4z7Eum/?t=101)・[別の実戦](https://www.bilibili.com/video/BV1tj19zcE3b/?t=1)                                                               |
-| メイプル     | 1.84秒 | 4.000〜6.840秒に残り09:58。別の戦闘では秒切替から1.83〜1.90秒。                                                                            | [4秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=3)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30)                                                                  |
-| メーツァ     | 1.73秒 | 26.067〜28.800秒に残り09:37。                                                                                                              | [26秒台](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=26)                                                                                                                               |
-| 蘭香子       | 2.20秒 | 26.167〜29.367秒に残り07:50。                                                                                                              | [26秒台](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26)                                                                                                                               |
-| ルビーナ     | 1.90秒 | 26.633〜29.533秒に残り09:48。同じ戦闘の秒切替から1.90〜1.97秒。                                                                            | [26秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=26)                                                                                                                               |
-| ルルカ       | 2.63秒 | 7.900〜11.533秒に残り09:03。HUD復帰後に09:02で続く区間を星極単独の停止と確定できていない。                                                 | [8秒台](https://www.bilibili.com/video/BV15rk9zAEbx/?t=8)・[復帰後](https://www.bilibili.com/video/BV15rk9zAEbx/?t=11)                                                                    |
+停止時間は、映像で経過した時間と戦闘時計が進んだ時間の差から推定した。たとえばアビィの映像では、再生位置17.333秒と20.867秒で、どちらも残り09:53と表示されている。秒未満の端数は読めないので、時計が最大で1秒進んだと見積もっても、3.534秒のうち少なくとも2.534秒は止まっていたことになる。
 
-停止中、バフ・デバフとブレイク補正の残り時間は維持する。シャルの星極前後で味方と敵の効果アイコンの残り秒数がほぼ変わらず、星極を挟んだダウンでは補正表示も長く続いた。一方、蘭香子の星極中には時計が残り07:50で止まったまま、星響の再使用待ちが24秒から21秒に進んだ。計算では命中、クールタイム、定期回復は演出中も進める。キボや装備の効果ごとに、どちらの時計に従うかは未確認。 [効果アイコン](https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=26)・[ダウン](https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=74)・[星響の再使用待ち](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26)
+表の「停止時間」は計算に使う値で、映像から求めた下限より短く設定している場合もある。「再生位置」は動画の先頭からの秒数を示す。
+
+| キャラクター | 停止時間 | 再生位置（秒） | 残り時間 | 映像 |
+| --- | ---: | --- | --- | --- |
+| アビィ | 2.53秒 | 17.333〜20.867 | 09:53 | [17秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=17) |
+| アニス | 1.70秒 | 6.200〜8.900 | 09:57 | [6秒台](https://www.bilibili.com/video/BV17TkDzfE5R/?t=6)・[復帰後](https://www.bilibili.com/video/BV1G11MzCEmQ/?t=5) |
+| カタル | 2.00秒 | 53.767〜56.853 | 09:19 | [53秒台](https://www.bilibili.com/video/BV1hQk2zGEad/?t=53)・[別の発動](https://www.bilibili.com/video/BV1hQk2zGEad/?t=154) |
+| キャスベル | 2.77秒 | 14.348〜18.118 | 08:42 | [14秒台](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=14)・[別の発動](https://www.bilibili.com/video/BV1TS1BzpEhH/?t=98) |
+| シャル | 2.03秒 | — | 07:44 | [51秒台](https://www.bilibili.com/video/BV1PAkpzZE3a/?t=51) |
+| 星臨者 | 0.60秒 | 4.960〜6.660 | 09:59 | [4秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=4)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=7) |
+| 塗山小玉 | 2.12秒 | 40.520〜43.640 | 09:27 | [40秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=40)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30) |
+| ノノ | 1.10秒 | 12.167〜14.267 | 09:57 | [12秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=12) |
+| 寒悠悠 | 1.73秒 | 266.400〜269.133 | 06:28 | [266秒台](https://www.bilibili.com/video/BV1VdCwzREyv/?t=266)・[別の発動](https://www.bilibili.com/video/BV1VdCwzREyv/?t=145) |
+| ファランタ | 1.30秒 | 8.460〜10.893 | 09:58 | [8秒台](https://www.bilibili.com/video/BV11f1QzXEsm/?t=8)・[別の実戦](https://www.bilibili.com/video/BV1Pqkrz7Ezc/?t=10) |
+| ペイペイ | 2.70秒 | — | 08:03、08:20、03:24 | [27秒台](https://www.bilibili.com/video/BV1VfCPzhE6T/?t=27)・[145秒台](https://www.bilibili.com/video/BV11KCgzcEGw/?t=145)・[128秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=128) |
+| ポンポン | 2.50秒 | 104.033〜107.533 | 03:43 | [104秒台](https://www.bilibili.com/video/BV1H11DzCEHx/?t=104) |
+| ミィティ | 0.85秒 | 101.870〜103.797 | 08:43 | [101秒台](https://www.bilibili.com/video/BV1Urk4z7Eum/?t=101)・[別の実戦](https://www.bilibili.com/video/BV1tj19zcE3b/?t=1) |
+| メイプル | 1.84秒 | 4.000〜6.840 | 09:58 | [4秒台](https://www.bilibili.com/video/BV1NHCTzWE2q/?t=3)・[別の実戦](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=30) |
+| メーツァ | 1.73秒 | 26.067〜28.800 | 09:37 | [26秒台](https://www.bilibili.com/video/BV1Grk9zAE6H/?t=26) |
+| 蘭香子 | 2.20秒 | 26.167〜29.367 | 07:50 | [26秒台](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26) |
+| ルビーナ | 1.90秒 | 26.633〜29.533 | 09:48 | [26秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=26) |
+| ルルカ | 2.63秒 | 7.900〜11.533 | 09:03、09:02 | [8秒台](https://www.bilibili.com/video/BV15rk9zAEbx/?t=8)・[復帰後](https://www.bilibili.com/video/BV15rk9zAEbx/?t=11) |
+
+### 映像の読み方
+
+- カタル、星臨者、ファランタ、ミィティは、演出で時計が隠れる前後の表示を比べた。ミィティは別の映像でも演出の長さを確認した。
+- アニスと寒悠悠は時計が再表示されるまでを測った。アニスの別の映像では再表示後も同じ秒数が続く。ルルカも再表示後に09:02のまま止まるが、いずれも星極スキルの影響かどうか分からないため、その分は含めていない。
+- シャルは07:44に切り替わってから次の秒に進むまで約3.03〜3.10秒かかった。ペイペイは3本の映像で同じ残り時間がそれぞれ3.70秒以上続き、表示が切り替わる間隔はいずれも112フレーム（30 fpsで約3.733秒）だった。
+- 秒表示が切り替わる間隔からも停止時間を推定した。表とは別の映像で、塗山小玉は2.20〜2.27秒、メイプルは1.83〜1.90秒だった。ルビーナは表と同じ映像で1.90〜1.97秒だった。
+
+### 演出中の効果時間とクールタイム
+
+バフ、デバフ、ブレイク補正の残り時間は戦闘時計と一緒に止める。シャルの映像では、演出の前後で味方と敵の[効果アイコン](https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=26)の残り秒数がほとんど変わらず、[ダウン](https://www.bilibili.com/video/BV1Kmk4z5EQQ/?t=74)中に発動すると補正の表示も長く続いた。
+
+一方、蘭香子の映像では、残り07:50のまま[星響の再使用待ち](https://www.bilibili.com/video/BV1H9kizcE1x/?t=26)が24秒から21秒に減った。計算ではクールタイムのほか、攻撃の命中判定や定期回復も演出中に進む。キボや装備の個々の効果が演出中に切れるかどうかは未確認。
 
 ## 入力と着弾
 
-判定フレームは60 fpsで換算し、弾の飛翔時間は0秒と置く。星響・星極・交代の共通の受付時刻は、基準となる判定の0.10秒後と最終判定のうち早い方。通常・チャージにはもう一つ条件があり、基準から最終判定までの時間の55%が過ぎるまで待つ。0.10秒と55%はいずれも推定値で、技ごとの最速入力は未確認。星極の発動中は別途、技本体の動作と最後の直接攻撃が終わるまで、キャラクターの技・交代・スターリンク攻撃を受け付けない。キボの特殊スキルはこの間も発動でき、次のキャラクター入力を遅らせない。 [正式版の入力設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/skillsub_logic.json)・[シャルの試打](https://img.game8.jp/13275390/c4c99c9b265dbed2b780e5953d9a5485.mp4/show)
+判定の時刻は60フレームを1秒として換算し、キャラクターが撃った弾は発射と同時に命中するものとする。キボの弾は[別に扱う](#攻撃の時刻と命中数)。
 
-| 対象               | 判定時刻・命中数に置いた仮定                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| シャル・塗山小玉   | シャルの投げ槍は構え始めから投げるまでを89フレームとし、槍と追撃には正式版の判定を使う。塗山小玉は通常3・4段目の判定を各段の12フレーム目、特殊チャージと強化特殊チャージの最終撃を1.8秒後と仮定する。 [シャル](https://promilia.wiki/content/v2/details/hero/109002.json.gz)・[塗山小玉](https://promilia.wiki/content/v2/details/hero/101010.json.gz)                       |
-| ペイペイ・ミィティ | ペイペイの星極の地属性小弾は合計倍率と単発倍率から7発とし、138〜198フレーム目に10フレーム間隔で配分する。ミィティの短縮フルチャージは通常の78フレームの半分と置く。単体にチャージ矢3本と雷球、星極の雷矢1本が当たる条件。 [ペイペイ](https://promilia.wiki/content/v2/details/hero/101008.json.gz)・[ミィティ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) |
-| メイプル・メーツァ | メイプルの星響1段目は1秒後に強化が付き、法陣は設置0.3秒後から1秒間隔で10回当たるとする。メーツァの星響18発は仮の初撃0.25秒から正式版の最終判定114フレーム目まで等間隔とし、種はチャージ終了時にまとめて拾う。 [メイプル](https://promilia.wiki/content/v2/details/hero/199008.json.gz)・[メーツァ](https://promilia.wiki/content/v2/details/hero/107002.json.gz)             |
-| 蘭香子・ルルカ     | 蘭香子の星響は4発を30・35・40・45フレーム目に置く。木棺は召喚3秒後から18秒後まで3秒ごとに攻撃し、各回の同属性の多段を1回にまとめる。ルルカの「勇気のアウラ」は召喚時の一撃の後、3秒ごとに最大13回攻撃すると仮定する。 [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz)・[ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)         |
-| キボの弾・設置攻撃 | 個別の時刻が分からない弾は原則0.5秒後、回数と継続時間だけが分かる攻撃は等間隔に置く。「光耀連撃」の光線40回は最大倍率824.8%と各段の倍率からの推定。「種まきの季節」は5秒後に出場者が5粒すべてを拾うとする。 [光耀連撃](https://promilia.wiki/content/v2/details/pet/500309.json.gz)・[種まきの季節](https://promilia.wiki/pet/500421)                                        |
+次の操作を受け付ける時刻は、[正式版の入力設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/skillsub_logic.json)と[シャルの試打](https://img.game8.jp/13275390/c4c99c9b265dbed2b780e5953d9a5485.mp4/show)を参考に、次のように見積もった。0.10秒と55%は推定値で、技ごとの最速入力時刻は未確認。以下の計算では、技ごとに指定がなければ最初の命中時刻を基準にする。
+
+- **星響スキル、星極スキル、交代**は、基準時刻の0.10秒後に受け付ける。それより早く最後の判定が終われば、その時点で受け付ける。
+- **通常攻撃とチャージ攻撃**は、上の条件に加え、基準時刻から最後の判定までの時間の55%が過ぎるのを待つ。
+
+星極スキルの発動後は、技の動作と最後の直接攻撃が両方とも終わるまで、キャラクターの技、交代、スターリンク攻撃を受け付けない。キボの特殊スキルはこの間も発動でき、次の操作を遅らせることもない。
+
+### 攻撃の時刻と命中数
+
+| キャラクター | 計算上の仮定 |
+| --- | --- |
+| [シャル](https://promilia.wiki/content/v2/details/hero/109002.json.gz) | 槍を構えてから投げるまでに89フレームかかる。槍と追撃の命中判定には正式版のデータを使う。 |
+| [塗山小玉](https://promilia.wiki/content/v2/details/hero/101010.json.gz) | 通常攻撃の3・4段目は各段の12フレーム目に当たる。特殊チャージ攻撃と強化特殊チャージ攻撃の最終撃は発動から1.8秒後に当たる。 |
+| [ペイペイ](https://promilia.wiki/content/v2/details/hero/101008.json.gz) | 星極スキルの地属性の小弾は、合計倍率と1発の倍率から7発と推定した。138〜198フレーム目に10フレームおきに当たる。 |
+| [ミィティ](https://promilia.wiki/content/v2/details/hero/108003.json.gz) | フルチャージにかかる時間は通常78フレーム、短縮時はその半分の39フレームとする。敵1体にチャージ矢3本と雷球、星極スキルの雷矢1本が当たる。 |
+| [メイプル](https://promilia.wiki/content/v2/details/hero/199008.json.gz) | 星響スキルの1段目から1秒後に強化がかかる。法陣は設置の0.3秒後から1秒おきに10回当たる。 |
+| [メーツァ](https://promilia.wiki/content/v2/details/hero/107002.json.gz) | 星響スキルの18発は初撃から最終撃まで等間隔で当たる。初撃は0.25秒後と仮定し、最終撃には正式版の114フレーム目を使う。種はチャージ終了時にまとめて拾う。 |
+| [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz) | 星響スキルは30・35・40・45フレーム目に当たる。木棺は召喚の3秒後から18秒後まで3秒おきに攻撃する。各回で同じ属性の攻撃が複数回当たる場合は1回にまとめる。 |
+| [ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz) | 「勇気のアウラ」は召喚時の一撃に続いて、3秒おきに最大13回攻撃する。 |
+
+キボの弾は、着弾時刻が分からない場合は原則として発射の0.5秒後に当たるものとする。攻撃回数と継続時間だけが分かる場合は、各回の間隔を等しくする。
+
+- 「[光耀連撃](https://promilia.wiki/content/v2/details/pet/500309.json.gz)」の光線は、最大倍率824.8%と各段の倍率から40回当たると推定した。
+- 「[種まきの季節](https://promilia.wiki/pet/500421)」では、発動の5秒後に出場中のキャラクターが種を5粒すべて拾うと仮定した。
 
 ### 通常攻撃からの派生
 
-[日本語版のスキル説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_level.json)と[調律の説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)で派生条件を確認した。各段の倍率と判定には以下のキャラクターデータを使った。
+派生条件は[日本語版のスキル説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_level.json)と[調律の説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json)で確認した。各段の倍率と判定は、キャラクター名のリンク先にあるデータを使う。
 
-- [アビィ](https://promilia.wiki/content/v2/details/hero/107003.json.gz)は通常攻撃2段目から第二形態、3段目から第三形態に派生する。[キャスベル](https://promilia.wiki/content/v2/details/hero/112001.json.gz)は2段目から第二形態、4段目から第三形態に派生する。
-- [アニス](https://promilia.wiki/content/v2/details/hero/112002.json.gz)の通常攻撃2・3段目と[ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)の2段目は弾の発射時刻が未確認のため、1段目と同じく12フレーム目から6フレーム間隔と仮定した。ルルカの3段目からの高速チャージには星響後と同じ2段階の攻撃を使う。日本語版には3段階の5撃目の効果のみ記載がある。中国版には通常攻撃3段目から2段階まで溜めた場合にも命中時に水の刻印と防御力低下が付くと明記されているため、その効果を初撃に適用した。
-- [星臨者](https://promilia.wiki/content/v2/details/hero/199001.json.gz)は通常攻撃4段目から派生チャージ攻撃につなぐ。
+- [アビィ](https://promilia.wiki/content/v2/details/hero/107003.json.gz)は通常攻撃の2段目から特殊チャージ攻撃の第二形態に、3段目から第三形態に移る。
+- [キャスベル](https://promilia.wiki/content/v2/details/hero/112001.json.gz)は通常攻撃の2段目から特殊チャージ攻撃の第二形態に、4段目から第三形態に移る。
+- [星臨者](https://promilia.wiki/content/v2/details/hero/199001.json.gz)は通常攻撃の4段目から派生チャージ攻撃につなぐ。
+
+[アニス](https://promilia.wiki/content/v2/details/hero/112002.json.gz)の通常攻撃の2・3段目と[ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)の2段目は、弾を発射する時刻が分かっていない。いずれも1段目と同じく、各段の12フレーム目から6フレームおきに発射すると仮定した。
+
+ルルカが通常攻撃の3段目から高速チャージするときは、星響スキルの後と同じく2段階まで溜め、初撃で水の刻印と防御力低下を付与する。日本語版の説明でこの効果に触れているのは3段階目の5撃目だけだが、中国版には通常攻撃の3段目から2段階まで溜めた場合にも付与するとある。
 
 ## 体勢と星極チャージ
 
-| 対象             | 採用値と根拠                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ボスの体勢       | 正式版のLv.100・防御力1,000・体勢20,000の設定を使う。体勢回復は60秒後から毎秒1,000。協力攻撃ポイントは敵によって異なり、計算には残り70%と27.5%の組み合わせを使う。 [難易度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_difficulty.json)・[体勢](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[敵別設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/enemy.json)                             |
-| ブレイク         | ダウン11秒と起き上がり1秒を合わせた12秒間、被ダメージを1.5倍にする。追い打ちの補正は1スタックにつき10%、最大6スタックとする。起き上がり中も補正が続くこと、EX以外には追い打ちも掛かることは有志検証による。 [起き上がり](https://www.bilibili.com/video/BV1cYCuz9EXR/?t=470)・[追い打ち](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=290)                                                                                                                                                                                                                                                          |
-| スターリンク攻撃 | 受付期限の10秒は日・中の正式版設定値10,000ミリ秒による。演出中にカウントが進むかは未確認のため、ポイント到達後、行動時間か戦闘時計のどちらかが先に10秒に達した時点で締め切る。着弾は入力と同時と仮定する。トランゴの正式版には40フレーム目に衝突判定がある。 [時間設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/game.json)・[ゲーム内説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/guide_pic.json)・[トランゴ](https://promilia.wiki/content/v2/details/pet/500206.json.gz) |
-| 星極チャージ     | 正式版の自然回復量は、出場中が毎秒0.417、控えが毎秒0.2084。計算では回復効率を掛けるが、有志検証では自然回復は効率の対象外。命中による回復は出場者の効率を反映した量の半分が各控えに入り、出場者が満タンでも共有される。 [正式版](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/battle_info.json)・[回復効率](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=533)・[満タン時の共有](https://www.bilibili.com/video/BV1P5CAzkEuD/?t=111)                                                                                                         |
+### ボスの体勢とブレイク
+
+ボスはLv.100、防御力1,000、体勢20,000とする。最後に体勢を削ってから60秒経つと、毎秒1,000ずつ回復する。協力攻撃ポイントは敵ごとに異なるため、ここでは体勢が残り70%と27.5%のときに到達する設定を使う（[難易度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_difficulty.json)・[体勢](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/template_value.json)・[敵別設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/enemy.json)）。
+
+ブレイクすると、ダウンの11秒間と[起き上がり](https://www.bilibili.com/video/BV1cYCuz9EXR/?t=470)の1秒間、計12秒間にわたって敵の被ダメージが1.5倍になる。通常ダメージと真ダメージには、さらに[追い打ち](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=290)の補正が1スタックにつき10%、最大6スタックまでかかる。起き上がり中の補正と追い打ちの対象は有志の検証に基づく。
+
+### スターリンク攻撃
+
+協力攻撃ポイントに到達すると、[ゲーム内説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/guide_pic.json)にあるスターリンク攻撃を10秒間受け付ける。日本語版と中国版の[時間設定](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/game.json)はいずれも10,000ミリ秒。演出中もこの時間が減るかは未確認のため、行動時間と戦闘時計のいずれかで先に10秒が過ぎた時点で受け付けを終える。
+
+[トランゴ](https://promilia.wiki/content/v2/details/pet/500206.json.gz)の正式版データには40フレーム目に衝突判定があるが、シミュレーターではすべてのキボで入力と同時に命中すると仮定した。
+
+### 星極チャージの回復
+
+[正式版](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/battle_info.json)の自然回復量は出場中が毎秒0.417、控えが毎秒0.2084。シミュレーターでは自然回復にも回復効率を掛けているが、[有志の検証](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=533)では自然回復に回復効率は影響しないと報告されている。
+
+出場中のキャラクターが攻撃を当てると、本人の回復効率を反映した回復量の半分を控えの各キャラクターも受け取る。本人の星極チャージが[満タンでも共有される](https://www.bilibili.com/video/BV1P5CAzkEuD/?t=111)。
 
 ## 刻印の効果
 
-刻印は各属性5枚までとする。[正式版の刻印説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/element_marks.json)には風の回復量や光の追加ダメージの倍率がないため、下表の仮定を使う。
+刻印は属性ごとに5枚まで所持できる。[正式版の刻印説明](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/element_marks.json)には風の回復量や光の追加ダメージの倍率が記載されていないため、次の値を仮定した。
 
-| 対象   | 計算上の扱い                                                                                                                                                     |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 風     | 1枚につき、所持中は星極チャージ回復効率を0.4%上げ、消費時は0.3回復すると仮定する。                                                                               |
-| 光     | 所持中は5秒ごとの最初の攻撃で追加のEXダメージが発生する。倍率は1枚につき1%と仮定。消費時の星極チャージ回復は枚数によらず0.3799で、回復自体が公開資料では未確認。 |
-| 木     | 消費1枚あたり味方全体のEX強度を3%上げる。[刻印と木EX](https://www.bilibili.com/video/BV1cYCuz9EXR/?t=549)で報告された値は0.6%。                                  |
-| 未反映 | 有志検証で見られる40秒ごとの刻印の減衰と、[地EX](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=374)の体勢削り増加（消費1枚あたり0.2%）。                        |
+| 属性 | 所持中 | 消費時 |
+| --- | --- | --- |
+| 風 | 1枚につき星極チャージ回復効率が0.4%上がる。 | 1枚につき星極チャージが0.3回復する。 |
+| 光 | 出場中のキャラクターの攻撃で、1枚につき倍率1%の追加EXダメージが発生する。再発動には5秒かかる。 | 枚数にかかわらず星極チャージが0.3799回復する。公開資料では回復すること自体を確認できていない。 |
+
+木の刻印を消費すると、1枚につき味方全体のEX強度が3%上がるものとして計算する。[刻印と木EX](https://www.bilibili.com/video/BV1cYCuz9EXR/?t=549)の検証で報告された値は1枚につき0.6%で、計算に使っている値とは異なる。
+
+有志の検証では40秒ごとに刻印が減るほか、[地EX](https://www.bilibili.com/video/BV1xmCgzAE7y/?t=374)で体勢を削る量が消費1枚につき0.2%増えると報告されている。どちらも計算には含めていない。
 
 ## ダメージ計算の係数
 
-[星原档案室の計算式](https://promilia.wiki/damage)を参照。以下はシミュレーターの採用値で、各係数が現行のゲームと一致するかは未確認。
+[星原档案室の計算式](https://promilia.wiki/damage)を参考に、ダメージの種類ごとに次の補正を掛ける。各係数が現行のゲームと一致するかは未確認。
 
-| 対象           | 採用値                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| EX強度         | EXダメージでは100、通常・真ダメージでは4,000で割って倍率に加える。EXダメージの倍率は最低1倍。 |
-| 防御とレベル差 | 防御補正の基準値は500＋攻撃側Lv.×5。敵の方が高レベルなら、差が1増すごとに0.96倍。             |
-| 会心           | 基準倍率は通常1.5倍、EXは2倍。真ダメージには会心・防御・レベル差の補正を適用しない。          |
+| ダメージ | EX強度による倍率 | 会心時の基準倍率 | 防御とレベル差の補正 |
+| --- | --- | --- | --- |
+| 通常 | 1 ＋ EX強度 ÷ 4,000 | 1.5倍 | あり |
+| EX | 1 ＋ EX強度 ÷ 100（最低1倍） | 2倍 | あり |
+| 真 | 1 ＋ EX強度 ÷ 4,000 | 会心なし | なし |
+
+防御補正の基準値は「500 ＋ 攻撃側のレベル × 5」。攻撃側より敵のレベルが高い場合は、レベル差が1増すごとにダメージが0.96倍になる。
 
 ## 比較に使う条件
 
-属性相性はすべて等倍とする。編成を同じ育成条件で比べるため、次の項目を固定する。
+属性相性はすべて等倍とし、どの編成でも育成条件を次のようにそろえる。
 
-| 対象         | 固定条件                                                                 | 参照先                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| キャラクター | Lv.100、スキルLv.12、臨階と星祝は最大、好感度がある場合はLv.10           | [キャラクター](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero.json)・[臨階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)・[調律](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json) |
-| 装備         | 推奨Lv.45装備、伝説品質、強化+15、重ね+6                                 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果](https://game8.jp/azurpromilia/847912)                                                                                                                                                                                             |
-| アニマ       | Lv.100                                                                   | [アニマ](https://promilia.ennead.cc/ja/anima)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| キボ         | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身の図鑑報酬は最大 | [絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json)                                                                                                                  |
+| 対象 | 育成条件 | 出典 |
+| --- | --- | --- |
+| キャラクター | Lv.100、スキルLv.12、臨階と星祝は最大、好感度がある場合はLv.10 | [キャラクター](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero.json)・[臨階](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rank.json)・[星祝](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/talent_rune.json)・[好感度](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_favorability_info.json)・[調律](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/hero_grade.json) |
+| 装備 | 推奨Lv.45装備、伝説品質、強化+15、重ね+6 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果](https://game8.jp/azurpromilia/847912) |
+| アニマ | Lv.100 | [アニマ](https://promilia.ennead.cc/ja/anima) |
+| キボ | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身の図鑑報酬は最大 | [絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json) |
