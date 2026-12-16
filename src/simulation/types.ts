@@ -1,9 +1,9 @@
 import type { AnimaId, AnimaStage } from "./anima.ts";
+import type { ComboRules } from "./characters/combo-rules.ts";
 import type { Combat } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
-import type { SimulationTrace } from "./validation.ts";
 
 const markElementNames = {
   fire: "火",
@@ -59,6 +59,7 @@ export type Actor = {
   baseExStrength?: number;
   breakValue?: number;
   flatAttack?: number;
+  /** @see [Passive recovery](../../docs/specs/mechanics.md#体勢と星極チャージ) */
   chargePerSecond?: { active: number; reserve: number };
   elementBonuses?: Partial<Record<DamageElement, number>>;
   actionBonuses?: Partial<Record<NonNullable<Action["category"]>, number>>;
@@ -148,7 +149,6 @@ export type Action = ActionTiming & {
   maxCharges?: number;
   sharedCooldown?: Cooldown;
   chargeCost?: number;
-  holdForBreak?: boolean;
   inputRequirement?: (combat: Combat, actor: Actor) => string | undefined;
   heldMarkAlternatives?: Marks;
   hits?:
@@ -181,26 +181,9 @@ export type Buff = {
 
 export type PartyBuff = Omit<Buff, "target">;
 
-export type MarkRequest = {
-  at: number;
-  missing: Marks;
-  consumed: number;
-  attack?: Action;
-  plannedActions?: readonly Action[];
-  actorId?: string;
-  phase?: "start" | number | `afterEnd/${number}`;
-  occurrence: number;
-  pendingOrder?: number;
-};
-
 export type PlannedAction = Action | ((combat: Combat) => Action | Action[]);
-export type Rotation = (
-  combat: Combat,
-  member: Member,
-  missingMarks?: Readonly<Marks>,
-) => readonly PlannedAction[];
-
 export type Character = {
+  combos?: ComboRules;
   actor: Actor;
   ultimate?: Extract<Action, { category: "星極スキル" }>;
   starBlessings?: StatSource;
@@ -212,29 +195,12 @@ export type Character = {
   jointAttack?: Pick<Hit, "element" | "multiplier" | "breakMultiplier">;
   onEntry?: Action;
   onExit?: Action;
-  blocksSwitch?: (combat: Combat) => boolean;
-  protectsFollowUp?: (previous: Action, next: Action) => boolean;
-  wantsReentry?: (combat: Combat, member: Member) => boolean;
-  kiboTrigger?: PlannedAction;
-  rotation: Rotation;
-  supportRotations?: (
-    combat: Combat,
-    member: Member,
-  ) => readonly { rotation: readonly PlannedAction[]; effect?: string }[];
-  pursuitFollowUp?: Action;
-  wantsFieldTime?: (combat: Combat, member: Member) => boolean;
-};
-
-type KiboSupportPlan = {
-  special?: "whenActive" | "requestFieldTime";
-  triggerSkill?: boolean;
 };
 
 export type Kibo = {
   actor: Actor;
   elements?: readonly Element[];
   special: Action;
-  resonanceInputAfterSpecial?: Readonly<Partial<Record<string, number>>>;
   skills: readonly Action[];
   jointAttack?: {
     name: string;
@@ -243,7 +209,6 @@ export type Kibo = {
   onBattleStart?: Effect;
   onEntry?: Effect;
   onMarkGained?: (combat: Combat, actor: Actor, element: Element) => void;
-  planSupport?: (combat: Combat, member: Member) => KiboSupportPlan;
 };
 
 export type Member = {
@@ -291,8 +256,6 @@ export type DamageEvent = {
 export type BreakWindow = { start: number; end: number };
 
 export type Result = {
-  trace?: SimulationTrace;
-  branchSearch?: { evaluatedCandidates: number; limitReached: boolean };
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];

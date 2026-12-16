@@ -1,3 +1,4 @@
+import { actorKey } from "./characters/identity.ts";
 import type { Combat } from "./combat.ts";
 import { attackPower } from "./damage.ts";
 import { evenHits, frameHits, intervalHits } from "./hits.ts";
@@ -13,6 +14,7 @@ import { applyCatalogKiboTraits } from "./kibo-traits.ts";
 import { equipActor, type StatSource } from "./stats.ts";
 import { framesPerSecond, intervalTimes } from "./timing.ts";
 import {
+  type Action,
   type Actor,
   type Buff,
   type Effect,
@@ -90,17 +92,32 @@ function developedKiboActor(
   );
 }
 
+const lightBodyBarrage = {
+  name: "光体連射",
+  category: "スキル",
+  cooldown: 10,
+  sharedCooldown: kiboSkillCooldown,
+  hits: evenHits("light", 0.1, 0.6, 3, 0.35, 0, 0.012),
+} satisfies Omit<Action, "id">;
+
+const callLightning = {
+  name: "召雷",
+  category: "スキル",
+  cooldown: 4,
+  sharedCooldown: kiboSkillCooldown,
+  hits: evenHits("lightning", 0.15, 0.4, 2, 0.219, 0, 0.009),
+} satisfies Omit<Action, "id">;
+
 const morphoreKibo: Kibo = {
   jointAttack: {
     name: "霊蝶の舞",
     hit: { element: "wind", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("morphore"),
-  planSupport: () => ({ special: "whenActive" }),
   onEntry: (combat, actor) =>
     combat.buff({
       id: "利発でかわいい",
-      target: actor.id,
+      target: actorKey(actor),
       duration: 16,
       bonuses: { attackRate: 0.14 },
     }),
@@ -117,7 +134,7 @@ const morphoreKibo: Kibo = {
       if (partner?.elements.includes("wind")) {
         buffs.push({
           id: "幻惑の風",
-          target: partner.actor.id,
+          target: actorKey(partner.actor),
           duration: 16,
           bonuses: {
             exStrengthRate: Math.min(
@@ -127,7 +144,7 @@ const morphoreKibo: Kibo = {
           },
         });
       }
-      for (const target of [actor.id, partner?.actor.id]) {
+      for (const target of [actorKey(actor), actorKey(partner?.actor)]) {
         if (target) {
           buffs.push({
             id: "活性燐粉",
@@ -153,14 +170,7 @@ const morphoreKibo: Kibo = {
         ...evenHits("wind", 1.4, 4.2, 8, 0.184, 0, 0.005),
       ],
     },
-    {
-      id: "light-skill",
-      name: "光体連射",
-      category: "スキル",
-      cooldown: 10,
-      sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("light", 0.1, 0.6, 3, 0.35, 0, 0.012),
-    },
+    { id: "light-skill", ...lightBodyBarrage },
   ],
 };
 
@@ -176,7 +186,6 @@ const froglemiKibo: Kibo = {
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("froglemi"),
-  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: "暴風の音域",
@@ -186,8 +195,8 @@ const froglemiKibo: Kibo = {
     onStart: (combat) => {
       if (combat.active) {
         for (const target of [
-          combat.active.character.actor.id,
-          combat.active.kibo.actor.id,
+          actorKey(combat.active.character.actor),
+          actorKey(combat.active.kibo.actor),
         ]) {
           combat.buff({
             ...performanceBuff,
@@ -212,14 +221,7 @@ const froglemiKibo: Kibo = {
       sharedCooldown: kiboSkillCooldown,
       hits: evenHits("wind", 0.3, 4.8, 16, 0.107, 0, 0.003),
     },
-    {
-      id: "lightning-skill",
-      name: "召雷",
-      category: "スキル",
-      cooldown: 4,
-      sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219, 0, 0.009),
-    },
+    { id: "lightning-skill", ...callLightning },
   ],
 };
 
@@ -236,11 +238,6 @@ const moflineKibo: Kibo = {
     hit: { element: "light", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("mofline"),
-  planSupport: (combat, { kibo }) => ({
-    special: combat.hasBuff(burstingSweetness, kibo.actor.id)
-      ? undefined
-      : "whenActive",
-  }),
   special: {
     id: "special",
     name: "もふもふ爆弾",
@@ -252,7 +249,7 @@ const moflineKibo: Kibo = {
     ].map((hit) => ({
       ...hit,
       onHit: (combat, actor) =>
-        combat.buff({ ...burstingSweetnessBuff, target: actor.id }),
+        combat.buff({ ...burstingSweetnessBuff, target: actorKey(actor) }),
     })),
     grantsMarks: { light: 2 },
   },
@@ -263,7 +260,8 @@ const moflineKibo: Kibo = {
       category: "スキル",
       cooldown: 1,
       hits: (combat, actor) => {
-        const enhanced = combat.resource(`${actor.id}/${chargedLight}`) === 6;
+        const enhanced =
+          combat.resource(`${actorKey(actor)}/${chargedLight}`) === 6;
         return evenHits(
           "light",
           0.15,
@@ -275,7 +273,7 @@ const moflineKibo: Kibo = {
         );
       },
       onStart: (combat, actor) => {
-        const id = `${actor.id}/${chargedLight}`;
+        const id = `${actorKey(actor)}/${chargedLight}`;
         combat.setResource(id, (combat.resource(id) + 1) % 7);
       },
     },
@@ -299,7 +297,6 @@ const dragblazeKibo: Kibo = {
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("dragblaze"),
-  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: "竜炎降臨",
@@ -315,9 +312,9 @@ const dragblazeKibo: Kibo = {
       const targets = partner?.elements.includes("fire")
         ? [actor, partner.actor]
         : [actor];
-      return targets.map(({ id: target }) => ({
+      return targets.map((target) => ({
         id: blazingFlames,
-        target,
+        target: actorKey(target),
         duration: 16,
         bonuses: { criticalRate: 0.16, criticalDamageBonus: 0.3 },
       }));
@@ -370,15 +367,11 @@ const connectedFateBuff: PartyBuff = {
   bonuses: { elementDamageBonus: 0.05 },
 };
 const dreamNineTailKibo: Kibo = {
-  resonanceInputAfterSpecial: { "lan-xiangzi": 1 / 3, luruka: 0.2 },
   jointAttack: {
     name: "夢華の九尾の打撃",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("dream-nine-tail"),
-  planSupport: (combat) => ({
-    special: combat.hasBuff(connectedFate) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: "緋霞熾炎",
@@ -427,11 +420,6 @@ const lulunefiKibo: Kibo = {
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   actor: developedKiboActor("lulunefi"),
-  planSupport: (combat, { character }) => ({
-    special: combat.hasBuff(lulunefiMovement, character.actor.id)
-      ? undefined
-      : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: lulunefiMovement,
@@ -446,9 +434,9 @@ const lulunefiKibo: Kibo = {
       return combat.members
         .flatMap(({ character, kibo }) => [character.actor, kibo.actor])
         .filter((ally) => ally !== actor)
-        .map(({ id: target }) => ({
+        .map((target) => ({
           id: lulunefiMovement,
-          target,
+          target: actorKey(target),
           duration: 16,
           elements: ["lightning"],
           bonuses: { elementDamageBonus },
@@ -496,7 +484,7 @@ function heavyWaveTargets(combat: Combat): string[] {
     .filter(({ elements }) =>
       waterLight.some((element) => elements.includes(element)),
     )
-    .map(({ actor }) => actor.id);
+    .map(({ actor }) => actorKey(actor));
 }
 const amaltheiaKibo: Kibo = {
   actor: developedKiboActor("amaltheia", {
@@ -509,9 +497,6 @@ const amaltheiaKibo: Kibo = {
     name: "輝光の奔流",
     hit: { element: "water", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(shiningSpring) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: shiningSpring,
@@ -568,9 +553,6 @@ const trangoKibo: Kibo = {
       bonuses: { exDamageBonus: 0.22 },
     });
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(groundEcho) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: groundEcho,
@@ -592,14 +574,7 @@ const trangoKibo: Kibo = {
     ],
   },
   skills: [
-    {
-      id: "light-barrage",
-      name: "光体連射",
-      category: "スキル",
-      cooldown: 10,
-      sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("light", 0.1, 0.6, 3, 0.35, 0, 0.012),
-    },
+    { id: "light-barrage", ...lightBodyBarrage },
     {
       id: "piercing-laser",
       name: "貫通レーザー",
@@ -626,9 +601,6 @@ const blackWhiteWuanKibo: Kibo = {
       bonuses: { criticalRate: 0.095 },
     });
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(soulField) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: soulField,
@@ -682,19 +654,18 @@ const giganshauraKibo: Kibo = {
   onBattleStart: (combat, actor) => {
     combat.buff({
       id: "剣闘士",
-      target: actor.id,
+      target: actorKey(actor),
       duration: Infinity,
       bonuses: { attackRate: 0.1 },
     });
     combat.buff({
       id: "熟練ハンター",
-      target: actor.id,
+      target: actorKey(actor),
       duration: Infinity,
       duringBreak: true,
       bonuses: { attackRate: 0.15 },
     });
   },
-  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: gigandSmash,
@@ -706,9 +677,9 @@ const giganshauraKibo: Kibo = {
       const targets = partner?.elements.includes("earth")
         ? [actor, partner.actor]
         : [actor];
-      return targets.map(({ id: target }) => ({
+      return targets.map((target) => ({
         id: gigandSmash,
-        target,
+        target: actorKey(target),
         duration: 16,
         bonuses: {
           attackRate: Math.min(
@@ -746,9 +717,6 @@ const cloneckKibo: Kibo = {
     name: "クローネックの尻尾なぎ払い",
     hit: { element: "wood", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(greenBreath) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: greenBreath,
@@ -812,9 +780,6 @@ const radivaKibo: Kibo = {
     name: "ラディーバの突撃",
     hit: { element: "lightning", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(majorDamageTaken) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: thunderFlash,
@@ -841,14 +806,7 @@ const radivaKibo: Kibo = {
       sharedCooldown: kiboSkillCooldown,
       hits: evenHits("lightning", 0.6, 1.4, 4, 0.852, 0, 0.026),
     },
-    {
-      id: "call-lightning",
-      name: "召雷",
-      category: "スキル",
-      cooldown: 4,
-      sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("lightning", 0.15, 0.4, 2, 0.219, 0, 0.009),
-    },
+    { id: "call-lightning", ...callLightning },
   ],
 };
 
@@ -869,7 +827,6 @@ const gayakuKibo: Kibo = {
     name: "ガヤックの突進",
     hit: { element: "earth", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  planSupport: () => ({ special: "whenActive" }),
   special: {
     id: "special",
     name: guardianField,
@@ -914,21 +871,19 @@ const dyingLightStarmieKibo: Kibo = {
     hit: { element: "dark", multiplier: 6.529, breakMultiplier: 0.1 },
   },
   onBattleStart: (combat, actor) => {
-    const id = `${actor.id}/${starlight}`;
+    const id = `${actorKey(actor)}/${starlight}`;
     combat.scheduleEvery(20, (combat) =>
       combat.setResource(id, Math.min(2, combat.resource(id) + 1)),
     );
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(burnout) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: fadingLight,
     category: "特殊スキル",
     cooldown: 18,
     hits: (combat, actor) => {
-      const count = 6 * (combat.resource(`${actor.id}/${starlight}`) + 1);
+      const count =
+        6 * (combat.resource(`${actorKey(actor)}/${starlight}`) + 1);
       return [
         ...intervalHits("dark", 0.5, 0.15, count, 0.892, 0, 0.057).map(
           (hit) => ({
@@ -945,7 +900,7 @@ const dyingLightStarmieKibo: Kibo = {
       ];
     },
     onStart: (combat, actor) => {
-      combat.setResource(`${actor.id}/${starlight}`, 0);
+      combat.setResource(`${actorKey(actor)}/${starlight}`, 0);
     },
   },
   skills: [
@@ -958,7 +913,7 @@ const dyingLightStarmieKibo: Kibo = {
       hits: evenHits("dark", 0.4, 1.4, 6, 0.07, 0, 0.002),
       onEnd: (combat, actor) => {
         combat.applyDamageOverTime(6);
-        const curse = `${actor.id}/鬼火`;
+        const curse = `${actorKey(actor)}/鬼火`;
         const application = combat.resource(curse) + 1;
         combat.setResource(curse, application);
         combat.schedule(intervalTimes(1, 1, 6), (combat) => {
@@ -1008,9 +963,6 @@ const karabirdKibo: Kibo = {
     name: "カラバードの突進",
     hit: { element: "fire", multiplier: 6.529, breakMultiplier: 0.1 },
   },
-  planSupport: (combat) => ({
-    special: combat.hasBuff(burnedOut) ? undefined : "requestFieldTime",
-  }),
   special: {
     id: "special",
     name: burnedOut,
@@ -1140,7 +1092,7 @@ export function equipKibo(
   const { actor } = kibo;
   const equipped = applyKiboFactors(
     { ...kibo, elements },
-    { ...actor, id: `${partner.id}/${id}` },
+    { ...actor, id: `${actorKey(partner)}/${id}` },
     [innate.name, resolveKiboShiny(id, shinyId).name],
     { defense: actor.baseDefense, hp: actor.baseHp },
   );

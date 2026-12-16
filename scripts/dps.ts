@@ -15,6 +15,7 @@ import {
   scenarioFromSelection,
   writeSimulationQuery,
 } from "../src/components/simulation-query.ts";
+import { actorKey, actorLabel } from "../src/simulation/characters/identity.ts";
 import { second } from "../src/simulation/combat.ts";
 import {
   availableMembers,
@@ -28,13 +29,16 @@ import type { Result } from "../src/simulation/types.ts";
 const durations = battleDurations.map((duration) => duration / second);
 const defaultDuration = preset.duration / second;
 const names = new Map(
-  availableMembers.map(({ character: { actor } }) => [actor.id, actor.name]),
+  availableMembers.map(({ character: { actor } }) => [
+    actorKey(actor),
+    actorLabel(actor),
+  ]),
 );
 const mains = availableMembers.flatMap(({ isMain, character }) =>
-  isMain ? [character.actor.id] : [],
+  isMain ? [actorKey(character.actor)] : [],
 );
 const supports = availableMembers.flatMap(({ isMain, character }) =>
-  isMain ? [] : [character.actor.id],
+  isMain ? [] : [actorKey(character.actor)],
 );
 
 function rosterCases(duration: number): string[] {
@@ -87,13 +91,13 @@ function fingerprints(result: Result) {
   return {
     order: digest([
       result.timeline.map(({ actor, memberId, action, category }) => [
-        actor.id,
+        actorKey(actor),
         memberId,
         action,
         category,
       ]),
       result.damageEvents.map(({ actor, category, actionCategory }) => [
-        actor.id,
+        actorKey(actor),
         category,
         actionCategory,
       ]),
@@ -108,7 +112,7 @@ function fingerprints(result: Result) {
         Object.entries(marks).sort(),
         damage,
         damageEvents.map(({ actor, category, damage }) => [
-          actor.id,
+          actorKey(actor),
           category,
           damage,
         ]),
@@ -122,7 +126,7 @@ function fingerprints(result: Result) {
           duringBreak,
           calculation,
         }) => [
-          actor.id,
+          actorKey(actor),
           category,
           actionCategory,
           damage,
@@ -142,11 +146,11 @@ function fingerprints(result: Result) {
         ],
       ),
       Array.from(result.stanceDamageByActor, ([actor, amount]) => [
-        actor.id,
+        actorKey(actor),
         amount,
       ]).sort(),
       Array.from(result.jointAttackStanceDamageByKibo, ([actor, amount]) => [
-        actor.id,
+        actorKey(actor),
         amount,
       ]).sort(),
     ]),
@@ -399,7 +403,7 @@ function regressionReport(runs: Runs, baseline: Runs): string {
   ].join("\n");
 }
 
-async function main() {
+function readOptions() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -471,6 +475,13 @@ node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
   );
   if (!Number.isSafeInteger(jobs) || jobs < 1)
     throw new Error("--jobs には1以上の整数を指定してください。");
+  return { cases, jobs, regression, byCharacter, baseline, json: values.json };
+}
+
+async function main() {
+  const options = readOptions();
+  if (!options) return;
+  const { cases, jobs, regression, byCharacter, baseline, json } = options;
   const runs = await runCases(cases, Math.min(jobs, cases.length), regression);
   const { enemy, windCharge } = preset;
   const snapshot: Snapshot = {
@@ -482,7 +493,7 @@ node scripts/dps.ts --baseline FILE [--jobs N] [--by-character]`);
     runs,
   };
   console.log(
-    values.json
+    json
       ? JSON.stringify(snapshot)
       : regression && baseline
         ? [

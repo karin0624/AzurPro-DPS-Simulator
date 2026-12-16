@@ -52,6 +52,8 @@ function heal(
     combat.buff({ ...grassland, target: partyTarget });
 }
 
+const ultimateMarkCharge = 8;
+
 function chargeParty(combat: Combat, charge: number): void {
   for (const { character } of combat.members)
     combat.gainFixedCharge(character.actor, charge);
@@ -97,6 +99,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: healingTime,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.7,
   chargeCost: 100,
   hits: withFirstHit(
@@ -112,7 +115,7 @@ const ultimate: Action = {
       onConsumeMarks: (combat, actor) => {
         const tuned = combat.characterStageFor(actor) >= 6;
         combat.buff({ ...healingBuff(tuned), target: partyTarget });
-        if (tuned) chargeParty(combat, 8);
+        if (tuned) chargeParty(combat, ultimateMarkCharge);
       },
     },
   ),
@@ -128,6 +131,24 @@ const ultimate: Action = {
 };
 
 export const anais: Character = {
+  ultimate,
+  combos: {
+    inputBounds: {
+      charge: { pending: { onConsumeMarks: ultimateMarkCharge } },
+    },
+    normalStages: 3,
+    actions: [resonance, charged],
+    addChoices({ stage, previous, add }) {
+      if (stage >= 2 && previous === "resonance") add(charged);
+    },
+    optimalCombos: [
+      { ids: ["resonance"], maxStage: 1 },
+      { ids: ["resonance", "derived-charged"], minStage: 2 },
+      ["ultimate"],
+      { ids: ["resonance", "ultimate"], maxStage: 1 },
+      { ids: ["resonance", "derived-charged", "ultimate"], minStage: 2 },
+    ],
+  },
   resonance: (combat) =>
     combat.characterStageFor(
       combat.active?.character.actor ?? combat.main.character.actor,
@@ -161,18 +182,5 @@ export const anais: Character = {
     category: "星閃スキル",
     cooldown: 24,
     onStart: (combat) => combat.buffOnField(exitBuff),
-  },
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    !combat.hasBuff(noMischief) || combat.ready(actor, ultimate),
-  rotation: (combat, { character: { actor } }) => {
-    const stage = combat.characterStageFor(actor);
-    const availableResonance = stage >= 1 ? tunedResonance : resonance;
-    if (combat.ready(actor, availableResonance))
-      return [
-        availableResonance,
-        ...(stage >= 2 ? [charged] : []),
-        (combat) => (combat.ready(actor, ultimate) ? ultimate : []),
-      ];
-    return combat.ready(actor, ultimate) ? [ultimate] : [];
   },
 };

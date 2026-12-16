@@ -5,6 +5,7 @@ import {
   animaStages,
   defaultAnimaStage,
 } from "../simulation/anima.ts";
+import { actorKey } from "../simulation/characters/identity.ts";
 import { second } from "../simulation/combat.ts";
 import { type EquipmentId, equipmentOptions } from "../simulation/equipment.ts";
 import { kiboOptions, resolveKiboShiny } from "../simulation/kibo.ts";
@@ -48,7 +49,7 @@ const loadoutFields = [
   "equipment",
 ] as const;
 const membersById = new Map(
-  availableMembers.map((member) => [member.character.actor.id, member]),
+  availableMembers.map((member) => [actorKey(member.character.actor), member]),
 );
 
 const legacyAnimaIds: Readonly<Record<string, AnimaId>> = {
@@ -126,17 +127,20 @@ export function readSimulationQuery(
     return member?.isMain === (index === 0) ? member : undefined;
   });
   const firstFallback =
-    secondSupport?.character.actor.id === defaultFirst.character.actor.id
+    actorKey(secondSupport?.character.actor) ===
+    actorKey(defaultFirst.character.actor)
       ? defaultSecond
       : defaultFirst;
   const firstMember = first ?? firstFallback;
   const secondFallback =
-    firstMember.character.actor.id === defaultSecond.character.actor.id
+    actorKey(firstMember.character.actor) ===
+    actorKey(defaultSecond.character.actor)
       ? defaultFirst
       : defaultSecond;
   const secondMember =
     secondSupport &&
-    secondSupport.character.actor.id !== firstMember.character.actor.id
+    actorKey(secondSupport.character.actor) !==
+      actorKey(firstMember.character.actor)
       ? secondSupport
       : secondFallback;
 
@@ -145,9 +149,10 @@ export function readSimulationQuery(
     member: ConfiguredMember,
   ): PartyMember {
     const { character } = member;
-    const id = character.actor.id;
+    const id = actorKey(character.actor);
     const defaults =
-      preset.members.find((entry) => entry.character.actor.id === id) ?? member;
+      preset.members.find((entry) => actorKey(entry.character.actor) === id) ??
+      member;
     const read = (field: keyof Loadout) => query.get(`${slot}.${field}`);
     const selectedAnima = option(read("anima"), animaOptions);
     const anima =

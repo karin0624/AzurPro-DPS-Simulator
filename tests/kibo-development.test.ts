@@ -6,10 +6,11 @@ import {
 } from "../src/components/simulation-query.ts";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
+import { mapleId, metsaId, tushanXiaoyuId } from "./characters/identities.ts";
 
 test("選択したキボに最大の育成と編成キャラクターからの絆継承を適用する", () => {
   const { members } = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{}, { kibo: "amaltheia" }, { kibo: "black-white-wuan" }],
   );
   const [morphore, amaltheia, blackWhiteWuan] = members.map(
@@ -66,7 +67,7 @@ test("頭脳明晰を別の因子に変更すると、キボが命中しても�
     ["533823", false],
   ] as const) {
     const scenario = scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "maple"],
+      [tushanXiaoyuId, metsaId, mapleId],
       [{ kibo: "radiva", kiboShiny: shiny }],
     );
     const main = scenario.members[0];
@@ -86,7 +87,7 @@ test("水と氷の代表キボが特殊スキルで刻印を付与し、ダメ�
     ["kibo-500116", "ice"],
   ] as const) {
     const scenario = scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "maple"],
+      [tushanXiaoyuId, metsaId, mapleId],
       [{ kibo }],
     );
     const main = scenario.members[0];

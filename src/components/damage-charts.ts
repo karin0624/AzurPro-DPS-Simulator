@@ -9,6 +9,7 @@ import {
   PointElement,
   Tooltip,
 } from "chart.js";
+import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { second } from "../simulation/combat.ts";
 import {
   type Actor,
@@ -153,18 +154,12 @@ function renderLine(
   });
 }
 
-function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
-  const canvas = panel.querySelector("canvas");
-  const legend = panel.querySelector(".damage-legend");
-  const empty = panel.querySelector<HTMLElement>(".damage-empty");
-  if (!canvas || !legend || !empty) return;
-
-  Chart.getChart(canvas)?.destroy();
-  const total = slices.reduce((sum, { amount }) => sum + amount, 0);
-  const sliceColors = slices.map((_, index) => colors[index % colors.length]);
-  canvas.hidden = total === 0;
-  empty.hidden = total !== 0;
-
+function renderLegend(
+  legend: Element,
+  slices: readonly Slice[],
+  sliceColors: readonly string[],
+  total: number,
+) {
   const entries = slices.map(({ name, amount }, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -186,6 +181,22 @@ function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
     return { item, button };
   });
   legend.replaceChildren(...entries.map(({ item }) => item));
+  return entries;
+}
+
+function renderPie(panel: HTMLElement, slices: readonly Slice[]): void {
+  const canvas = panel.querySelector("canvas");
+  const legend = panel.querySelector(".damage-legend");
+  const empty = panel.querySelector<HTMLElement>(".damage-empty");
+  if (!canvas || !legend || !empty) return;
+
+  Chart.getChart(canvas)?.destroy();
+  const total = slices.reduce((sum, { amount }) => sum + amount, 0);
+  const sliceColors = slices.map((_, index) => colors[index % colors.length]);
+  canvas.hidden = total === 0;
+  empty.hidden = total !== 0;
+
+  const entries = renderLegend(legend, slices, sliceColors, total);
   if (total === 0) return;
 
   function highlightLegend(index?: number): void {
@@ -259,27 +270,28 @@ function partySlices(
   const slices: Slice[] = [];
   const jointSlices: Slice[] = [];
   for (const { character, kibo } of scenario.members) {
+    const characterName = actorLabel(character.actor);
+    const kiboName = actorLabel(kibo.actor);
     const duplicate = scenario.members.some(
       (member) =>
         member.character !== character &&
-        member.kibo.actor.name === kibo.actor.name,
+        actorLabel(member.kibo.actor) === kiboName,
     );
     const jointAmount = jointTotals?.get(kibo.actor) ?? 0;
     if (jointAmount > 0) {
-      const name = duplicate
-        ? `${kibo.actor.name}・${character.actor.name}`
-        : kibo.actor.name;
+      const name = duplicate ? `${kiboName}・${characterName}` : kiboName;
       jointSlices.push({
         name: jointAttackLabel(name),
         amount: jointAmount,
       });
     }
     slices.push(
-      { name: character.actor.name, amount: totals.get(character.actor) ?? 0 },
       {
-        name: duplicate
-          ? `${kibo.actor.name}（${character.actor.name}）`
-          : kibo.actor.name,
+        name: characterName,
+        amount: totals.get(character.actor) ?? 0,
+      },
+      {
+        name: duplicate ? `${kiboName}（${characterName}）` : kiboName,
         amount: totals.get(kibo.actor) ?? 0,
       },
     );
@@ -334,6 +346,44 @@ function renderBreakSummary(
   );
 }
 
+function renderCharacterPie(
+  characterPie: HTMLElement,
+  select: HTMLSelectElement,
+  scenario: ResultScenario,
+  damageEvents: readonly DamageEvent[],
+) {
+  const previous = select.value;
+  const characters = scenario.members.map(({ character }) => character.actor);
+  select.replaceChildren(
+    ...characters.map(
+      (actor) => new Option(actorLabel(actor), actorKey(actor)),
+    ),
+  );
+  if (characters.some((actor) => actorKey(actor) === previous))
+    select.value = previous;
+  const renderCharacter = () => {
+    const member = scenario.members[select.selectedIndex];
+    const categories = new Map<string, number>();
+    for (const event of damageEvents) {
+      if (event.actor !== member?.character.actor) continue;
+      const { category, actionCategory, damage } = event;
+      let label = category;
+      if (category === jointAttackCategory) {
+        label = jointAttackLabel(actorLabel(member.kibo.actor));
+      } else if (actionCategory && !category.startsWith(actionCategory)) {
+        label = `${actionCategory}（${category}）`;
+      }
+      categories.set(label, (categories.get(label) ?? 0) + damage);
+    }
+    const slices = [...categories]
+      .sort(([, a], [, b]) => b - a)
+      .map(([name, amount]) => ({ name, amount }));
+    renderPie(characterPie, slices);
+  };
+  select.onchange = renderCharacter;
+  renderCharacter();
+}
+
 export function createDamageCharts() {
   const panel = document.querySelector<HTMLElement>("#damage-charts");
   const line = panel?.querySelector<HTMLCanvasElement>(".damage-line canvas");
@@ -375,7 +425,6 @@ export function createDamageCharts() {
   return {
     clear,
     render(scenario: ResultScenario, result: Result): void {
-      const previous = select.value;
       clear();
       panel.hidden = false;
 
@@ -412,34 +461,7 @@ export function createDamageCharts() {
       renderLine(line, scenario.duration, damageEvents, breakWindows);
       renderBreakSummary(panel, result);
 
-      const characters = scenario.members.map(
-        ({ character }) => character.actor,
-      );
-      select.replaceChildren(
-        ...characters.map(({ name, id }) => new Option(name, id)),
-      );
-      if (characters.some(({ id }) => id === previous)) select.value = previous;
-      const renderCharacter = () => {
-        const member = scenario.members[select.selectedIndex];
-        const categories = new Map<string, number>();
-        for (const event of damageEvents) {
-          if (event.actor !== member?.character.actor) continue;
-          const { category, actionCategory, damage } = event;
-          let label = category;
-          if (category === jointAttackCategory) {
-            label = jointAttackLabel(member.kibo.actor.name);
-          } else if (actionCategory && !category.startsWith(actionCategory)) {
-            label = `${actionCategory}（${category}）`;
-          }
-          categories.set(label, (categories.get(label) ?? 0) + damage);
-        }
-        const slices = [...categories]
-          .sort(([, a], [, b]) => b - a)
-          .map(([name, amount]) => ({ name, amount }));
-        renderPie(characterPie, slices);
-      };
-      select.onchange = renderCharacter;
-      renderCharacter();
+      renderCharacterPie(characterPie, select, scenario, damageEvents);
     },
   };
 }

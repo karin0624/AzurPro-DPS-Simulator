@@ -1,5 +1,6 @@
 ---
 import { X } from "@lucide/astro";
+import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { availableMembers, characterStages } from "../simulation/preset.ts";
 import { characterRoles, roleNames } from "../simulation/roles.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
@@ -9,7 +10,7 @@ import StagePicker from "./StagePicker.astro";
 const groups = Object.entries(roleNames).map(([role, name]) => ({
   role,
   name,
-  members: availableMembers.filter(({ character }) => characterRoles[character.actor.id] === role),
+  members: availableMembers.filter(({ character }) => characterRoles[actorKey(character.actor)] === role),
 })).filter(({ members }) => members.length > 0);
 ---
 
@@ -40,12 +41,12 @@ const groups = Object.entries(roleNames).map(([role, name]) => ({
               <button
                 type="button"
                 class="picker-character"
-                value={character.actor.id}
+                value={actorKey(character.actor)}
                 data-main={isMain ? "" : undefined}
-                aria-label={character.actor.name}
-                aria-describedby={`choice-${character.actor.id}-elements`}
+                aria-label={actorLabel(character.actor)}
+                aria-describedby={`choice-${actorKey(character.actor)}-elements`}
               >
-                <CharacterIdentity character={character} metaId={`choice-${character.actor.id}-elements`} />
+                <CharacterIdentity character={character} metaId={`choice-${actorKey(character.actor)}-elements`} />
               </button>
             ))}
           </div>

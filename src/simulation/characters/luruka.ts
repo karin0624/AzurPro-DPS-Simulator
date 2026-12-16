@@ -113,6 +113,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: oath,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.63,
   chargeCost: 100,
   hits: withFirstHit(frameHits("water", [192], 3.15, 0, 1.9416), {
@@ -126,6 +127,7 @@ const ultimate: Action = {
     combat.setResource(courage, summonedAt);
     hitWithCourage(combat, actor, 3.57);
     const attacks = [0.588, 0.735, 0.84];
+    /** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
     for (const [index, at] of intervalTimes(3, 3, 13).entries())
       combat.schedule(at, (combat) => {
         if (combat.resource(courage) === summonedAt)
@@ -152,6 +154,23 @@ const exit: Action = {
 };
 
 export const luruka: Character = {
+  ultimate,
+  combos: {
+    inputBounds: { charge: {} },
+    normalStages: 3,
+    actions: [charge, fullCharge],
+    addChoices({ stage, previous, add }) {
+      if (previous === "resonance") add(charge);
+      if (stage >= 4 && previous === "ultimate") add(fullCharge);
+    },
+    optimalCombos: [
+      ["resonance", "charged-2"],
+      { ids: ["ultimate"], maxStage: 3 },
+      { ids: ["ultimate", "charged-3"], minStage: 4 },
+      { ids: ["resonance", "charged-2", "ultimate"], maxStage: 3 },
+      { ids: ["resonance", "charged-2", "ultimate", "charged-3"], minStage: 4 },
+    ],
+  },
   resonance,
   actor: {
     id: "luruka",
@@ -175,28 +194,4 @@ export const luruka: Character = {
     hits: frameHits("water", [12, 18], 0.21, 0.37, 0.0916),
   },
   onExit: exit,
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    !combat.hasBuff(wisdom) || combat.ready(actor, ultimate),
-  supportRotations: (combat, { character: { actor } }) =>
-    combat.ready(actor, resonance) &&
-    combat.hasBuff(wisdom) &&
-    combat.hasBuff(runningWater)
-      ? [{ rotation: [resonance, charge] }]
-      : [],
-  rotation: (combat, { character: { actor } }, missing) => {
-    const useUltimate = (combat: Combat): Action[] => {
-      if (!combat.ready(actor, ultimate)) return [];
-      return combat.characterStageFor(actor) >= 4
-        ? [ultimate, fullCharge]
-        : [ultimate];
-    };
-    if (
-      combat.ready(actor, resonance) &&
-      (!combat.hasBuff(wisdom) ||
-        !combat.hasBuff(runningWater) ||
-        missing?.water)
-    )
-      return [resonance, charge, useUltimate];
-    return useUltimate(combat);
-  },
 };

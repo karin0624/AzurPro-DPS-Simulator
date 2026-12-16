@@ -14,6 +14,7 @@ import type { Action, Actor, Character, Hit } from "../types.ts";
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const firstNormalHitFrame = 12;
 const overlimitBuff = {
   id: "千里の彼方に想い寄せ",
@@ -130,9 +131,7 @@ const normalThirdAndFourthMultiplier =
     (total, hit) => total + hit.multiplier,
     0,
   );
-const normalAttack = normalCombo("normal", "通常攻撃（5段）", [
-  normalFirst,
-  normalSecond,
+const normalFromThirdStages = [
   firstNormalHitFrame / framesPerSecond,
   frameHits(
     wind,
@@ -142,7 +141,17 @@ const normalAttack = normalCombo("normal", "通常攻撃（5段）", [
     5 * 0.0391 + 6 * 0.0625,
   ),
   normalFifth,
+];
+const normalAttack = normalCombo("normal", "通常攻撃（5段）", [
+  normalFirst,
+  normalSecond,
+  ...normalFromThirdStages,
 ]);
+const normalFromThird = normalCombo(
+  "normal-from-3",
+  "通常攻撃（3段目から5段目）",
+  normalFromThirdStages,
+);
 
 const bondedNormalAttack = normalCombo(
   "bonded-normal",
@@ -198,11 +207,11 @@ function specialChargeHits(hits: Hit[]): Action["hits"] {
     combat.characterStageFor(actor) >= 6 ? tunedHits : baseHits;
 }
 
+/** @see [Timing for both special charges](../../../docs/specs/mechanics.md#入力と着弾) */
 const specialChargedAttack: Action = {
   id: "special-charged",
   name: "特殊チャージ攻撃",
   category: "チャージ攻撃",
-  holdForBreak: true,
   hits: specialChargeHits(
     evenHits(wind, 0.3, 1.8, 8, 0.42, 0.37, 0.0927).map((hit) => ({
       ...hit,
@@ -215,7 +224,6 @@ const enhancedSpecialChargedAttack: Action = {
   id: "enhanced-special-charged",
   name: "強化特殊チャージ攻撃",
   category: "チャージ攻撃",
-  holdForBreak: true,
   hits: specialChargeHits(evenHits(wind, 0.3, 1.8, 12, 0.378, 0.17, 0.0416)),
 };
 
@@ -250,6 +258,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "俗世の縁",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.12,
   chargeCost: 100,
   grantsMarks: (combat, actor) => ({
@@ -298,10 +307,73 @@ const actor: Actor = {
   },
 };
 
+function currentNormal(combat: Combat): Action {
+  return combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack;
+}
+function currentCharge(combat: Combat): Action {
+  return combat.hasBuff(bond, actor.id) ? enhancedChargedAttack : chargedAttack;
+}
+
 export const tushanXiaoyu: Character = {
+  combos: {
+    inputBounds: {},
+    actions: [
+      normalAttack,
+      bondedNormalAttack,
+      chargedAttack,
+      enhancedChargedAttack,
+      specialChargedAttack,
+      enhancedSpecialChargedAttack,
+      normalFromThird,
+    ],
+    addChoices({ combat, actor, previous, add }) {
+      if (previous === "special-charged" && !combat.hasBuff(bond, actor.id))
+        add(normalFromThird);
+      if (
+        [
+          "normal",
+          "normal-from-3",
+          "bonded-normal",
+          "resonance",
+          "ultimate",
+        ].includes(previous)
+      )
+        add(specialChargedFollowUp(combat));
+    },
+    optimalCombos: [
+      ["resonance", "special-charged"],
+      ["resonance", "enhanced-special-charged"],
+      ["ultimate", "enhanced-special-charged"],
+      [
+        "ultimate",
+        "enhanced-special-charged",
+        "resonance",
+        "enhanced-special-charged",
+      ],
+      ["normal", "special-charged"],
+      ["bonded-normal", "enhanced-special-charged"],
+      ["resonance", "special-charged", "normal-from-3", "special-charged"],
+      [
+        "charged",
+        "charged",
+        "charged",
+        "bonded-normal",
+        "enhanced-special-charged",
+      ],
+      [
+        "charged",
+        "charged",
+        "charged",
+        "charged",
+        "bonded-normal",
+        "enhanced-special-charged",
+      ],
+      ["charged"],
+      ["enhanced-charged"],
+    ],
+  },
   resonance,
-  chargedAttack: (combat) =>
-    combat.hasBuff(bond, actor.id) ? enhancedChargedAttack : chargedAttack,
+  chargedAttack: currentCharge,
   jointAttack: { element: "wind", multiplier: 0.84, breakMultiplier: 0.5 },
   actor,
   ultimate,
@@ -311,32 +383,6 @@ export const tushanXiaoyu: Character = {
     baseExStrength: 462,
   },
   elements: [wind, "light"],
-  normalAttack: (combat) =>
-    combat.hasBuff(bond, actor.id) ? bondedNormalAttack : normalAttack,
+  normalAttack: currentNormal,
   onEntry: entry,
-  protectsFollowUp: (previous, next) =>
-    (next === specialChargedAttack || next === enhancedSpecialChargedAttack) &&
-    (previous === ultimate ||
-      previous === resonance ||
-      previous === bondedNormalAttack),
-  rotation: (combat, { character: { actor } }) => {
-    if (
-      combat.ready(actor, ultimate) &&
-      !combat.shouldHoldForBreak(actor, ultimate)
-    )
-      return [ultimate, specialChargedFollowUp];
-    const bonded = combat.hasBuff(bond, actor.id);
-    const windMarks = combat.countMarks(wind);
-    if (
-      combat.ready(actor, resonance) &&
-      (bonded ||
-        (combat.characterStageFor(actor) >= 6 &&
-          windMarks >= 2 &&
-          combat.resource(bondValue) >= 60))
-    )
-      return [resonance, specialChargedFollowUp];
-    if (!bonded) return [chargedAttack];
-    if (windMarks) return [bondedNormalAttack, enhancedSpecialChargedAttack];
-    return [enhancedChargedAttack];
-  },
 };

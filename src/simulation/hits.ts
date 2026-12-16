@@ -1,6 +1,19 @@
+import { actorKey } from "./characters/identity.ts";
 import type { Combat } from "./combat.ts";
 import { frameTimes, intervalTimes } from "./timing.ts";
 import type { Action, Actor, DamageElement, Hit } from "./types.ts";
+
+export function baseActionHits(
+  combat: Combat,
+  actor: Actor,
+  action: Action,
+  inputAt: number,
+): readonly Hit[] {
+  const { hits } = action;
+  return typeof hits === "function"
+    ? hits(combat, actor, inputAt)
+    : (hits ?? []);
+}
 
 export function actionHits(
   combat: Combat,
@@ -8,10 +21,7 @@ export function actionHits(
   action: Action,
   inputAt = combat.time,
 ): readonly Hit[] {
-  const hits =
-    (typeof action.hits === "function"
-      ? action.hits(combat, actor, inputAt)
-      : action.hits) ?? [];
+  const hits = baseActionHits(combat, actor, action, inputAt);
   const override = combat.timingOverride(actor, action);
   return override
     ? overrideHits(
@@ -37,7 +47,7 @@ function overrideHits(
     (multipliers && multipliers.length !== hits.length)
   )
     throw new RangeError(
-      `${actor.id}/${action.id} has ${hits.length} hits for this phase`,
+      `${actorKey(actor)}/${action.id} has ${hits.length} hits for this phase`,
     );
   return hits.map((hit, index) => ({
     ...hit,

@@ -1,6 +1,6 @@
 # アズールプロミリア DPSシミュレーター
 
-[Web版](https://karin0624.github.io/AzurPro-DPS-Simulator/) · [計算仕様](docs/simulation.md) · [正当性検証](docs/validation/README.md)
+[Web版](https://karin0624.github.io/AzurPro-DPS-Simulator/) · [ドキュメント](docs/README.md)
 
 ## ローカルで計算する
 
@@ -28,16 +28,16 @@ node scripts/dps.ts --baseline /tmp/azurpro-before.json
 
 `--roster` は各主力の推奨サポートの先頭を固定し、もう1枠を入れ替えて全キャラを網羅します。任意の条件で比較する場合は、基準保存時に `--cases` または共有URLを使います。
 
-AIへの指示例
+## 連携を更新する
 
-> READMEの手順で基準を保存してから、ブレイク中もペイペイの強化チャージ攻撃4段の後に星極スキルを回すよう変えて、全キャラのDPS増減を表にして。
+[キャラクター定義](src/simulation/characters/) の `combos.optimalCombos` に技の順番と必要な調律を記載し、[連携一覧](docs/combos.md)も更新します。
 
-共通の交代・行動選択は `src/simulation/simulate.ts`、キャラ固有の行動は `src/simulation/characters/` にあります。AIにはケースの指定と変更の指示を渡し、結果はCLIの表を使います。各ケースのJSONやタイムラインは、内訳が必要なときに参照できます。
+- 通常攻撃や派生は、まとまった攻撃が完了するところまで登録します。途中段から始められる場合や準備済みのリソースを消費する場合は、その開始位置からの連携も登録します。
+- 星響・星極の片方だけを使える場合と両方使える場合を区別します。支援役には、同じ出場中に重ねられる主要な効果をまとめて付与する連携を含めます。
+- 編成ごとの優先順位は設定しません。繰り返し回数はリソースの獲得や派生条件に基づいて決めます。
 
-## Codexで戦闘を検証する
+技や連携を変更したら、次のコマンドで入力条件の判定に使うデータを再生成し、変更に含めます。クールタイム短縮やチャージ回復の上限を確認できない場合は `inputBounds` を省略すると、該当キャラを含む編成ではこの事前判定を使いません。
 
-リポジトリを開いたCodexで `/skills` から `validate-battle` を選ぶか、`$validate-battle` をメッセージに含めます。
-
-> $validate-battle に基づいて、validationの中から差が大きい編成を一つ選び、シミュレーターに問題がないか検証して。
-
-文中の「/validate-battle に基づいて」も[検証スキル](.agents/skills/validate-battle/SKILL.md)を使う指示として扱います。映像だけ転記するときは [`$video-timeline`](.agents/skills/video-timeline/SKILL.md) を使います。
+```sh
+node scripts/generate-input-facts.mjs
+```

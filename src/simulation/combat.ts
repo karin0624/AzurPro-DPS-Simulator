@@ -14,6 +14,7 @@ import {
   shieldAnima,
   trackAnimaMarks,
 } from "./anima.ts";
+import { actorKey } from "./characters/identity.ts";
 import {
   attackPower,
   calculateDamage,
@@ -38,7 +39,6 @@ import {
   firstHitTime,
   lastHitTime,
 } from "./hits.ts";
-import { enterLookaheadMember, startLookaheadAction } from "./lookahead.ts";
 import { addBonuses } from "./stats.ts";
 import { markConsumptionBuff } from "./support-effects.ts";
 import {
@@ -63,7 +63,6 @@ import {
   type Hit,
   jointAttackCategory,
   type MarkGrant,
-  type MarkRequest,
   type Marks,
   type Member,
   type PartyBuff,
@@ -76,13 +75,8 @@ import {
 
 import type {
   ActionTimingOverride,
-  InitialCooldown,
   InitialState,
   SimulationOptions,
-  SimulationTrace,
-  TraceAction,
-  TraceHit,
-  TraceState,
 } from "./validation.ts";
 
 type MarkHit = Pick<
@@ -92,12 +86,14 @@ type MarkHit = Pick<
 
 export type MarkEvent = {
   at: number;
-  phase?: MarkRequest["phase"];
+  phase?: "start" | number | `afterEnd/${number}`;
   grantsMarks?: MarkGrant;
   hit?: MarkHit;
 };
 
-export type MarkStockRequest = Pick<MarkRequest, "at" | "pendingOrder"> & {
+export type MarkStockRequest = {
+  at: number;
+  pendingOrder?: number;
   before?: MarkEvent;
 };
 
@@ -106,124 +102,34 @@ type ScheduledEvent = {
   order: number;
   run: (combat: Combat) => void;
   cast?: number;
-  hit?: boolean;
+  pendingHit?: { actor: Actor; hit: Hit };
   repeatsMark?: boolean;
   grantsMarks?: MarkGrant;
   markHit?: MarkHit;
   selfBuff?: Hit["selfBuff"];
 };
 type Stance = NonNullable<Scenario["enemy"]["stance"]>;
-type FinalJointHandoff = {
-  pressAt: number;
-  immediateAt: number;
-  action: Action;
-};
-type FinalJointRotation = {
-  inputs: readonly PlannedAction[];
-  protectedAfter: Action;
-};
 export type JointAttackInput = {
   member: Member;
   readyAt: number;
-  handoff?: FinalJointHandoff;
 };
 type CooldownScope = "action" | "effect";
-type BuffSource = {
-  source?: Actor;
-  cast?: number;
-  triggeredBy?: number;
-  onField?: true;
-};
-export type ObservedBuff = Buff & BuffSource & { stacks: number };
-export type AppliedBuff = Omit<ObservedBuff, "target"> & { target?: string };
-type ActiveBuff = ObservedBuff & { expiresAt: number };
-export type ObservedCast = {
-  actor: Actor;
-  action: Action;
-  cast: number;
-  at: number;
-};
-export type ObservedHit = {
-  actor: Actor;
-  action?: Action;
-  category?: Action["category"];
-  cast: number;
-  at: number;
-  battleAt: number;
-  order?: number;
-  phase: TraceHit["phase"];
-  index?: number;
-  hit: Omit<Hit, "at">;
-  before: Readonly<Required<Marks>>;
-  wanted?: Marks;
-  consumed: Marks;
-  pursuitAfter: number;
-  duringBreak: boolean;
-  canDamageStance: boolean;
-  buffs: readonly ObservedBuff[];
-};
-type CombatObserver = {
-  buff?: (combat: Combat, buff: AppliedBuff) => void;
-  cast?: (combat: Combat, cast: ObservedCast) => void;
-  hit?: (combat: Combat, hit: ObservedHit) => void;
-  request?: (combat: Combat, requests: readonly MarkRequest[]) => void;
-};
-export type CombatStop = (combat: Readonly<Combat>) => boolean;
+type ActiveBuff = Buff & { stacks: number; expiresAt: number };
 type FieldBuff = {
   effect: Omit<Buff, "target">;
   expiresAt: number;
   linger: number;
   stacks: number;
-  source?: BuffSource;
 };
 
 export { second } from "./timing.ts";
-export const markLimit = 5;
-export const breakPursuitLimit = 6;
+/** @see [Mark effects](../../docs/specs/mechanics.md#刻印の効果) */
+export const lightMarkCharge = 0.3799;
 
-export function kiboSpecialInput(
-  member: Member,
-  nextInput: PlannedAction | undefined,
-  time: number,
-  skill: number,
-  attack: number,
-  override?: ActionTimingOverride,
-) {
-  const defaultAt = time + second;
-  const delay =
-    member.kibo.resonanceInputAfterSpecial?.[member.character.actor.id];
-  const hasResonanceWindow =
-    delay !== undefined &&
-    typeof nextInput === "object" &&
-    nextInput.category === "星響スキル";
-  const resonance = hasResonanceWindow
-    ? Math.max(skill, time + Math.round(delay * second))
-    : undefined;
-  const skillOverride = override?.skillInputDelay;
-  const attackOverride = override?.attackInputDelay;
-  const skillInput =
-    skillOverride === undefined
-      ? hasResonanceWindow
-        ? Math.max(skill, defaultAt)
-        : skill
-      : Math.max(skill, time + Math.round(skillOverride * second));
-  const attackInput =
-    attackOverride === undefined
-      ? hasResonanceWindow
-        ? Math.max(attack, defaultAt)
-        : attack
-      : Math.max(attack, time + Math.round(attackOverride * second));
-  return {
-    resumeAt: Math.min(
-      resonance ?? defaultAt,
-      skillOverride === undefined ? Infinity : skillInput,
-      attackOverride === undefined ? Infinity : attackInput,
-    ),
-    skill: skillInput,
-    attack: attackInput,
-    resonance,
-  };
-}
+/** @see [Mark cap](../../docs/specs/mechanics.md#刻印の効果) */
+export const markLimit = 5;
+/** @see [Pursuit cap](../../docs/specs/mechanics.md#体勢と星極チャージ) */
+export const breakPursuitLimit = 6;
 
 export function buildsBreakPursuit(
   hit: Pick<Hit, "breakMultiplierPerMark" | "breakMultiplierOnConsume">,
@@ -247,6 +153,7 @@ function resolveMarkGrant(
     (element) => (stock[element] ?? 0) < markLimit,
   );
   if (!candidates.length) return;
+  // A 32-bit golden-ratio hash keeps overflow choices identical in search and replay.
   const roll = Math.imul(time, 2654435761) >>> 0;
   return { [candidates[Math.floor((roll / 2 ** 32) * candidates.length)]]: 1 };
 }
@@ -282,19 +189,39 @@ function refundedMarks(
   return count === wanted[element] ? hit.refundsMarks?.[element] : undefined;
 }
 
-const hitStateBonuses = [
-  "criticalRate",
-  "breakEfficiency",
-  "breakTaken",
-] as const;
 const chargeBonuses = ["chargeRecovery"] as const;
-const overlimitStateBonuses = ["exCriticalRate"] as const;
-type BonusKey =
-  | (typeof hitStateBonuses)[number]
-  | (typeof chargeBonuses)[number]
-  | (typeof overlimitStateBonuses)[number];
+type BonusKey = (typeof chargeBonuses)[number];
 
-function addBattleBonuses(
+type BonusOptions = {
+  element?: DamageElement;
+  excludeBuff?: string;
+  category?: Action["category"];
+  periodic?: boolean;
+};
+
+export function buffApplies(
+  buff: Buff,
+  query: BonusOptions & {
+    actorId: string;
+    broken: boolean;
+    damageOverTime: boolean;
+  },
+) {
+  if (buff.target !== partyTarget && buff.target !== query.actorId)
+    return false;
+  if (buff.id === query.excludeBuff) return false;
+  if (buff.duringBreak && !query.broken) return false;
+  if (buff.duringDamageOverTime && !query.damageOverTime) return false;
+  if (query.periodic && buff.directOnly) return false;
+  if (
+    buff.elements &&
+    (!query.element || !buff.elements.includes(query.element))
+  )
+    return false;
+  return !buff.category || buff.category === query.category;
+}
+
+export function addBattleBonuses(
   bonuses: DamageBonuses,
   effect: Bonuses,
   stacks: number,
@@ -318,8 +245,8 @@ function addBattleBonuses(
   );
 }
 
-const maxBreakWait = 4 * second;
 const fullCharge = 100;
+/** @see [Light mark interval](../../docs/specs/mechanics.md#刻印の効果) */
 export const lightOverlimitCooldown: Cooldown = {
   id: "light-overlimit",
   duration: 5,
@@ -334,14 +261,14 @@ export function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
         ? (actor.bonuses?.resonanceCooldownReduction ?? 0)
         : 0);
     cooldowns.push({
-      id: JSON.stringify(["action", actor.id, action.id]),
+      id: JSON.stringify(["action", actorKey(actor), action.id]),
       duration: action.cooldown * Math.max(0, 1 - reduction),
       maxCharges: action.maxCharges,
     });
   }
   if (action.sharedCooldown) {
     cooldowns.push({
-      id: JSON.stringify(["group", actor.id, action.sharedCooldown.id]),
+      id: JSON.stringify(["group", actorKey(actor), action.sharedCooldown.id]),
       duration: action.sharedCooldown.duration,
     });
   }
@@ -374,11 +301,13 @@ export function usesSkillInput(action?: Pick<Action, "category">): boolean {
   );
 }
 
-export function actionInputDelays(
+export function actionInputTimes(
   action: Action,
   hits: readonly Hit[],
   duration: number,
+  at: number,
   override?: ActionTimingOverride,
+  previousLockUntil = at,
 ) {
   const reference = Math.min(
     duration,
@@ -386,16 +315,25 @@ export function actionInputDelays(
       action.transitionReference ??
       (hits.length ? firstHitTime(hits) : duration),
   );
+  const skillDelay = Math.round(
+    (override?.skillInputDelay ?? skillInputDelay(reference, duration)) *
+      second,
+  );
+  const attackDelay = Math.round(
+    (override?.attackInputDelay ?? attackInputDelay(reference, duration)) *
+      second,
+  );
+  const ultimateLockUntil =
+    action.category === "星極スキル"
+      ? at +
+        Math.round(
+          hits.reduce((end, hit) => Math.max(end, hit.at), duration) * second,
+        )
+      : previousLockUntil;
   return {
-    reference: Math.round(reference * second),
-    skill: Math.round(
-      (override?.skillInputDelay ?? skillInputDelay(reference, duration)) *
-        second,
-    ),
-    attack: Math.round(
-      (override?.attackInputDelay ?? attackInputDelay(reference, duration)) *
-        second,
-    ),
+    skill: Math.max(at + skillDelay, ultimateLockUntil),
+    attack: Math.max(at + attackDelay, ultimateLockUntil),
+    ultimateLockUntil,
   };
 }
 
@@ -403,21 +341,9 @@ export class Combat {
   readonly timeline: TimelineEntry[] = [];
   readonly members: readonly Member[];
   readonly main: Member;
-  readonly trace?: SimulationTrace;
-  private readonly actionTrace?: Map<TimelineEntry, TraceAction>;
   private readonly overrides?: Map<string, ActionTimingOverride>;
-  private readonly usedOverrides?: Set<ActionTimingOverride>;
   private readonly initialCooldownCharges?: Map<string, number>;
-  private readonly unreferencedCooldowns?: Map<string, InitialCooldown>;
-  private currentDecision?: number;
-  private currentHit?: { entry: TimelineEntry; hit: TraceHit };
-  private observer?: CombatObserver;
-  private stopWhen?: CombatStop;
-  private lookahead = false;
-  private evaluatingBreak = false;
   private currentEventOrder?: number;
-  private transitionSource?: BuffSource;
-  private readonly triggers = new Map<number, number>();
   private readonly castFlags = new Set<string>();
 
   active?: Member;
@@ -454,7 +380,8 @@ export class Combat {
   private readonly charges = new Map<string, number>();
   private readonly resources = new Map<string, number>();
   private skillInputAt = 0;
-  private resonanceInputAt?: number;
+  ultimateInputLockUntil = 0;
+  private expiredJointPoints = 0;
   private attackInputAt = 0;
   private entryIndex?: number;
   private readonly characterMembers: Map<Actor, Member>;
@@ -464,29 +391,11 @@ export class Combat {
   private damageOverTimeUntil = -1;
   private stanceRecoveryAt?: number;
   private breakPursuit = 0;
-  private breaksOnEntry = 0;
   private nextJointAttackPoint = 0;
-  private heldFinalJoint?: FinalJointHandoff;
-  private mainFollowUps?: {
-    previous: Action;
-    inputs: readonly PlannedAction[];
-  };
-  private finalJointRotation?: FinalJointRotation | null;
-  private resumeAfterSpecial = 0;
   private pendingJoint?: { reachedAt: number };
 
   constructor(scenario: Scenario, options?: SimulationOptions) {
     this.scenario = scenario;
-    if (options?.trace || options?.intervention) {
-      this.trace = { actions: [], decisions: [] };
-      if (options.intervention)
-        this.trace.intervention = {
-          request: options.intervention,
-          status: "unreached",
-          reason: "The battle ended before this input decision",
-        };
-      this.actionTrace = new Map();
-    }
     if (options?.timingOverrides?.length) {
       this.overrides = new Map(
         options.timingOverrides.map((override) => [
@@ -494,7 +403,6 @@ export class Combat {
           override,
         ]),
       );
-      this.usedOverrides = new Set();
       if (this.overrides.size !== options.timingOverrides.length)
         throw new Error("Duplicate actor and action in timing overrides");
     }
@@ -505,7 +413,7 @@ export class Combat {
       this.members.map((member) => [member.character.actor, member]),
     );
     const characterIds = new Set(
-      this.members.map(({ character }) => character.actor.id),
+      this.members.map(({ character }) => actorKey(character.actor)),
     );
     if (characterIds.size !== this.members.length)
       throw new Error("同じキャラクターを編成できません。");
@@ -522,10 +430,8 @@ export class Combat {
         if (!disabledKibo) kibo.onBattleStart?.(this, kibo.actor);
       }
     }
-    if (initialState?.cooldowns?.length) {
+    if (initialState?.cooldowns?.length)
       this.initialCooldownCharges = new Map();
-      if (this.trace) this.unreferencedCooldowns = new Map();
-    }
     if (initialState) this.applyInitialState(initialState);
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
       this.scheduleEvery(1, (combat) => {
@@ -539,52 +445,32 @@ export class Combat {
         }
       });
     }
-    if (this.trace) this.trace.initial = this.traceDecisionState();
   }
 
-  fork(options?: { observe?: CombatObserver }): Combat {
-    const lookahead = options !== undefined || this.lookahead;
-    const trace =
-      !lookahead && this.trace ? structuredClone(this.trace) : undefined;
-    const actionTrace = trace && new Map<TimelineEntry, TraceAction>();
-    const copyEntry = (entry: TimelineEntry) => {
-      const copy = {
-        ...entry,
-        damageEvents: [...entry.damageEvents],
-        marks: { ...entry.marks },
-      };
-      const action = this.actionTrace?.get(entry);
-      if (trace && action) actionTrace?.set(copy, trace.actions[action.id - 1]);
-      return copy;
-    };
-    const timeline = lookahead
-      ? this.timeline.slice()
-      : this.timeline.map(copyEntry);
-    if (lookahead) {
-      const pending = new Set(this.events.map(({ cast }) => cast));
-      pending.add(this.entryIndex);
-      for (const cast of pending)
-        if (cast !== undefined) timeline[cast] = copyEntry(timeline[cast]);
-    }
-    return Object.assign(Object.create(Combat.prototype) as Combat, this, {
-      timeline,
-      trace,
-      actionTrace,
-      lookahead,
-      observer: options?.observe,
-      stopWhen: undefined,
-      currentHit: undefined,
+  protected forkTimeline(): TimelineEntry[] {
+    return this.timeline.map((entry) => ({
+      ...entry,
+      damageEvents: [...entry.damageEvents],
+      marks: { ...entry.marks },
+    }));
+  }
+
+  protected forkCastFlags(): Set<string> {
+    return new Set(this.castFlags);
+  }
+
+  fork(): this {
+    return {
+      __proto__: Object.getPrototypeOf(this),
+      ...this,
+      timeline: this.forkTimeline(),
       currentEventOrder: undefined,
-      triggers: new Map(this.triggers),
-      castFlags: new Set(this.castFlags),
+      castFlags: this.forkCastFlags(),
       battleClock: this.battleClock.fork(),
-      usedOverrides: this.usedOverrides && new Set(this.usedOverrides),
       initialCooldownCharges:
         this.initialCooldownCharges && new Map(this.initialCooldownCharges),
-      unreferencedCooldowns:
-        this.unreferencedCooldowns && new Map(this.unreferencedCooldowns),
       events: [...this.events],
-      damageEvents: lookahead ? [] : [...this.damageEvents],
+      damageEvents: [...this.damageEvents],
       breakWindows: [...this.breakWindows],
       stanceDamageByActor: new Map(this.stanceDamageByActor),
       jointAttackStanceDamageByKibo: new Map(
@@ -601,7 +487,7 @@ export class Combat {
       marks: { ...this.marks },
       charges: new Map(this.charges),
       resources: new Map(this.resources),
-    });
+    };
   }
 
   oncePerCast(key: string): boolean {
@@ -609,38 +495,6 @@ export class Combat {
     if (this.castFlags.has(id)) return false;
     this.castFlags.add(id);
     return true;
-  }
-
-  requestMarks(requests: readonly MarkRequest[]): void {
-    this.observer?.request?.(this, requests);
-  }
-
-  collectMarkRequests<T>(plan: () => T) {
-    const observer = this.observer;
-    const requests: MarkRequest[] = [];
-    this.observer = {
-      ...observer,
-      request: (_state, requested) => requests.push(...requested),
-    };
-    try {
-      return { plan: plan(), requests };
-    } finally {
-      this.observer = observer;
-    }
-  }
-
-  get stopped(): boolean {
-    return this.stopWhen?.(this) ?? false;
-  }
-
-  runUntil(stopWhen: CombatStop | undefined, run: () => void): void {
-    const previous = this.stopWhen;
-    this.stopWhen = stopWhen;
-    try {
-      if (!this.stopped) run();
-    } finally {
-      this.stopWhen = previous;
-    }
   }
 
   private get entry(): TimelineEntry | undefined {
@@ -679,8 +533,8 @@ export class Combat {
       this.lastObtainedMark = state.lastObtainedMark;
     const actorIds = new Set(
       this.members.flatMap(({ character, kibo }) => [
-        character.actor.id,
-        kibo.actor.id,
+        actorKey(character.actor),
+        actorKey(kibo.actor),
       ]),
     );
     for (const [id, value] of Object.entries(state.charges ?? {})) {
@@ -723,7 +577,6 @@ export class Combat {
       cooldownIds.add(id);
       this.fullRechargeAt.delete(id);
       this.cooldowns.action.set(id, Math.round(remaining));
-      this.unreferencedCooldowns?.set(id, cooldown);
       if (!shared && (charges !== undefined || remaining > 0))
         this.initialCooldownCharges?.set(id, charges ?? 0);
       if (actionId === "resonance") this.resonanceCooldowns.add(id);
@@ -732,7 +585,8 @@ export class Combat {
       state.activeMemberId === undefined
         ? this.main
         : this.members.find(
-            ({ character }) => character.actor.id === state.activeMemberId,
+            ({ character }) =>
+              actorKey(character.actor) === state.activeMemberId,
           );
     if (!active)
       throw new Error(`Unknown starting member ${state.activeMemberId}`);
@@ -745,24 +599,28 @@ export class Combat {
     actor: Actor,
     action: Action,
   ): ActionTimingOverride | undefined {
-    return this.overrides?.get(JSON.stringify([actor.id, action.id]));
+    return this.overrides?.get(JSON.stringify([actorKey(actor), action.id]));
   }
 
   motionDuration(actor: Actor, action: Action, hits: readonly Hit[]): number {
     return actionDuration(action, hits, this.timingOverride(actor, action));
   }
 
-  motionInputs(
+  inputTimesAfterAction(
     actor: Actor,
     action: Action,
     hits: readonly Hit[],
+    at: number,
     duration = this.motionDuration(actor, action, hits),
+    previousLockUntil?: number,
   ) {
-    return actionInputDelays(
+    return actionInputTimes(
       action,
       hits,
       duration,
+      at,
       this.timingOverride(actor, action),
+      previousLockUntil,
     );
   }
 
@@ -772,79 +630,6 @@ export class Combat {
     return pause === undefined
       ? action
       : { ...action, battleClockPause: pause };
-  }
-
-  traceState(): TraceState {
-    const { stance } = this.scenario.enemy;
-    return {
-      stance: stance && this.stanceAtHit(stance),
-      marks: { ...this.marks },
-      lastObtainedMark: this.lastObtainedMark,
-      duringBreak: this.battleTime < (this.stanceRecoveryAt ?? 0),
-      activeMemberId: this.active?.character.actor.id,
-    };
-  }
-
-  traceDecisionState() {
-    const state = this.traceState();
-    const charges = Object.fromEntries(this.charges);
-    const resources = Object.fromEntries(this.resources);
-    return {
-      at: this.time,
-      battleAt: this.battleTime,
-      ...state,
-      charges,
-      resources,
-      skillInputAt: this.skillInputAt,
-      attackInputAt: this.attackInputAt,
-      resonanceInputAt: this.inputReadyAt({ category: "星響スキル" }),
-      stateFingerprint: JSON.stringify({
-        state,
-        charges,
-        resources,
-        timelineCount: this.timeline.length,
-        damageEventCount: this.damageEvents.length,
-        lastDamage: this.damageEvents.at(-1)?.damage,
-        cooldowns: [...this.cooldowns.action],
-        effectCooldowns: [...this.cooldowns.effect],
-        fullRechargeAt: [...this.fullRechargeAt],
-        initialCooldownCharges: [...(this.initialCooldownCharges ?? [])],
-        resonanceCooldowns: [...this.resonanceCooldowns],
-        buffs: [...this.buffs],
-        fieldBuffs: [...this.fieldBuffs],
-        damageOverTimeUntil: this.damageOverTimeUntil,
-        pendingEvents: this.events.map(
-          ({ at, order, cast, hit, repeatsMark }) => [
-            at,
-            order,
-            cast,
-            hit,
-            repeatsMark,
-          ],
-        ),
-        deadline: this.actionDeadline,
-        stanceRemaining: this.stanceRemaining,
-        lastStanceHitAt: this.lastStanceHitAt,
-        brokenUntil: this.brokenUntil,
-        stanceRecoveryAt: this.stanceRecoveryAt,
-        breakPursuit: this.breakPursuit,
-        breaksOnEntry: this.breaksOnEntry,
-        nextJointAttackPoint: this.nextJointAttackPoint,
-        pendingJoint: this.pendingJoint,
-        heldFinalJoint: this.heldFinalJoint,
-        resumeAfterSpecial: this.resumeAfterSpecial,
-      }),
-    };
-  }
-
-  withInput<T>(decision: number, run: () => T): T {
-    const previous = this.currentDecision;
-    this.currentDecision = decision;
-    try {
-      return run();
-    } finally {
-      this.currentDecision = previous;
-    }
   }
 
   get actionDeadline(): number {
@@ -859,43 +644,17 @@ export class Combat {
     return this.battleClock.elapsedAt(at);
   }
 
-  battleTimeForAction(actor: Actor, action: Action, inputAt: number) {
-    if (action.category !== "星極スキル")
-      return (at: number) => this.battleTimeAt(at);
-    const clock = this.battleClock.fork();
-    clock.applyAction(inputAt, this.clockAction(actor, action));
-    return (at: number) => clock.elapsedAt(at);
-  }
-
-  buff(effect: Buff, count = 1, source = this.buffSource()): number {
+  buff(effect: Buff, count = 1): number {
     const key = `${effect.target}:${effect.id}`;
     const stacks = this.buffStacks(effect.id, effect.target);
     if (count === 0) return stacks;
     const activeStacks = Math.min(stacks + count, effect.maxStacks ?? 1);
-    const applied = {
+    this.buffs.set(key, {
       ...effect,
-      ...source,
       stacks: activeStacks,
       expiresAt: this.battleTime + effect.duration * second,
-    };
-    this.buffs.set(key, applied);
-    this.observer?.buff?.(this, applied);
+    });
     return activeStacks;
-  }
-
-  private buffSource(): BuffSource | undefined {
-    if (!this.observer?.hit && !this.observer?.buff) return;
-    const cast = this.entryIndex;
-    return (
-      this.transitionSource ??
-      (cast === undefined
-        ? undefined
-        : {
-            source: this.entry?.actor,
-            cast,
-            triggeredBy: this.triggers.get(cast),
-          })
-    );
   }
 
   buffStacks(id: string, target: string | undefined): number {
@@ -920,14 +679,10 @@ export class Combat {
     this.buffs.delete(`${target}:${id}`);
   }
 
-  hasBuff(
-    id: string,
-    target = partyTarget,
-    at = this.time,
-    clock = this.battleClock,
-  ): boolean {
+  hasBuff(id: string, target = partyTarget, at = this.time): boolean {
     return (
-      (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) > clock.elapsedAt(at)
+      (this.buffs.get(`${target}:${id}`)?.expiresAt ?? 0) >
+      this.battleTimeAt(at)
     );
   }
 
@@ -941,7 +696,7 @@ export class Combat {
         event.at <= through &&
         event.selfBuff?.id === id &&
         event.cast !== undefined &&
-        this.timeline[event.cast]?.actor.id === target,
+        actorKey(this.timeline[event.cast]?.actor) === target,
     );
     if (!pending?.selfBuff) return this.hasBuff(id, target, through);
     return (
@@ -958,22 +713,18 @@ export class Combat {
     if (count === 0) return current;
     const stacks = Math.min(current + count, effect.maxStacks ?? 1);
     const expiresAt = elapsed + effect.duration * second;
-    const source = { ...this.buffSource(), onField: true } as const;
     this.fieldBuffs.set(effect.id, {
       effect,
       expiresAt,
       linger,
       stacks,
-      source,
     });
-    this.observer?.buff?.(this, { ...effect, ...source, stacks });
     if (this.active)
       this.applyFieldBuff(
         effect,
         this.active,
         effect.duration + linger,
         stacks,
-        source,
       );
     return stacks;
   }
@@ -983,12 +734,10 @@ export class Combat {
     member: Member,
     duration: number,
     stacks: number,
-    source: BuffSource | undefined,
   ): void {
-    const target = member.character.actor.id;
+    const target = actorKey(member.character.actor);
     this.removeBuff(effect.id, target);
-    if (duration > 0)
-      this.buff({ ...effect, target, duration }, stacks, source);
+    if (duration > 0) this.buff({ ...effect, target, duration }, stacks);
   }
 
   countMarks(element: Element): number {
@@ -1096,6 +845,7 @@ export class Combat {
     return recovered;
   }
 
+  /** @see [Charge sharing](../../docs/specs/mechanics.md#体勢と星極チャージ) */
   private gainHitCharge(actor: Actor, amount: number): void {
     const recovered = this.gainCharge(actor, amount);
     if (actor !== this.active?.character.actor) return;
@@ -1106,42 +856,16 @@ export class Combat {
   }
 
   gainFixedCharge(actor: Actor, amount: number): void {
-    const charge = this.charges.get(actor.id) ?? 0;
-    this.charges.set(actor.id, Math.min(fullCharge, charge + amount));
+    const charge = this.charges.get(actorKey(actor)) ?? 0;
+    this.charges.set(actorKey(actor), Math.min(fullCharge, charge + amount));
   }
 
   ready(actor: Actor, action: Action, at = this.time): boolean {
     return (
       actionCooldowns(actor, action).every((cooldown) =>
         this.cooldownReady("action", cooldown, at),
-      ) && (this.charges.get(actor.id) ?? 0) >= (action.chargeCost ?? 0)
+      ) && (this.charges.get(actorKey(actor)) ?? 0) >= (action.chargeCost ?? 0)
     );
-  }
-
-  plannedActionInputs() {
-    const cooldowns = new Map<string, ReturnType<typeof usedCooldown>>();
-    const spentCharge = new Map<string, number>();
-    return (actor: Actor, action: Action, at: number): boolean => {
-      const effects = actionCooldowns(actor, action);
-      const spent = spentCharge.get(actor.id) ?? 0;
-      const cost = action.chargeCost ?? 0;
-      if (
-        effects.some(
-          (effect) =>
-            (cooldowns.get(effect.id)?.ready ??
-              this.cooldownAvailableAt("action", effect)) > at,
-        ) ||
-        (this.charges.get(actor.id) ?? 0) < spent + cost
-      )
-        return false;
-      if (cost) spentCharge.set(actor.id, spent + cost);
-      for (const effect of effects) {
-        const full =
-          cooldowns.get(effect.id)?.full ?? this.startedCooldownFullAt(effect);
-        cooldowns.set(effect.id, usedCooldown(effect, at, full));
-      }
-      return true;
-    };
   }
 
   inputRejection(actor: Actor, action: Action): string | undefined {
@@ -1156,7 +880,7 @@ export class Combat {
     );
     if (cooldown)
       return `Cooldown until ${this.cooldownAvailableAt("action", cooldown)} ms`;
-    const charge = this.charges.get(actor.id) ?? 0;
+    const charge = this.charges.get(actorKey(actor)) ?? 0;
     if (charge < (action.chargeCost ?? 0))
       return `Charge ${charge} is below the required ${action.chargeCost}`;
     return action.inputRequirement?.(this, actor);
@@ -1206,204 +930,6 @@ export class Combat {
     return this.breakPursuit;
   }
 
-  get breakTimeRemaining(): number {
-    return Math.max(
-      0,
-      Math.min(this.breakEnd, this.actionDeadline) - this.time,
-    );
-  }
-
-  get breakEnd(): number {
-    return this.hasBreakBonus
-      ? this.battleClock.actionAt(this.brokenUntil)
-      : this.time;
-  }
-
-  get breakDamageEnd(): number {
-    return this.hasBreakBonus && this.stanceRecoveryAt !== undefined
-      ? this.battleClock.actionAt(this.stanceRecoveryAt)
-      : this.time;
-  }
-
-  get hasBreakBonus(): boolean {
-    return (this.scenario.enemy.stance?.damageMultiplier ?? 1) > 1;
-  }
-
-  get returnToMainForBreak(): boolean {
-    return (
-      this.breakTimeRemaining > second &&
-      this.active !== this.main &&
-      this.breaksOnEntry < this.breakWindows.length
-    );
-  }
-
-  readyDuringBreak(
-    actor: Actor,
-    action: Action,
-    preceding: readonly Action[] = [],
-  ): boolean {
-    if (!this.breakTimeRemaining || !this.ready(actor, action)) return false;
-    return this.finishesAction(actor, action, preceding, this.brokenUntil);
-  }
-
-  canUseMainSpecial(): boolean {
-    const {
-      character: { actor, ultimate },
-    } = this.main;
-    if (!this.canStartKiboSpecial(this.main)) return false;
-    if (
-      !ultimate ||
-      !this.hasBreakBonus ||
-      this.stanceRecoveryAt === undefined ||
-      this.battleTime >= this.stanceRecoveryAt ||
-      !this.ready(actor, ultimate) ||
-      !this.finishesAction(actor, ultimate, [], this.stanceRecoveryAt)
-    )
-      return true;
-
-    const branch = this.fork({});
-    branch.useMainSpecial();
-    return branch.finishesAction(actor, ultimate, [], this.stanceRecoveryAt);
-  }
-
-  private useMainSpecial(): void {
-    const { character, kibo } = this.main;
-    const next =
-      kibo.resonanceInputAfterSpecial?.[character.actor.id] !== undefined
-        ? character.rotation(this, this.main)[0]
-        : undefined;
-    this.startKiboSpecial(this.main, next);
-  }
-
-  canFinishAction(
-    actor: Actor,
-    action: Action,
-    preceding: readonly Action[] = [],
-    end = Infinity,
-  ): boolean {
-    return this.finishesAction(
-      actor,
-      action,
-      preceding,
-      this.battleTimeAt(end),
-    );
-  }
-
-  private finishesAction(
-    actor: Actor,
-    action: Action,
-    preceding: readonly Action[],
-    battleEnd: number,
-    startAt = this.time,
-  ): boolean {
-    const impact = this.scheduledImpacts(actor, action, preceding, startAt);
-    return (
-      impact !== undefined &&
-      impact.last <= impact.deadline &&
-      impact.lastBattleAt < battleEnd
-    );
-  }
-
-  private scheduledImpacts(
-    actor: Actor,
-    action: Action,
-    preceding: readonly Action[] = [],
-    startAt = this.time,
-  ) {
-    const member = this.characterMembers.get(actor);
-    if (!member) return;
-    let firstCast = Infinity;
-    let firstResolvedHit: number | undefined;
-    const branch = this.fork({
-      observe: {
-        hit(_state, event) {
-          if (
-            event.cast >= firstCast &&
-            event.actor === actor &&
-            event.action === action
-          )
-            firstResolvedHit ??= event.at;
-        },
-      },
-    });
-    branch.advanceUntil(startAt);
-    for (const before of preceding)
-      if (startLookaheadAction(branch, member, before) === undefined) return;
-    firstCast = branch.timeline.length;
-    const cast = startLookaheadAction(branch, member, action);
-    if (cast === undefined) return;
-    const first =
-      firstResolvedHit ??
-      branch.events.find((event) => event.cast === cast && event.hit)?.at;
-    const last = branch.lastPendingHitAt(cast) ?? firstResolvedHit;
-    if (first === undefined || last === undefined) return;
-    return {
-      first,
-      last,
-      lastBattleAt: branch.battleTimeAt(last),
-      deadline: branch.actionDeadline,
-    };
-  }
-
-  shouldHoldForBreak(
-    actor: Actor,
-    action: Action,
-    maxWait = maxBreakWait,
-  ): boolean {
-    if (
-      !this.hasBreakBonus ||
-      this.breakTimeRemaining ||
-      this.stanceRemaining === 0 ||
-      this.evaluatingBreak ||
-      maxWait <= 0
-    )
-      return false;
-    const until = Math.min(this.time + maxWait, this.actionDeadline);
-    if (
-      (this.events[0]?.at ?? Infinity) > until &&
-      !this.availableJointAttack()
-    )
-      return false;
-
-    const branch = this.fork({});
-    branch.evaluatingBreak = true;
-    const readyJoint = (state: Readonly<Combat>) => {
-      const joint = state.availableJointAttack();
-      return (
-        joint?.member === state.active &&
-        joint !== undefined &&
-        joint.readyAt <= state.time &&
-        state.specialResumeAt <= state.time
-      );
-    };
-    while (!branch.isEnemyBroken && branch.time <= until) {
-      const joint = branch.availableJointAttack();
-      if (joint && readyJoint(branch)) {
-        branch.startJointAttack(joint);
-        continue;
-      }
-      if (branch.time === until) break;
-      const next = Math.min(
-        until,
-        joint && joint.readyAt > branch.time ? joint.readyAt : Infinity,
-        branch.specialResumeAt > branch.time
-          ? branch.specialResumeAt
-          : Infinity,
-      );
-      branch.advanceUntil(
-        next,
-        (state) => state.isEnemyBroken || readyJoint(state),
-      );
-    }
-    if (!branch.isEnemyBroken) return false;
-    const immediate = this.scheduledImpacts(actor, action);
-    return (
-      immediate !== undefined &&
-      immediate.first < branch.time &&
-      branch.finishesAction(actor, action, [], branch.brokenUntil)
-    );
-  }
-
   tryEffectCooldown(cooldown: Cooldown): boolean {
     if (!this.effectReady(cooldown)) return false;
     this.startCooldown("effect", cooldown);
@@ -1425,11 +951,6 @@ export class Combat {
   }
 
   inputReadyAt(action?: Pick<Action, "category">): number {
-    if (
-      action?.category === "星響スキル" &&
-      this.resonanceInputAt !== undefined
-    )
-      return this.resonanceInputAt;
     return usesSkillInput(action) ? this.skillInputAt : this.attackInputAt;
   }
 
@@ -1437,10 +958,7 @@ export class Combat {
     const previous = this.active;
     if (previous === member) return;
 
-    this.mainFollowUps = undefined;
     this.active = member;
-    this.resonanceInputAt = undefined;
-    this.breaksOnEntry = this.breakWindows.length;
     this.skillInputAt = this.time;
     this.attackInputAt = this.time;
     const elapsed = this.battleTime;
@@ -1449,68 +967,33 @@ export class Combat {
       expiresAt,
       linger,
       stacks,
-      source,
     } of this.fieldBuffs.values()) {
       if (expiresAt <= elapsed) continue;
-      if (previous)
-        this.applyFieldBuff(effect, previous, linger, stacks, source);
+      if (previous) this.applyFieldBuff(effect, previous, linger, stacks);
       this.applyFieldBuff(
         effect,
         member,
         (expiresAt - elapsed) / second + linger,
         stacks,
-        source,
       );
     }
-    const transition = this.log(
+    this.log(
       member.character.actor,
-      member.character.actor.id,
+      actorKey(member.character.actor),
       previous ? "交代" : "出場",
     );
-    const tracedTransition = this.traceAction(
-      transition,
-      "switch",
-      this.currentDecision ? "input" : "automatic",
-    );
-    const source = this.transitionSource;
-    const cast = this.timeline.length - 1;
-    const observesBuffSource = this.observer?.hit || this.observer?.buff;
-    try {
-      if (!member.disabledKibo) {
-        if (observesBuffSource)
-          this.transitionSource = { source: member.kibo.actor, cast };
-        member.kibo.onEntry?.(this, member.kibo.actor);
-      }
-      if (observesBuffSource)
-        this.transitionSource = { source: member.character.actor, cast };
-      enterWithEquipment(this, member.character.actor);
-    } finally {
-      this.transitionSource = source;
-    }
+    if (!member.disabledKibo) member.kibo.onEntry?.(this, member.kibo.actor);
+    enterWithEquipment(this, member.character.actor);
 
     const exit = previous?.character.onExit;
     const entry = member.character.onEntry;
     const exitDurationMs =
       previous && exit && this.ready(previous.character.actor, exit)
-        ? this.cast(
-            previous,
-            previous.character.actor,
-            exit,
-            false,
-            "automatic",
-            tracedTransition?.id,
-          )
+        ? this.cast(previous, previous.character.actor, exit)
         : 0;
     const entryDurationMs =
       entry && this.ready(member.character.actor, entry)
-        ? this.cast(
-            member,
-            member.character.actor,
-            entry,
-            true,
-            "automatic",
-            tracedTransition?.id,
-          )
+        ? this.cast(member, member.character.actor, entry, true)
         : 0;
     this.advanceUntil(
       this.time +
@@ -1518,22 +1001,9 @@ export class Combat {
     );
   }
 
-  startAction(
-    member: Member,
-    action: Action,
-    followUps: readonly PlannedAction[] = [],
-  ): void {
-    this.heldFinalJoint = undefined;
-    if (member === this.main)
-      this.mainFollowUps = followUps.length
-        ? { previous: action, inputs: followUps }
-        : undefined;
-    this.cast(member, member.character.actor, action, true, "input");
+  startAction(member: Member, action: Action): void {
+    this.cast(member, member.character.actor, action, true);
     this.advanceUntil(this.time);
-  }
-
-  get specialResumeAt(): number {
-    return this.resumeAfterSpecial;
   }
 
   canStartKiboSpecial(member: Member): boolean {
@@ -1544,41 +1014,14 @@ export class Combat {
     );
   }
 
-  startKiboSpecial(member: Member, nextInput?: PlannedAction): number {
+  startKiboSpecial(member: Member): void {
+    if (!this.canStartKiboSpecial(member)) return;
     const { actor, special } = member.kibo;
-    if (!this.canStartKiboSpecial(member)) return this.time;
-    const begun = this.trace?.actions.length;
-    this.cast(member, actor, special, false, "input");
-    const timing = kiboSpecialInput(
-      member,
-      nextInput,
-      this.time,
-      this.skillInputAt,
-      this.attackInputAt,
-      this.timingOverride(actor, special),
-    );
-    this.skillInputAt = timing.skill;
-    this.attackInputAt = timing.attack;
-    this.resonanceInputAt = timing.resonance ?? this.resonanceInputAt;
-    this.resumeAfterSpecial = timing.resumeAt;
-    const traced =
-      begun === undefined ? undefined : this.trace?.actions[begun]?.timing;
-    if (traced) {
-      traced.skillInputAt = timing.skill;
-      traced.attackInputAt = timing.attack;
-      traced.resonanceInputAt = timing.resonance;
-      traced.resumeAt = timing.resumeAt;
-    }
+    this.cast(member, actor, special);
     this.advanceUntil(this.time);
-    return timing.resumeAt;
   }
 
-  perform(
-    member: Member,
-    actor: Actor,
-    plannedAction: PlannedAction,
-    nextInput?: PlannedAction,
-  ): void {
+  perform(member: Member, actor: Actor, plannedAction: PlannedAction): void {
     if (
       this.time >= this.actionDeadline ||
       (member.disabledKibo && actor === member.kibo.actor)
@@ -1591,10 +1034,10 @@ export class Combat {
       if (this.time >= this.actionDeadline) return;
       if (!this.ready(actor, action)) continue;
       if (action === member.kibo.special) {
-        this.advanceUntil(this.startKiboSpecial(member, nextInput));
+        this.startKiboSpecial(member);
         continue;
       }
-      const durationMs = this.cast(member, actor, action, isCharacter, "input");
+      const durationMs = this.cast(member, actor, action, isCharacter);
       this.advanceUntil(this.time + (isCharacter ? durationMs : 0));
     }
   }
@@ -1638,17 +1081,7 @@ export class Combat {
       ...event,
       at: this.battleClock.elapsedAt(event.at),
     });
-    const trace = this.trace;
-    if (trace) trace.endedAt = { at: this.time, battleAt: this.battleTime };
-    if (trace && this.unreferencedCooldowns)
-      trace.unreferencedCooldowns = [...this.unreferencedCooldowns.values()];
-    if (trace && this.overrides) {
-      trace.unusedOverrides = [...this.overrides.values()]
-        .filter((override) => !this.usedOverrides?.has(override))
-        .map(({ actorId, actionId }) => ({ actorId, actionId }));
-    }
     return {
-      ...(trace ? { trace } : {}),
       totalDamage,
       damagePerSecond: totalDamage / (this.scenario.duration / second),
       timeline: this.timeline.map((entry) => ({
@@ -1680,7 +1113,6 @@ export class Combat {
   ): number {
     const readyAt = this.cooldowns[scope].get(cooldown.id) ?? 0;
     if (scope === "effect") return readyAt;
-    this.unreferencedCooldowns?.delete(cooldown.id);
     const available = this.initialCooldownCharges?.get(cooldown.id);
     if (available === undefined) return readyAt;
     if (available > (cooldown.maxCharges ?? 0))
@@ -1727,26 +1159,6 @@ export class Combat {
     );
     if (full !== undefined) this.fullRechargeAt.set(cooldown.id, full);
     this.cooldowns[scope].set(cooldown.id, ready);
-  }
-
-  pendingMarkRepeats(through: number): number[] {
-    return this.events
-      .filter(
-        ({ at, repeatsMark }) => repeatsMark && at > this.time && at <= through,
-      )
-      .map(({ at }) => at);
-  }
-
-  pendingMarkHit(order: number): MarkHit | undefined {
-    return this.events.find((event) => event.order === order)?.markHit;
-  }
-
-  pendingMarkGrants(cast: number) {
-    return this.events.flatMap(({ at, order, cast: source, grantsMarks }) =>
-      source === cast && grantsMarks
-        ? [{ at, pendingOrder: order, grantsMarks }]
-        : [],
-    );
   }
 
   actionMarkEvents(
@@ -1870,7 +1282,7 @@ export class Combat {
         ) {
           pendingIndex++;
           if (
-            (pending.hit || pending.grantsMarks || pending.markHit) &&
+            (pending.pendingHit || pending.grantsMarks || pending.markHit) &&
             atPendingOrder.has(pending.order) &&
             atPendingOrder.get(pending.order) === undefined
           ) {
@@ -1904,29 +1316,12 @@ export class Combat {
     return result;
   }
 
-  lastPendingHitAt(cast: number): number | undefined {
-    return this.events.findLast((event) => event.cast === cast && event.hit)
-      ?.at;
-  }
-
-  lastPendingEffectAt(fromCast: number): number | undefined {
-    return this.events.findLast(
-      ({ cast, at }) =>
-        cast !== undefined && cast >= fromCast && at < this.actionDeadline,
-    )?.at;
-  }
-
-  lastHitAtThrough(through: number): number | undefined {
-    return this.events.findLast((event) => event.hit && event.at <= through)
-      ?.at;
-  }
-
   schedule(
     times: number | readonly number[],
     effect: (combat: Combat) => void,
     metadata?: Pick<
       ScheduledEvent,
-      "grantsMarks" | "hit" | "markHit" | "selfBuff"
+      "grantsMarks" | "markHit" | "selfBuff" | "pendingHit"
     >,
   ): void {
     const order = this.nextEventOrder++;
@@ -1965,17 +1360,27 @@ export class Combat {
     this.queueEvent({ at: this.time + step, order, run, cast: entryIndex });
   }
 
-  private queueEvent(event: ScheduledEvent): void {
-    const next = this.events.findIndex(
-      (pending) =>
-        pending.at > event.at ||
-        (pending.at === event.at && pending.order > event.order),
-    );
-    this.events.splice(next === -1 ? this.events.length : next, 0, event);
+  private queueEvent(event: ScheduledEvent) {
+    const { at, order } = event;
+    const events = this.events;
+    const tail = events.at(-1);
+    if (!tail || tail.at < at || (tail.at === at && tail.order <= order)) {
+      events.push(event);
+      return;
+    }
+    let lo = 0;
+    let hi = events.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const pending = events[mid];
+      if (pending.at > at || (pending.at === at && pending.order > order))
+        hi = mid;
+      else lo = mid + 1;
+    }
+    events.splice(lo, 0, event);
   }
 
-  advanceUntil(time: number, stopWhen?: CombatStop): void {
-    if (this.stopped || stopWhen?.(this)) return;
+  advanceUntil(time: number): void {
     const end = Math.min(
       Math.max(Math.round(time), this.time),
       this.actionDeadline,
@@ -1984,6 +1389,7 @@ export class Combat {
       const event = this.events.shift();
       if (!event) break;
       this.time = event.at;
+      this.expireJointAttack();
       const previous = this.currentEventOrder;
       this.currentEventOrder = event.order;
       try {
@@ -1991,10 +1397,9 @@ export class Combat {
       } finally {
         this.currentEventOrder = previous;
       }
-      if (this.stopped || stopWhen?.(this)) return;
     }
     this.time = end;
-    if (this.time >= this.resumeAfterSpecial) this.resumeAfterSpecial = 0;
+    this.expireJointAttack();
   }
 
   private cast(
@@ -2002,42 +1407,24 @@ export class Combat {
     actor: Actor,
     action: Action,
     triggerKibo = false,
-    source: TraceAction["source"] = "automatic",
-    causedBy?: number,
-    triggeredBy?: number,
   ): number {
     const clockAction = this.clockAction(actor, action);
     this.battleClock.applyAction(this.time, clockAction);
     const entryIndex = this.timeline.length;
-    const entry = this.log(
+    this.log(
       actor,
-      member.character.actor.id,
+      actorKey(member.character.actor),
       action.name,
       action.category,
     );
-    const trace = this.traceAction(entry, action.id, source, causedBy);
-    if (
-      triggeredBy !== undefined &&
-      (this.observer?.hit || this.observer?.buff)
-    )
-      this.triggers.set(entryIndex, triggeredBy);
-    this.observer?.cast?.(this, {
-      actor,
-      action,
-      cast: entryIndex,
-      at: this.time,
-    });
     const override = this.timingOverride(actor, action);
-    if (override) {
-      if (
-        override.battleClockPause !== undefined &&
-        action.category !== "星極スキル"
-      )
-        throw new RangeError(
-          `${actor.id}/${action.id} does not pause the battle clock`,
-        );
-      this.usedOverrides?.add(override);
-    }
+    if (
+      override?.battleClockPause !== undefined &&
+      action.category !== "星極スキル"
+    )
+      throw new RangeError(
+        `${actorKey(actor)}/${action.id} does not pause the battle clock`,
+      );
     for (const cooldown of actionCooldowns(actor, action)) {
       this.startCooldown("action", cooldown);
       if (actor === member.character.actor && action.category === "星響スキル")
@@ -2045,8 +1432,8 @@ export class Combat {
     }
     if (action.chargeCost) {
       this.charges.set(
-        actor.id,
-        (this.charges.get(actor.id) ?? 0) - action.chargeCost,
+        actorKey(actor),
+        (this.charges.get(actorKey(actor)) ?? 0) - action.chargeCost,
       );
     }
     const hits = actionHits(this, actor, action);
@@ -2060,25 +1447,18 @@ export class Combat {
         : action === member.character.onExit
           ? "exit"
           : undefined;
-    const setsInput = actor === this.active?.character.actor;
-    if (setsInput || trace) {
-      const delays = this.motionInputs(actor, action, hits, duration);
-      if (setsInput) {
-        this.resonanceInputAt = undefined;
-        this.skillInputAt = this.time + delays.skill;
-        this.attackInputAt = this.time + delays.attack;
-      }
-      if (trace) {
-        trace.timing = {
-          endAt: this.time + durationMs,
-          transitionReferenceAt: this.time + delays.reference,
-          skillInputAt: setsInput ? this.skillInputAt : undefined,
-          attackInputAt: setsInput ? this.attackInputAt : undefined,
-          battleClockPause: Math.round(
-            (clockAction.battleClockPause ?? 0) * second,
-          ),
-        };
-      }
+    if (actor === this.active?.character.actor) {
+      const input = this.inputTimesAfterAction(
+        actor,
+        action,
+        hits,
+        this.time,
+        duration,
+        this.ultimateInputLockUntil,
+      );
+      this.skillInputAt = input.skill;
+      this.attackInputAt = input.attack;
+      this.ultimateInputLockUntil = input.ultimateLockUntil;
     }
     this.attribute(entryIndex, () => {
       actor.onCast?.(this, actor, action);
@@ -2098,12 +1478,12 @@ export class Combat {
         this.schedule(
           hit.at,
           (combat) => {
-            combat.hit(hit, "action", index, action);
+            combat.hit(hit);
             if (triggersKibo && combat.active === member)
-              combat.triggerKiboSkills(member, entryIndex);
+              combat.triggerKiboSkills(member);
           },
           {
-            hit: true,
+            pendingHit: { actor, hit },
             grantsMarks: hit.grantsMarks,
             markHit: hit.consumes ? hit : undefined,
             selfBuff: hit.selfBuff,
@@ -2122,18 +1502,14 @@ export class Combat {
           { grantsMarks: grantsMarksOnEnd },
         );
       }
-      for (const [index, hit] of hitsAfterEnd.entries()) {
+      for (const hit of hitsAfterEnd) {
         const at = (durationMs + Math.round(hit.at * second)) / second;
-        this.schedule(
-          at,
-          (combat) => combat.hit(hit, "afterEnd", index, action),
-          {
-            hit: true,
-            grantsMarks: hit.grantsMarks,
-            markHit: hit.consumes ? hit : undefined,
-            selfBuff: hit.selfBuff,
-          },
-        );
+        this.schedule(at, (combat) => combat.hit(hit), {
+          pendingHit: { actor, hit },
+          grantsMarks: hit.grantsMarks,
+          markHit: hit.consumes ? hit : undefined,
+          selfBuff: hit.selfBuff,
+        });
       }
     });
     return durationMs;
@@ -2159,36 +1535,6 @@ export class Combat {
     return entry;
   }
 
-  private traceAction(
-    entry: TimelineEntry,
-    actionId: string,
-    source: TraceAction["source"],
-    causedBy?: number,
-  ): TraceAction | undefined {
-    if (!this.trace) return;
-    const cause = this.entry && this.actionTrace?.get(this.entry);
-    const action: TraceAction = {
-      id: this.trace.actions.length + 1,
-      actorId: entry.actor.id,
-      memberId: entry.memberId,
-      actionId,
-      name: entry.action,
-      category: entry.category,
-      source,
-      decision: this.currentDecision,
-      causedBy: causedBy ?? cause?.id,
-      at: this.time,
-      battleAt: this.battleTime,
-      state: this.traceState(),
-      hits: [],
-      damageEvents: [],
-      markChanges: [],
-    };
-    this.trace.actions.push(action);
-    this.actionTrace?.set(entry, action);
-    return action;
-  }
-
   private attribute<T>(entryIndex: number, run: () => T): T {
     const previous = this.entryIndex;
     this.entryIndex = entryIndex;
@@ -2199,109 +1545,14 @@ export class Combat {
     }
   }
 
-  hit(
-    hit: Omit<Hit, "at">,
-    phase: TraceHit["phase"] = "effect",
-    index?: number,
-    action?: Action,
-  ): void {
+  hit(hit: Omit<Hit, "at">): void {
     const entry = this.entry;
     if (!entry) return;
-    const begin = this.beginTraceHit(entry, hit, phase, index);
-    const observed = this.observeHit(entry.actor, hit, phase, index, action);
-    const damage = this.applyHit(entry, hit, observed);
-    const stance = this.damageStance(entry, damage);
-    begin?.(damage, stance);
-    if (observed) {
-      observed.canDamageStance = this.hasBreakBonus && stance !== undefined;
-      observed.pursuitAfter = this.pursuitStacks;
-      this.observer?.hit?.(this, observed);
-    }
+    const damage = this.applyHit(entry, hit);
+    this.damageStance(entry, damage);
   }
 
-  private observeHit(
-    actor: Actor,
-    hit: ObservedHit["hit"],
-    phase: ObservedHit["phase"],
-    index?: number,
-    action?: Action,
-  ): ObservedHit | undefined {
-    if (!this.observer?.hit || this.entryIndex === undefined) return;
-    const buffs: ObservedBuff[] = [];
-    const elapsed = this.battleTime;
-    for (const buff of this.buffs.values())
-      if (
-        buff.expiresAt > elapsed &&
-        (buff.target === partyTarget || buff.target === actor.id)
-      )
-        buffs.push(buff);
-    return {
-      actor,
-      action,
-      category: this.entry?.category,
-      cast: this.entryIndex,
-      at: this.time,
-      battleAt: elapsed,
-      order: this.currentEventOrder,
-      phase,
-      index,
-      hit,
-      before: { ...this.marks },
-      consumed: {},
-      pursuitAfter: 0,
-      duringBreak: this.isEnemyBroken,
-      canDamageStance: false,
-      buffs,
-    };
-  }
-
-  private beginTraceHit(
-    entry: TimelineEntry,
-    hit: Omit<Hit, "at">,
-    phase: TraceHit["phase"],
-    index?: number,
-  ): ((breakDamage: number, stance?: number) => void) | undefined {
-    const trace = this.actionTrace?.get(entry);
-    if (!trace) return;
-    const before = this.traceState();
-    const previous = this.currentHit;
-    const recorded: TraceHit = {
-      id: trace.hits.length + 1,
-      at: this.time,
-      battleAt: this.battleTime,
-      phase,
-      index,
-      element: hit.element,
-      multiplier: hit.multiplier,
-      stanceBefore: before.stance,
-      marksBefore: before.marks,
-      marksAfter: {},
-      damage: 0,
-      breakDamage: 0,
-      duringBreak: before.duringBreak,
-    };
-    trace.hits.push(recorded);
-    this.currentHit = { entry, hit: recorded };
-    return (breakDamage, stance) => {
-      this.currentHit = previous;
-      const after = this.traceState();
-      this.finishTraceStance(recorded, stance ?? after.stance);
-      recorded.marksAfter = after.marks;
-      recorded.breakDamage = breakDamage;
-    };
-  }
-
-  private finishTraceStance(hit: TraceHit, stance: number | undefined): void {
-    hit.stanceAfter = stance;
-    if (hit.stanceBefore !== undefined && stance !== undefined)
-      hit.stanceDamage = Math.max(0, hit.stanceBefore - stance);
-  }
-
-  private applyHit(
-    entry: TimelineEntry,
-    hit: Omit<Hit, "at">,
-    observed?: ObservedHit,
-  ): number {
+  private applyHit(entry: TimelineEntry, hit: Omit<Hit, "at">): number {
     const { actor } = entry;
     const enemy = this.scenario.enemy;
     this.breakPursuit = this.pursuitStacks;
@@ -2310,11 +1561,10 @@ export class Combat {
       this.battleTime >= this.stanceRecoveryAt
     )
       this.stanceRecoveryAt = undefined;
-    const bonuses = this.bonuses(
-      actor,
-      { element: hit.element, category: entry.category },
-      this.lookahead ? hitStateBonuses : undefined,
-    );
+    const bonuses = this.bonuses(actor, {
+      element: hit.element,
+      category: entry.category,
+    });
     if (entry.category === "チャージ攻撃")
       addBonuses(bonuses, chargedAnimaBonuses(this, actor));
     const actionBonus =
@@ -2350,10 +1600,6 @@ export class Combat {
 
     const consumes = this.marksConsumedBy(hit);
     if (consumes) {
-      if (observed) {
-        observed.before = { ...this.marks };
-        observed.wanted = consumes;
-      }
       let breakMultiplierOnConsume = hit.breakMultiplierOnConsume ?? 0;
       const buildsPursuit = buildsBreakPursuit(hit);
       let consumed = false;
@@ -2364,7 +1610,6 @@ export class Combat {
           hit.minimumMarks,
         );
         if (count === undefined) continue;
-        if (observed) observed.consumed[element] = count;
         consumed = true;
         if (buildsPursuit) {
           this.breakPursuit = Math.min(
@@ -2391,9 +1636,7 @@ export class Combat {
         }
         if (element === "fire") {
           this.applyDamageOverTime(6);
-          const snapshot = this.lookahead
-            ? {}
-            : this.bonuses(actor, { element, periodic: true });
+          const snapshot = this.bonuses(actor, { element, periodic: true });
           this.schedule(intervalTimes(1, 1, 6), (combat) => {
             if (combat.entry)
               combat.recordOverlimitDamage(
@@ -2414,7 +1657,7 @@ export class Combat {
         }
         if (element === "light") {
           this.fixedDamage(actor, 0.3 * count, "真ダメージ");
-          this.gainCharge(actor, 0.3799);
+          this.gainCharge(actor, lightMarkCharge);
         }
         if (effect) this.buff(effect);
         actor.onConsumeMarks?.(this, actor);
@@ -2429,14 +1672,14 @@ export class Combat {
     if (hit.charge) this.gainHitCharge(actor, hit.charge);
     this.grantMarks(hit.grantsMarks);
     hit.onHit?.(this, actor);
-    if (hit.selfBuff) this.buff({ ...hit.selfBuff, target: actor.id });
+    if (hit.selfBuff) this.buff({ ...hit.selfBuff, target: actorKey(actor) });
     if (hit.partyBuff) this.buff({ ...hit.partyBuff, target: partyTarget });
     actor.onDamage?.(this, actor);
     this.criticalHit(actor, bonuses.criticalRate ?? 0);
     hitWithEquipment(this, actor, entry.category);
     const elapsed = this.battleTime;
     for (const buff of this.buffs.values()) {
-      if (buff.target === actor.id && buff.expiresAt > elapsed)
+      if (buff.target === actorKey(actor) && buff.expiresAt > elapsed)
         buff.onDamage?.(this, actor);
     }
     hitAnima(this, actor, hit.element, entry.category);
@@ -2462,10 +1705,7 @@ export class Combat {
     );
   }
 
-  private damageStance(
-    entry: TimelineEntry,
-    damage: number,
-  ): number | undefined {
+  private damageStance(entry: TimelineEntry, damage: number): void {
     const { stance } = this.scenario.enemy;
     if (
       !stance ||
@@ -2481,7 +1721,6 @@ export class Combat {
       this.stanceRemaining > jointPoint * stance.max
     ) {
       this.pendingJoint = undefined;
-      this.heldFinalJoint = undefined;
     }
     if (this.stanceRemaining === stance.max) {
       this.nextJointAttackPoint = 0;
@@ -2489,7 +1728,6 @@ export class Combat {
     this.lastStanceHitAt = this.time;
     this.removeStance(entry.actor, damage);
     this.resolveStance(entry, stance);
-    return this.stanceRemaining;
   }
 
   private removeStance(
@@ -2521,113 +1759,17 @@ export class Combat {
     );
   }
 
-  get mainHasFinalJointRotation(): boolean {
-    return Boolean(this.finalJointRotation);
-  }
-
-  takeFinalJointRotation(): FinalJointRotation | null | undefined {
-    const rotation = this.finalJointRotation;
-    this.finalJointRotation = undefined;
-    return rotation;
-  }
-
-  private nextMainAttack() {
-    const main = this.main;
-    const { actor, rotation } = main.character;
-    const inputs = this.mainFollowUps?.inputs ?? rotation(this, main);
-    for (const [index, input] of inputs.entries()) {
-      const resolved = typeof input === "function" ? input(this) : input;
-      const actions: readonly Action[] = Array.isArray(resolved)
-        ? resolved
-        : [resolved];
-      const next = actions.findIndex((action) => this.ready(actor, action));
-      if (next >= 0)
-        return {
-          action: actions[next],
-          rotation: [...actions.slice(next), ...inputs.slice(index + 1)],
-        };
-    }
-  }
-
-  private finalJointPlan(reachedAt: number, immediateAt: number) {
-    const main = this.main;
-    if (!this.hasBreakBonus || main.disabledKibo || !main.kibo.jointAttack)
-      return;
-    const expires = reachedAt + second;
-    if (this.time > expires) return;
-    const delayed = this.fork({});
-    delayed.evaluatingBreak = true;
-    if (!enterLookaheadMember(delayed, main) || delayed.time > expires) return;
-    const selected = delayed.nextMainAttack();
-    if (
-      !selected ||
-      (this.heldFinalJoint && selected.action !== this.heldFinalJoint.action)
-    )
-      return;
-
-    const { actor } = main.character;
-    const { action } = selected;
-    const nextPress = () =>
-      Math.max(
-        delayed.time,
-        delayed.inputReadyAt(),
-        delayed.specialResumeAt,
-        delayed.jointCooldownEnd(main.kibo.actor),
-      );
-    if (
-      nextPress() > delayed.time &&
-      !delayed.mainFollowUps &&
-      !delayed.specialResumeAt &&
-      delayed.canUseMainSpecial()
-    )
-      delayed.useMainSpecial();
-    const pressAt = nextPress();
-    if (pressAt > expires || pressAt >= delayed.actionDeadline) return;
-    delayed.advanceUntil(pressAt);
-    const handedOff = delayed.availableJointAttack();
-    if (!handedOff || handedOff.member !== main) return;
-    delayed.startJointAttack(handedOff);
-    if (
-      !delayed.isEnemyBroken ||
-      !delayed.finishesAction(actor, action, [], delayed.stanceRecoveryAt ?? 0)
-    )
-      return;
-
-    if (immediateAt >= this.time && pressAt >= immediateAt) {
-      const immediate = this.fork({});
-      immediate.evaluatingBreak = true;
-      immediate.advanceUntil(immediateAt);
-      const ordinary = immediate.availableJointAttack();
-      if (
-        ordinary &&
-        ordinary.readyAt <= immediate.time &&
-        ordinary.member === immediate.active
-      )
-        immediate.startJointAttack(ordinary);
-      if (!enterLookaheadMember(immediate, main)) return;
-      if (immediate.canUseMainSpecial()) immediate.useMainSpecial();
-      if (
-        immediate.isEnemyBroken &&
-        immediate.finishesAction(
-          actor,
-          action,
-          [],
-          immediate.stanceRecoveryAt ?? 0,
-        )
-      )
-        return;
-    }
-    return { action, pressAt, immediateAt } satisfies FinalJointHandoff;
-  }
-
   private jointCooldownEnd(actor: Actor): number {
-    return this.cooldowns.effect.get(`${actor.id}/${jointAttackCategory}`) ?? 0;
+    return (
+      this.cooldowns.effect.get(`${actorKey(actor)}/${jointAttackCategory}`) ??
+      0
+    );
   }
 
   private resolveStance(entry: TimelineEntry, stance: Stance): void {
     if (this.stanceRemaining === 0) {
+      this.expiredJointPoints = 0;
       this.pendingJoint = undefined;
-      this.heldFinalJoint = undefined;
       const start = this.battleTime;
       this.brokenUntil = start + stance.breakDuration;
       this.stanceRecoveryAt = this.brokenUntil + (stance.breakEndDuration ?? 0);
@@ -2635,12 +1777,7 @@ export class Combat {
         start,
         end: this.brokenUntil,
       });
-      const broken = this.log(entry.actor, entry.memberId, "ブレイク");
-      const traced = this.traceAction(broken, "break", "automatic");
-      if (traced) {
-        traced.causedBy = this.actionTrace?.get(entry)?.id;
-        traced.state.stance = 0;
-      }
+      this.log(entry.actor, entry.memberId, "ブレイク");
       breakAnima(this, entry.actor);
       for (const {
         character: { actor },
@@ -2653,14 +1790,39 @@ export class Combat {
     const remaining = this.recoveredStance(stance);
     if (point === undefined || remaining > point * stance.max) {
       this.pendingJoint = undefined;
-      this.heldFinalJoint = undefined;
       return;
     }
 
     this.pendingJoint ??= { reachedAt: this.time };
   }
 
+  /** @see [Star Link timing](../../docs/specs/mechanics.md#体勢と星極チャージ) */
+  get jointExpiry(): number {
+    if (
+      !this.pendingJoint ||
+      this.expiredJointPoints & (1 << this.nextJointAttackPoint)
+    )
+      return 0;
+    const { reachedAt } = this.pendingJoint;
+    return Math.min(
+      reachedAt + 10 * second,
+      this.battleClock.actionAt(
+        this.battleClock.elapsedAt(reachedAt) + 10 * second,
+      ),
+    );
+  }
+
+  private expireJointAttack() {
+    if (this.pendingJoint && this.time >= this.jointExpiry)
+      this.expiredJointPoints |= 1 << this.nextJointAttackPoint;
+  }
+
   availableJointAttack(): JointAttackInput | undefined {
+    if (
+      this.time < this.ultimateInputLockUntil ||
+      this.time >= this.jointExpiry
+    )
+      return;
     const stance = this.scenario.enemy.stance;
     if (!this.pendingJoint || !stance) return;
     const point = stance.jointAttackPoints?.[this.nextJointAttackPoint];
@@ -2673,36 +1835,6 @@ export class Combat {
     const member = this.active ?? this.main;
     if (member.disabledKibo || !member.kibo.jointAttack) return;
     return { member, readyAt: this.jointCooldownEnd(member.kibo.actor) };
-  }
-
-  nextJointAttack(): JointAttackInput | undefined {
-    const current = this.availableJointAttack();
-    const stance = this.scenario.enemy.stance;
-    const pending = this.pendingJoint;
-    if (!current || !stance || !pending) return;
-    const { member, readyAt } = current;
-    const points = stance.jointAttackPoints ?? [];
-    if (this.nextJointAttackPoint === points.length - 1) {
-      const immediateAt =
-        this.heldFinalJoint?.immediateAt ?? Math.max(this.time, readyAt);
-      const plan = this.finalJointPlan(pending.reachedAt, immediateAt);
-      if (plan && (plan.pressAt > this.time || member !== this.main)) {
-        return {
-          member: this.main,
-          readyAt: plan.pressAt,
-          handoff: plan,
-        };
-      }
-    }
-    return current;
-  }
-
-  holdJointAttack(handoff: FinalJointHandoff): void {
-    this.heldFinalJoint = handoff;
-  }
-
-  clearJointHandoff(): void {
-    this.heldFinalJoint = undefined;
   }
 
   startJointAttack({ member, readyAt }: JointAttackInput): void {
@@ -2719,14 +1851,9 @@ export class Combat {
       return;
     const final =
       this.nextJointAttackPoint + 1 === stance.jointAttackPoints?.length;
-    const resumeMain = final && member === this.main;
-    const protectedRotation = resumeMain
-      ? this.protectedMainFollowUps()
-      : undefined;
     this.pendingJoint = undefined;
-    this.heldFinalJoint = undefined;
     this.startCooldown("effect", {
-      id: `${actor.id}/${jointAttackCategory}`,
+      id: `${actorKey(actor)}/${jointAttackCategory}`,
       duration: 5,
     });
     this.stanceRemaining = this.recoveredStance(stance);
@@ -2740,24 +1867,7 @@ export class Combat {
         this.jointAttackStanceDamageByKibo,
       );
     this.resolveStance(joint, stance);
-    const tracedHit = this.actionTrace?.get(joint)?.hits.at(-1);
-    if (tracedHit) {
-      this.finishTraceStance(tracedHit, this.stanceRemaining);
-      tracedHit.marksAfter = { ...this.marks };
-    }
     this.advanceUntil(this.time);
-    if (resumeMain) this.finalJointRotation = protectedRotation ?? null;
-  }
-
-  private protectedMainFollowUps(): FinalJointRotation | undefined {
-    const { protectsFollowUp } = this.main.character;
-    if (!protectsFollowUp || !this.mainFollowUps) return;
-    const next = this.nextMainAttack();
-    if (next && protectsFollowUp(this.mainFollowUps.previous, next.action))
-      return {
-        inputs: next.rotation,
-        protectedAfter: this.mainFollowUps.previous,
-      };
   }
 
   private performJointAttack(
@@ -2789,28 +1899,18 @@ export class Combat {
     const entryIndex = this.timeline.length;
     const entry = this.log(
       actor,
-      member.character.actor.id,
+      actorKey(member.character.actor),
       name,
       jointAttackCategory,
     );
-    this.traceAction(entry, "joint", "input");
-    const finish = this.beginTraceHit(entry, hit, "joint");
-    const breakDamage = this.attribute(entryIndex, () => {
-      const observed = this.observeHit(actor, hit, "joint");
-      const damage = this.applyHit(entry, hit, observed);
-      if (observed) {
-        observed.canDamageStance = this.hasBreakBonus && damage > 0;
-        observed.pursuitAfter = this.pursuitStacks;
-        this.observer?.hit?.(this, observed);
-      }
-      return damage;
-    });
+    const breakDamage = this.attribute(entryIndex, () =>
+      this.applyHit(entry, hit),
+    );
     this.removeStance(
       member.kibo.actor,
       breakDamage,
       this.jointAttackStanceDamageByKibo,
     );
-    finish?.(breakDamage, this.stanceRemaining);
     return entry;
   }
 
@@ -2821,14 +1921,7 @@ export class Combat {
     snapshot?: DamageBonuses,
   ): void {
     const { actor } = entry;
-    const currentBonuses =
-      this.lookahead && snapshot
-        ? snapshot
-        : this.bonuses(
-            actor,
-            { element },
-            this.lookahead ? overlimitStateBonuses : undefined,
-          );
+    const currentBonuses = this.bonuses(actor, { element });
     const bonuses = snapshot
       ? {
           ...snapshot,
@@ -2871,7 +1964,7 @@ export class Combat {
   }
 
   fixedDamage(actor: Actor, multiplier: number, category: string): void {
-    if (this.lookahead || !this.entry) return;
+    if (!this.entry) return;
     this.recordDamage(this.entry, category, {
       kind: "true",
       actor,
@@ -2886,7 +1979,7 @@ export class Combat {
     multiplier: number,
     category: string,
   ): void {
-    if (this.lookahead || !this.entry) return;
+    if (!this.entry) return;
     this.recordDamage(this.entry, category, {
       kind: "normal",
       actor,
@@ -2897,13 +1990,7 @@ export class Combat {
     });
   }
 
-  private recordDamage(
-    entry: TimelineEntry,
-    category: string,
-    input: DamageInput,
-    actionCategory?: Action["category"],
-  ): void {
-    if (this.lookahead) return;
+  protected damageCalculation(input: DamageInput) {
     const duringBreak = this.battleTime < (this.stanceRecoveryAt ?? 0);
     const breakMultiplier = duringBreak
       ? (this.scenario.enemy.stance?.damageMultiplier ?? 1)
@@ -2911,7 +1998,20 @@ export class Combat {
     const pursuitStacks =
       duringBreak && input.kind !== "ex" ? this.breakPursuit : 0;
     const calculation = { ...input, breakMultiplier, pursuitStacks };
-    const dealt = calculateDamage(calculation);
+    return { duringBreak, calculation, damage: calculateDamage(calculation) };
+  }
+
+  private recordDamage(
+    entry: TimelineEntry,
+    category: string,
+    input: DamageInput,
+    actionCategory?: Action["category"],
+  ): void {
+    const {
+      duringBreak,
+      calculation,
+      damage: dealt,
+    } = this.damageCalculation(input);
     entry.damage += dealt;
     if (dealt !== 0) {
       const event = {
@@ -2925,21 +2025,6 @@ export class Combat {
       };
       entry.damageEvents.push(event);
       this.damageEvents.push(event);
-      const traced = this.actionTrace?.get(entry);
-      if (traced) {
-        const hit =
-          this.currentHit?.entry === entry ? this.currentHit.hit : undefined;
-        if (hit) hit.damage += dealt;
-        traced.damageEvents.push({
-          at: this.time,
-          battleAt: this.battleTime,
-          actorId: input.actor.id,
-          hitId: hit?.id,
-          category,
-          damage: dealt,
-          duringBreak,
-        });
-      }
     }
   }
 
@@ -2963,57 +2048,26 @@ export class Combat {
     this.marks[element] += amount;
     if (element === "light" && previous === 0 && amount > 0)
       this.startCooldown("effect", lightOverlimitCooldown);
-    if (this.entry && amount !== 0) {
+    if (this.entry && amount !== 0)
       this.entry.marks[element] = (this.entry.marks[element] ?? 0) + amount;
-      this.actionTrace?.get(this.entry)?.markChanges.push({
-        at: this.time,
-        battleAt: this.battleTime,
-        element,
-        before: previous,
-        after: this.marks[element],
-      });
-    }
   }
 
-  private triggerKiboSkills(member: Member, triggeredBy: number): void {
+  private triggerKiboSkills(member: Member): void {
     if (member.disabledKibo) return;
     const { actor, skills } = member.kibo;
     for (const skill of skills) {
-      if (this.ready(actor, skill))
-        this.cast(
-          member,
-          actor,
-          skill,
-          false,
-          "automatic",
-          undefined,
-          triggeredBy,
-        );
+      if (this.ready(actor, skill)) this.cast(member, actor, skill);
     }
   }
 
-  private bonuses(
+  protected baseBonuses(
     actor: Actor,
-    {
-      element,
-      excludeBuff,
-      category,
-      periodic,
-    }: {
-      element?: DamageElement;
-      excludeBuff?: string;
-      category?: Action["category"];
-      periodic?: boolean;
-    } = {},
+    element?: DamageElement,
     keys?: readonly BonusKey[],
   ): DamageBonuses {
     const bonuses: DamageBonuses = keys ? {} : { ...actor.bonuses };
     if (keys) {
       for (const key of keys) bonuses[key] = actor.bonuses?.[key] ?? 0;
-      if (bonuses.criticalRate !== undefined)
-        bonuses.criticalRate += 0.002 * this.marks.lightning;
-      if (bonuses.exCriticalRate !== undefined)
-        bonuses.exCriticalRate += 0.002 * this.marks.wood;
     } else {
       addBonuses(bonuses, {
         temporaryAttackRate: 0.005 * this.marks.fire,
@@ -3030,21 +2084,31 @@ export class Combat {
         (bonuses.elementDamageBonus ?? 0) +
         (actor.elementBonuses?.[element] ?? 0);
     }
+    return bonuses;
+  }
+
+  protected bonusQuery(actor: Actor, options: BonusOptions) {
+    return {
+      ...options,
+      actorId: actorKey(actor),
+      broken: this.isEnemyBroken,
+      damageOverTime: this.time <= this.damageOverTimeUntil,
+    };
+  }
+
+  protected bonuses(
+    actor: Actor,
+    options: BonusOptions = {},
+    keys?: readonly BonusKey[],
+  ): DamageBonuses {
+    const bonuses = this.baseBonuses(actor, options.element, keys);
     const intrinsic = actor.combatBonuses?.(this, actor);
     if (intrinsic) addBattleBonuses(bonuses, intrinsic, 1, keys);
     const elapsed = this.battleTime;
+    const query = this.bonusQuery(actor, options);
     for (const buff of this.buffs.values()) {
-      const forActor = buff.target === partyTarget || buff.target === actor.id;
-      if (!forActor || buff.expiresAt <= elapsed || buff.id === excludeBuff)
-        continue;
-      if (buff.duringBreak && !this.isEnemyBroken) continue;
-      if (buff.duringDamageOverTime && this.time > this.damageOverTimeUntil)
-        continue;
-      if (periodic && buff.directOnly) continue;
-      if (buff.elements && (!element || !buff.elements.includes(element)))
-        continue;
-      if (buff.category && buff.category !== category) continue;
-      addBattleBonuses(bonuses, buff.bonuses ?? {}, buff.stacks, keys);
+      if (buff.expiresAt > elapsed && buffApplies(buff, query))
+        addBattleBonuses(bonuses, buff.bonuses ?? {}, buff.stacks, keys);
     }
     return bonuses;
   }

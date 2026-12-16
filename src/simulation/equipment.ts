@@ -1,3 +1,4 @@
+import { actorKey } from "./characters/identity.ts";
 import type { Combat } from "./combat.ts";
 import {
   type Action,
@@ -6,6 +7,8 @@ import {
   type PartyBuff,
   partyTarget,
 } from "./types.ts";
+
+export const hanpukuChargeRecovery = 0.2;
 
 type Equipment = { name: string; summary: string; bonus?: Bonuses };
 
@@ -162,7 +165,11 @@ function equipmentCastEffects(
   }
   if (equipment === "hanpuku-no-kanade" && category === "星響スキル") {
     effects.push({
-      buff: { id: equipment, duration: 30, bonuses: { chargeRecovery: 0.2 } },
+      buff: {
+        id: equipment,
+        duration: 30,
+        bonuses: { chargeRecovery: hanpukuChargeRecovery },
+      },
     });
   }
   if (
@@ -284,11 +291,11 @@ function applyEquipmentEffect(
   if (requiresBreak && !combat.isEnemyBroken) return;
   if (
     requiresBuff &&
-    combat.buffStacks(requiresBuff.id, actor.id) < requiresBuff.stacks
+    combat.buffStacks(requiresBuff.id, actorKey(actor)) < requiresBuff.stacks
   )
     return;
   combat.buff(
-    { ...buff, target: target === "self" ? actor.id : partyTarget },
+    { ...buff, target: target === "self" ? actorKey(actor) : partyTarget },
     stacks,
   );
 }
@@ -346,7 +353,7 @@ export function healWithEquipment(combat: Combat, actor: Actor): void {
   for (const { character } of combat.members)
     combat.buff({
       id: equipment,
-      target: character.actor.id,
+      target: actorKey(character.actor),
       duration: 30,
       bonuses: { attackRate: 0.15 },
     });

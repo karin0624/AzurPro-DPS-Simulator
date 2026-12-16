@@ -1,3 +1,4 @@
+import { actorLabel } from "../simulation/characters/identity.ts";
 import {
   type KiboId,
   kiboOptions,
@@ -68,9 +69,11 @@ export function registerKiboPicker(
             ".kibo-shiny-effect",
           ),
           confirm: requireElement<HTMLButtonElement>(card, ".kibo-confirm"),
-          names: [option.kibo.actor.name, ...option.aliases, option.number].map(
-            normalizeName,
-          ),
+          names: [
+            actorLabel(option.kibo.actor),
+            ...option.aliases,
+            option.number,
+          ].map(normalizeName),
           battleEffects: option.battleEffects,
         };
       },

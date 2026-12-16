@@ -1,7 +1,12 @@
+import { actorKey } from "./characters/identity.ts";
 import type { Combat } from "./combat.ts";
 import { intervalHits } from "./hits.ts";
-import { battleSkillsByGameId, normalSkills } from "./kibo-skill-actions.ts";
-import { intervalTimes, second } from "./timing.ts";
+import {
+  battleSkillsByGameId,
+  damageOverTime,
+  normalSkills,
+} from "./kibo-skill-actions.ts";
+import { intervalTimes } from "./timing.ts";
 import type {
   Action,
   Actor,
@@ -285,14 +290,14 @@ function applySkillBuff(
         target !== "self" &&
         (!targetElement || character.elements.includes(targetElement))
       )
-        combat.buff({ ...effect, target: character.actor.id });
+        combat.buff({ ...effect, target: actorKey(character.actor) });
       if (
         target !== "partner" &&
         (target !== "allies" ||
           !targetElement ||
           kibo.elements?.includes(targetElement))
       )
-        combat.buff({ ...effect, target: kibo.actor.id });
+        combat.buff({ ...effect, target: actorKey(kibo.actor) });
     }
   }
 }
@@ -310,51 +315,12 @@ const consumesMark: Record<string, Element> = {
   暗影の鎌: "dark",
 };
 
-function damageOverTime(
-  name: string,
-  duration: number,
-  tick: (combat: Combat, actor: Actor, stacks: number) => void,
-  maxStacks = 1,
-  onEnd?: Effect,
-): Effect {
-  return (combat, actor) => {
-    const key = `${actor.id}/${name}`;
-    const remaining = combat.resource(key) - combat.time;
-    combat.setResource(key, combat.time + duration * second);
-    combat.applyDamageOverTime(duration);
-    const stackKey = `${key}/stacks`;
-    combat.setResource(
-      stackKey,
-      Math.min(maxStacks, (remaining > 0 ? combat.resource(stackKey) : 0) + 1),
-    );
-    const pending = `${key}/pending`;
-    if (combat.resource(pending)) return;
-    combat.setResource(pending, 1);
-    const applyTick = (combat: Combat) => {
-      const remaining = combat.resource(key) - combat.time;
-      tick(combat, actor, combat.resource(stackKey));
-      if (remaining >= second) combat.schedule(1, applyTick);
-      else {
-        combat.setResource(pending, 0);
-        onEnd?.(combat, actor);
-      }
-    };
-    combat.schedule(1, applyTick);
-  };
-}
-
 const bleed = damageOverTime(
   "裂傷",
   30,
   (combat, _actor, stacks) =>
     combat.hit({ element: "neutral", multiplier: 0.02 * stacks }),
   3,
-);
-const poison = damageOverTime(
-  "毒",
-  30,
-  (combat, actor, stacks) => combat.fixedDamage(actor, 0.004 * stacks, "毒"),
-  9,
 );
 function ghostFire(tick: number, finisher: number, finisherBreak: number) {
   return damageOverTime(
@@ -376,7 +342,7 @@ const everyHitEffects: Record<string, Effect> = {
   旋風乱舞: (combat, actor) => {
     combat.buff({
       id: "風舞",
-      target: actor.id,
+      target: actorKey(actor),
       duration: 16,
       maxStacks: 15,
       bonuses: { attackRate: 0.012 },
@@ -386,7 +352,7 @@ const everyHitEffects: Record<string, Effect> = {
   もふもふ光線: (combat, actor) => {
     combat.buff({
       id: "もふもふ光線",
-      target: actor.id,
+      target: actorKey(actor),
       duration: Infinity,
       maxStacks: 20,
       bonuses: { attackRate: 0.018 },
@@ -416,7 +382,7 @@ const lastHitEffects: Record<string, Effect> = {
     });
     combat.buff({
       id: "味しみしみ",
-      target: actor.id,
+      target: actorKey(actor),
       duration: 5,
       bonuses: {
         breakEfficiency: Math.min(
@@ -432,6 +398,7 @@ const startEffects: Record<string, Effect> = {
   ツルネフィの残響: (combat) =>
     combat.schedule(intervalTimes(2, 2, 5), (combat) => combat.shieldParty()),
   スピークルの舞: (combat) => combat.shieldParty(),
+  /** @see [Timing assumptions](../../docs/specs/mechanics.md#入力と着弾) */
   種まきの季節: (combat) =>
     combat.schedule(5, (combat) => {
       if (combat.active) combat.gainCharge(combat.active.character.actor, 20);
@@ -445,7 +412,7 @@ const startEffects: Record<string, Effect> = {
         ])
           combat.buff({
             id: "フルネフィの飛舞",
-            target: target.id,
+            target: actorKey(target),
             elements: ["wind"],
             duration: 4,
             maxStacks: 3,
@@ -510,6 +477,19 @@ const skillCycles: Record<string, SkillCycle> = {
   },
 };
 
+function markConsumptionEffect(name: string): Hit["onConsumeMarks"] {
+  if (name === "爆炎の踏破" || name === "荊棘の領域")
+    return (combat, actor) => {
+      const ex = name === "爆炎の踏破";
+      combat.buff({
+        id: ex ? "EX強度アップ・小" : "会心ダメージ増加・大",
+        target: actorKey(actor),
+        duration: 16,
+        bonuses: ex ? { exStrengthRate: 0.045 } : { criticalDamageBonus: 0.09 },
+      });
+    };
+}
+
 function withEffects(action: Action): Action {
   const { name } = action;
   const buff = skillBuffs[name];
@@ -518,72 +498,32 @@ function withEffects(action: Action): Action {
   const cycle = skillCycles[name];
   const finish = lastHitEffects[name];
   const every = everyHitEffects[name];
-  const hasHeat = name === "メイルジャークの潜行";
   const summons = name === "仲間を呼ぶ";
-  if (
-    !buff &&
-    !start &&
-    !mark &&
-    !cycle &&
-    !finish &&
-    !every &&
-    !hasHeat &&
-    !summons
-  )
+  if (!buff && !start && !mark && !cycle && !finish && !every && !summons)
     return action;
   const baseHits = action.hits;
   if (typeof baseHits === "function") return action;
+  const consumeOnLastHit =
+    name === "星灯りの煌めき" ||
+    name === "暗影の鎌" ||
+    name === "バーストフロー";
   const hits = (baseHits ?? [])
     .toSorted((a, b) => a.at - b.at)
     .map((hit, index, all): Hit => {
+      const last = index === all.length - 1;
       const result = { ...hit };
-      const first = index === 0,
-        last = index === all.length - 1;
-      if (
-        mark &&
-        (name === "星灯りの煌めき" ||
-        name === "暗影の鎌" ||
-        name === "バーストフロー"
-          ? last
-          : first)
-      ) {
+      if (mark && (consumeOnLastHit ? last : index === 0)) {
         result.consumes = { [mark]: 1 };
-        if (name === "爆炎の踏破" || name === "荊棘の領域")
-          result.onConsumeMarks = (combat, actor) => {
-            const ex = name === "爆炎の踏破";
-            combat.buff({
-              id: ex ? "EX強度アップ・小" : "会心ダメージ増加・大",
-              target: actor.id,
-              duration: 16,
-              bonuses: ex
-                ? { exStrengthRate: 0.045 }
-                : { criticalDamageBonus: 0.09 },
-            });
-          };
+        const effect = markConsumptionEffect(name);
+        if (effect) result.onConsumeMarks = effect;
       }
-      const application =
-        name === "仄暗い霧" && hit.multiplier === 1.525
-          ? poison
-          : name === "ネビュラバースト" && hit.multiplier === 1.717
-            ? (combat: Combat) => {
-                combat.buff({
-                  id: "暗黒星雲",
-                  target: partyTarget,
-                  elements: ["dark"],
-                  duration: 12,
-                  maxStacks: 10,
-                  bonuses: { elementDamageTaken: 0.016 },
-                });
-              }
-            : undefined;
       const applyBuff = buff?.hitNumber === index + 1;
-      if (applyBuff || every || (last && finish) || application)
+      if (applyBuff || every || (last && finish))
         result.onHit = (combat, actor) => {
           hit.onHit?.(combat, actor);
           if (applyBuff) applySkillBuff(combat, actor, name, buff);
           every?.(combat, actor);
           if (last) finish?.(combat, actor);
-          application?.(combat, actor);
         };
       return result;
     });
@@ -592,17 +532,9 @@ function withEffects(action: Action): Action {
   return {
     ...action,
     hits:
-      cycle || hasHeat || summons
+      cycle || summons
         ? (combat, actor) => {
-            if (hasHeat)
-              return combat.battleTime >= 40 * second
-                ? hits.map((hit) =>
-                    hit.multiplier === 2.715
-                      ? { ...hit, element: "fire" }
-                      : hit,
-                  )
-                : hits;
-            const count = combat.resource(`${actor.id}/${name}`);
+            const count = combat.resource(`${actorKey(actor)}/${name}`);
             if (summons)
               return count > 0
                 ? [
@@ -632,17 +564,18 @@ function withEffects(action: Action): Action {
             applySkillBuff(combat, actor, name, buff);
           start?.(combat, actor);
           if (cycle || summons) {
-            const key = `${actor.id}/${name}`;
+            const key = `${actorKey(actor)}/${name}`;
             combat.setResource(key, combat.resource(key) + 1);
           }
         }
       : action.onStart,
     onEnd:
       name === "もふもふ光線"
-        ? (combat, actor) => combat.removeBuff(name, actor.id)
+        ? (combat, actor) => combat.removeBuff(name, actorKey(actor))
         : action.onEnd,
   };
 }
+
 export function buildCatalogKiboSkills(
   gameId: string,
   existingSkills: ReadonlyMap<string, Action>,
@@ -661,17 +594,5 @@ export function buildCatalogKiboSkills(
     special,
     skills,
     jointAttack: definition.jointAttack,
-    planSupport: (_combat, member) => ({
-      special:
-        member.kibo.special.hits ||
-        member.kibo.special.grantsMarks ||
-        member.kibo.special.onStart ||
-        member.kibo.special.onEnd
-          ? "whenActive"
-          : undefined,
-      triggerSkill:
-        !!member.kibo.actor.onDamage ||
-        skills.some((action) => skillBuffs[action.name]?.target === "party"),
-    }),
   };
 }

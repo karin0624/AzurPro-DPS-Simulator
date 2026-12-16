@@ -5,7 +5,6 @@ import {
   type Action,
   type Actor,
   type Character,
-  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 
@@ -103,6 +102,7 @@ const charge: Action = {
   },
 };
 
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const resonance: Action = {
   id: "resonance",
   name: "疾る若葉",
@@ -147,6 +147,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "翠緑の祈り",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.73,
   chargeCost: 100,
   hits: (combat, actor) => {
@@ -191,6 +192,25 @@ const actor: Actor = {
 };
 
 export const metsa: Character = {
+  combos: {
+    inputBounds: { resources: { [quickCharge]: [0, 1] } },
+    normalStages: 4,
+    optimalCombos: [
+      { ids: ["charged"], maxStage: 0 },
+      { ids: ["charged", "charged"], minStage: 1 },
+      { ids: ["resonance", "charged"], maxStage: 0 },
+      { ids: ["resonance", "charged", "charged"], minStage: 1 },
+      { ids: ["ultimate", "charged"], maxStage: 0 },
+      { ids: ["ultimate", "charged", "charged"], minStage: 1 },
+      { ids: ["ultimate", "resonance", "charged"], maxStage: 0 },
+      {
+        ids: ["ultimate", "resonance", "charged", "charged"],
+        minStage: 1,
+        maxStage: 1,
+      },
+      { ids: ["resonance", "ultimate", "charged", "charged"], minStage: 2 },
+    ],
+  },
   resonance,
   chargedAttack: charge,
   jointAttack: { element: "wood", multiplier: 0.84, breakMultiplier: 0.7083 },
@@ -221,25 +241,5 @@ export const metsa: Character = {
       combat.schedule(exitHealTimes, (combat) =>
         skillHeal(combat, actor, "星閃スキル"),
       ),
-  },
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    !combat.hasBuff(brambles.id) ||
-    !combat.hasBuff(garden) ||
-    (combat.animaFor(actor)?.id === "rebirth" && !combat.hasBuff("rebirth")),
-  rotation: (combat, { character: { actor } }) => {
-    if (!combat.ready(actor, resonance)) return [];
-    const stage = combat.characterStageFor(actor);
-    const actions: PlannedAction[] = [resonance];
-    if (stage >= 2) {
-      actions.push((combat) =>
-        combat.ready(actor, ultimate) ? [ultimate, charge] : charge,
-      );
-    } else {
-      if (combat.ready(actor, ultimate)) actions.unshift(ultimate);
-      actions.push(charge);
-    }
-    if (stage >= 1)
-      actions.push((combat) => (combat.buff(brambles, 0) < 2 ? [charge] : []));
-    return actions;
   },
 };

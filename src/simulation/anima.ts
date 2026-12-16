@@ -1,3 +1,4 @@
+import { actorKey } from "./characters/identity.ts";
 import type { Combat } from "./combat.ts";
 import { characterRoles, type Role } from "./roles.ts";
 import {
@@ -264,7 +265,7 @@ export function defaultAnimaStage(id: AnimaId): AnimaStage {
 export function animaMatchesRole(id: AnimaId, actor: Actor): boolean {
   return (
     Object.hasOwn(animaOptions, id) &&
-    animaOptions[id].role === characterRoles[actor.id]
+    animaOptions[id].role === characterRoles[actorKey(actor)]
   );
 }
 
@@ -484,7 +485,7 @@ function animaHitEffect(
   }
   if (id === "dream" && element === "dark") {
     return {
-      cooldown: { id: `${actor.id}/${id}`, duration: 2.8 },
+      cooldown: { id: `${actorKey(actor)}/${id}`, duration: 2.8 },
       buff: {
         id,
         duration: 20,
@@ -655,14 +656,16 @@ function applyAnimaEffect(
   if (requiresField && combat.active?.character.actor !== actor) return;
   if (requiresBuff) {
     if (
-      combat.buffStacks(requiresBuff.id, actor.id) < (requiresBuff.stacks ?? 1)
+      combat.buffStacks(requiresBuff.id, actorKey(actor)) <
+      (requiresBuff.stacks ?? 1)
     )
       return;
-    if (requiresBuff.consume) combat.removeBuff(requiresBuff.id, actor.id);
+    if (requiresBuff.consume)
+      combat.removeBuff(requiresBuff.id, actorKey(actor));
   }
   if (cooldown && !combat.tryEffectCooldown(cooldown)) return;
   combat.buff(
-    { ...buff, target: target === "self" ? actor.id : partyTarget },
+    { ...buff, target: target === "self" ? actorKey(actor) : partyTarget },
     stacks,
   );
 }
@@ -814,7 +817,7 @@ export function healAnima(
   for (const { character } of combat.members)
     combat.buff({
       id: anima.id,
-      target: character.actor.id,
+      target: actorKey(character.actor),
       duration: 20,
       bonuses: { attackRate: [0.1, 0.125, 0.15, 0.175, 0.2][anima.stage] },
     });

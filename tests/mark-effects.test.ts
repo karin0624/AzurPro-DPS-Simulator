@@ -23,7 +23,6 @@ function member(id: string, isMain: boolean): Member {
       actor,
       elements: ["fire"],
       normalAttack: attack,
-      rotation: () => [attack],
     },
     isMain,
     kibo: {

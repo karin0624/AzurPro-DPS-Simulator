@@ -1,4 +1,13 @@
 import { expect, test } from "@playwright/test";
+import {
+  mapleId,
+  mapleName,
+  metsaId,
+  metsaName,
+  shalleId,
+  shalleName,
+  tushanXiaoyuName,
+} from "../characters/identities.ts";
 
 test("戦闘時間・編成・結果をURLから復元できる", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -15,39 +24,41 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const total = page.locator("#total");
 
   const beforeCharacter = page.url();
-  await main.getByRole("button", { name: "塗山小玉" }).click();
+  await main.getByRole("button", { name: tushanXiaoyuName }).click();
   await expect(page).toHaveURL(beforeCharacter);
   await character.getByText("1凸", { exact: true }).click();
   await expect(page).toHaveURL(beforeCharacter);
-  await character.getByRole("button", { name: "シャル" }).click();
-  await expect(main.getByRole("button", { name: "シャル" })).toBeFocused();
+  await character.getByRole("button", { name: shalleName }).click();
+  await expect(main.getByRole("button", { name: shalleName })).toBeFocused();
   const optimizedSupports = (await cards.allInnerTexts()).slice(1);
   const afterCharacter = page.url();
   await page.goBack();
   await expect(page).toHaveURL(beforeCharacter);
   await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
-  await expect(main.getByRole("button", { name: "塗山小玉" })).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "メーツァ" }),
+    main.getByRole("button", { name: tushanXiaoyuName }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "メイプル" }),
+    cards.nth(1).getByRole("button", { name: metsaName }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("button", { name: mapleName }),
   ).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL(afterCharacter);
 
-  await main.getByRole("button", { name: "シャル" }).click();
+  await main.getByRole("button", { name: shalleName }).click();
   await character.getByText("3凸", { exact: true }).click();
-  await character.getByRole("button", { name: "シャル" }).click();
+  await character.getByRole("button", { name: shalleName }).click();
   const afterStage = page.url();
   await page.goBack();
   await expect(page).toHaveURL(afterCharacter);
-  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+  await expect(main.getByRole("button", { name: shalleName })).toContainText(
     "(1凸)",
   );
   await page.goForward();
   await expect(page).toHaveURL(afterStage);
-  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+  await expect(main.getByRole("button", { name: shalleName })).toContainText(
     "(3凸)",
   );
 
@@ -99,7 +110,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
 
   await page.reload();
   await expect(page.getByRole("radio", { name: "1分" })).toBeChecked();
-  await expect(main.getByRole("button", { name: "シャル" })).toContainText(
+  await expect(main.getByRole("button", { name: shalleName })).toContainText(
     "(3凸)",
   );
   await expect(
@@ -109,9 +120,12 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
     "(2凸)",
   );
   await expect(main.getByRole("button", { name: "星月の和音" })).toBeVisible();
-  await expect(cards).toHaveText([/シャル/, ...optimizedSupports], {
-    useInnerText: true,
-  });
+  await expect(cards).toHaveText(
+    [new RegExp(shalleName), ...optimizedSupports],
+    {
+      useInnerText: true,
+    },
+  );
   await expect(total).toHaveText("—");
 
   const shared = await context.newPage();
@@ -129,7 +143,7 @@ test("日本語名を使う旧URLを固定IDに更新して編成と結果を復
   page,
 }) => {
   const query = new URLSearchParams({
-    main: "shalle",
+    main: shalleId,
     "main.anima": "修行中",
     "main.animaStage": "2",
     "main.equipment": "星月の和音",
@@ -169,9 +183,9 @@ test("日本語名を使う旧URLを固定IDに更新して編成と結果を復
 test("無効なURL条件には選択可能な既定値を使う", async ({ page }) => {
   const query = new URLSearchParams({
     duration: "0",
-    main: "metsa",
-    support1: "maple",
-    support2: "maple",
+    main: metsaId,
+    support1: mapleId,
+    support2: mapleId,
     "main.characterStage": "7",
     "main.kibo": "constructor",
     "main.kiboShiny": "533818",
@@ -186,9 +200,9 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
     .getByRole("listitem");
   const main = cards.first();
   await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
-  await expect(main.getByRole("button", { name: "塗山小玉" })).toContainText(
-    "(0凸)",
-  );
+  await expect(
+    main.getByRole("button", { name: tushanXiaoyuName }),
+  ).toContainText("(0凸)");
   await expect(
     main.getByRole("button", { name: "モルフォーレ" }),
   ).toHaveAccessibleDescription("抜け目ない");
@@ -197,10 +211,10 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
   );
   await expect(main.getByRole("button", { name: "大空の調べ" })).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "メイプル" }),
+    cards.nth(1).getByRole("button", { name: mapleName }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "メーツァ" }),
+    cards.nth(2).getByRole("button", { name: metsaName }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "240秒の結果" })).toBeVisible({
     timeout: 10_000,

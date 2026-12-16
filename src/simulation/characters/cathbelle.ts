@@ -38,6 +38,8 @@ const overlimitBuff = {
   bonuses: { breakTaken: 0.06 },
 };
 
+const chargedReduction = 3;
+
 function enhanceLightningDamage(combat: Combat, actor: Actor): void {
   if (combat.characterStageFor(actor) < 2) return;
   combat.buff({ ...lightningBuff, target: actor.id });
@@ -64,7 +66,7 @@ function derivedCharge(form: 2 | 3): Action {
           bonuses: { breakEfficiency: 0.3 },
         },
         onHit: (combat, actor) => {
-          combat.reduceActionCooldown(actor, resonance, 3);
+          combat.reduceActionCooldown(actor, resonance, chargedReduction);
           enhanceLightningDamage(combat, actor);
         },
       },
@@ -94,6 +96,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: ultimateBuff.id,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.77,
   chargeCost: 100,
   hits: [
@@ -171,6 +174,31 @@ const normalAttack: Action = {
 };
 
 export const cathbelle: Character = {
+  combos: {
+    inputBounds: {
+      cooldownReduction: {
+        actions: [secondCharge.id, thirdCharge.id],
+        seconds: chargedReduction,
+        pending: true,
+      },
+      charge: {},
+    },
+    normalStages: 5,
+    actions: [secondCharge, thirdCharge],
+    addChoices({ stage, previous, add }) {
+      if (previous === "entry" || previous === "resonance") add(secondCharge);
+      if (previous === "ultimate" || (stage >= 1 && previous === "resonance"))
+        add(thirdCharge);
+    },
+    optimalCombos: [
+      { ids: ["resonance", "charged-2"], maxStage: 0 },
+      { ids: ["resonance", "charged-3"], minStage: 1 },
+      ["ultimate", "charged-3"],
+      { ids: ["resonance", "charged-2", "ultimate", "charged-3"], maxStage: 0 },
+      { ids: ["resonance", "charged-3", "ultimate", "charged-3"], minStage: 1 },
+      ["charged-2"],
+    ],
+  },
   resonance,
   actor,
   ultimate,
@@ -183,27 +211,4 @@ export const cathbelle: Character = {
     breakMultiplier: 0.3333,
   },
   starBlessings: { baseAttack: 480, baseHp: 1880 },
-  wantsFieldTime: (combat, member) => {
-    const { actor } = member.character;
-    return (
-      combat.ready(actor, resonance) ||
-      combat.ready(actor, ultimate) ||
-      (combat.active !== member && combat.ready(actor, entry))
-    );
-  },
-  rotation: (combat, member) => {
-    const { actor } = member.character;
-    const resonanceCharge =
-      combat.characterStageFor(actor) >= 1 ? thirdCharge : secondCharge;
-    if (combat.ready(actor, ultimate)) {
-      if (!combat.ready(actor, resonance)) return [ultimate, thirdCharge];
-      if (combat.hasBreakBonus && !combat.isEnemyBroken)
-        return [resonance, resonanceCharge, ultimate, thirdCharge];
-      return [resonance, ultimate, thirdCharge];
-    }
-    if (combat.ready(actor, resonance)) return [resonance, resonanceCharge];
-    if (combat.active !== member && combat.ready(actor, entry))
-      return [secondCharge];
-    return [];
-  },
 };

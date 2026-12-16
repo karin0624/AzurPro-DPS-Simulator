@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { actorKey } from "../src/simulation/characters/identity.ts";
 import { Combat } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import type { Action } from "../src/simulation/types.ts";
+import { actionFor, performActions } from "./characters/actions.ts";
+import {
+  anaisId,
+  anaisName,
+  hanYouyouId,
+  hanYouyouName,
+  lurukaId,
+  mittyId,
+  peipeiId,
+  rubinaId,
+  shalleId,
+  starbornId,
+  starbornName,
+} from "./characters/identities.ts";
 
 test("出場中の命中チャージは出場者の回復効率を反映して控え2人に半分ずつ入る", () => {
-  const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);
+  const scenario = scenarioWithParty([shalleId, starbornId, lurukaId]);
   const members = scenario.members.map((member, index) => ({
     ...member,
     kibo: { ...member.kibo, skills: [] },
@@ -51,7 +66,7 @@ test("出場中の命中チャージは出場者の回復効率を反映して�
 });
 
 test("控えに回った攻撃者の遅れて当たる判定と、効果によるチャージは共有しない", () => {
-  const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);
+  const scenario = scenarioWithParty([shalleId, starbornId, lurukaId]);
   const [main, next, reserve] = scenario.members;
   const combat = new Combat(scenario);
   const attack: Action = {
@@ -74,8 +89,8 @@ test("控えに回った攻撃者の遅れて当たる判定と、効果によ�
   assert.equal(combat.ready(reserve.character.actor, ultimate), false);
 });
 
-test("星臨者は上限まで直近の属性の刻印を補い、上限に達したら別の属性を得る", () => {
-  const scenario = scenarioWithParty(["shalle", "starborn", "luruka"]);
+test(`${starbornName}は上限まで直近の属性の刻印を補い、上限に達したら別の属性を得る`, () => {
+  const scenario = scenarioWithParty([shalleId, starbornId, lurukaId]);
   const [, member] = scenario.members;
   const { actor, onExit } = member.character;
   assert.ok(onExit);
@@ -83,7 +98,7 @@ test("星臨者は上限まで直近の属性の刻印を補い、上限に達�
   combat.gainMarks("water", 4);
   combat.perform(member, actor, onExit);
   assert.equal(combat.countMarks("water"), 5);
-  const [resonance] = member.character.rotation(combat, member);
+  const resonance = actionFor(combat, member, "resonance");
   assert.equal(typeof resonance, "object");
   if (typeof resonance === "function") throw new Error();
   combat.perform(member, actor, resonance);
@@ -94,11 +109,12 @@ test("星臨者は上限まで直近の属性の刻印を補い、上限に達�
 });
 
 test("秘流の源は2回分を順次回復し、派生チャージ攻撃は水の刻印と防御低下を与える", () => {
-  const scenario = scenarioWithParty(["shalle", "luruka", "anais"]);
+  const scenario = scenarioWithParty([shalleId, lurukaId, anaisId]);
   const [, member] = scenario.members;
   const { actor } = member.character;
   const combat = new Combat(scenario);
-  const [resonance, charge] = member.character.rotation(combat, member);
+  const resonance = actionFor(combat, member, "resonance");
+  const charge = actionFor(combat, member, "charged-2", "resonance");
   assert.ok(typeof resonance === "object");
   combat.perform(member, actor, resonance);
   combat.perform(member, actor, charge);
@@ -112,14 +128,14 @@ test("秘流の源は2回分を順次回復し、派生チャージ攻撃は水�
   assert.equal(combat.ready(actor, resonance), false);
 });
 
-test("アニスの6凸は星極で光の刻印を消費して、味方全員に星極チャージを配る", () => {
-  const scenario = scenarioWithParty(["peipei", "anais", "luruka"]);
+test(`${anaisName}の6凸は星極で光の刻印を消費して、味方全員に星極チャージを配る`, () => {
+  const scenario = scenarioWithParty([peipeiId, anaisId, lurukaId]);
   const [, member] = scenario.members;
   const { actor } = member.character;
   const combat = new Combat(scenario);
   combat.gainFixedCharge(actor, 100);
-  const rotation = member.character.rotation(combat, member);
-  for (const action of rotation) combat.perform(member, actor, action);
+  combat.switchTo(member);
+  performActions(combat, member, "resonance", "derived-charged", "ultimate");
   assert.equal(combat.countMarks("light"), 0);
   assert.deepEqual(
     combat.timeline.find(({ action }) => action === "治療の時間")?.marks,
@@ -135,29 +151,23 @@ test("アニスの6凸は星極で光の刻印を消費して、味方全員に�
     );
 });
 
-test("分岐前に入力した寒悠悠の星極は各分岐と元の戦闘で宝物発見！を発動する", () => {
-  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
+test(`分岐前に入力した${hanYouyouName}の星極は各分岐と元の戦闘で宝物発見！を発動する`, () => {
+  const scenario = scenarioWithParty([rubinaId, hanYouyouId, mittyId]);
   const [, member] = scenario.members;
-  const { actor, supportRotations } = member.character;
+  const { actor } = member.character;
   const combat = new Combat(scenario);
   combat.switchTo(member);
   combat.gainFixedCharge(actor, 100);
-  const ultimate = supportRotations?.(combat, member).find(
-    ({ effect }) => !effect,
-  )?.rotation[0];
+  const ultimate = actionFor(combat, member, "ultimate");
   assert.ok(ultimate && typeof ultimate !== "function");
-  combat.buff({ id: "焔火", target: actor.id, duration: 10 });
+  combat.buff({ id: "焔火", target: actorKey(actor), duration: 10 });
   combat.startAction(member, ultimate);
-  const siblings = [combat.fork({}), combat.fork({})];
+  const siblings = [combat.fork(), combat.fork()];
   for (const sibling of siblings) {
-    sibling.advanceUntil(sibling.actionDeadline, (state) =>
-      state.hasBuff("宝物発見！"),
-    );
+    sibling.advanceUntil(5000);
     assert.ok(sibling.hasBuff("宝物発見！"));
     assert.equal(combat.hasBuff("宝物発見！"), false);
   }
-  combat.advanceUntil(combat.actionDeadline, (state) =>
-    state.hasBuff("宝物発見！"),
-  );
+  combat.advanceUntil(5000);
   assert.ok(combat.hasBuff("宝物発見！"));
 });

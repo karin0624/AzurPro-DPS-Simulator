@@ -19,6 +19,8 @@ const pounce = {
   bonuses: { damageBonus: 0.12 },
 };
 const pounceCooldown = { id: pounce.id, duration: 15 };
+const pounceStage = 2;
+const pounceReduction = 3;
 const spiritDragonBreath = {
   id: "霊竜の息吹",
   duration: 24,
@@ -83,6 +85,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "餓竜のブレス",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.53,
   chargeCost: 100,
   hits: [
@@ -150,11 +153,11 @@ const actor: Actor = {
   },
   onOverlimitDamage: (combat, actor) => {
     if (
-      combat.characterStageFor(actor) < 2 ||
+      combat.characterStageFor(actor) < pounceStage ||
       !combat.tryEffectCooldown(pounceCooldown)
     )
       return;
-    combat.reduceActionCooldown(actor, resonance, 3);
+    combat.reduceActionCooldown(actor, resonance, pounceReduction);
     combat.buff({ ...pounce, target: actor.id });
   },
 };
@@ -167,6 +170,30 @@ const normalAttack: Action = {
 };
 
 export const abby: Character = {
+  combos: {
+    inputBounds: {
+      cooldownReduction: {
+        interval: pounceCooldown.duration,
+        minimumStage: pounceStage,
+        seconds: pounceReduction,
+      },
+    },
+    normalStages: 4,
+    actions: [secondCharge, thirdCharge],
+    addChoices({ previous, add }) {
+      if (previous === "resonance") add(secondCharge);
+      if (previous === "entry") add(thirdCharge);
+    },
+    optimalCombos: [
+      ["resonance", "charged-2"],
+      ["ultimate"],
+      ["resonance", "charged-2", "ultimate"],
+      ["charged-3"],
+      ["charged-3", "ultimate"],
+      ["charged-3", "resonance", "charged-2"],
+      ["charged-3", "resonance", "charged-2", "ultimate"],
+    ],
+  },
   actor,
   resonance,
   ultimate,
@@ -183,44 +210,5 @@ export const abby: Character = {
       duration: Infinity,
       bonuses: { breakEfficiency: 0.2 },
     });
-  },
-  wantsFieldTime: (combat, member) => {
-    const { actor } = member.character;
-    return (
-      combat.ready(actor, resonance) ||
-      combat.ready(actor, ultimate) ||
-      (combat.active !== member && combat.ready(actor, entry))
-    );
-  },
-  rotation: (combat, member, missing) => {
-    const { actor } = member.character;
-    const entering = combat.active !== member && combat.ready(actor, entry);
-    const resonanceReady = combat.ready(actor, resonance);
-    const ultimateReady = combat.ready(actor, ultimate);
-    const hasMarks =
-      combat.countMarks("water") >= 2 || combat.countMarks("wood") >= 2;
-    if (
-      entering &&
-      resonanceReady &&
-      combat.hasBreakBonus &&
-      !combat.isEnemyBroken
-    )
-      return ultimateReady
-        ? [thirdCharge, resonance, ultimate]
-        : [thirdCharge, resonance];
-    const actions: Action[] = [];
-    if (ultimateReady) {
-      if (!hasMarks && resonanceReady) actions.push(resonance);
-      actions.push(ultimate);
-      if (hasMarks && resonanceReady) actions.push(resonance, secondCharge);
-    } else if (entering && hasMarks && !missing?.water && !missing?.wood) {
-      actions.push(thirdCharge);
-      if (resonanceReady) actions.push(resonance, secondCharge);
-    } else if (resonanceReady) {
-      actions.push(resonance, secondCharge);
-    } else if (entering) {
-      actions.push(thirdCharge);
-    }
-    return actions;
   },
 };

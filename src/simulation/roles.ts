@@ -1,3 +1,5 @@
+export { characterRoles } from "./characters/roles.ts";
+
 export const roleNames = {
   burst: "爆発",
   destruction: "破壊",
@@ -7,24 +9,3 @@ export const roleNames = {
 };
 
 export type Role = keyof typeof roleNames;
-
-export const characterRoles: Record<string, Role> = {
-  "tushan-xiaoyu": "onslaught",
-  metsa: "support",
-  maple: "amplification",
-  "lan-xiangzi": "amplification",
-  rubina: "onslaught",
-  "han-youyou": "amplification",
-  mitty: "amplification",
-  shalle: "burst",
-  peipei: "burst",
-  cathbelle: "destruction",
-  faridah: "destruction",
-  abby: "destruction",
-  nono: "destruction",
-  starborn: "amplification",
-  luruka: "support",
-  pengpeng: "amplification",
-  katalua: "support",
-  anais: "support",
-};

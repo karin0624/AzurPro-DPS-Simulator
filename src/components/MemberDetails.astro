@@ -1,6 +1,7 @@
 ---
 import { ArrowLeftRight } from "@lucide/astro";
 import { animaOptions } from "../simulation/anima.ts";
+import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { equipmentOptions } from "../simulation/equipment.ts";
 import { resolveKiboShiny } from "../simulation/kibo.ts";
 import type { ConfiguredMember } from "../simulation/preset.ts";
@@ -13,17 +14,18 @@ interface Props {
 }
 
 const { character, characterStage, actionGuide, kibo, kiboId, kiboShiny, anima, animaStage, equipment, isMain } = Astro.props.member;
-const descriptionId = `action-guide-${character.actor.id}`;
-const metaId = `member-${character.actor.id}-metadata`;
+const characterId = actorKey(character.actor);
+const descriptionId = `action-guide-${characterId}`;
+const metaId = `member-${characterId}-metadata`;
 const loadout = [
-  { kind: "kibo", label: "キボを変更", name: kibo.actor.name, id: kiboId, shiny: resolveKiboShiny(kiboId, kiboShiny) },
+  { kind: "kibo", label: "キボを変更", name: actorLabel(kibo.actor), id: kiboId, shiny: resolveKiboShiny(kiboId, kiboShiny) },
   { kind: "anima", label: "アニマを変更", name: animaOptions[anima].name, id: anima, stage: animaStage },
   { kind: "equipment", label: "装備セットを変更", name: equipmentOptions[equipment].name, id: equipment },
 ];
 ---
 
 <h3>
-  <button type="button" class="character-header character-action" value={character.actor.id} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={character.actor.name} aria-describedby={`${isMain ? `${metaId}-slot ` : ""}${metaId} ${metaId}-stage`}>
+  <button type="button" class="character-header character-action" value={characterId} data-stage={characterStage} aria-haspopup="dialog" aria-controls="character-picker" aria-label={actorLabel(character.actor)} aria-describedby={`${isMain ? `${metaId}-slot ` : ""}${metaId} ${metaId}-stage`}>
     <CharacterIdentity character={character} stage={characterStage} showRole metaId={metaId} mainSlot={isMain} />
     <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
   </button>
@@ -35,9 +37,9 @@ const loadout = [
 </div>
 <div class="card-actions">
   {loadout.map(({ kind, label, name, id, shiny, stage }) => {
-    const nameId = stage !== undefined || shiny ? `${character.actor.id}-${kind}-name` : undefined;
-    const stageId = stage === undefined ? undefined : `${character.actor.id}-${kind}-stage`;
-    const factorId = shiny ? `${character.actor.id}-${kind}-shiny` : undefined;
+    const nameId = stage !== undefined || shiny ? `${characterId}-${kind}-name` : undefined;
+    const stageId = stage === undefined ? undefined : `${characterId}-${kind}-stage`;
+    const factorId = shiny ? `${characterId}-${kind}-shiny` : undefined;
     return (
       <button type="button" class="loadout-card" aria-haspopup="dialog" aria-controls={`${kind}-picker`} aria-labelledby={nameId} aria-describedby={stageId ?? factorId} data-loadout={kind} data-stage={stage} data-kibo-shiny={shiny?.id} value={id} title={label}>
         <span>

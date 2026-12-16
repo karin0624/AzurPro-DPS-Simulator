@@ -1,3 +1,4 @@
+import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { calculateDamage, type DamageFactor } from "../simulation/damage.ts";
 import type { DamageEvent, TimelineEntry } from "../simulation/types.ts";
 
@@ -38,7 +39,7 @@ function groupHits(events: readonly DamageEvent[]) {
       groups.set(calculation.kind, kindGroups);
     }
     const key = JSON.stringify([
-      event.actor.id,
+      actorKey(event.actor),
       event.category,
       event.damage,
       factors,
@@ -82,7 +83,7 @@ function groupFormula({ event, factors }: HitGroup): HTMLDivElement {
 
 function damageSource(event: DamageEvent, entry: TimelineEntry): string {
   if (event.actor !== entry.actor)
-    return `${event.actor.name} ${event.category}`;
+    return `${actorLabel(event.actor)} ${event.category}`;
   return event.calculation.kind === "normal" ? "" : event.category;
 }
 

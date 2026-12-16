@@ -1,11 +1,8 @@
-import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import { markInputs, markRequestsForInputs } from "../mark-inputs.ts";
 import {
   type Action,
   type Actor,
   type Character,
-  type Member,
   partyTarget,
 } from "../types.ts";
 
@@ -28,6 +25,8 @@ const overlimitBuff = {
   maxStacks: 3,
   bonuses: { attackRate: 0.05 },
 };
+const chargedReductionStage = 4;
+const chargedReduction = 1;
 const charged: Action = {
   id: "charged",
   name: "チャージ攻撃 3段階目",
@@ -50,8 +49,8 @@ const charged: Action = {
     ];
   },
   onStart: (combat, actor) => {
-    if (combat.characterStageFor(actor) < 4) return;
-    combat.reduceActionCooldown(actor, resonance, 1);
+    if (combat.characterStageFor(actor) < chargedReductionStage) return;
+    combat.reduceActionCooldown(actor, resonance, chargedReduction);
     combat.buff({ ...chargedBuff, target: actor.id });
   },
 };
@@ -72,6 +71,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "ドンドンハンマー",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.1,
   chargeCost: 100,
   hits: [
@@ -128,21 +128,25 @@ const normalAttack: Action = {
   hits: frameHits("earth", [11, 15], 0.21, 0.3499, 0.0875),
 };
 
-function chargeBeforeUltimate(combat: Combat, member: Member): Action[] {
-  const inputs = markInputs(combat, [
-    { member, rotation: [charged, ultimate] },
-  ]);
-  const requests = markRequestsForInputs(combat, inputs);
-  const chargedConsumes =
-    requests.find(({ attack }) => attack === charged)?.consumed ===
-    chargedMarkCount;
-  const ultimateConsumes =
-    requests.find(({ attack }) => attack === ultimate)?.consumed ===
-    ultimateMarkCount;
-  return chargedConsumes && ultimateConsumes ? [charged, ultimate] : [ultimate];
-}
-
 export const nono: Character = {
+  combos: {
+    inputBounds: {
+      cooldownReduction: {
+        actions: [charged.id],
+        minimumStage: chargedReductionStage,
+        seconds: chargedReduction,
+      },
+      charge: {},
+    },
+    normalStages: 5,
+    optimalCombos: [
+      ["charged"],
+      ["resonance", "charged"],
+      ["ultimate", "charged"],
+      ["resonance", "ultimate", "charged"],
+      ["resonance", "charged", "ultimate", "charged"],
+    ],
+  },
   resonance,
   chargedAttack: charged,
   actor,
@@ -150,25 +154,6 @@ export const nono: Character = {
   elements: ["earth"],
   normalAttack,
   onEntry: entry,
-  pursuitFollowUp: charged,
   jointAttack: { element: "earth", multiplier: 12.6, breakMultiplier: 0.5416 },
   starBlessings: { baseAttack: 484, baseHp: 1860 },
-  wantsFieldTime: (combat, member) => {
-    const { actor } = member.character;
-    return combat.ready(actor, resonance) || combat.ready(actor, ultimate);
-  },
-  rotation: (combat, member) => {
-    const { actor } = member.character;
-    if (combat.ready(actor, ultimate)) {
-      if (combat.ready(actor, resonance) && combat.countMarks("earth") < 3)
-        return [
-          resonance,
-          (combat) => chargeBeforeUltimate(combat, member),
-          charged,
-        ];
-      return [ultimate, charged];
-    }
-    if (combat.ready(actor, resonance)) return [resonance, charged];
-    return [];
-  },
 };

@@ -1,3 +1,4 @@
+import { actorKey } from "./characters/identity.ts";
 import { equipActor, type StatSource } from "./stats.ts";
 import { second } from "./timing.ts";
 import {
@@ -28,7 +29,7 @@ function selfBuff(
   options?: Partial<PartyBuff>,
 ): Effect {
   return (combat, actor) =>
-    combat.buff({ id, duration, bonuses, ...options, target: actor.id });
+    combat.buff({ id, duration, bonuses, ...options, target: actorKey(actor) });
 }
 
 function partyBuffAtStart(
@@ -38,7 +39,7 @@ function partyBuffAtStart(
 ): Effect {
   return (combat, actor) =>
     combat.buff({
-      id: `${actor.id}/${id}`,
+      id: `${actorKey(actor)}/${id}`,
       duration,
       bonuses,
       target: partyTarget,
@@ -62,22 +63,23 @@ function supportExpert(
 const luck: Effect = (combat, actor) => {
   const prefix = "幸運/";
   for (const buff of combat.activeBuffExpiries()) {
-    if (buff.target !== actor.id || !buff.id.startsWith(prefix)) continue;
+    if (buff.target !== actorKey(actor) || !buff.id.startsWith(prefix))
+      continue;
     const bonus = (buff.bonuses?.exStrengthRate ?? 0) * 0.7;
     combat.buff({
       id: buff.id,
-      target: actor.id,
+      target: actorKey(actor),
       duration: (buff.expiresAt - combat.battleTime) / second,
       bonuses: { exStrengthRate: bonus, criticalDamageBonus: bonus },
     });
   }
   let slot = 1;
-  while (combat.hasBuff(prefix + slot, actor.id)) slot++;
+  while (combat.hasBuff(prefix + slot, actorKey(actor))) slot++;
   const bonus = 0.3 * 0.3;
   combat.buff({
     id: prefix + slot,
     duration: 10,
-    target: actor.id,
+    target: actorKey(actor),
     bonuses: { exStrengthRate: bonus, criticalDamageBonus: bonus },
   });
 };
@@ -173,14 +175,14 @@ const factors: Readonly<Record<string, Factor>> = {
   },
   "行動派・卓越": {
     onDamage: (combat, actor) => {
-      const id = `${actor.id}/行動派・卓越`;
+      const id = `${actorKey(actor)}/行動派・卓越`;
       const count = (combat.resource(id) + 1) % 10;
       combat.setResource(id, count);
       if (count === 0)
         combat.buff({
           id: "行動派・卓越",
           duration: 8,
-          target: actor.id,
+          target: actorKey(actor),
           bonuses: { attackRate: 0.175 },
         });
     },
@@ -206,7 +208,7 @@ const factors: Readonly<Record<string, Factor>> = {
           combat.buff({
             id: "自由奔放",
             duration: Infinity,
-            target: ally.id,
+            target: actorKey(ally),
             elements: ["wind"],
             bonuses: { elementDamageBonus: 0.2 },
           });
@@ -252,7 +254,7 @@ const factors: Readonly<Record<string, Factor>> = {
         combat.buff({
           id: "雷鳴の遣い",
           duration: 16,
-          target: actor.id,
+          target: actorKey(actor),
           bonuses: { attackRate: 0.135 },
         });
     },
@@ -325,18 +327,6 @@ export function applyKiboFactors(
           ...(partyBuffsOnStart?.(combat, source) ?? []),
           specialPartyBuff,
         ],
-      };
-      const plan = equipped.planSupport;
-      equipped.planSupport = (combat, member) => {
-        const original = plan?.(combat, member);
-        return {
-          ...original,
-          special: !combat.hasBuff(specialPartyBuff.id)
-            ? "requestFieldTime"
-            : original?.special === "requestFieldTime"
-              ? "requestFieldTime"
-              : undefined,
-        };
       };
     }
     if (factor.onSkill || factor.skillCooldownEfficiency) {

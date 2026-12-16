@@ -70,6 +70,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "遥かなる星の導き",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 0.6,
   chargeCost: 100,
   hits: (combat, actor) => {
@@ -94,6 +95,12 @@ const ultimate: Action = {
 };
 
 export const starborn: Character = {
+  ultimate,
+  combos: {
+    inputBounds: {},
+    normalStages: 5,
+    optimalCombos: [["resonance"], ["ultimate"], ["resonance", "ultimate"]],
+  },
   resonance,
   actor: {
     id: "starborn",
@@ -140,15 +147,5 @@ export const starborn: Character = {
       duration: 24,
       bonuses: { attackRate: 0.105 },
     },
-  },
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    !combat.hasBuff(radiance) || combat.ready(actor, ultimate),
-  rotation: (combat, { character: { actor } }) => {
-    if (combat.ready(actor, resonance))
-      return [
-        resonance,
-        (combat) => (combat.ready(actor, ultimate) ? ultimate : []),
-      ];
-    return combat.ready(actor, ultimate) ? [ultimate] : [];
   },
 };

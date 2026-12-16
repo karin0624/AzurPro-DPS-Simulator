@@ -1,7 +1,7 @@
 import { type Combat, second } from "../combat.ts";
 import { frameHits, intervalHits, lastHitTime, withFirstHit } from "../hits.ts";
 import { framesPerSecond } from "../timing.ts";
-import type { Action, Actor, Character, Rotation } from "../types.ts";
+import type { Action, Actor, Character } from "../types.ts";
 
 const fire = "fire";
 const lightning = "lightning";
@@ -202,6 +202,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "封印解除！",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.9,
   chargeCost: 100,
   transitionReference: lastHitTime(ultimateHits),
@@ -259,72 +260,71 @@ function normalAttack(combat: Combat): Action | Action[] {
   return enhancedAttackFor(combat) ?? normalAttacks;
 }
 
-function enhancedComboInProgress(combat: Combat): boolean {
-  const stage = combat.resource(enhancedComboStage);
-  return stage > 0 && stage < enhancedAttacks.length;
-}
-
-function canReloadWithResonance(combat: Combat, actor: Actor): boolean {
-  return (
-    combat.ready(actor, resonance) &&
-    (combat.countMarks(fire) > 0 || combat.ready(actor, fireMarkCharge))
-  );
-}
-
-function resumeEnhancedAttack(combat: Combat): Action | [] {
-  return enhancedAttackFor(combat) ?? [];
-}
-
-const rotation: Rotation = (combat, member) => {
-  const memberActor = member.character.actor;
-  const enhanced = enhancedAttackFor(combat);
-  const useUltimate = combat.ready(memberActor, ultimate);
-  if (enhanced && (enhancedComboInProgress(combat) || !useUltimate))
-    return [enhanced];
-
-  const canGainFireMark = combat.ready(memberActor, fireMarkCharge);
-  const fireMarks = combat.countMarks(fire);
-  const prioritizeUltimate = combat.readyDuringBreak(memberActor, ultimate);
-  const skill = useUltimate
-    ? ultimate
-    : combat.ready(memberActor, resonance)
-      ? resonance
-      : undefined;
-  if (
-    skill === ultimate &&
-    !prioritizeUltimate &&
-    fireMarks >= 2 &&
-    combat.ready(memberActor, resonance)
+const enhancedFromFirst = enhancedAttacks.map((action) => action.id);
+const enhancedFromSeventh = enhancedFromFirst.slice(6);
+function currentCharge(combat: Combat): Action {
+  return combat.ready(
+    combat.active?.character.actor ?? combat.main.character.actor,
+    fireMarkCharge,
   )
-    return [resonance, ultimate];
-  if (skill) {
-    const chargeFirst =
-      canGainFireMark &&
-      fireMarks === 0 &&
-      (!prioritizeUltimate ||
-        combat.readyDuringBreak(memberActor, ultimate, [fireMarkCharge]));
-    if (skill === resonance && canReloadWithResonance(combat, memberActor)) {
-      return chargeFirst
-        ? [fireMarkCharge, resonance, resumeEnhancedAttack]
-        : [resonance, resumeEnhancedAttack];
-    }
-    if (chargeFirst) return [fireMarkCharge, skill];
-    return [skill];
-  }
-  if (!hasAmmo(combat))
-    return [canGainFireMark ? fireMarkCharge : chargedAttack];
-  return [normalAttack];
-};
+    ? fireMarkCharge
+    : chargedAttack;
+}
 
 export const rubina: Character = {
+  combos: {
+    inputBounds: {
+      charge: {},
+      readsTime: true,
+      resources: {
+        [enhancedComboStage]: Array.from(
+          { length: ammoLimit + 1 },
+          (_, i) => i,
+        ),
+        [ammo]: [0, 1],
+        [infiniteAmmo]: [0, 1],
+      },
+    },
+    normalSequence: normalAttacks,
+    extraSequence: enhancedAttacks,
+    actions: [chargedAttack],
+    comboExhausted(_member, { c, previous }, remaining) {
+      if (!remaining.every((id) => id.startsWith("enhanced-normal-")))
+        return false;
+      if (
+        !previous ||
+        (!previous.startsWith("enhanced-normal-") &&
+          !["resonance", "ultimate", "charged", "normal-3"].includes(previous))
+      )
+        return false;
+
+      const at = Math.max(c.time, c.inputReadyAt({ category: "通常攻撃" }));
+      if (at >= c.actionDeadline) return false;
+      const input = c.fork();
+      input.advanceUntil(at);
+      return !hasAmmo(input);
+    },
+    optimalCombos: [
+      enhancedFromFirst,
+      enhancedFromSeventh,
+      ["resonance", ...enhancedFromFirst],
+      ["resonance", ...enhancedFromSeventh],
+      ["ultimate", ...enhancedFromFirst],
+      ["ultimate", ...enhancedFromSeventh],
+      ["resonance", "ultimate", ...enhancedFromFirst],
+      ["resonance", "ultimate", ...enhancedFromSeventh],
+      ["charged", "resonance", ...enhancedFromFirst],
+      ["charged", "resonance", ...enhancedFromSeventh],
+      ["charged", "ultimate", ...enhancedFromFirst],
+      ["charged", "ultimate", ...enhancedFromSeventh],
+      ["charged", ...enhancedFromFirst],
+      ["charged", ...enhancedFromSeventh],
+      ["normal-1", "normal-2", "normal-3", ...enhancedFromFirst],
+      ["normal-1", "normal-2", "normal-3", ...enhancedFromSeventh],
+    ],
+  },
   resonance,
-  chargedAttack: (combat) =>
-    combat.ready(
-      combat.active?.character.actor ?? combat.main.character.actor,
-      fireMarkCharge,
-    )
-      ? fireMarkCharge
-      : chargedAttack,
+  chargedAttack: currentCharge,
   jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.475 },
   actor,
   ultimate,
@@ -332,27 +332,4 @@ export const rubina: Character = {
   elements: [fire, lightning],
   normalAttack,
   onEntry: entry,
-  wantsReentry: (combat, { character: { actor } }) =>
-    !hasAmmo(combat) &&
-    !combat.ready(actor, resonance) &&
-    !combat.ready(actor, ultimate),
-  blocksSwitch: (combat) => {
-    if (
-      combat.resource(enhancedComboStage) === 0 ||
-      !combat.hasBuff(enhancedAttack, actor.id)
-    )
-      return false;
-    if (enhancedAttackFor(combat)) return enhancedComboInProgress(combat);
-    const memberActor = combat.main.character.actor;
-    return (
-      canReloadWithResonance(combat, memberActor) &&
-      !combat.ready(memberActor, ultimate)
-    );
-  },
-  protectsFollowUp: (previous, next) =>
-    (previous === fireMarkCharge &&
-      (next === resonance || next === ultimate)) ||
-    (previous === resonance &&
-      (next === ultimate || enhancedAttacks.includes(next))),
-  rotation,
 };

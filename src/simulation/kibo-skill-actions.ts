@@ -1,7 +1,68 @@
+import { actorKey } from "./characters/identity.ts";
+import type { Combat } from "./combat.ts";
 import { evenHits, frameHits, intervalHits, withFirstHit } from "./hits.ts";
-import { framesPerSecond } from "./timing.ts";
-import type { Action, DamageElement, Kibo } from "./types.ts";
+import { framesPerSecond, second } from "./timing.ts";
+import {
+  type Action,
+  type Actor,
+  type DamageElement,
+  type Effect,
+  type Kibo,
+  partyTarget,
+} from "./types.ts";
 
+export function damageOverTime(
+  name: string,
+  duration: number,
+  tick: (combat: Combat, actor: Actor, stacks: number) => void,
+  maxStacks = 1,
+  onEnd?: Effect,
+): Effect {
+  return (combat, actor) => {
+    const key = `${actorKey(actor)}/${name}`;
+    const remaining = combat.resource(key) - combat.time;
+    combat.setResource(key, combat.time + duration * second);
+    combat.applyDamageOverTime(duration);
+    const stackKey = `${key}/stacks`;
+    combat.setResource(
+      stackKey,
+      Math.min(maxStacks, (remaining > 0 ? combat.resource(stackKey) : 0) + 1),
+    );
+    const pending = `${key}/pending`;
+    if (combat.resource(pending)) return;
+    combat.setResource(pending, 1);
+    const applyTick = (combat: Combat) => {
+      const remaining = combat.resource(key) - combat.time;
+      tick(combat, actor, combat.resource(stackKey));
+      if (remaining >= second) combat.schedule(1, applyTick);
+      else {
+        combat.setResource(pending, 0);
+        onEnd?.(combat, actor);
+      }
+    };
+    combat.schedule(1, applyTick);
+  };
+}
+
+const poison = damageOverTime(
+  "毒",
+  30,
+  (combat, actor, stacks) => combat.fixedDamage(actor, 0.004 * stacks, "毒"),
+  9,
+);
+
+const applyDarkNebula: Effect = (combat) => {
+  combat.buff({
+    id: "暗黒星雲",
+    target: partyTarget,
+    elements: ["dark"],
+    duration: 12,
+    maxStacks: 10,
+    bonuses: { elementDamageTaken: 0.016 },
+  });
+};
+
+/** @see [Timing assumptions](../../docs/specs/mechanics.md#入力と着弾) */
 function contactHits(
   element: DamageElement,
   count: number,
@@ -205,6 +266,20 @@ function special(
     hits,
     grantsMarks,
   };
+}
+
+function mailSharkSpecial() {
+  const firstHits = windowHits("water", 110, 119, 2, 5.429, 0.215);
+  const followUpHits = (element: "water" | "fire") =>
+    windowHits(element, 157, 186, 6, 2.715, 0.108);
+  const waterHits = [...firstHits, ...followUpHits("water")];
+  const fireHits = [...firstHits, ...followUpHits("fire")];
+  return special(
+    "メイルジャークの潜行",
+    16,
+    (combat) => (combat.battleTime >= 40 * second ? fireHits : waterHits),
+    { water: 1 },
+  );
 }
 
 type BattleSkills = {
@@ -665,7 +740,10 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   "500220": battleSkills(
     special("ネビュラバースト", 18, [
       ...contactHits("dark", 10, 1.546, 0.048),
-      ...contactHits("dark", 9, 1.717, 0.054),
+      ...contactHits("dark", 9, 1.717, 0.054).map((hit) => ({
+        ...hit,
+        onHit: applyDarkNebula,
+      })),
       ...contactHits("dark", 1, 7.729, 0.242),
     ]),
     ["暗黒レーザー", "暗星の崩壊"],
@@ -751,15 +829,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500295": battleSkills(
-    special(
-      "メイルジャークの潜行",
-      16,
-      [
-        ...windowHits("water", 110, 119, 2, 5.429, 0.215),
-        ...windowHits("water", 157, 186, 6, 2.715, 0.108),
-      ],
-      { water: 1 },
-    ),
+    mailSharkSpecial(),
     ["水弾発射", "バブル爆雷"],
     "メイルジャークの激流",
     "water",
@@ -785,6 +855,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   "500309": battleSkills(
     special("光耀連撃", 24, [
       ...frameHits("light", [44, 63], 0.412, 0, 0.081),
+      /** @see [Timing assumptions](../../docs/specs/mechanics.md#入力と着弾) */
       ...windowHits("light", 63, 268, 40, 0.165, 0.032),
       ...frameHits("light", [268], 0.824, 0, 0.162),
     ]),
@@ -927,7 +998,10 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   ),
   "500602": battleSkills(
     special("仄暗い霧", 24, [
-      ...intervalHits("dark", 0.5, 0.5, 10, 1.525, 0, 0.125),
+      ...intervalHits("dark", 0.5, 0.5, 10, 1.525, 0, 0.125).map((hit) => ({
+        ...hit,
+        onHit: poison,
+      })),
       ...frameHits("dark", [181], 2.96, 0, 0.242),
     ]),
     ["幽火連射", "暗影連射"],

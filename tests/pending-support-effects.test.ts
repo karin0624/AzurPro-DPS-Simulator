@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { second } from "../src/simulation/combat.ts";
+import { Combat, second } from "../src/simulation/combat.ts";
 import { preset } from "../src/simulation/preset.ts";
-import { simulate } from "../src/simulation/simulate.ts";
 import {
   type Action,
   type Character,
@@ -10,7 +9,7 @@ import {
   partyTarget,
 } from "../src/simulation/types.ts";
 
-function member(id: string, character: Partial<Character>): Member {
+function member(id: string, character: Partial<Character> = {}): Member {
   const actor = { id, name: id, level: 100, baseAttack: 100 };
   return {
     ...preset.members[0],
@@ -19,7 +18,6 @@ function member(id: string, character: Partial<Character>): Member {
       actor,
       elements: ["wind"],
       normalAttack: { id: "normal", name: "通常攻撃" },
-      rotation: () => [],
       ...character,
     },
     kibo: {
@@ -63,7 +61,7 @@ for (const element of ["wind", "water"] as const) {
       cooldown: 10,
       hits: [{ at: 0.6, element: "wind", multiplier: 1 }],
     };
-    const main = member("main", { rotation: () => [attack] });
+    const main = member("main");
     const caster = member("caster", {
       onBattleStart: (combat) => combat.startAction(caster, deferred),
     });
@@ -83,17 +81,20 @@ for (const element of ["wind", "water"] as const) {
         ],
       };
       const supplier = member("supplier", {
-        rotation: () => [grant],
         onBattleStart: scheduled
           ? (combat) => combat.startAction(supplier, grant)
           : undefined,
       });
-      const { damageEvents, timeline } = simulate({
+      const combat = new Combat({
         ...preset,
         members: [main, caster, supplier],
         duration: second,
         enemy: { level: 100, defense: 100 },
       });
+      combat.switchTo(main);
+      combat.startAction(main, attack);
+      combat.advanceUntil(combat.actionDeadline);
+      const { damageEvents, timeline } = combat.result();
       const hit = damageEvents.find(
         ({ actor }) => actor === main.character.actor,
       );
@@ -111,3 +112,48 @@ for (const element of ["wind", "water"] as const) {
     assert.deepEqual(run(0.1, 1, true), { cast: true, defenseReduction: 0 });
   });
 }
+
+test("予約済みの防御力低下は後続の同時刻の命中から有効になる", () => {
+  const attack: Action = {
+    id: "attack",
+    name: "複数回命中する攻撃",
+    hits: [0.1, 0.3, 0.5].map((at) => ({ at, element: "wind", multiplier: 1 })),
+  };
+  const delayedDebuff: Action = {
+    id: "delayed-debuff",
+    name: "時間差の防御力低下",
+    hits: [],
+    hitsAfterEnd: [
+      {
+        at: 0.3,
+        element: "wind",
+        multiplier: 0,
+        partyBuff: {
+          id: "防御力低下",
+          duration: 1,
+          bonuses: { defenseReduction: 0.2 },
+        },
+      },
+    ],
+  };
+  const main = member("main");
+  const support = member("support");
+  const combat = new Combat({ ...preset, members: [main, support] });
+  combat.startAction(support, delayedDebuff);
+  combat.startAction(main, attack);
+  combat.advanceUntil(500);
+  const { damageEvents } = combat.result();
+  assert.deepEqual(
+    damageEvents
+      .filter(({ actor }) => actor === main.character.actor)
+      .map(({ at, calculation }) => [
+        at,
+        calculation.bonuses.defenseReduction ?? 0,
+      ]),
+    [
+      [100, 0],
+      [300, 0.2],
+      [500, 0.2],
+    ],
+  );
+});

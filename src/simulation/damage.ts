@@ -67,6 +67,7 @@ function exStrength(actor: Actor, bonuses: DamageBonuses): number {
   );
 }
 
+/** @see [Damage coefficients](../../docs/specs/mechanics.md#ダメージ計算の係数) */
 export function calculateDamage(
   input: DamageInput & Partial<DamageModifiers>,
   formula?: DamageFormula,
@@ -183,6 +184,7 @@ export function calculateDamage(
     damage *= strengthMultiplier;
   }
 
+  /** @see [Pursuit bonus](../../docs/specs/mechanics.md#体勢と星極チャージ) */
   const pursuitMultiplier = 1 + 0.1 * pursuitStacks;
   formula?.factors.push(
     { label: "ブレイク補正", value: breakMultiplier },
@@ -233,6 +235,7 @@ export function expectedDamage(
   });
 }
 
+/** @see [Damage coefficients](../../docs/specs/mechanics.md#ダメージ計算の係数) */
 export function levelReduction(actor: Actor, enemy: Enemy): number {
   return 0.96 ** Math.max(0, enemy.level - actor.level);
 }

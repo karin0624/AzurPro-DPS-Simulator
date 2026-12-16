@@ -7,7 +7,6 @@ import {
   type Actor,
   type Character,
   type Hit,
-  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 
@@ -82,16 +81,15 @@ const ultimate: Action = {
   id: "ultimate",
   name: "ペイペイ大気弾",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.7,
   chargeCost: 100,
   heldMarkAlternatives: heldMarks,
-  onStart: (combat, actor) => {
-    grantYinYang(combat, actor);
-    combat.setResource(ultimate.name, combat.resource(ultimate.name) + 1);
-  },
+  onStart: grantYinYang,
   hits: (combat) => [
     ...frameHits(
       "earth",
+      /** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
       [138, 148, 158, 168, 178, 188, 198],
       1.575,
       0,
@@ -116,7 +114,6 @@ function chargedStage(
     id: `enhanced-charged-${stage}`,
     name: `強化チャージ攻撃 ${stage}段目`,
     category: "チャージ攻撃",
-    holdForBreak: true,
     heldMarkAlternatives: heldMarks,
     hits: (combat, actor) => {
       const enhanced = holdsMarks(combat);
@@ -176,50 +173,6 @@ const chargedStages = [
   ),
 ];
 
-const chargedCombo = chargedStages.map(
-  (action, index): PlannedAction =>
-    index === 0
-      ? action
-      : (combat) => (combat.hasBuff(yinYang, actor.id) ? action : []),
-);
-
-function canUseUltimate(combat: Combat, actor: Actor): boolean {
-  return (
-    combat.ready(actor, ultimate) && !combat.shouldHoldForBreak(actor, ultimate)
-  );
-}
-
-function needsUltimateBefore(
-  combat: Combat,
-  actor: Actor,
-  preceding: readonly Action[],
-): boolean {
-  const deadline =
-    combat.time < combat.breakDamageEnd ? combat.breakDamageEnd : Infinity;
-  return (
-    canUseUltimate(combat, actor) &&
-    combat.canFinishAction(actor, ultimate, [], deadline) &&
-    !combat.canFinishAction(actor, ultimate, preceding, deadline)
-  );
-}
-
-function chargesBeforeUltimate(combat: Combat, actor: Actor): PlannedAction[] {
-  const ultimateUses = combat.resource(ultimate.name);
-  return chargedStages.map((action, index) => (combat) => {
-    if (index !== 0 && !combat.hasBuff(yinYang, actor.id)) return [];
-    if (combat.resource(ultimate.name) !== ultimateUses) return action;
-    const preceding =
-      combat.time < combat.breakDamageEnd
-        ? [action]
-        : index === 0
-          ? chargedStages
-          : undefined;
-    if (preceding && needsUltimateBefore(combat, actor, preceding))
-      return [ultimate, ...chargedStages.slice(0, index + 1)];
-    return action;
-  });
-}
-
 const normalAttack: Action = {
   id: "normal",
   name: "ペイ式拳掌 1段目",
@@ -240,7 +193,23 @@ const actor: Actor = {
   bonuses: { criticalRate: 0.05 },
 };
 
+const enhancedCharge = chargedStages.map((action) => action.id);
+
 export const peipei: Character = {
+  combos: {
+    inputBounds: { charge: {}, readsMarks: true },
+    normalStages: 4,
+    extraSequence: chargedStages,
+    addChoices({ combat, actor, seq }) {
+      if (combat.hasBuff(yinYang, actor.id)) seq(chargedStages);
+    },
+    optimalCombos: [
+      enhancedCharge,
+      ["resonance", ...enhancedCharge],
+      ["ultimate", ...enhancedCharge],
+      ["resonance", ...enhancedCharge, "ultimate"],
+    ],
+  },
   resonance,
   actor,
   elements: ["earth", "light"],
@@ -265,25 +234,5 @@ export const peipei: Character = {
       grantYinYang(combat, actor);
       combat.buff({ ...entryBuff, target: actor.id });
     },
-  },
-  protectsFollowUp: (previous, next) =>
-    next === ultimate
-      ? chargedStages.includes(previous)
-      : chargedStages.includes(next) &&
-        (previous === ultimate ||
-          previous === resonance ||
-          chargedStages.includes(previous)),
-  rotation: (combat, { character: { actor } }) => {
-    if (combat.ready(actor, resonance))
-      return [
-        (combat) =>
-          needsUltimateBefore(combat, actor, [resonance])
-            ? ultimate
-            : resonance,
-        ...chargesBeforeUltimate(combat, actor),
-      ];
-    if (canUseUltimate(combat, actor)) return [ultimate, ...chargedCombo];
-    if (combat.hasBuff(yinYang, actor.id)) return chargedCombo;
-    return [normalAttack];
   },
 };

@@ -7,34 +7,31 @@
     "node": ">=24"
   },
   "scripts": {
-    "prepare": "simple-git-hooks",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "npm run check:comments && biome check && astro check",
-    "check:comments": "node scripts/check-comments.mjs",
+    "check": "npm run check:characters && node scripts/generate-input-facts.mjs --check && biome check && astro check",
+    "check:characters": "node scripts/check-character-boundaries.mjs",
     "test": "node scripts/test.mjs"
-  },
-  "simple-git-hooks": {
-    "pre-commit": "npm run --silent check:comments -- --staged"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/compiler": "^4.0.0",
-    "@babel/parser": "^7.29.15",
     "@biomejs/biome": "^2.6.9",
     "@csstools/css-tokenizer": "^4.0.3",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.4",
-    "simple-git-hooks": "^2.14.0",
-    "typescript": "^6.0.3",
-    "yaml": "^2.9.1"
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-jp": "^5.3.1",
     "@lucide/astro": "^1.85.0",
     "astro": "^7.4.13",
-    "chart.js": "^4.6.2",
-    "diff": "^9.0.0"
+    "chart.js": "^4.6.2"
+  },
+  "overrides": {
+    "svgo": {
+      "css-what": "^8.1.0"
+    }
   }
 }

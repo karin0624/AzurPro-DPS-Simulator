@@ -1,6 +1,5 @@
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
-import { observeActionHits } from "../lookahead.ts";
 import { holdsAnyMarks } from "../marks.ts";
 import { framesPerSecond } from "../timing.ts";
 import type { Action, Actor, Character } from "../types.ts";
@@ -84,6 +83,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "永世の槍",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.03,
   chargeCost: 100,
   hits: withFirstHit(
@@ -101,12 +101,15 @@ function hasCourage(combat: Combat, actor: Actor): boolean {
   return combat.hasBuff(courage, actor.id);
 }
 
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const fullChargeFrame = 89;
+const spearRewardStage = 4;
+const spearCharge = 3;
+const spearReduction = 1;
 const spear: Action = {
   id: "charged-spear",
   name: "チャージ攻撃の第二形態",
   category: "チャージ攻撃",
-  holdForBreak: true,
   inputRequirement: (combat, actor) =>
     hasCourage(combat, actor) ? undefined : `${courage} is required`,
   transitionReference: (fullChargeFrame + 114) / framesPerSecond,
@@ -139,11 +142,11 @@ const spear: Action = {
     combat.buff({ id: courage, target: actor.id, duration: 0 });
     combat.setResource(fifthNormal, 1);
     if (
-      combat.characterStageFor(actor) >= 4 &&
+      combat.characterStageFor(actor) >= spearRewardStage &&
       combat.tryEffectCooldown({ id: "己の欲を抑え", duration: 10 })
     ) {
-      combat.gainFixedCharge(actor, 3);
-      combat.reduceActionCooldown(actor, resonance, 1);
+      combat.gainFixedCharge(actor, spearCharge);
+      combat.reduceActionCooldown(actor, resonance, spearReduction);
     }
   },
 };
@@ -152,8 +155,6 @@ const skillSpear = {
   ...spear,
   heldMarkAlternatives: heldMarks,
 };
-const resonanceCombo = [resonance, skillSpear];
-
 const actor: Actor = {
   id: "shalle",
   name: "シャル",
@@ -169,6 +170,42 @@ const actor: Actor = {
 };
 
 export const shalle: Character = {
+  combos: {
+    inputBounds: {
+      cooldownReduction: {
+        actions: [spear.id],
+        minimumStage: spearRewardStage,
+        seconds: spearReduction,
+      },
+      charge: { fixed: { [spear.id]: spearCharge } },
+      readsMarks: true,
+    },
+    normalSequence: normals,
+    addChoices({ previous, add }) {
+      if (previous === "entry" || previous === "charged-spear") add(normals[4]);
+      if (previous === "resonance" || previous === "ultimate") add(skillSpear);
+    },
+    beforeDeparture(combat) {
+      if (combat.resource(fifthNormal)) combat.setResource(fifthNormal, 0);
+    },
+    optimalCombos: [
+      ["resonance", "charged-spear"],
+      ["ultimate", "charged-spear"],
+      ["resonance", "charged-spear", "ultimate", "charged-spear"],
+      ["ultimate", "charged-spear", "resonance", "charged-spear"],
+      [
+        "normal-1",
+        "normal-2",
+        "normal-3",
+        "normal-4",
+        "normal-5",
+        "normal-6",
+        "charged-spear",
+      ],
+      ["normal-5", "normal-6", "charged-spear"],
+      ["charged-spear"],
+    ],
+  },
   resonance,
   chargedAttack: spear,
   actor,
@@ -213,39 +250,4 @@ export const shalle: Character = {
     onStart: (combat) => combat.setResource(fifthNormal, 1),
   },
   normalAttack: normals[0],
-  protectsFollowUp: (previous, next) =>
-    next === skillSpear && (previous === resonance || previous === ultimate),
-  rotation: (combat, member) => {
-    const { actor } = member.character;
-    const breakEnd = combat.breakDamageEnd;
-    if (
-      combat.time < breakEnd &&
-      combat.ready(actor, ultimate) &&
-      combat.canFinishAction(actor, ultimate, [], breakEnd)
-    ) {
-      if (combat.ready(actor, resonance)) {
-        let buffOnLastHit = false;
-        observeActionHits(combat, member, [ultimate], (branch) => {
-          buffOnLastHit = branch.hasBuff(pegasus.id, actor.id);
-          return false;
-        });
-        if (
-          !buffOnLastHit &&
-          combat.canFinishAction(actor, ultimate, resonanceCombo, breakEnd)
-        )
-          return [...resonanceCombo, ultimate, skillSpear];
-      }
-      return [ultimate, skillSpear];
-    }
-    if (hasCourage(combat, actor) && combat.hasBuff(skillWindow, actor.id))
-      return [skillSpear];
-    if (combat.ready(actor, resonance)) return resonanceCombo;
-    if (
-      combat.ready(actor, ultimate) &&
-      !combat.shouldHoldForBreak(actor, ultimate)
-    )
-      return [ultimate, skillSpear];
-    if (hasCourage(combat, actor)) return [spear];
-    return combat.resource(fifthNormal) ? normals.slice(4) : normals;
-  },
 };

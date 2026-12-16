@@ -11,6 +11,7 @@ import {
 const woodenCoffin = "木棺";
 const courage = "勇気を出す";
 const shockWave = "衝撃波";
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const coffinDuration = 18;
 const coffinInterval = 3;
 const coffinHits = [
@@ -144,6 +145,7 @@ const normalAttacks = [
   }),
 );
 
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const resonanceHits = [
   ...frameHits("ice", [30], 1.26, 0.5, 0.125),
   ...frameHits("ice", [35, 40, 45], 0.525, 0.5, 0.125),
@@ -173,6 +175,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "深窟の幽蘭",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.2,
   chargeCost: 100,
   hits: [
@@ -221,6 +224,17 @@ const exit: Action = {
 };
 
 export const lanXiangzi: Character = {
+  combos: {
+    inputBounds: {},
+    normalSequence: normalAttacks,
+    optimalCombos: [
+      ["normal-1", "normal-2", "normal-3", "normal-4"],
+      { ids: ["resonance"], minStage: 4 },
+      ["resonance", "normal-1", "normal-2", "normal-3", "normal-4"],
+      ["ultimate"],
+      ["resonance", "ultimate"],
+    ],
+  },
   resonance,
   jointAttack: { element: "ice", multiplier: 0.84, breakMultiplier: 0.4166 },
   actor,
@@ -233,17 +247,4 @@ export const lanXiangzi: Character = {
   elements: ["ice", "dark"],
   normalAttack: normalAttacks[0],
   onExit: exit,
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    !combat.hasBuff(woodenCoffin, actor.id),
-  rotation: (combat, { character: { actor } }) => {
-    if (!combat.ready(actor, resonance)) return [];
-    const secondForm = combat.characterStageFor(actor) >= 4;
-    return [
-      resonance,
-      (combat) => {
-        if (combat.ready(actor, ultimate)) return ultimate;
-        return secondForm && combat.ready(actor, exit) ? [] : normalAttacks;
-      },
-    ];
-  },
 };

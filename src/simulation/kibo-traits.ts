@@ -1,3 +1,5 @@
+import { actorKey } from "./characters/identity.ts";
+import { baseActionHits } from "./hits.ts";
 import { addBonuses, type StatSource } from "./stats.ts";
 import { second } from "./timing.ts";
 import {
@@ -11,6 +13,8 @@ import {
   type PartyBuff,
   partyTarget,
 } from "./types.ts";
+
+export const energyBodyChargeRecovery = 0.12;
 
 type Trait = {
   stats?: Pick<
@@ -28,7 +32,7 @@ type Trait = {
 };
 
 function selfBuff(effect: PartyBuff): Effect {
-  return (combat, actor) => combat.buff({ ...effect, target: actor.id });
+  return (combat, actor) => combat.buff({ ...effect, target: actorKey(actor) });
 }
 
 function partyBuff(effect: PartyBuff): Effect {
@@ -39,8 +43,8 @@ function pairBuff(effect: PartyBuff): Effect {
   return (combat, actor) => {
     const partner = combat.members.find(({ kibo }) => kibo.actor === actor)
       ?.character.actor;
-    combat.buff({ ...effect, target: actor.id });
-    if (partner) combat.buff({ ...effect, target: partner.id });
+    combat.buff({ ...effect, target: actorKey(actor) });
+    if (partner) combat.buff({ ...effect, target: actorKey(partner) });
   };
 }
 
@@ -52,9 +56,9 @@ function elementalAllyBuff(
     const buff = typeof effect === "function" ? effect(actor) : effect;
     for (const { character, kibo, disabledKibo } of combat.members) {
       if (character.elements.includes(element))
-        combat.buff({ ...buff, target: character.actor.id });
+        combat.buff({ ...buff, target: actorKey(character.actor) });
       if (!disabledKibo && kibo.elements?.includes(element))
-        combat.buff({ ...buff, target: kibo.actor.id });
+        combat.buff({ ...buff, target: actorKey(kibo.actor) });
     }
   };
 }
@@ -87,7 +91,7 @@ const traitGroups: readonly [readonly string[], Trait][] = [
       onBattleStart: pairBuff({
         id: "エネルギー体",
         duration: Infinity,
-        bonuses: { chargeRecovery: 0.12 },
+        bonuses: { chargeRecovery: energyBodyChargeRecovery },
       }),
     },
   ],
@@ -133,12 +137,14 @@ const traitGroups: readonly [readonly string[], Trait][] = [
     {
       onEntry: (combat, actor) =>
         combat.setResource(
-          `${actor.id}/${photosyntheticLeaf}`,
+          `${actorKey(actor)}/${photosyntheticLeaf}`,
           combat.battleTime,
         ),
       combatBonuses: (combat, actor) => {
         if (combat.active?.kibo.actor !== actor) return {};
-        const enteredAt = combat.resource(`${actor.id}/${photosyntheticLeaf}`);
+        const enteredAt = combat.resource(
+          `${actorKey(actor)}/${photosyntheticLeaf}`,
+        );
         const rate =
           Math.min(40, Math.floor((combat.battleTime - enteredAt) / second)) *
           0.006;
@@ -213,17 +219,13 @@ const traitGroups: readonly [readonly string[], Trait][] = [
       special: (action) => ({
         ...action,
         hits: (combat, actor, inputAt) => {
-          const { hits } = action;
-          const baseHits =
-            typeof hits === "function"
-              ? hits(combat, actor, inputAt)
-              : (hits ?? []);
+          const baseHits = baseActionHits(combat, actor, action, inputAt);
           const cycle = Math.floor(
             combat.battleTimeAt(inputAt) / starlightInterval,
           );
           const stacks = Math.min(
             2,
-            cycle - combat.resource(`${actor.id}/${starlight}`),
+            cycle - combat.resource(`${actorKey(actor)}/${starlight}`),
           );
           const bullets = baseHits.slice(0, 6);
           return [
@@ -234,7 +236,7 @@ const traitGroups: readonly [readonly string[], Trait][] = [
         },
         onStart: combineEffects(action.onStart, (combat, actor) => {
           combat.setResource(
-            `${actor.id}/${starlight}`,
+            `${actorKey(actor)}/${starlight}`,
             Math.floor(combat.battleTime / starlightInterval),
           );
         }),
@@ -354,11 +356,7 @@ const traitGroups: readonly [readonly string[], Trait][] = [
       special: (action) => ({
         ...action,
         hits: (combat, actor, inputAt) => {
-          const { hits } = action;
-          const baseHits =
-            typeof hits === "function"
-              ? hits(combat, actor, inputAt)
-              : (hits ?? []);
+          const baseHits = baseActionHits(combat, actor, action, inputAt);
           return baseHits.map((hit) => ({
             ...hit,
             onHit: combineEffects(

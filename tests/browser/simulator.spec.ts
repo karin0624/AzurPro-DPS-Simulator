@@ -1,4 +1,23 @@
 import { expect, test } from "@playwright/test";
+import {
+  anaisName,
+  cathbelleName,
+  faridahName,
+  hanYouyouId,
+  hanYouyouName,
+  lanXiangziName,
+  lurukaName,
+  mapleId,
+  mapleName,
+  metsaName,
+  mittyId,
+  mittyName,
+  rubinaId,
+  rubinaName,
+  shalleName,
+  starbornName,
+  tushanXiaoyuName,
+} from "../characters/identities.ts";
 
 test("計算ボタンで総ダメージ・グラフ・タイムラインを表示する", async ({
   page,
@@ -25,7 +44,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(table).toBeVisible();
   await expect(jsonButtons).toHaveCount(0);
   await expect(table.locator("tbody tr").first()).toContainText(
-    "0.00秒メーツァ出場",
+    `0.00秒${metsaName}出場`,
   );
   for (const name of [
     "通常攻撃 通常攻撃（縁結び・3段）",
@@ -55,7 +74,9 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     position: { x: pieSize.width * 0.65, y: pieSize.height / 2 },
   });
   await expect(
-    partyDamage.getByRole("button", { name: /塗山小玉.*%/ }),
+    partyDamage.getByRole("button", {
+      name: new RegExp(`${tushanXiaoyuName}.*%`),
+    }),
   ).toHaveCSS("background-color", "rgb(240, 237, 249)");
   const kiboDamage = partyDamage.getByRole("button", {
     name: /モルフォーレ.*%/,
@@ -90,7 +111,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     }),
   ).toBeVisible();
   const character = characterDamage.getByRole("combobox");
-  await character.selectOption({ label: "メイプル" });
+  await character.selectOption({ label: mapleName });
   await expect(
     characterDamage.getByText("ニャンニャンラッシュ", { exact: true }),
   ).toBeVisible();
@@ -120,7 +141,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(stance.getByRole("radio", { name: "体勢削り" })).toBeChecked();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
   await expect(table.locator("tbody tr")).toHaveCount(firstRowCount);
-  await expect(character).toHaveValue("maple");
+  await expect(character).toHaveValue(mapleId);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
@@ -134,13 +155,13 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const toggle = timeline
-    .getByRole("button", { name: /メーツァ 疾る若葉/ })
+    .getByRole("button", { name: new RegExp(`${metsaName} 疾る若葉`) })
     .nth(1);
   const row = toggle.locator("xpath=ancestor::tr");
-  const total = timeline.getByText("合計（丸め前） 49,899.493750385765", {
+  const total = timeline.getByText("合計（丸め前） 51,771.26896988785", {
     exact: true,
   });
-  await expect(toggle).toHaveAccessibleName(/49,899のダメージ計算式$/);
+  await expect(toggle).toHaveAccessibleName(/51,771のダメージ計算式$/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -158,16 +179,16 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(normal.locator("details")).toHaveCount(2);
   await expect(trueDamage.locator("details")).toHaveCount(2);
   await expect(
-    trueDamage.getByText(/144\.4989454488 × 14 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/144\.4989454488 × 16 .*ニャンニャンラッシュ/),
   ).toBeVisible();
   await expect(
-    trueDamage.getByText(/125\.651256912 × 4 .*ニャンニャンラッシュ/),
+    trueDamage.getByText(/125\.651256912 × 2 .*ニャンニャンラッシュ/),
   ).toBeVisible();
-  const firstFormula = normal.getByText("2,703.79067061673 × 14", {
+  const firstFormula = normal.getByText("2,769.73042340035 × 16", {
     exact: true,
   });
   const firstSubstitution = normal.getByText(
-    /3,833\.39876 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+    /3,926\.887272 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
   );
   await firstFormula.press("Enter");
   await expect(
@@ -179,7 +200,7 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
 
   await firstFormula.press("Space");
   await expect(firstSubstitution).toBeHidden();
-  await normal.getByText("2,380.20852445509 × 4", { exact: true }).click();
+  await normal.getByText("2,446.14827723871 × 2", { exact: true }).click();
   await expect(
     normal
       .getByText(/属性ダメージ増加 1\.44 \+ 属性被ダメージ増加 0\.15/)
@@ -187,7 +208,7 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   ).toBeVisible();
   await expect(
     normal.getByText(
-      /3,374\.62826 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
+      /3,468\.116772 × 0\.42 × 0\.558659217877095 × 1 × 1 × 2\.59 × 1\.05/,
     ),
   ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
@@ -213,19 +234,22 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   const normal = timeline.getByRole("region", { name: "通常ダメージ" });
   const ex = timeline.getByRole("region", { name: "EXダメージ" });
   const chargedAttack = timeline.getByRole("button", {
-    name: /塗山小玉 強化特殊チャージ攻撃/,
+    name: new RegExp(`${tushanXiaoyuName} 強化特殊チャージ攻撃`),
   });
   const singleEx = chargedAttack.first();
   await singleEx.click();
   await expect(
-    normal.getByText("6,713.41719982715 × 12", { exact: true }),
+    normal.getByText("6,823.60000029371 × 4", { exact: true }),
   ).toBeVisible();
   await expect(
-    ex.getByText("200,813.954532048 × 1 風属性EXダメージ", { exact: true }),
+    normal.getByText("6,409.21133630827 × 8", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    ex.getByText("217,604.640296405 × 1 風属性EXダメージ", { exact: true }),
   ).toBeVisible();
   await singleEx.click();
 
-  await chargedAttack.nth(2).click();
+  await chargedAttack.nth(6).click();
   await expect(
     normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
   ).toBeVisible();
@@ -235,12 +259,12 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   await expect(normal.locator("details")).toHaveCount(3);
   await expect(ex.locator("details")).toHaveCount(2);
   await expect(
-    ex.getByText("8,418.02734730283 × 1 光属性EXダメージ", { exact: true }),
+    ex.getByText("2,905.06247945792 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
 
-  await normal.getByText("6,713.41719982715 × 6", { exact: true }).click();
+  await normal.getByText("9,298.09131730369 × 8", { exact: true }).click();
   await ex
-    .getByText("214,090.910203589 × 1 風属性EXダメージ", { exact: true })
+    .getByText("308,670.46843547 × 1 風属性EXダメージ", { exact: true })
     .click();
   await expect(
     normal.getByText(/÷ 4,000$/).filter({ visible: true }),
@@ -363,9 +387,9 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   page,
 }) => {
   await page.goto("./");
-  const metsa = page.getByRole("button", { name: "メーツァ", exact: true });
-  const maple = page.getByRole("button", { name: "メイプル", exact: true });
-  const lan = page.getByRole("button", { name: "蘭香子", exact: true });
+  const metsa = page.getByRole("button", { name: metsaName, exact: true });
+  const maple = page.getByRole("button", { name: mapleName, exact: true });
+  const lan = page.getByRole("button", { name: lanXiangziName, exact: true });
   const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
   const choice = (name: string) =>
     picker.getByRole("button", { name, exact: true });
@@ -373,9 +397,13 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   const table = page.getByRole("table", { name: "行動タイムライン" });
   const total = page.locator("#total");
 
-  const main = page.getByRole("heading", { name: /塗山小玉/ });
+  const main = page.getByRole("heading", {
+    name: new RegExp(tushanXiaoyuName),
+  });
   await expect(main).toBeVisible();
-  await expect(main.getByRole("button", { name: "塗山小玉" })).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: tushanXiaoyuName }),
+  ).toBeVisible();
   await expect(metsa).toHaveAccessibleDescription("木属性 風属性 支援 (0凸)");
   await calculate.click();
   const initialDamage = await total.textContent();
@@ -386,24 +414,26 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   ).toHaveCount(0);
   await expect(picker.getByRole("heading", { name: "増幅" })).toBeVisible();
   await expect(picker.getByRole("heading", { name: "支援" })).toBeVisible();
-  await expect(choice("蘭香子")).toHaveAccessibleDescription("氷属性 闇属性");
-  await expect(choice("蘭香子")).toContainText(/氷\s*\/\s*闇/);
-  await expect(choice("メーツァ")).toHaveAttribute("aria-pressed", "true");
-  await expect(choice("メイプル")).toBeDisabled();
+  await expect(choice(lanXiangziName)).toHaveAccessibleDescription(
+    "氷属性 闇属性",
+  );
+  await expect(choice(lanXiangziName)).toContainText(/氷\s*\/\s*闇/);
+  await expect(choice(metsaName)).toHaveAttribute("aria-pressed", "true");
+  await expect(choice(mapleName)).toBeDisabled();
   await picker.getByRole("button", { name: "閉じる" }).click();
   await expect(picker).toBeHidden();
   await expect(metsa).toBeFocused();
   await expect(total).toHaveText(initialDamage ?? "");
 
   await maple.click();
-  await expect(choice("メーツァ")).toBeDisabled();
+  await expect(choice(metsaName)).toBeDisabled();
   await page.mouse.click(5, 5);
   await expect(picker).toBeHidden();
   await expect(maple).toBeFocused();
   await expect(total).toHaveText(initialDamage ?? "");
 
   await metsa.click();
-  await choice("蘭香子").click();
+  await choice(lanXiangziName).click();
   await expect(picker).toBeHidden();
   await expect(lan).toBeFocused();
   await expect(
@@ -415,20 +445,20 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await expect(partyDamage).toBeHidden();
 
   await maple.click();
-  await expect(choice("蘭香子")).toBeDisabled();
-  await expect(choice("メーツァ")).toBeEnabled();
+  await expect(choice(lanXiangziName)).toBeDisabled();
+  await expect(choice(metsaName)).toBeEnabled();
   await page.keyboard.press("Escape");
   await calculate.click();
 
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
   await expect(maple).toBeVisible();
-  await expect(table.getByText("メーツァ", { exact: true })).toHaveCount(0);
+  await expect(table.getByText(metsaName, { exact: true })).toHaveCount(0);
   await expect(total).not.toHaveText(initialDamage ?? "");
 
   await lan.click();
-  await choice("メーツァ").click();
+  await choice(metsaName).click();
   await maple.click();
-  await choice("蘭香子").click();
+  await choice(lanXiangziName).click();
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   const lanCard = page.getByRole("listitem").filter({ has: lan });
   await lanCard.getByRole("button", { name: "黒白無安", exact: true }).click();
@@ -445,16 +475,16 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
 
   await expect(table.getByText("疾る若葉").first()).toBeVisible();
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
-  await expect(table.getByText("メイプル", { exact: true })).toHaveCount(0);
+  await expect(table.getByText(mapleName, { exact: true })).toHaveCount(0);
   await expect(
-    partyDamage.getByText("フログレーミ（メーツァ）", { exact: true }),
+    partyDamage.getByText(`フログレーミ（${metsaName}）`, { exact: true }),
   ).toBeVisible();
   await expect(
-    partyDamage.getByText("フログレーミ（蘭香子）", { exact: true }),
+    partyDamage.getByText(`フログレーミ（${lanXiangziName}）`, { exact: true }),
   ).toBeVisible();
 });
 
-test("主力をルビーナに変更し、寒悠悠とミィティの刻印で計算する", async ({
+test(`主力を${rubinaName}に変更し、${hanYouyouName}と${mittyName}の刻印で計算する`, async ({
   page,
 }) => {
   await page.goto("./");
@@ -466,36 +496,44 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   const total = page.locator("#total");
 
   await calculate.click();
-  await page.getByRole("button", { name: "塗山小玉", exact: true }).click();
-  await expect(choose("塗山小玉")).toHaveAttribute("aria-pressed", "true");
-  await expect(choose("寒悠悠")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: tushanXiaoyuName, exact: true })
+    .click();
+  await expect(choose(tushanXiaoyuName)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(choose(hanYouyouName)).toHaveCount(0);
   const optimization = picker.getByRole("checkbox", {
     name: "編成の最適化",
   });
   await expect(optimization).toBeChecked();
   await optimization.press("Enter");
-  await expect(choose("塗山小玉")).toHaveAttribute("aria-pressed", "true");
+  await expect(choose(tushanXiaoyuName)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await optimization.press("Space");
   await expect(optimization).not.toBeChecked();
-  await choose("ルビーナ").click();
-  const rubina = page.getByRole("button", { name: "ルビーナ", exact: true });
+  await choose(rubinaName).click();
+  const rubina = page.getByRole("button", { name: rubinaName, exact: true });
   await expect(rubina).toBeFocused();
   await expect(page.getByRole("button", { name: "月下の秘儀" })).toBeVisible();
   await expect(page.getByRole("button", { name: "秘刃の破勢" })).toBeVisible();
   await expect(total).toHaveText("—");
   await expect(table).toBeHidden();
 
-  await page.getByRole("button", { name: "メーツァ", exact: true }).click();
-  await expect(choose("ルビーナ")).toHaveCount(0);
+  await page.getByRole("button", { name: metsaName, exact: true }).click();
+  await expect(choose(rubinaName)).toHaveCount(0);
   await picker.getByText("6凸", { exact: true }).click();
-  await choose("寒悠悠").click();
-  await page.getByRole("button", { name: "メイプル", exact: true }).click();
-  await expect(choose("寒悠悠")).toBeDisabled();
-  await choose("ミィティ").click();
+  await choose(hanYouyouName).click();
+  await page.getByRole("button", { name: mapleName, exact: true }).click();
+  await expect(choose(hanYouyouName)).toBeDisabled();
+  await choose(mittyName).click();
   for (const [label, summary] of [
     ["主力", "チャージ攻撃で1発補給できる"],
     ["バフ維持", "星響スキルからチャージ攻撃を2段"],
-    ["刻印供給", "足りなければ星極スキル"],
+    ["刻印供給", "雷の刻印を補う"],
   ]) {
     await page.getByRole("button", { name: `${label}の説明` }).click();
     await expect(page.getByRole("tooltip")).toContainText(summary);
@@ -504,9 +542,16 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
   const members = [
-    ["ルビーナ", "rubina", "ドラグブレイズ", 0, "月下の秘儀", "gekka-no-higi"],
-    ["寒悠悠", "han-youyou", "夢華の九尾", 6, "暴走機関鳶", "bousou-kikanchou"],
-    ["ミィティ", "mitty", "ルルネフィ", 6, "飛行訓練", "hikou-kunren"],
+    [rubinaName, rubinaId, "ドラグブレイズ", 0, "月下の秘儀", "gekka-no-higi"],
+    [
+      hanYouyouName,
+      hanYouyouId,
+      "夢華の九尾",
+      6,
+      "暴走機関鳶",
+      "bousou-kikanchou",
+    ],
+    [mittyName, mittyId, "ルルネフィ", 6, "飛行訓練", "hikou-kunren"],
   ] as const;
   for (const [name, id, kibo, stage, anima, animaImage] of members) {
     const character = page.getByRole("button", { name, exact: true });
@@ -549,7 +594,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
     await expect.poll(() => animaChoiceIcon.evaluate(isSquareImage)).toBe(true);
     await animaPicker.getByRole("button", { name: "閉じる" }).click();
   }
-  await page.getByRole("button", { name: "寒悠悠", exact: true }).click();
+  await page.getByRole("button", { name: hanYouyouName, exact: true }).click();
   await expect(picker.getByRole("radio", { name: "6凸" })).toBeChecked();
   await picker.getByRole("button", { name: "閉じる" }).click();
   await page.getByText("4分", { exact: true }).click();
@@ -558,19 +603,19 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await expect(
     table
       .getByRole("row")
-      .filter({ hasText: /寒悠悠.*花照る夜.*火\+1/ })
+      .filter({ hasText: new RegExp(`${hanYouyouName}.*花照る夜.*火\\+1`) })
       .first(),
   ).toBeVisible();
   await expect(
     table
       .getByRole("row")
-      .filter({ hasText: /ミィティ.*迅風の矢.*雷\+1/ })
+      .filter({ hasText: new RegExp(`${mittyName}.*迅風の矢.*雷\\+1`) })
       .first(),
   ).toBeVisible();
   await expect(
     table
       .getByRole("row")
-      .filter({ hasText: /ルビーナ.*封印解除！.*火−1・雷−1/ })
+      .filter({ hasText: new RegExp(`${rubinaName}.*封印解除！.*火−1・雷−1`) })
       .first(),
   ).toBeVisible();
   const firstUltimate = table
@@ -590,7 +635,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   expect(castTime).toBeGreaterThanOrEqual(start);
   expect(castTime).toBeLessThan(end);
   const rubinaActions = table.getByRole("row").filter({
-    has: page.getByRole("cell", { name: "ルビーナ", exact: true }),
+    has: page.getByRole("cell", { name: rubinaName, exact: true }),
   });
   const actionNames = await rubinaActions
     .getByRole("cell")
@@ -602,8 +647,7 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   expect(
     combatActions.some(
       (action, index) =>
-        action.startsWith("チャージ攻撃") &&
-        !action.includes("刻印") &&
+        action.includes("芸術の舞曲") &&
         /^通常攻撃\s+強化通常攻撃/.test(combatActions[index + 1] ?? ""),
     ),
   ).toBe(true);
@@ -612,13 +656,13 @@ test("主力をルビーナに変更し、寒悠悠とミィティの刻印で�
   await rubina.click();
   await expect(optimization).toBeChecked();
   await optimization.press("Space");
-  await choose("塗山小玉").click();
+  await choose(tushanXiaoyuName).click();
   await expect(page.getByRole("button", { name: "花ノ舞" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "寒悠悠", exact: true }),
+    page.getByRole("button", { name: hanYouyouName, exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "ミィティ", exact: true }),
+    page.getByRole("button", { name: mittyName, exact: true }),
   ).toBeVisible();
 });
 
@@ -630,12 +674,14 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   await page.getByRole("button", { name: "主力の説明" }).focus();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toContainText("風の刻印を補うなら通常攻撃を5段目まで");
-  await expect(tooltip).toContainText("風の刻印がなければ強化チャージ攻撃");
+  await expect(tooltip).toContainText(
+    "縁結び中は通常攻撃から強化特殊チャージ攻撃",
+  );
   await page.keyboard.press("Escape");
   const info = page.getByRole("button", { name: "バフ維持の説明" });
   await info.hover();
   await expect(page.getByRole("tooltip")).toContainText(
-    "星響スキルが再使用待ちでも",
+    "星響スキルと星極スキル",
   );
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toBeHidden();
@@ -721,7 +767,7 @@ test("最終進化のキボを探し、同じキボの因子だけを変更し�
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./?duration=60");
-  const main = page.getByRole("listitem").filter({ hasText: "塗山小玉" });
+  const main = page.getByRole("listitem").filter({ hasText: tushanXiaoyuName });
   const picker = page.getByRole("dialog", { name: "キボを選択" });
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
@@ -833,7 +879,7 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   page,
 }) => {
   await page.goto("./");
-  const main = page.getByRole("listitem").filter({ hasText: "塗山小玉" });
+  const main = page.getByRole("listitem").filter({ hasText: tushanXiaoyuName });
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
   await calculate.click();
@@ -897,8 +943,8 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
   await expect(main.getByRole("button", { name: "桃花の御札" })).toBeVisible();
 
   const supports = [
-    { member: "メーツァ", equipped: "新生", alternative: "痛くな～い♪" },
-    { member: "メイプル", equipped: "未来のスター", alternative: "千朔の夢" },
+    { member: metsaName, equipped: "新生", alternative: "痛くな～い♪" },
+    { member: mapleName, equipped: "未来のスター", alternative: "千朔の夢" },
   ];
   for (const { member, equipped, alternative } of supports) {
     const card = page.getByRole("listitem").filter({ hasText: member });
@@ -912,24 +958,26 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
     ).toBeVisible();
     await expect(anima.getByRole("button", { name: "花ノ舞" })).toHaveCount(0);
     await expect(anima.getByRole("button")).toHaveCount(
-      member === "メイプル" ? 7 : 6,
+      member === mapleName ? 7 : 6,
     );
     await page.keyboard.press("Escape");
   }
 });
 
-test("主力をシャルに変更しても横並びの編成カードの罫線がそろう", async ({
+test(`主力を${shalleName}に変更しても横並びの編成カードの罫線がそろう`, async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("./");
   const party = page.getByRole("region", { name: "編成", exact: true });
-  await party.getByRole("button", { name: "塗山小玉", exact: true }).click();
+  await party
+    .getByRole("button", { name: tushanXiaoyuName, exact: true })
+    .click();
   await page
     .getByRole("dialog", { name: "キャラクターを選択" })
-    .getByRole("button", { name: "シャル", exact: true })
+    .getByRole("button", { name: shalleName, exact: true })
     .click();
-  await expect(party.getByRole("button", { name: "シャル" })).toBeVisible();
+  await expect(party.getByRole("button", { name: shalleName })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
   const cards = party.getByRole("listitem");
@@ -968,21 +1016,24 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
   const selectShalle = async (optimizeOnSelection: boolean) => {
-    const main = page.getByRole("button", { name: "塗山小玉", exact: true });
+    const main = page.getByRole("button", {
+      name: tushanXiaoyuName,
+      exact: true,
+    });
     await expect(main).toHaveAccessibleDescription(/^主力 /);
     await expect(main.getByText("主力", { exact: true })).toBeVisible();
     await main.press("Enter");
     await expect(toggle).toBeChecked();
     if (!optimizeOnSelection) await toggle.press("Space");
     await expect(
-      picker.getByRole("button", { name: "メーツァ", exact: true }),
+      picker.getByRole("button", { name: metsaName, exact: true }),
     ).toHaveCount(0);
     await picker
-      .getByRole("button", { name: "シャル", exact: true })
+      .getByRole("button", { name: shalleName, exact: true })
       .press("Enter");
     await expect(picker).toBeHidden();
     await expect(
-      page.getByRole("button", { name: "シャル", exact: true }),
+      page.getByRole("button", { name: shalleName, exact: true }),
     ).toBeFocused();
   };
 
@@ -996,17 +1047,17 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
 
   await optimize.press("Enter");
   await expect(
-    mainCard.getByRole("button", { name: "シャル", exact: true }),
+    mainCard.getByRole("button", { name: shalleName, exact: true }),
   ).toBeVisible();
   await expect(mainKibo).toHaveAccessibleName("モルフォーレ");
   await expect(
-    cards.nth(1).getByRole("button", { name: "ファランタ", exact: true }),
+    cards.nth(1).getByRole("button", { name: faridahName, exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(1).getByRole("button", { name: "ラディーバ", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ルルカ", exact: true }),
+    cards.nth(2).getByRole("button", { name: lurukaName, exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(2).getByRole("button", { name: "クローネック", exact: true }),
@@ -1022,13 +1073,13 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   await selectShalle(true);
   await expect(mainKibo).toHaveAccessibleName("モルフォーレ");
   await expect(
-    cards.nth(1).getByRole("button", { name: "ルルカ", exact: true }),
+    cards.nth(1).getByRole("button", { name: lurukaName, exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "ファランタ", exact: true }),
+    cards.nth(2).getByRole("button", { name: faridahName, exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(2).getByRole("button", { name: "ラディーバ", exact: true }),
@@ -1059,12 +1110,12 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
   expect(await currentCards()).toEqual(fourMinuteParty);
 
   const faridah = party.getByRole("button", {
-    name: "ファランタ",
+    name: faridahName,
     exact: true,
   });
   await faridah.click();
   await picker.getByText("1凸", { exact: true }).click();
-  await picker.getByRole("button", { name: "ファランタ", exact: true }).click();
+  await picker.getByRole("button", { name: faridahName, exact: true }).click();
   await page.getByText("1分", { exact: true }).click();
   await optimize.press("Enter");
   await expect(faridah).toHaveAccessibleDescription(/\(1凸\)/);
@@ -1076,8 +1127,8 @@ test("手動で装備やキャラクターを変更しても別の枠の装備�
   await page.goto("./");
   const characters = page.getByRole("dialog", { name: "キャラクターを選択" });
   for (const [before, after] of [
-    ["メーツァ", "ルルカ"],
-    ["メイプル", "アニス"],
+    [metsaName, lurukaName],
+    [mapleName, anaisName],
   ]) {
     await page.getByRole("button", { name: before, exact: true }).click();
     await characters.getByRole("button", { name: after, exact: true }).click();
@@ -1087,8 +1138,8 @@ test("手動で装備やキャラクターを変更しても別の枠の装備�
       has: page.getByRole("button", { name, exact: true }),
     });
   const sets = page.getByRole("dialog", { name: "装備セットを選択" });
-  const luruka = cardFor("ルルカ");
-  const anais = cardFor("アニス");
+  const luruka = cardFor(lurukaName);
+  const anais = cardFor(anaisName);
   await expect(luruka.getByRole("button", { name: "慈悲の光" })).toBeVisible();
   await anais.getByRole("button", { name: "慈悲の光" }).click();
   await sets.getByRole("button", { name: "反復の奏で" }).click();
@@ -1099,7 +1150,7 @@ test("手動で装備やキャラクターを変更しても別の枠の装備�
   await expect(anais.getByRole("button", { name: "慈悲の光" })).toBeVisible();
 });
 
-test("シャルのブレイク編成を選び、星臨者の凸段階を変えて計算できる", async ({
+test(`${shalleName}のブレイク編成を選び、${starbornName}の凸段階を変えて計算できる`, async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 720 });
@@ -1107,12 +1158,12 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   const picker = page.getByRole("dialog", { name: "キャラクターを選択" });
 
   for (const [previous, next, stage] of [
-    ["塗山小玉", "シャル", "0"],
-    ["メーツァ", "キャスベル", "0"],
-    ["メイプル", "星臨者", "6"],
+    [tushanXiaoyuName, shalleName, "0"],
+    [metsaName, cathbelleName, "0"],
+    [mapleName, starbornName, "6"],
   ]) {
     await page.getByRole("button", { name: previous, exact: true }).click();
-    if (next === "シャル") {
+    if (next === shalleName) {
       await picker
         .getByRole("checkbox", { name: "編成の最適化" })
         .press("Space");
@@ -1128,7 +1179,10 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   await expect(
     page.getByRole("button", { name: "徹底掃除！", exact: true }),
   ).toBeVisible();
-  const starborn = page.getByRole("button", { name: "星臨者", exact: true });
+  const starborn = page.getByRole("button", {
+    name: starbornName,
+    exact: true,
+  });
   await expect(starborn).toHaveAccessibleDescription(/無属性/);
   const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
@@ -1137,7 +1191,7 @@ test("シャルのブレイク編成を選び、星臨者の凸段階を変え�
   const maxTuningDamage = await total.textContent();
   await starborn.click();
   await picker.getByText("0凸", { exact: true }).click();
-  await picker.getByRole("button", { name: "星臨者", exact: true }).click();
+  await picker.getByRole("button", { name: starbornName, exact: true }).click();
   await expect(total).toHaveText("—");
   await calculate.click();
   await expect(total).toHaveText(/\d/);
@@ -1160,9 +1214,9 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
     .getByRole("region", { name: "編成" })
     .getByRole("listitem");
   const support = cards.filter({
-    has: page.getByRole("button", { name: "メイプル", exact: true }),
+    has: page.getByRole("button", { name: mapleName, exact: true }),
   });
-  const maple = support.getByRole("button", { name: "メイプル", exact: true });
+  const maple = support.getByRole("button", { name: mapleName, exact: true });
   const character = page.getByRole("dialog", { name: "キャラクターを選択" });
   const anima = page.getByRole("dialog", { name: "アニマを選択" });
   const calculate = page.getByRole("button", { name: "計算する" });
@@ -1185,7 +1239,7 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   ).toBeChecked();
   await page.keyboard.press("Tab");
   await expect(
-    character.getByRole("button", { name: "キャスベル" }),
+    character.getByRole("button", { name: cathbelleName }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(maple).toBeFocused();
@@ -1195,8 +1249,10 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await maple.click();
   await expect(stageSix).toBeChecked();
   await character.getByText("4凸", { exact: true }).click();
-  await character.getByRole("button", { name: "蘭香子", exact: true }).click();
-  const lan = page.getByRole("button", { name: "蘭香子", exact: true });
+  await character
+    .getByRole("button", { name: lanXiangziName, exact: true })
+    .click();
+  const lan = page.getByRole("button", { name: lanXiangziName, exact: true });
   await expect(lan).toContainText("(4凸)");
   await expect(total).toHaveText("—");
 
@@ -1204,9 +1260,7 @@ test("凸段階を選んでからキャラとアニマを確定し、再計算�
   await expect(
     characterStages.getByRole("radio", { name: "4凸" }),
   ).toBeChecked();
-  await character
-    .getByRole("button", { name: "メイプル", exact: true })
-    .click();
+  await character.getByRole("button", { name: mapleName, exact: true }).click();
   await expect(maple).toContainText("(4凸)");
   await calculate.click();
   const beforeAnima = await total.textContent();

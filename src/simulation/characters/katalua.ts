@@ -11,6 +11,7 @@ const shield = "カタルのシールド";
 const resonanceName = "隠れ身の猛攻";
 const exitName = "不屈の信念";
 const frontlineOath = { id: "先陣の誓い", duration: 10 };
+const resonanceReduction = 1;
 
 const shieldDuration = (stage: number) => (stage >= 1 ? Infinity : 24);
 const fieldShield = (stage: number) => ({
@@ -27,7 +28,7 @@ function grantShield(combat: Combat, actor: Actor): void {
   });
   if (stage >= 1) combat.buffOnField(fieldShield(stage));
   if (combat.tryEffectCooldown(frontlineOath))
-    combat.reduceResonanceCooldowns(1);
+    combat.reduceResonanceCooldowns(resonanceReduction);
   combat.shieldParty();
 }
 
@@ -93,6 +94,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "角曲がりの意志",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2,
   chargeCost: 100,
   transitionReference: 248 / 60,
@@ -143,6 +145,23 @@ const actor: Actor = {
 };
 
 export const katalua: Character = {
+  combos: {
+    inputBounds: {
+      partyCooldownReduction: {
+        interval: frontlineOath.duration,
+        seconds: resonanceReduction,
+      },
+      charge: {},
+    },
+    normalStages: 3,
+    optimalCombos: [
+      ["charged"],
+      ["resonance"],
+      ["charged", "resonance"],
+      ["ultimate"],
+      ["ultimate", "resonance"],
+    ],
+  },
   resonance,
   chargedAttack: charge,
   actor,
@@ -152,13 +171,4 @@ export const katalua: Character = {
   jointAttack: { element: "earth", multiplier: 0.84, breakMultiplier: 0.4166 },
   normalAttack,
   onExit,
-  wantsFieldTime: (combat, { character }) =>
-    combat.ready(character.actor, resonance) && !combat.hasBuff(resonanceName),
-  rotation: (combat, { character }) => {
-    const { actor } = character;
-    if (!combat.ready(actor, resonance)) return [];
-    if (combat.ready(actor, ultimate)) return [ultimate, resonance];
-    if (!combat.hasBuff(shield)) return [charge, resonance];
-    return [resonance];
-  },
 };

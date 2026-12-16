@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Combat, type ObservedHit } from "../src/simulation/combat.ts";
+import { actorKey } from "../src/simulation/characters/identity.ts";
+import { Combat } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
-import { simulate } from "../src/simulation/simulate.ts";
-import { supportCoverage } from "../src/simulation/support-effects.ts";
-import { type Action, partyTarget } from "../src/simulation/types.ts";
+import {
+  type Action,
+  type DamageEvent,
+  partyTarget,
+} from "../src/simulation/types.ts";
+import { lanXiangziId, lurukaId, rubinaId } from "./characters/identities.ts";
 
 test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘時計で集計する", () => {
-  const party = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const party = scenarioWithParty([rubinaId, lurukaId, lanXiangziId]);
   const [main] = party.members;
   const { actor, ultimate } = main.character;
   assert.ok(ultimate);
@@ -20,7 +24,7 @@ test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘�
     hitsAfterEnd: [{ at: 5, element: "fire", multiplier: 1 }],
   };
   const duration = 4_300;
-  const result = simulate({
+  const combat = new Combat({
     ...party,
     duration,
     enemy: { ...party.enemy, stance: undefined },
@@ -35,16 +39,21 @@ test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘�
           ...main.character,
           onEntry: undefined,
           onBattleStart: (combat) => combat.gainFixedCharge(actor, 100),
-          rotation: (combat) =>
-            combat.ready(actor, resonance)
-              ? [resonance]
-              : combat.ready(actor, ultimate)
-                ? [ultimate]
-                : [],
         },
       },
     ],
   });
+
+  const [member] = combat.members;
+  combat.switchTo(member);
+  combat.startAction(member, resonance);
+  combat.advanceUntil(combat.inputReadyAt(ultimate));
+  combat.startAction(member, ultimate);
+  combat.advanceUntil(Math.max(5000, combat.inputReadyAt(resonance)));
+  assert.ok(combat.ready(actor, resonance));
+  combat.startAction(member, resonance);
+  combat.advanceUntil(combat.actionDeadline);
+  const result = combat.result();
 
   const sinceStart = (category: Action["category"]) =>
     result.damageEvents
@@ -61,7 +70,7 @@ test("星極演出中にもクールダウンが進み、着弾とDPSは戦闘�
 });
 
 test("直前の星極演出を除いた戦闘時計で次の攻撃が終了までに当たるか判定する", () => {
-  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const scenario = scenarioWithParty([rubinaId, lurukaId, lanXiangziId]);
   const [main] = scenario.members;
   const member = {
     ...main,
@@ -87,18 +96,6 @@ test("直前の星極演出を除いた戦闘時計で次の攻撃が終了ま�
     category: "通常攻撃",
     hits: [{ at: 0.2, element: "fire", multiplier: 1 }],
   };
-  assert.equal(combat.canFinishAction(actor, followUp, [ultimate]), true);
-  assert.equal(
-    combat.canFinishAction(actor, followUp, [
-      {
-        id: "resonance",
-        name: "星響スキル",
-        category: "星響スキル",
-        hits: ultimate.hits,
-      },
-    ]),
-    false,
-  );
   assert.equal(combat.actionDeadline, 1_000);
   const paused = combat.fork();
   paused.switchTo(member, { waitForEffects: false });
@@ -110,12 +107,23 @@ test("直前の星極演出を除いた戦闘時計で次の攻撃が終了ま�
   ] as const) {
     const branch = paused.fork();
     branch.advanceUntil(start);
-    assert.equal(branch.canFinishAction(actor, followUp), fits);
+    branch.startAction(member, followUp);
+    branch.advanceUntil(branch.actionDeadline);
+    const hits: DamageEvent[] = branch
+      .result()
+      .damageEvents.filter(
+        (event) =>
+          event.actor === actor && event.category === followUp.category,
+      );
+    assert.deepEqual(
+      hits.map((event) => event.at),
+      fits ? [1000] : [],
+    );
   }
 });
 
 test("星極演出をまたぐ予約命中では強化・弱体とブレイクが計測時間の期限まで有効", () => {
-  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const scenario = scenarioWithParty([rubinaId, lurukaId, lanXiangziId]);
   const [main] = scenario.members;
   const member = {
     ...main,
@@ -145,7 +153,7 @@ test("星極演出をまたぐ予約命中では強化・弱体とブレイク�
   });
   combat.buff({
     id: "attack-buff",
-    target: actor.id,
+    target: actorKey(actor),
     duration: 1,
     bonuses: { exStrength: 50 },
   });
@@ -169,19 +177,6 @@ test("星極演出をまたぐ予約命中では強化・弱体とブレイク�
     battleClockPause: 1,
     hits: [{ at: 0.6, ...impact }],
   } satisfies Action;
-  assert.equal(
-    combat.canFinishAction(actor, ultimate, [], combat.breakDamageEnd),
-    true,
-  );
-  assert.equal(
-    combat.canFinishAction(
-      actor,
-      { id: "attack", name: "通常攻撃", hits: ultimate.hits },
-      [],
-      combat.breakDamageEnd,
-    ),
-    false,
-  );
   combat.startAction(member, ultimate);
   while (combat.time < 2_000) combat.wait(2_000);
 
@@ -205,61 +200,8 @@ test("星極演出をまたぐ予約命中では強化・弱体とブレイク�
   assert.deepEqual(result.breakWindows, [{ start: 0, end: 900 }]);
 });
 
-test("支援の事前判定でも星極演出をまたぐ付与の期限を計測時間で比較する", () => {
-  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
-  const [main, support] = scenario.members.map((member) => ({
-    ...member,
-    character: { ...member.character, onEntry: undefined, onExit: undefined },
-    disabledKibo: true as const,
-  }));
-  const actor = main.character.actor;
-  const supplier = support.character.actor;
-  const combat = new Combat({ ...scenario, members: [main, support] });
-  const buff = {
-    id: "attack-buff",
-    duration: 0.6,
-    bonuses: { damageBonus: 0.2 },
-  };
-  const supportAction = {
-    id: "support",
-    name: "支援",
-    partyBuffsOnStart: () => [buff],
-  } satisfies Action;
-  const attack = {
-    id: "attack",
-    name: "攻撃",
-    hits: [{ at: 0.7, element: "fire", multiplier: 1 }],
-  } satisfies Action;
-  for (const [action, expected] of [
-    [attack, false],
-    [{ ...attack, category: "星極スキル", battleClockPause: 1 }, true],
-  ] as const) {
-    const hits: ObservedHit[] = [];
-    const branch = combat.fork({
-      observe: {
-        hit: (_, hit) => {
-          hits.push(hit);
-        },
-      },
-    });
-    branch.switchTo(support, { waitForEffects: false });
-    branch.startAction(support, supportAction);
-    branch.advanceUntil(400);
-    branch.switchTo(main, { waitForEffects: false });
-    branch.startAction(main, action);
-    branch.advanceUntil(1_100);
-    assert.equal(hits.find((hit) => hit.action === action)?.at, 1_100);
-    assert.equal(
-      supportCoverage(hits, [actor], combat.timeline.length).provides([
-        supplier,
-      ]),
-      expected,
-    );
-  }
-});
-
 test("停止時間が0以下または無効な星極を計算に使えない", () => {
-  const scenario = scenarioWithParty(["rubina", "luruka", "lan-xiangzi"]);
+  const scenario = scenarioWithParty([rubinaId, lurukaId, lanXiangziId]);
   const [member] = scenario.members;
   const { ultimate } = member.character;
   assert.ok(ultimate);

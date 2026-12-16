@@ -1,5 +1,6 @@
 ---
 import { Check, ChevronDown, Search, X } from "@lucide/astro";
+import { actorLabel } from "../simulation/characters/identity.ts";
 import { type KiboId, kiboOptions } from "../simulation/kibo.ts";
 import { kiboBattleEffectCategories } from "../simulation/kibo-catalog.ts";
 import { partyPresets } from "../simulation/preset.ts";
@@ -30,13 +31,13 @@ const kibos = Object.entries(kiboOptions) as [
 ][];
 const nameCounts = new Map<string, number>();
 for (const [, { kibo }] of kibos) {
-  const { name } = kibo.actor;
+  const name = actorLabel(kibo.actor);
   nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
 }
 
 const byName = [...kibos].sort(
   ([, first], [, second]) =>
-    first.kibo.actor.name.localeCompare(second.kibo.actor.name, "ja") ||
+    actorLabel(first.kibo.actor).localeCompare(actorLabel(second.kibo.actor), "ja") ||
     first.number.localeCompare(second.number, "ja"),
 );
 const catalogPositions = new Map(byName.map(([id], index) => [id, index]));
@@ -102,7 +103,7 @@ const markTags = elements.map((element) => ({
           <h3 id={`kibo-section-${key}`}>{title}</h3>
           <div class="kibo-grid">
             {entries.map(([id, { kibo, elements, summary, innate, shiny, shinyFactors, battleEffects, number }]) => {
-              const name = kibo.actor.name;
+              const name = actorLabel(kibo.actor);
               const displayNumber = (nameCounts.get(name) ?? 0) > 1;
               const marks = markTags.filter(({ label }) => battleEffects.includes(label));
               const markLabels = marks.flatMap(({ element, label }) => [label, `${elementNames[element]}の刻印`]);

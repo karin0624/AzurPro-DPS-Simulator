@@ -116,6 +116,8 @@ const strengthenedResonance: Action = {
   onStart: (combat) => combat.setResource(enhancedResonance, 0),
 };
 
+const derivedChargeReduction = 1;
+const derivedChargeReward = 2;
 const derivedCharge: Action = {
   id: "derived-charge",
   name: "派生チャージ攻撃",
@@ -123,7 +125,7 @@ const derivedCharge: Action = {
   hits: [
     ...withFirstHit(frameHits("fire", [22], 0.63, 0.5699, 0.1433), {
       onHit: (combat, actor) =>
-        combat.reduceActionCooldown(actor, resonance, 1),
+        combat.reduceActionCooldown(actor, resonance, derivedChargeReduction),
     }),
     ...frameHits("fire", [41], 1.05, 0.5699, 0.1433),
     ...frameHits("fire", [45, 49, 53], 0.63, 0.5699, 0.1433),
@@ -131,7 +133,7 @@ const derivedCharge: Action = {
   onStart: (combat) => {
     combat.setResource(enhancedResonance, 1);
     for (const { character } of combat.members)
-      combat.gainFixedCharge(character.actor, 2);
+      combat.gainFixedCharge(character.actor, derivedChargeReward);
   },
 };
 
@@ -160,23 +162,50 @@ const ultimate: Action = {
   id: "ultimate",
   name: "猛虎撲食",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 2.5,
   chargeCost: 100,
-  holdForBreak: true,
   hits: (combat, actor) =>
     combat.characterStageFor(actor) >= 6
       ? tunedUltimateHits
       : [...ultimateHits, ...ultimateFinalHit],
 };
 
-const normalToCharge = [...normalCombo, derivedCharge];
-
-function supportsMain(combat: Combat): boolean {
-  const mainElements = combat.main.character.elements;
-  return elements.some((element) => mainElements.includes(element));
-}
+const normalToChargeIds = [...normalCombo, derivedCharge].map(
+  (action) => action.id,
+);
 
 export const pengpeng: Character = {
+  combos: {
+    inputBounds: {
+      cooldownReduction: {
+        actions: [derivedCharge.id],
+        seconds: derivedChargeReduction,
+        pending: true,
+      },
+      charge: { fixed: { [derivedCharge.id]: derivedChargeReward } },
+      resources: { [enhancedResonance]: [0, 1] },
+    },
+    normalSequence: normalCombo,
+    normalStageEnds: [2, 3, 4],
+    actions: [derivedCharge],
+    addChoices({ combat, previous, add, choices }) {
+      if (previous === normalCombo.at(-1)?.id) add(derivedCharge);
+      if (combat.resource(enhancedResonance)) {
+        choices.delete(resonance.id);
+        add(strengthenedResonance);
+      }
+    },
+    optimalCombos: [
+      ["resonance"],
+      [...normalToChargeIds, "resonance"],
+      ["ultimate"],
+      ["resonance", "ultimate"],
+      [...normalToChargeIds, "resonance", "ultimate"],
+      [...normalToChargeIds, "ultimate"],
+      normalToChargeIds,
+    ],
+  },
   resonance,
   actor: {
     id: "pengpeng",
@@ -208,23 +237,5 @@ export const pengpeng: Character = {
     hits: withFirstHit(frameHits("fire", [23, 27, 31, 36], 0.63, 0.31, 0.077), {
       grantsMarks: earthMark,
     }),
-  },
-  wantsFieldTime: (combat, { character: { actor } }) =>
-    (combat.ready(actor, resonance) &&
-      (supportsMain(combat) || !combat.hasBuff(chargedAttackBuff))) ||
-    (supportsMain(combat) &&
-      combat.ready(actor, ultimate) &&
-      !combat.hasBuff(ultimate.name)),
-  rotation: (combat, { character: { actor }, isMain }, missingMarks) => {
-    if (isMain && combat.readyDuringBreak(actor, ultimate)) return [ultimate];
-    if (combat.ready(actor, resonance)) {
-      if (combat.resource(enhancedResonance))
-        return [strengthenedResonance, ultimate];
-      if (!isMain && !supportsMain(combat) && missingMarks?.earth === 1)
-        return [resonance];
-      return [...normalToCharge, strengthenedResonance, ultimate];
-    }
-    if (combat.ready(actor, ultimate)) return [ultimate];
-    return isMain ? normalToCharge : [];
   },
 };

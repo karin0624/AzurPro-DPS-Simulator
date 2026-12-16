@@ -1,0 +1,24 @@
+include:
+  - "src/**"
+  - "scripts/**"
+
+quality:
+  # Knip has no project configuration here.
+  knip: "off"
+
+rules:
+  # Biome checks private members. Calls through another Combat instance are valid.
+  eslint/no-unused-private-class-members: "off"
+  # Review individual functions. File length also counts tables and declarations.
+  complexity/file-too-large: "off"
+
+overrides:
+  # Different skills, traits and loadouts intentionally share the same record structure.
+  - files:
+      - "src/simulation/characters/presets.ts"
+      - "src/simulation/anima.ts"
+      - "src/simulation/kibo.ts"
+      - "src/simulation/kibo-skill-actions.ts"
+      - "src/simulation/kibo-traits.ts"
+    rules:
+      code-quality/duplicate-block: "off"

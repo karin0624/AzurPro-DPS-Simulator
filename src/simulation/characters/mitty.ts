@@ -1,13 +1,10 @@
-import { type Combat, grantedMarks, type MarkStockRequest } from "../combat.ts";
+import type { Combat } from "../combat.ts";
 import { frameHits, intervalHits } from "../hits.ts";
-import { enterLookaheadMember, startLookaheadAction } from "../lookahead.ts";
-import { markInputs } from "../mark-inputs.ts";
 import { framesPerSecond, intervalTimes } from "../timing.ts";
 import {
   type Action,
   type Actor,
   type Character,
-  type MarkGrant,
   partyTarget,
 } from "../types.ts";
 
@@ -17,6 +14,7 @@ const ultimateMarks = { lightning: 3 };
 const chargedPower = "蓄電";
 const swiftCharge = "迷霧を抜ける疾風";
 const fullChargeFrame = 78;
+/** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const swiftChargeFrame = 39;
 const swiftBuff = { id: swiftCharge, duration: 10 };
 const pursuit = "追猟";
@@ -64,6 +62,10 @@ function hasSwiftCharge(combat: Combat, actor: Actor): boolean {
   );
 }
 
+const chargedArrowCount = 3;
+const chargedArrowReward = 2;
+const resonanceChargeTicks = 10;
+const resonanceChargeReward = 1;
 const charged: Action = {
   id: "charged",
   name: "チャージ攻撃（フルチャージ）",
@@ -74,7 +76,7 @@ const charged: Action = {
       : fullChargeFrame;
     return frameHits(
       "lightning",
-      [frame, frame, frame],
+      Array<number>(chargedArrowCount).fill(frame),
       2.94,
       2.5699,
       0.6416,
@@ -86,7 +88,7 @@ const charged: Action = {
           combat.characterStageFor(actor) >= 1 &&
           combat.hasBuff(chargedPower, actor.id)
         )
-          combat.gainFixedCharge(actor, 2);
+          combat.gainFixedCharge(actor, chargedArrowReward);
       },
       partyBuff: {
         id: pursuit,
@@ -141,9 +143,9 @@ const resonance: Action = {
   onStart: (combat, actor) => {
     grantChargedPower(combat, actor);
     combat.buffOnField(resonanceBuff);
-    combat.schedule(intervalTimes(1, 1, 10), (combat) => {
+    combat.schedule(intervalTimes(1, 1, resonanceChargeTicks), (combat) => {
       for (const { character } of combat.members)
-        combat.gainFixedCharge(character.actor, 1);
+        combat.gainFixedCharge(character.actor, resonanceChargeReward);
     });
   },
 };
@@ -153,6 +155,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: "雷電の強撃",
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 0.85,
   chargeCost: 100,
   hits: [
@@ -187,6 +190,33 @@ const normalAttack: Action = {
 };
 
 export const mitty: Character = {
+  ultimate,
+  combos: {
+    inputBounds: {
+      charge: {
+        fixed: {
+          [charged.id]: chargedArrowCount * chargedArrowReward,
+          [resonance.id]: resonanceChargeTicks * resonanceChargeReward,
+        },
+        pending: { onHit: chargedArrowReward },
+      },
+      readsTime: true,
+    },
+    normalStages: 3,
+    addChoices({ combat, actor, choices }) {
+      if (!combat.hasBuff(chargedPower, actor.id)) choices.delete(charged.id);
+    },
+    optimalCombos: [
+      ["charged"],
+      ["resonance"],
+      ["resonance", "charged"],
+      ["ultimate"],
+      ["ultimate", "charged"],
+      ["resonance", "ultimate"],
+      ["resonance", "ultimate", "charged"],
+      ["resonance", "charged", "ultimate", "charged"],
+    ],
+  },
   resonance,
   chargedAttack: charged,
   jointAttack: {
@@ -198,8 +228,6 @@ export const mitty: Character = {
   starBlessings: { baseAttack: 220, baseHp: 1820, baseExStrength: 423 },
   elements,
   normalAttack,
-  kiboTrigger: (combat) =>
-    combat.ready(actor, resonance) ? resonance : normalAttack,
   onExit: {
     id: "exit",
     name: "招雷の矢",
@@ -215,89 +243,5 @@ export const mitty: Character = {
         },
       }),
     ),
-  },
-  rotation: (combat, member, missingMarks) => {
-    const { actor } = member.character;
-    const needed = missingMarks?.lightning ?? 0;
-    const actions: Action[] = [];
-    if (combat.ready(actor, resonance)) actions.push(resonance);
-    if (actions.length && !needed && !combat.hasBuff(swiftCharge, actor.id))
-      return actions;
-    const branch = combat.fork({});
-    if (!enterLookaheadMember(branch, member)) return actions;
-    const firstCast = branch.timeline.length;
-    let lastHit = branch.time;
-    const cast = (action: Action) => {
-      const index = startLookaheadAction(branch, member, action);
-      if (index !== undefined)
-        lastHit = Math.max(
-          lastHit,
-          branch.lastPendingHitAt(index) ?? branch.time,
-        );
-    };
-    const suppliesNeededMarks = () => {
-      if (!needed) return true;
-      const switchAt =
-        branch.active === branch.main
-          ? branch.time
-          : Math.max(
-              branch.time,
-              branch.specialResumeAt,
-              branch.inputReadyAt(),
-            );
-      const through = Math.min(
-        branch.actionDeadline,
-        Math.max(lastHit, switchAt),
-      );
-      let supplied = 0;
-      const requests: (MarkStockRequest & { amount: number })[] = [];
-      const countGrant = (request: MarkStockRequest, grant?: MarkGrant) => {
-        const amount = typeof grant === "object" && grant.lightning;
-        if (amount && request.at <= through)
-          requests.push({ ...request, amount });
-      };
-      for (let cast = firstCast; cast < branch.timeline.length; cast++) {
-        const entry = branch.timeline[cast];
-        if (entry.actor !== actor) continue;
-        supplied += entry.marks.lightning ?? 0;
-        if (supplied >= needed) return true;
-        for (const event of branch.pendingMarkGrants(cast))
-          countGrant(event, event.grantsMarks);
-      }
-      const inputs =
-        switchAt < branch.actionDeadline
-          ? markInputs(branch, [{ member: branch.main, rotation: [] }])
-          : [];
-      for (const input of inputs) {
-        if (input.actor !== actor) continue;
-        for (const event of input.events)
-          countGrant({ at: event.at, before: event }, event.grantsMarks);
-      }
-      const stocks = branch.markStocksAt(
-        requests,
-        inputs.flatMap(({ events }) => events),
-      );
-      for (const [index, { amount }] of requests.entries())
-        supplied += grantedMarks(stocks[index].lightning, amount);
-      return supplied >= needed;
-    };
-    for (const action of actions) cast(action);
-    let needsCharge = !suppliesNeededMarks();
-    if (branch.ready(actor, ultimate) && (!actions.length || needsCharge)) {
-      actions.push(ultimate);
-      cast(ultimate);
-      needsCharge = !suppliesNeededMarks();
-    }
-    branch.advanceUntil(
-      Math.max(branch.inputReadyAt(charged), branch.inputReadyAt(resonance)),
-    );
-    const canCharge = branch.hasBuff(
-      chargedPower,
-      actor.id,
-      branch.time + (fullChargeFrame * 1000) / framesPerSecond,
-    );
-    if (canCharge && (hasSwiftCharge(branch, actor) || needsCharge))
-      actions.push(charged);
-    return actions;
   },
 };

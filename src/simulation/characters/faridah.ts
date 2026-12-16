@@ -1,12 +1,9 @@
 import type { Combat } from "../combat.ts";
 import { frameHits } from "../hits.ts";
-import { markInputs, markRequestsForInputs } from "../mark-inputs.ts";
 import {
   type Action,
   type Actor,
   type Character,
-  type Member,
-  type PlannedAction,
   partyTarget,
 } from "../types.ts";
 import { destructionMarks } from "./destruction.ts";
@@ -89,10 +86,12 @@ const resonance: Action = {
   ],
 };
 
+const ultimateMarkCount = 2;
 const ultimate: Action = {
   id: "ultimate",
   name: stormBonus.id,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.3,
   chargeCost: 100,
   hits: (combat, actor) => [
@@ -109,8 +108,8 @@ const ultimate: Action = {
     ...frameHits("wind", [181, 186], 3.15, 0, 0.25),
     {
       ...frameHits("wind", [208], 5.04, 0, 0.25)[0],
-      consumes: destructionMarks("wind", "lightning", 2),
-      minimumMarks: 2,
+      consumes: destructionMarks("wind", "lightning", ultimateMarkCount),
+      minimumMarks: ultimateMarkCount,
       breakMultiplierOnConsume: 1.4821,
       onConsumeMarks: (combat, actor) =>
         combat.buff({ ...stormBonus, target: actor.id }),
@@ -171,24 +170,33 @@ const normalAttack: Action = {
   hits: frameHits("wind", [8, 12], 0.504, 0.3499, 0.0875),
 };
 
-const normalFollowUps = [normalAttack, ...followUps];
-
-function repeatFollowUps(combat: Combat, member: Member): Action[] {
-  const inputs = markInputs(combat, [{ member, rotation: normalFollowUps }]);
-  const requests = markRequestsForInputs(combat, inputs).filter(
-    ({ attack }) => attack && normalFollowUps.includes(attack),
-  );
-  if (requests.filter(({ consumed }) => consumed > 0).length === 2)
-    return normalFollowUps;
-  combat.requestMarks(
-    requests.flatMap((request) =>
-      request.consumed ? [] : [{ ...request, plannedActions: normalFollowUps }],
-    ),
-  );
-  return [];
-}
+const fullFollowUp = followUps.map((action) => action.id);
 
 export const faridah: Character = {
+  combos: {
+    inputBounds: { charge: { markLimit: ultimateMarkCount } },
+    normalStages: 4,
+    extraSequence: followUps,
+    addChoices({ stage, previous, add }) {
+      if (
+        ["normal", "entry", "resonance"].includes(previous) ||
+        (stage >= 1 && previous === "ultimate")
+      )
+        add(followUps[0]);
+      const index = followUps.findIndex((action) => action.id === previous);
+      if (index >= 0) add(followUps[index + 1]);
+    },
+    optimalCombos: [
+      ["resonance", ...fullFollowUp],
+      { ids: ["ultimate"], maxStage: 0 },
+      { ids: ["ultimate", ...fullFollowUp], minStage: 1 },
+      { ids: ["resonance", ...fullFollowUp, "ultimate"], maxStage: 0 },
+      { ids: ["resonance", "ultimate", ...fullFollowUp], minStage: 1 },
+      fullFollowUp,
+      { ids: [...fullFollowUp, "ultimate"], maxStage: 0 },
+      ["normal", ...fullFollowUp],
+    ],
+  },
   resonance,
   actor,
   ultimate,
@@ -197,28 +205,4 @@ export const faridah: Character = {
   onEntry: entry,
   jointAttack: { element: "wind", multiplier: 18.9, breakMultiplier: 0.5 },
   starBlessings: { baseAttack: 484, baseHp: 1860 },
-  wantsFieldTime: (combat, member) => {
-    const { actor } = member.character;
-    return (
-      combat.ready(actor, resonance) ||
-      combat.ready(actor, ultimate) ||
-      (combat.active !== member && combat.ready(actor, entry))
-    );
-  },
-  rotation: (combat, member) => {
-    const { actor } = member.character;
-    const entering = combat.active !== member && combat.ready(actor, entry);
-    const resonanceReady = combat.ready(actor, resonance);
-    const ultimateReady = combat.ready(actor, ultimate);
-    const followsUltimate =
-      ultimateReady && combat.characterStageFor(actor) >= 1;
-    const canFollowUp = entering || resonanceReady || followsUltimate;
-    const actions: PlannedAction[] = [];
-    if (resonanceReady) actions.push(resonance);
-    if (followsUltimate) actions.push(ultimate);
-    if (canFollowUp) actions.push(...followUps);
-    if (ultimateReady && !followsUltimate) actions.push(ultimate);
-    if (canFollowUp) actions.push((combat) => repeatFollowUps(combat, member));
-    return actions;
-  },
 };

@@ -6,12 +6,21 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { readSimulationQuery } from "../src/components/simulation-query.ts";
+import { actorKey, actorLabel } from "../src/simulation/characters/identity.ts";
 import { second } from "../src/simulation/combat.ts";
 import {
   availableMembers,
   scenarioWithParty,
 } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
+import {
+  hanYouyouId,
+  hanYouyouName,
+  mittyId,
+  mittyName,
+  rubinaId,
+  rubinaName,
+} from "./characters/identities.ts";
 
 const script = fileURLToPath(new URL("../scripts/dps.ts", import.meta.url));
 
@@ -36,7 +45,7 @@ test("全キャラを計算し、同じ編成の保存済みDPSから増減を�
 
   assert.deepEqual(
     new Set(snapshot.runs.flatMap(({ members }) => members)),
-    new Set(availableMembers.map(({ character }) => character.actor.id)),
+    new Set(availableMembers.map(({ character }) => actorKey(character.actor))),
   );
   const first = snapshot.runs[0];
   const { selection } = readSimulationQuery(new URLSearchParams(first.query));
@@ -54,7 +63,8 @@ test("全キャラを計算し、同じ編成の保存済みDPSから増減を�
         expected.timeline
           .filter(
             ({ actor }) =>
-              actor.id === character.actor.id || actor.id === kibo.actor.id,
+              actorKey(actor) === actorKey(character.actor) ||
+              actorKey(actor) === actorKey(kibo.actor),
           )
           .reduce((damage, entry) => damage + entry.damage, 0) /
         (scenario.duration / second),
@@ -71,7 +81,7 @@ test("全キャラを計算し、同じ編成の保存済みDPSから増減を�
   for (const { character } of availableMembers) {
     const row = comparison
       .split("\n")
-      .find((line) => line.startsWith(`| ${character.actor.name} |`));
+      .find((line) => line.startsWith(`| ${actorLabel(character.actor)} |`));
     assert.equal(row?.match(/\(\+100%\)/g)?.length, 2);
   }
 });
@@ -80,7 +90,7 @@ test("共有URLとクエリのケースを一括計算する", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "azurpro-dps-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const cases = join(directory, "cases.txt");
-  const query = "main=rubina&support1=han-youyou&support2=mitty";
+  const query = `main=${rubinaId}&support1=${hanYouyouId}&support2=${mittyId}`;
   writeFileSync(
     cases,
     [
@@ -90,8 +100,18 @@ test("共有URLとクエリのケースを一括計算する", (t) => {
   );
 
   const output = run("--cases", cases);
-  assert.match(output, /\| 1 \| 240 \| ルビーナ \/ 寒悠悠 \/ ミィティ \|/);
-  assert.match(output, /\| 2 \| 60 \| ルビーナ \/ 寒悠悠 \/ ミィティ \|/);
+  assert.match(
+    output,
+    new RegExp(
+      `\\| 1 \\| 240 \\| ${rubinaName} \\/ ${hanYouyouName} \\/ ${mittyName} \\|`,
+    ),
+  );
+  assert.match(
+    output,
+    new RegExp(
+      `\\| 2 \\| 60 \\| ${rubinaName} \\/ ${hanYouyouName} \\/ ${mittyName} \\|`,
+    ),
+  );
   const invalid = spawnSync(
     process.execPath,
     [

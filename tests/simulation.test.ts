@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { actorKey, actorLabel } from "../src/simulation/characters/identity.ts";
 import { Combat, second } from "../src/simulation/combat.ts";
 import { expectedDamage, trueDamage } from "../src/simulation/damage.ts";
 import { preset, scenarioWithParty } from "../src/simulation/preset.ts";
@@ -8,13 +9,37 @@ import type {
   Action,
   Actor,
   Member,
-  Result,
   Scenario,
 } from "../src/simulation/types.ts";
+import { actionFor, performActions } from "./characters/actions.ts";
+import {
+  abbyId,
+  anaisId,
+  cathbelleId,
+  hanYouyouId,
+  kataluaId,
+  lanXiangziId,
+  lanXiangziName,
+  lurukaId,
+  lurukaName,
+  mapleId,
+  mapleName,
+  metsaId,
+  metsaName,
+  mittyId,
+  nonoId,
+  peipeiId,
+  rubinaId,
+  rubinaName,
+  shalleId,
+  starbornId,
+  tushanXiaoyuId,
+  tushanXiaoyuShortName,
+} from "./characters/identities.ts";
 
-test("小玉の育成・装備・アニマを合算し、選択した効果だけを適用する", () => {
+test(`${tushanXiaoyuShortName}の育成・装備・アニマを合算し、選択した効果だけを適用する`, () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{}, {}, { kibo: "mofline" }],
   );
   const main = scenario.members[0];
@@ -31,14 +56,14 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
 
   combat.buff({
     id: "攻撃力補正",
-    target: actor.id,
+    target: actorKey(actor),
     duration: 8,
     bonuses: { attackRate: 0.2, flatAttack: 80 },
   });
   assert.equal(Math.round(combat.attackPower(actor) * 10), 37558);
 
   const changed = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{ anima: "momohana-no-ofuda", equipment: "seigetsu-no-waon" }],
   ).members[0].character.actor;
   assert.equal(changed.baseAttack, 1592);
@@ -48,259 +73,22 @@ test("小玉の育成・装備・アニマを合算し、選択した効果だ�
   assert.equal(changed.actionBonuses?.星響スキル, 0.13);
 });
 
-test("ルビーナは寒悠悠とミィティから供給された火・雷の刻印を星極スキルで消費する", () => {
-  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
-  const result = simulate({
-    ...scenario,
-    enemy: { ...scenario.enemy, stance: undefined },
-  });
-  const ultimate = result.timeline.find(
-    ({ memberId, category }) =>
-      memberId === "rubina" && category === "星極スキル",
-  );
-  assert.ok(ultimate);
-  assert.deepEqual(ultimate.marks, { fire: -1, lightning: -1 });
-  const mittyOpening = result.timeline.filter(
-    ({ actor, at }) => actor.id === "mitty" && at < ultimate.at,
-  );
-  assert.ok(mittyOpening.some(({ action }) => action === "招雷の矢"));
-  for (const [id, element] of [
-    ["han-youyou", "fire"],
-    ["mitty", "lightning"],
-  ] as const) {
-    assert.ok(
-      result.timeline.some(
-        ({ actor, at, marks }) =>
-          actor.id === id && at < ultimate.at && (marks[element] ?? 0) > 0,
-      ),
-    );
-  }
-  assert.ok(
-    result.damageEvents.some(
-      ({ actor, category }) => actor.id === "rubina" && category === "通常攻撃",
-    ),
-  );
-});
-
-const loadoutWithoutTriggerEffects = {
-  anima: "itakunai",
-  animaStage: 0,
-  equipment: "jihi-no-hikari",
-  equipmentAffixes: {},
-} as const;
-
-function supportWithKiboSkillAfter(member: Member, trigger: string): Member {
-  return {
-    ...member,
-    ...loadoutWithoutTriggerEffects,
-    character: {
-      ...member.character,
-      onEntry: undefined,
-      onExit: undefined,
-      wantsFieldTime: undefined,
-      rotation: () => [],
-    },
-    kibo: {
-      actor: member.kibo.actor,
-      special: { ...member.kibo.special, chargeCost: 100 },
-      skills: [
-        {
-          id: "skill",
-          name: "キボスキル",
-          cooldown: 30,
-          hits: [{ at: 0.05, element: "wind", multiplier: 1 }],
-          partyBuffsOnStart: () => [
-            {
-              id: "キボスキルの強化",
-              duration: 10,
-              bonuses: { attackRate: 0.2 },
-            },
-          ],
-        },
-      ],
-      planSupport: (combat) => ({
-        triggerSkill: combat.timeline.some(({ action }) => action === trigger),
-      }),
-    },
-  };
-}
-
-test("ルビーナは星響から星極までつなぎ、そのあと星臨者がキボスキルを発動する", () => {
-  const scenario = scenarioWithParty(["rubina", "starborn", "han-youyou"]);
-  const [rubina, starborn] = scenario.members;
-  const main: Member = {
-    ...rubina,
-    ...loadoutWithoutTriggerEffects,
-    character: {
-      ...rubina.character,
-      onEntry: undefined,
-      onBattleStart(combat, actor) {
-        combat.gainFixedCharge(actor, 100);
-        combat.gainMarks("fire", 2);
-        combat.gainMarks("lightning", 1);
-      },
-    },
-    kibo: {
-      ...rubina.kibo,
-      special: { ...rubina.kibo.special, chargeCost: 100 },
-      skills: [],
-    },
-  };
-  const support = supportWithKiboSkillAfter(starborn, "芸術の舞曲");
-  const { timeline } = simulate({
-    ...scenario,
-    members: [main, support],
-    duration: 8 * second,
-    enemy: { ...scenario.enemy, stance: undefined },
-  });
-  const resonance = timeline.findIndex(({ action }) => action === "芸術の舞曲");
-  const ultimate = timeline.findIndex(({ action }) => action === "封印解除！");
-  const swap = timeline.findIndex(
-    ({ memberId, action }) => memberId === "starborn" && action === "交代",
-  );
-  const skill = timeline.findIndex(({ actor }) => actor === support.kibo.actor);
-  assert.ok(
-    resonance >= 0 && resonance < ultimate && ultimate < swap && swap < skill,
-  );
-  assert.deepEqual(timeline[ultimate].marks, { fire: -1, lightning: -1 });
-});
-
-test("ペイペイは強化チャージ攻撃の4段目までつなぎ、そのあと星臨者がキボスキルを発動する", () => {
-  const scenario = scenarioWithParty(["peipei", "starborn", "han-youyou"]);
-  const [peipei, starborn] = scenario.members;
-  const main = {
-    ...peipei,
-    kibo: {
-      ...peipei.kibo,
-      special: { ...peipei.kibo.special, chargeCost: 100 },
-      skills: [],
-    },
-  };
-  const support = supportWithKiboSkillAfter(starborn, "強化チャージ攻撃 1段目");
-  const { timeline } = simulate({
-    ...scenario,
-    members: [main, support],
-    duration: 11 * second,
-    enemy: { ...scenario.enemy, stance: undefined },
-  });
-  const swap = timeline.findIndex(({ action }) => action === "交代");
-  assert.ok(swap > 0);
-  assert.deepEqual(
-    timeline
-      .slice(0, swap)
-      .filter(({ category }) => category === "チャージ攻撃")
-      .map(({ action }) => action),
-    [1, 2, 3, 4].map((stage) => `強化チャージ攻撃 ${stage}段目`),
-  );
-  assert.ok(
-    timeline.slice(swap + 1).some(({ actor }) => actor === support.kibo.actor),
-  );
-});
-
-test("ルビーナは強化通常攻撃の12段目から火の刻印を補い、次の強化通常攻撃までつなぐ", () => {
-  const scenario = scenarioWithParty(
-    ["rubina", "katalua", "luruka"],
-    [{}, { kibo: "karabird" }, { kibo: "dream-nine-tail" }],
-  );
-  const [main] = scenario.members;
-  const members = scenario.members.map(
-    (member): Member => ({
-      ...member,
-      character: {
-        ...member.character,
-        onBattleStart(combat, actor) {
-          member.character.onBattleStart?.(combat, actor);
-          combat.gainFixedCharge(actor, 100);
-        },
-      },
-    }),
-  );
-  const { timeline } = simulate({
-    ...scenario,
-    members,
-    duration: 24 * second,
-    enemy: { ...scenario.enemy, stance: undefined },
-  });
-  const actions = timeline.filter(
-    ({ actor, action }) => actor === main.character.actor || action === "交代",
-  );
-  const enhanced = actions.filter(({ action }) => action === "強化通常攻撃");
-  const lastShot = actions.indexOf(enhanced[11]);
-  assert.ok(lastShot >= 0);
-  assert.deepEqual(
-    actions
-      .slice(lastShot + 1, lastShot + 4)
-      .map(({ action, marks }) => [action, marks.fire]),
-    [
-      ["チャージ攻撃", 1],
-      ["芸術の舞曲", -1],
-      ["強化通常攻撃", undefined],
-    ],
-  );
-});
-
-test("退場星閃の刻印がルビーナの登場星閃を満たせば追加の補給を挟まない", () => {
-  const scenario = scenarioWithParty(
-    ["rubina", "metsa", "mitty"],
-    [{ kibo: "morphore" }, { kibo: "froglemi" }, { kibo: "froglemi" }],
-  );
-  const { timeline } = simulate({ ...scenario, duration: 10 * second });
-  const exitIndex = timeline.findIndex(
-    ({ memberId, action }) => memberId === "mitty" && action === "招雷の矢",
-  );
-  assert.ok(exitIndex > 0);
-  const [swap, exit, entry] = timeline.slice(exitIndex - 1, exitIndex + 2);
-  assert.equal(swap.action, "交代");
-  assert.equal(swap.memberId, "rubina");
-  assert.equal(swap.at, entry.at);
-  const firstNormal = timeline
-    .slice(exitIndex + 2)
-    .find(
-      ({ memberId, category }) =>
-        memberId === "rubina" && category === "通常攻撃",
-    );
-  assert.equal(exit.marks.lightning, 1);
-  assert.equal(entry.action, "刹那の灼熱");
-  assert.equal(entry.marks.lightning, -1);
-  assert.equal(firstNormal?.action, "強化通常攻撃");
-});
-
-test("ルルネフィで雷を補い、ルビーナが登場星閃で補弾して強化通常を始める", () => {
-  const scenario = scenarioWithParty(
-    ["rubina", "cathbelle", "starborn"],
-    [{}, { kibo: "lulunefi" }, { kibo: "cloneck" }],
-  );
-  const { timeline } = simulate({ ...scenario, duration: 10 * second });
-  const opening = timeline
-    .filter(
-      ({ memberId, action }) =>
-        action === "ルルネフィの楽章" ||
-        (memberId === "rubina" &&
-          ["刹那の灼熱", "芸術の舞曲", "強化通常攻撃"].includes(action)),
-    )
-    .slice(0, 3);
-  assert.deepEqual(
-    opening.map(({ action, marks }) => [action, marks.lightning]),
-    [
-      ["ルルネフィの楽章", 1],
-      ["刹那の灼熱", -1],
-      ["強化通常攻撃", undefined],
-    ],
-  );
-});
-
-test("ルビーナは1凸で雷の刻印を消費すると強化通常攻撃の7段目から始める", () => {
+test(`${rubinaName}は1凸で雷の刻印を消費すると強化通常攻撃の7段目から始める`, () => {
   function openingHits(characterStage: number): number {
     const scenario = scenarioWithParty(
-      ["rubina", "han-youyou", "mitty"],
+      [rubinaId, hanYouyouId, mittyId],
       [{ characterStage }],
     );
     const [main] = scenario.members;
-    const { actor, rotation } = main.character;
+    const { actor } = main.character;
     const combat = new Combat(scenario);
     combat.gainMarks("lightning", 1);
     combat.switchTo(main);
-    const [attack] = rotation(combat, main);
+    const attack = actionFor(
+      combat,
+      main,
+      characterStage ? "enhanced-normal-7" : "enhanced-normal-1",
+    );
     combat.perform(main, actor, attack);
     return combat
       .result()
@@ -313,7 +101,7 @@ test("ルビーナは1凸で雷の刻印を消費すると強化通常攻撃の7
 });
 
 test("星5の既定は0凸、星4の既定は6凸で、調律とキボを変更できる", () => {
-  const ids = ["rubina", "han-youyou", "mitty"] as const;
+  const ids = [rubinaId, hanYouyouId, mittyId] as const;
   const defaults = scenarioWithParty(ids).members;
   const selected = scenarioWithParty(ids, [
     { kibo: "mofline" },
@@ -326,10 +114,10 @@ test("星5の既定は0凸、星4の既定は6凸で、調律とキボを変更�
     [0, 6, 6],
   );
   assert.deepEqual(
-    defaults.map(({ kibo }) => kibo.actor.name),
+    defaults.map(({ kibo }) => actorLabel(kibo.actor)),
     ["ドラグブレイズ", "夢華の九尾", "ルルネフィ"],
   );
-  assert.equal(selected[0].kibo.actor.name, "モフリーネ");
+  assert.equal(actorLabel(selected[0].kibo.actor), "モフリーネ");
   for (const index of [1, 2]) {
     assert.equal(selected[index].characterStage, 0);
     assert.equal(
@@ -350,8 +138,8 @@ test("星5の3凸と5凸でキャラクター固有の調律ステータスが�
       ids,
       ids.map((_, index) => (index === slot ? { characterStage: stage } : {})),
     ).members[slot].character.actor;
-  const xiaoyuTeam = ["tushan-xiaoyu", "metsa", "lan-xiangzi"] as const;
-  const rubinaTeam = ["rubina", "han-youyou", "mitty"] as const;
+  const xiaoyuTeam = [tushanXiaoyuId, metsaId, lanXiangziId] as const;
+  const rubinaTeam = [rubinaId, hanYouyouId, mittyId] as const;
 
   const xiaoyu0 = actorAt(xiaoyuTeam, 0, 0);
   const xiaoyu5 = actorAt(xiaoyuTeam, 0, 5);
@@ -403,11 +191,11 @@ test("星5の3凸と5凸でキャラクター固有の調律ステータスが�
 
 test("主力枠とサポート枠は対応するキャラクターだけ選べる", () => {
   assert.throws(
-    () => scenarioWithParty(["mitty", "han-youyou", "maple"]),
+    () => scenarioWithParty([mittyId, hanYouyouId, mapleId]),
     /主力キャラクター/,
   );
   assert.throws(
-    () => scenarioWithParty(["rubina", "han-youyou", "tushan-xiaoyu"]),
+    () => scenarioWithParty([rubinaId, hanYouyouId, tushanXiaoyuId]),
     /サポートキャラクター/,
   );
 });
@@ -415,12 +203,7 @@ test("主力枠とサポート枠は対応するキャラクターだけ選べ�
 test("初期編成の行動を60秒間再現する", () => {
   const result = simulate(preset);
   const timeline = result.timeline;
-  const rotation = timeline.filter(
-    ({ action, category }) =>
-      action !== "ブレイク" && category !== "スターリンク攻撃",
-  );
-  assert.deepEqual(simulate(preset), result);
-  assert.equal(timeline[0].actor.name, "メーツァ");
+  assert.equal(actorLabel(timeline[0].actor), metsaName);
   assert.equal(timeline[0].at, 0);
   assert.ok(
     timeline.every((entry, index) => {
@@ -442,622 +225,129 @@ test("初期編成の行動を60秒間再現する", () => {
   assert.ok(
     result.damageEvents.some(
       ({ actor, category }) =>
-        actor.name === "メイプル" && category === "ニャンニャンラッシュ",
+        actorLabel(actor) === mapleName && category === "ニャンニャンラッシュ",
     ),
   );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
-  assert.ok(result.totalDamage > 0);
-
-  const frogSpecial = timeline.find((entry) => entry.action === "暴風の音域");
-  const frogSkill = timeline.find((entry) => entry.action === "旋風連射");
-  assert.ok(frogSpecial && frogSkill);
-  assert.equal(frogSpecial.damage, 0);
-  assert.ok(frogSkill.at > frogSpecial.at && frogSkill.damage > 0);
-
-  const mapleActions = rotation.filter(
-    (entry) => entry.actor.name === "メイプル",
-  );
-  const firstResonance = mapleActions.findIndex(
-    (entry) => entry.action === "キラキラ旋風 1段目",
-  );
-  assert.ok(firstResonance > 0);
+  assert.ok(Math.abs(result.totalDamage - 9_485_100.84483521) < 1e-6);
   assert.deepEqual(
-    mapleActions
-      .slice(firstResonance - 1, firstResonance + 3)
-      .map((entry) => entry.action),
-    ["チャージ攻撃", "キラキラ旋風 1段目", "キラキラ旋風 2段目", "元気鼓舞"],
-  );
-  assert.equal(
-    mapleActions[firstResonance + 1].at - mapleActions[firstResonance].at,
-    100,
-  );
-
-  const mainActions = rotation.filter(
-    (entry) => entry.actor.name === "塗山小玉",
-  );
-  const firstCharge = mainActions.find(
-    (entry) => entry.action === "チャージ攻撃",
-  );
-  const firstKiboSpecial = timeline.find(
-    (entry) => entry.action === "幻惑の風",
-  );
-  assert.ok(firstCharge && firstKiboSpecial);
-  assert.equal(firstCharge.at - firstKiboSpecial.at, second);
-  const opening = simulate({ ...preset, duration: firstCharge.at });
-  const earlySpecial = opening.timeline.find(
-    (entry) => entry.action === firstKiboSpecial.action,
-  );
-  assert.ok(earlySpecial && earlySpecial.damage > 0);
-  assert.ok(earlySpecial.damage < firstKiboSpecial.damage);
-  const firstEntry = mainActions.find((entry) => entry.action === "仙風御さん");
-  const firstExit = timeline.find((entry) => entry.action === "元気鼓舞");
-  assert.ok(firstEntry && firstExit);
-  assert.equal(firstEntry.at, firstKiboSpecial.at);
-  assert.ok(firstExit.at < firstCharge.at);
-  assert.equal(firstExit.marks.light, 1);
-  const lightSupply = timeline.find((entry) => entry.action === "もふもふ爆弾");
-  assert.ok((lightSupply?.marks.light ?? 0) > 0);
-  assert.deepEqual(
-    mainActions
-      .filter((entry) => entry.action === "チャージ攻撃")
+    timeline
+      .filter(({ category }) => category === "特殊スキル")
       .slice(0, 3)
-      .map((entry) => entry.marks.wind ?? 0),
-    [0, 0, 2],
+      .map(({ memberId, at, action }) => [memberId, at, action]),
+    [
+      [metsaId, 0, "暴風の音域"],
+      [mapleId, 2058, "もふもふ爆弾"],
+      [tushanXiaoyuId, 3758, "幻惑の風"],
+    ],
   );
-  assert.ok(
-    mainActions.some((entry) => entry.action === "通常攻撃（縁結び・3段）"),
+  assert.deepEqual(
+    timeline
+      .filter(({ category }) => category === "スターリンク攻撃")
+      .slice(0, 4)
+      .map(({ at, action }) => [at, action]),
+    [
+      [16357, "スターリンク攻撃"],
+      [16357, "霊蝶の舞"],
+      [38434, "スターリンク攻撃"],
+      [38434, "霊蝶の舞"],
+    ],
   );
-  for (const [index, entry] of mainActions.entries()) {
-    if (entry.action === "強化特殊チャージ攻撃") {
-      assert.ok(
-        ["通常攻撃", "星響スキル", "星極スキル"].includes(
-          mainActions[index - 1]?.category ?? "",
-        ),
-      );
-    }
-  }
-  assert.ok(
-    mainActions.some(
-      (entry) => entry.action === "仙風御さん" && entry.damage > 0,
-    ),
-  );
-  assert.ok(
-    mainActions.some(
-      (entry) => entry.action === "千重の花影" && entry.marks.light === -1,
-    ),
+  assert.deepEqual(
+    timeline
+      .filter(
+        ({ memberId, category }) =>
+          memberId === mapleId &&
+          (category === "星響スキル" || category === "チャージ攻撃"),
+      )
+      .slice(0, 3)
+      .map(({ at, action }) => [at, action]),
+    [
+      [2058, "チャージ攻撃"],
+      [3258, "キラキラ旋風 1段目"],
+      [3358, "キラキラ旋風 2段目"],
+    ],
   );
 });
 
 test("シナリオは主力に合うキボを既定にし、明示したキボを優先する", () => {
-  const supports = ["cathbelle", "lan-xiangzi"] as const;
+  const supports = [cathbelleId, lanXiangziId] as const;
   for (const [main, cathbelleKibo, lanKibo] of [
-    ["tushan-xiaoyu", "ルルネフィ", "黒白無安"],
-    ["shalle", "トランゴ", "黒白無安"],
-    ["rubina", "夢華の九尾", "クローネック"],
-    ["peipei", "クローネック", "黒白無安"],
+    [tushanXiaoyuId, "ルルネフィ", "黒白無安"],
+    [shalleId, "トランゴ", "黒白無安"],
+    [rubinaId, "夢華の九尾", "クローネック"],
+    [peipeiId, "クローネック", "黒白無安"],
   ]) {
     const { members } = scenarioWithParty([main, ...supports]);
     assert.deepEqual(
-      members.slice(1).map(({ kibo }) => kibo.actor.name),
+      members.slice(1).map(({ kibo }) => actorLabel(kibo.actor)),
       [cathbelleKibo, lanKibo],
     );
   }
   const { members } = scenarioWithParty(
-    ["shalle", ...supports],
+    [shalleId, ...supports],
     [{}, { kibo: "lulunefi" }],
   );
-  assert.equal(members[1].kibo.actor.name, "ルルネフィ");
+  assert.equal(actorLabel(members[1].kibo.actor), "ルルネフィ");
   const chosen = scenarioWithParty(
-    ["rubina", "katalua", "han-youyou"],
+    [rubinaId, kataluaId, hanYouyouId],
     [{}, { kibo: "dream-nine-tail" }, { kibo: "dream-nine-tail" }],
   ).members;
   assert.deepEqual(
-    chosen.slice(1).map(({ kibo }) => kibo.actor.name),
+    chosen.slice(1).map(({ kibo }) => actorLabel(kibo.actor)),
     ["夢華の九尾", "夢華の九尾"],
   );
-  const withHanYouyou = scenarioWithParty([
-    "rubina",
-    "cathbelle",
-    "han-youyou",
-  ]);
+  const withHanYouyou = scenarioWithParty([rubinaId, cathbelleId, hanYouyouId]);
   assert.deepEqual(
-    withHanYouyou.members.slice(1).map(({ kibo }) => kibo.actor.name),
+    withHanYouyou.members.slice(1).map(({ kibo }) => actorLabel(kibo.actor)),
     ["ラディーバ", "夢華の九尾"],
   );
   const withSecondPick = scenarioWithParty(
-    ["shalle", "cathbelle", "starborn"],
+    [shalleId, cathbelleId, starbornId],
     [{}, {}, { kibo: "trango" }],
   );
   assert.deepEqual(
-    withSecondPick.members.slice(1).map(({ kibo }) => kibo.actor.name),
+    withSecondPick.members.slice(1).map(({ kibo }) => actorLabel(kibo.actor)),
     ["黒白無安", "トランゴ"],
   );
 });
 
-test("ルルカは回復装備を使い、別の味方が着けていれば旅路の錬磨を使う", () => {
-  const own = scenarioWithParty(["shalle", "luruka", "cathbelle"]).members[1];
-  const shared = scenarioWithParty(["shalle", "luruka", "anais"]).members[1];
+test(`${lurukaName}は回復装備を使い、別の味方が着けていれば旅路の錬磨を使う`, () => {
+  const own = scenarioWithParty([shalleId, lurukaId, cathbelleId]).members[1];
+  const shared = scenarioWithParty([shalleId, lurukaId, anaisId]).members[1];
   const chosen = scenarioWithParty(
-    ["shalle", "luruka", "anais"],
+    [shalleId, lurukaId, anaisId],
     [{}, { equipment: "suki-o-tsuku-kage" }],
   ).members[1];
   assert.equal(own.equipment, "jihi-no-hikari");
   assert.equal(shared.equipment, "tabiji-no-renma");
   assert.equal(chosen.equipment, "suki-o-tsuku-kage");
-  const withAbby = scenarioWithParty(["peipei", "nono", "abby"]).members;
+  const withAbby = scenarioWithParty([peipeiId, nonoId, abbyId]).members;
   assert.equal(withAbby[1].equipment, "hokosudaki");
   assert.equal(withAbby[2].equipment, "suki-o-tsuku-kage");
 });
 
-function mainUltimate(result: Result, scenario: Scenario) {
-  const main = scenario.members.find((member) => member.isMain);
-  const action = result.timeline.find(
-    (entry) =>
-      entry.actor === main?.character.actor && entry.category === "星極スキル",
-  );
-  assert.ok(action);
-  return action;
-}
-
-test("メイプルが補った光の刻印を小玉がブレイク中に消費する", () => {
-  const scenario = {
-    ...scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "maple"],
-      [{}, {}, { kibo: "dream-nine-tail" }],
-    ),
-    duration: 240 * second,
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 11_750 } },
-  };
-  const result = simulate(scenario);
-  const [{ start, end }] = result.breakWindows;
-  const afterBreak = result.timeline.filter(
-    ({ at }) => at >= start && at < end,
-  );
-  const switchToMain = result.timeline.findIndex(
-    ({ at, memberId, action }) =>
-      at >= start &&
-      at < end &&
-      memberId === "tushan-xiaoyu" &&
-      action === "交代",
-  );
-  assert.ok(switchToMain >= 0);
-  const followUp = result.timeline
-    .slice(0, switchToMain)
-    .findLast(
-      ({ memberId, action }) =>
-        memberId === "maple" && action === "キラキラ旋風 2段目",
-    );
-  assert.equal(followUp?.marks.light, 1);
-  assert.ok(
-    afterBreak.some(
-      ({ memberId, marks }) =>
-        memberId === "tushan-xiaoyu" && (marks.light ?? 0) < 0,
-    ),
-  );
-  assert.ok(
-    result.damageEvents.some(
-      ({ actor, category, duringBreak }) =>
-        actor === scenario.members[0].character.actor &&
-        duringBreak &&
-        (category === "星極スキル" || category === "強化特殊チャージ攻撃"),
-    ),
-  );
-});
-
-test("主力に必要な準備が残っていなければサポートの途中でも交代する", () => {
-  const scenario = {
-    ...scenarioWithParty(["tushan-xiaoyu", "metsa", "han-youyou"]),
-    duration: 240 * second,
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 14_000 } },
-  };
-  const { timeline } = simulate(scenario);
-  const down = timeline.findIndex(({ action }) => action === "ブレイク");
-  const breaker = timeline[down]?.memberId;
-  assert.ok(breaker && breaker !== "tushan-xiaoyu");
-  assert.equal(
-    timeline.slice(down + 1).find(({ action }) => action === "交代")?.memberId,
-    "tushan-xiaoyu",
-  );
-});
-
-test("ブレイクが近くてもルビーナは星極を温存しない", () => {
-  const base = scenarioWithParty(["rubina", "mitty", "maple"]);
-  const [rubina] = base.members;
-  const { ultimate: skill } = rubina.character;
-  assert.ok(skill);
-  const main: Member = {
-    ...rubina,
-    character: {
-      ...rubina.character,
-      onEntry: undefined,
-      onBattleStart(combat, actor) {
-        combat.gainFixedCharge(actor, 100);
-        combat.gainMarks("fire", 1);
-        combat.perform(main, main.kibo.actor, {
-          id: "reserved-break-hit",
-          name: "体勢を削り切る予約済みの攻撃",
-          hits: [
-            { at: 0, element: "fire", multiplier: 1, breakMultiplier: 0.5 },
-            { at: 3, element: "fire", multiplier: 1, breakMultiplier: 0.5 },
-          ],
-        });
-      },
-    },
-    kibo: {
-      ...rubina.kibo,
-      actor: { ...rubina.kibo.actor, breakValue: 100 },
-      special: { ...rubina.kibo.special, chargeCost: 1000 },
-      skills: [],
-    },
-  };
-  const scenario = {
-    ...base,
-    duration: 10 * second,
-    members: [main],
-    enemy: {
-      ...base.enemy,
-      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
-    },
-  };
-  const start = new Combat(scenario);
-  start.switchTo(main, { waitForEffects: false });
-  assert.ok(start.ready(main.character.actor, skill));
-  assert.ok(start.shouldHoldForBreak(main.character.actor, skill));
-
-  const result = simulate(scenario);
-  const ultimate = mainUltimate(result, scenario);
-  const breakIndex = result.timeline.findIndex(
-    ({ action }) => action === "ブレイク",
-  );
-  assert.ok(breakIndex > result.timeline.indexOf(ultimate));
-  assert.equal(ultimate.at, 0);
-});
-
-test("体勢を削り切る見込みが薄い敵では星極を通常どおり使う", () => {
-  const scenario = scenarioWithParty(["rubina", "mitty", "maple"]);
-  const toughEnemy = {
-    ...scenario,
-    enemy: {
-      ...scenario.enemy,
-      stance: { ...preset.enemy.stance, max: 1_000_000 },
-    },
-  };
-  const result = simulate(toughEnemy);
-  assert.deepEqual(result.breakWindows, []);
-  assert.ok(mainUltimate(result, toughEnemy).damage > 0);
-});
-
-test("メーツァがブレイクを取ると小玉に戻し、星極と強化特殊チャージを重ねる", () => {
-  const scenario = {
-    ...scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "han-youyou"],
-      [{}, {}, { kibo: "mofline" }],
-    ),
-    enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 10_300 } },
-  };
-  const result = simulate(scenario);
-  const breakIndex = result.timeline.findIndex(
-    ({ action }) => action === "ブレイク",
-  );
-  const [{ start, end }] = result.breakWindows;
-  const ultimate = mainUltimate(result, scenario);
-
-  assert.equal(result.timeline[breakIndex]?.memberId, "metsa");
-  const returnToMain = result.timeline
-    .slice(breakIndex + 1)
-    .find(({ action }) => action === "交代");
-  assert.equal(returnToMain?.actor, ultimate.actor);
-  assert.ok(ultimate.at >= start && ultimate.at < end);
-  assert.ok(
-    result.damageEvents.some(
-      ({ actor, at, category, duringBreak }) =>
-        actor === ultimate.actor &&
-        at >= ultimate.at &&
-        at < end &&
-        duringBreak &&
-        category === "強化特殊チャージ攻撃",
-    ),
-  );
-});
-
-test("4分戦は一度だけ開始し、ルビーナがブレイク前半に星極を使う", () => {
-  const scenario = scenarioWithParty(["rubina", "han-youyou", "mitty"]);
-  const [main, ...supports] = scenario.members;
-  let starts = 0;
-  const members = [
-    {
-      ...main,
-      character: {
-        ...main.character,
-        onBattleStart(combat: Combat, actor: Actor) {
-          starts += 1;
-          main.character.onBattleStart?.(combat, actor);
-        },
-      },
-    },
-    ...supports,
-  ];
-  const input = { ...scenario, members, duration: 240 * second };
-  const result = simulate(input);
-  assert.equal(starts, 1);
-  const ultimate = mainUltimate(result, input);
-  const [{ start, end }] = result.breakWindows;
-  assert.ok(ultimate.at >= start && ultimate.at < start + (end - start) / 2);
-});
-
-test("ブレイクで交代した小玉は星極が使えないときも再交代の前に攻撃する", () => {
-  const base = scenarioWithParty(["tushan-xiaoyu", "metsa", "lan-xiangzi"]);
-  const [xiaoyu, metsa, lan] = base.members;
-  const main: Member = {
-    ...xiaoyu,
-    character: {
-      ...xiaoyu.character,
-      onBattleStart(combat, actor) {
-        combat.buff({
-          id: "縁結び",
-          target: actor.id,
-          duration: 6,
-          bonuses: {},
-        });
-      },
-    },
-  };
-  const breakAttack: Action = {
-    id: "break-attack",
-    name: "体勢を削り切る攻撃",
-    cooldown: 10,
-    hits: [{ at: 0.05, element: "wood", multiplier: 1, breakMultiplier: 2 }],
-  };
-  const supportBuff: Action = {
-    id: "support-buff",
-    name: "攻撃力上昇",
-    cooldown: 10,
-    partyBuffsOnStart: () => [
-      { id: "攻撃力上昇", duration: 3, bonuses: { attackRate: 0.2 } },
-    ],
-  };
-  const breaker: Member = {
-    ...metsa,
-    character: {
-      ...metsa.character,
-      actor: { ...metsa.character.actor, breakValue: 100 },
-      onEntry: undefined,
-      onExit: undefined,
-      wantsFieldTime: (combat, { character: { actor } }) =>
-        combat.ready(actor, breakAttack),
-      rotation: (combat) => (combat.isEnemyBroken ? [] : [breakAttack]),
-    },
-  };
-  const buffer: Member = {
-    ...lan,
-    kibo: {
-      ...lan.kibo,
-      special: { ...lan.kibo.special, chargeCost: 1000 },
-      skills: [],
-      planSupport: undefined,
-    },
-    character: {
-      ...lan.character,
-      onEntry: undefined,
-      onExit: undefined,
-      wantsFieldTime: undefined,
-      rotation: (combat) =>
-        combat.active === main && combat.isEnemyBroken ? [supportBuff] : [],
-    },
-  };
-  const scenario = {
-    ...base,
-    members: [main, breaker, buffer],
-    duration: 6 * second,
-    enemy: {
-      ...base.enemy,
-      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
-    },
-  };
-  const { timeline } = simulate(scenario);
-  const breakIndex = timeline.findIndex(({ action }) => action === "ブレイク");
-  assert.equal(timeline[breakIndex]?.memberId, "metsa");
-  const duringBreak = timeline.slice(breakIndex + 1);
-  const firstSwitch = duringBreak.findIndex(({ action }) => action === "交代");
-  const secondSwitch = duringBreak.findIndex(
-    ({ action }, index) => index > firstSwitch && action === "交代",
-  );
-  assert.equal(duringBreak[firstSwitch]?.memberId, "tushan-xiaoyu");
-  assert.ok(secondSwitch > firstSwitch);
-  const mainActions = duringBreak
-    .slice(firstSwitch + 1, secondSwitch)
-    .filter(({ actor }) => actor === scenario.members[0].character.actor);
-  assert.ok(
-    mainActions.some(
-      ({ category, damage }) => category === "星響スキル" && damage > 0,
-    ),
-  );
-  assert.ok(mainActions.every(({ category }) => category !== "星極スキル"));
-});
-
-test("支援は主力に足りない刻印を補い、他の効果を持つ技も使う", () => {
-  const attack: Action = {
-    id: "attack",
-    name: "主力の攻撃",
-    cooldown: 10,
-    hits: [{ at: 0.2, element: "wind", multiplier: 1, consumes: { wind: 1 } }],
-  };
-  const supply: Action = {
-    id: "supply",
-    name: "補給",
-    grantsMarks: { wind: 1 },
-  };
-  const followUp: Action = {
-    id: "follow-up",
-    name: "支援の攻撃",
-    grantsMarks: { wind: 1 },
-    hits: [{ at: 0.1, element: "wind", multiplier: 1 }],
-  };
-  const [base, support] = preset.members;
-  const main: Member = {
-    ...base,
-    kibo: {
-      ...base.kibo,
-      special: { ...base.kibo.special, chargeCost: 100 },
-      skills: [],
-    },
-    character: {
-      actor,
-      elements: ["wind"],
-      normalAttack: attack,
-      rotation: () => [attack],
-    },
-  };
-  const supporter: Member = {
-    ...support,
-    kibo: {
-      ...support.kibo,
-      special: { ...support.kibo.special, chargeCost: 100 },
-      skills: [],
-    },
-    character: {
-      actor: { ...actor, id: "support" },
-      elements: ["wind"],
-      normalAttack: followUp,
-      rotation: () => [
-        supply,
-        { ...supply, id: "extra", name: "追加の補給" },
-        followUp,
-      ],
-    },
-  };
-  const { timeline } = simulate({
-    ...preset,
-    duration: second,
-    members: [main, supporter],
-  });
-  assert.deepEqual(
-    timeline.map(({ action }) => action),
-    ["出場", "補給", "支援の攻撃", "交代", "主力の攻撃"],
-  );
-  assert.equal(timeline.at(-1)?.marks.wind, -1);
-
-  const provisionedMain: Member = {
-    ...main,
-    character: {
-      ...main.character,
-      onEntry: { ...attack, id: "entry", name: "主力の登場技" },
-    },
-    kibo: {
-      ...main.kibo,
-      special: {
-        ...supply,
-        name: "主力のキボ特殊",
-        grantsMarks: { wind: 2 },
-        cooldown: 10,
-      },
-    },
-  };
-  const { timeline: withKibo } = simulate({
-    ...preset,
-    duration: 2 * second,
-    members: [provisionedMain, supporter],
-  });
-  assert.deepEqual(
-    withKibo.map(({ action }) => action),
-    ["出場", "主力の登場技", "主力のキボ特殊", "主力の攻撃"],
-  );
-  assert.equal(withKibo[1]?.marks.wind, -1);
-  assert.equal(withKibo.at(-1)?.marks.wind, -1);
-});
-
-test("攻撃の命中に間に合う支援効果を先に適用する", () => {
-  const attack: Action = {
-    id: "attack",
-    name: "サポートの攻撃",
-    cooldown: 10,
-    hits: [{ at: 0.25, element: "wind", multiplier: 1 }],
-  };
-  const applyDebuff: Action = {
-    id: "debuff",
-    name: "防御力低下",
-    cooldown: 10,
-    hits: [
-      {
-        at: 0.1,
-        element: "wind",
-        multiplier: 0,
-        partyBuff: {
-          id: "debuff",
-          duration: 5,
-          bonuses: { defenseReduction: 0.2 },
-        },
-      },
-    ],
-  };
-  const [base, attacker, supplier] = preset.members;
-  const members = [base, attacker, supplier].map((member, index): Member => {
-    const action = [{ ...attack, name: "主力の攻撃" }, attack, applyDebuff][
-      index
-    ];
-    const actor: Actor = {
-      id: member.character.actor.id,
-      name: member.character.actor.name,
-      level: 100,
-      baseAttack: 100,
-    };
-    return {
-      ...member,
-      character: {
-        actor,
-        elements: ["wind"],
-        normalAttack: action,
-        rotation: (combat) => (combat.ready(actor, action) ? [action] : []),
-        wantsFieldTime: (combat) => combat.ready(actor, action),
-      },
-      kibo: {
-        actor: member.kibo.actor,
-        special: { ...member.kibo.special, chargeCost: 100 },
-        skills: [],
-      },
-    };
-  });
-  const { damageEvents, timeline } = simulate({
-    ...preset,
-    members,
-    duration: second,
-    enemy: { level: 100, defense: 100 },
-  });
-  const debuff = timeline.findIndex(
-    ({ action }) => action === applyDebuff.name,
-  );
-  const attackIndex = timeline.findIndex(
-    ({ action }) => action === attack.name,
-  );
-  const hit = damageEvents.find(
-    ({ actor }) => actor === members[1].character.actor,
-  );
-  assert.ok(debuff >= 0 && debuff < attackIndex);
-  assert.equal(hit?.calculation.bonuses.defenseReduction, 0.2);
-});
-
 test("強化チャージは5つの判定時刻で命中し、風刻印は増えない", () => {
-  const scenario = { ...preset, members: [preset.members[0]] };
-  const attack = simulate(scenario).timeline.find(
-    (entry) => entry.action === "強化チャージ攻撃",
-  );
+  const [main] = preset.members;
+  const combat = new Combat(preset);
+  combat.switchTo(main, { waitForEffects: false });
+  combat.buff({
+    id: "縁結び",
+    target: actorKey(main.character.actor),
+    duration: 10,
+  });
+  const charged = main.character.chargedAttack;
+  assert.ok(charged);
+  combat.perform(main, main.character.actor, charged);
+  const attack = combat
+    .result()
+    .timeline.find(({ action }) => action === "強化チャージ攻撃");
   assert.ok(attack);
   assert.equal(attack.marks.wind ?? 0, 0);
-  const damageAt = (frame: number) => {
-    const duration = attack.at + Math.round((frame * 1_000) / 60);
-    return simulate({ ...scenario, duration }).timeline.find(
-      (entry) => entry.at === attack.at && entry.action === attack.action,
-    )?.damage;
-  };
-
-  let previousDamage = 0;
-  for (const frame of [20, 31, 36, 41, 46]) {
-    assert.equal(damageAt(frame - 1), previousDamage);
-    const damage = damageAt(frame);
-    assert.ok(damage !== undefined && damage > previousDamage);
-    previousDamage = damage;
-  }
-  assert.equal(previousDamage, attack.damage);
+  assert.deepEqual(
+    [...new Set(attack.damageEvents.map(({ at }) => at - attack.at))],
+    [20, 31, 36, 41, 46].map((frame) => Math.round((frame * second) / 60)),
+  );
 });
 
 test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞を得る", () => {
@@ -1067,9 +357,9 @@ test("通常時の5段目で風を獲得し、縁結び中の通常3段で花舞
   combat.switchTo(main);
   combat.perform(main, actor, normalAttack);
   assert.equal(combat.countMarks("wind"), 1);
-  assert.ok(combat.hasBuff("花舞", actor.id));
+  assert.ok(combat.hasBuff("花舞", actorKey(actor)));
 
-  combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+  combat.buff({ id: "縁結び", target: actorKey(actor), duration: 10 });
   combat.perform(main, actor, normalAttack);
   assert.equal(combat.countMarks("wind"), 1);
   assert.ok(
@@ -1085,7 +375,7 @@ test("縁結び中の通常攻撃は前段の命中を残して次の段へ進�
   const damageAt = (duration: number) => {
     const combat = new Combat({ ...preset, members: [main], duration });
     combat.switchTo(main);
-    combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+    combat.buff({ id: "縁結び", target: actorKey(actor), duration: 10 });
     combat.perform(main, actor, normalAttack);
     return combat
       .result()
@@ -1096,7 +386,7 @@ test("縁結び中の通常攻撃は前段の命中を残して次の段へ進�
   assert.deepEqual(damageAt(2_083).slice(-4), [1_910, 1_917, 2_000, 2_083]);
 });
 
-test("小玉の通常時の3・4段の合算は4段目開始の12フレーム後に計上する", () => {
+test(`${tushanXiaoyuShortName}の通常時の3・4段の合算は4段目開始の12フレーム後に計上する`, () => {
   const [main] = preset.members;
   const { actor, normalAttack } = main.character;
   const damageAt = (duration: number) => {
@@ -1120,11 +410,9 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
   const { actor } = main.character;
   const combat = new Combat({ ...preset, members: [main] });
   combat.switchTo(main);
-  combat.buff({ id: "縁結び", target: actor.id, duration: 0.5 });
+  combat.buff({ id: "縁結び", target: actorKey(actor), duration: 0.5 });
   combat.gainMarks("wind", 1);
-  for (const action of main.character.rotation(combat, main)) {
-    combat.perform(main, actor, action);
-  }
+  performActions(combat, main, "resonance", "special-charged");
 
   const followUp = combat.timeline
     .filter((entry) => entry.actor === actor)
@@ -1134,52 +422,25 @@ test("星響中に縁結びが切れると通常の特殊チャージへ派生�
   assert.equal(combat.resource("縁結び値"), 40);
 });
 
-test("長押し連携は途中で縁結びが切れても強化特殊チャージまで続く", () => {
-  const [main] = preset.members;
-  const { actor, rotation } = main.character;
-  const combat = new Combat({ ...preset, members: [main] });
-  combat.switchTo(main);
-  combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
-  const [resonance] = rotation(combat, main);
-  combat.perform(main, actor, resonance);
-
-  combat.buff({ id: "縁結び", target: actor.id, duration: 2 });
-  combat.gainMarks("wind", 1);
-  const start = combat.timeline.length;
-  for (const action of rotation(combat, main)) {
-    combat.perform(main, actor, action);
-  }
-  assert.equal(combat.hasBuff("縁結び", actor.id), false);
-  assert.equal(combat.resource("縁結び値"), 0);
-
-  const [next] = rotation(combat, main);
-  combat.perform(main, actor, next);
-
-  const actions = combat.timeline
-    .slice(start)
-    .filter((entry) => entry.actor === actor);
-  assert.deepEqual(
-    actions.map((entry) => entry.action),
-    ["通常攻撃（縁結び・3段）", "強化特殊チャージ攻撃", "チャージ攻撃"],
-  );
-  assert.ok(actions[1].at > actions[0].at + 2 * second);
-  assert.equal(actions[1].marks.wind, -1);
-});
-
-test("6凸の小玉は特殊チャージで風の刻印を2つ消費したときだけ1つ得る", () => {
+test(`6凸の${tushanXiaoyuShortName}は特殊チャージで風の刻印を2つ消費したときだけ1つ得る`, () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{ characterStage: 6 }],
   );
   const [main] = scenario.members;
-  const { actor, rotation } = main.character;
+  const { actor } = main.character;
   function attack(windMarks: number) {
     const combat = new Combat(scenario);
     combat.switchTo(main);
     combat.gainMarks("wind", windMarks);
-    combat.buff({ id: "縁結び", target: actor.id, duration: 10 });
+    combat.buff({ id: "縁結び", target: actorKey(actor), duration: 10 });
     const damageEvents = combat.result().damageEvents.length;
-    const [, followUp] = rotation(combat, main);
+    const followUp = actionFor(
+      combat,
+      main,
+      "enhanced-special-charged",
+      "resonance",
+    );
     combat.perform(main, actor, followUp);
     const exDamage = combat
       .result()
@@ -1198,36 +459,28 @@ test("6凸の小玉は特殊チャージで風の刻印を2つ消費したとき
   assert.equal(double.damage, 2 * single.damage);
 });
 
-test("メーツァの星響は最初の命中より前に風の刻印を付与する", () => {
+test(`${metsaName}の星響は最初の命中より前に風の刻印を付与する`, () => {
   const [, metsa] = preset.members;
   const { actor } = metsa.character;
   const combat = new Combat({ ...preset, duration: 1 });
   combat.switchTo(metsa);
-  const [action] = metsa.character.rotation(combat, metsa);
+  const action = actionFor(combat, metsa, "resonance");
   combat.perform(metsa, actor, action);
   assert.equal(combat.countMarks("wind"), 1);
   assert.equal(combat.result().totalDamage, 0);
-
-  const [resonance, charge] = simulate(preset).timeline.filter(
-    (entry) => entry.actor === actor && entry.category,
-  );
-  assert.equal(resonance.action, "疾る若葉");
-  assert.equal(charge.action, "チャージ攻撃");
-  assert.equal(charge.at - resonance.at, 1_158);
 });
 
-test("2凸のメーツァは星響で星極がたまれば星極から短縮チャージ攻撃につなぐ", () => {
+test(`2凸の${metsaName}は星響で星極がたまれば星極から短縮チャージ攻撃につなぐ`, () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{}, { characterStage: 2 }],
   );
   const [, metsa] = scenario.members;
-  const { actor, rotation } = metsa.character;
+  const { actor } = metsa.character;
   const combat = new Combat(scenario);
   combat.switchTo(metsa);
   combat.gainFixedCharge(actor, 99);
-  for (const action of rotation(combat, metsa))
-    combat.perform(metsa, actor, action);
+  performActions(combat, metsa, "resonance", "ultimate", "charged");
 
   const result = combat.result();
   const [resonance, ultimate, charge] = result.timeline.filter(
@@ -1301,94 +554,36 @@ test("フログレーミの通常キボスキルは2秒の共通クールタイ�
   assert.ok(interval >= 2 * second && interval < 2 * second + skills[0].at);
 });
 
-test("蘭香子とルルカのキボ特殊から星響への間隔を組み合わせごとに適用する", () => {
-  for (const [firstSupport, otherSupport, kibo, delay] of [
-    ["lan-xiangzi", "luruka", "dream-nine-tail", 333],
-    ["luruka", "lan-xiangzi", "dream-nine-tail", 200],
-    ["luruka", "lan-xiangzi", "dying-light-starmie", 1000],
-    ["lan-xiangzi", "luruka", "black-white-wuan", 1000],
-  ] as const) {
-    const scenario = scenarioWithParty(
-      ["rubina", firstSupport, otherSupport],
-      [{}, { kibo }],
-    );
-    const [, member] = scenario.members;
-    const combat = new Combat({ ...scenario, duration: 2 * second });
-    combat.switchTo(member);
-    const [next] = member.character.rotation(combat, member);
-    assert.ok(
-      next && typeof next !== "function" && next.category === "星響スキル",
-    );
-    const specialAt = combat.time;
-    const resumeAt = combat.startKiboSpecial(member, next);
-    assert.equal(resumeAt - specialAt, delay);
-    while (combat.time < resumeAt) combat.wait(resumeAt);
-    assert.ok(combat.inputReady(next));
-    combat.startAction(member, next);
-    const special = combat.timeline.find(
-      (entry) => entry.action === member.kibo.special.name,
-    );
-    const resonance = combat.timeline.find(
-      (entry) =>
-        entry.actor === member.character.actor &&
-        entry.category === "星響スキル",
-    );
-    assert.ok(special && resonance);
-    assert.equal(resonance.at - special.at, delay);
-  }
-});
-
-test("夢華の九尾から星響を先行入力できる間も、他の入力は1秒まで待つ", () => {
+test("キボの特殊スキルを発動してもキャラクターの次の入力時刻は変わらない", () => {
   const scenario = scenarioWithParty(
-    ["rubina", "lan-xiangzi", "luruka"],
+    [rubinaId, lanXiangziId, lurukaId],
     [{}, { kibo: "dream-nine-tail" }],
   );
-  const [, lan] = scenario.members;
+  const [, member] = scenario.members;
   const combat = new Combat(scenario);
-  combat.switchTo(lan);
-  combat.perform(lan, lan.kibo.actor, lan.kibo.special, {
-    id: "resonance",
-    name: "幽寒柩",
-    category: "星響スキル",
-  });
-  assert.equal(combat.inputReady({ category: "星響スキル" }), true);
-  for (const category of ["星極スキル", "通常攻撃", "チャージ攻撃"] as const)
-    assert.equal(combat.inputReady({ category }), false);
-  assert.equal(combat.inputReady(), false);
-  while (combat.time < second) combat.wait(second);
-  assert.equal(combat.inputReady(), true);
-});
-
-test("キボ特殊スキルの後に使用可能になった支援の星響を使う", () => {
-  const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "lan-xiangzi", "metsa"],
-    [{}, { kibo: "froglemi" }],
-  );
-  const actions = simulate(scenario).timeline.filter(
-    (entry) => entry.memberId === "lan-xiangzi" && entry.category,
-  );
-  const [, secondSpecial] = actions.filter(
-    (entry) => entry.action === "暴風の音域",
-  );
-  assert.ok(secondSpecial);
-  const next = actions[actions.indexOf(secondSpecial) + 1];
-  assert.equal(next?.action, "幽寒柩");
-  assert.equal(next.at - secondSpecial.at, second);
+  combat.switchTo(member);
+  combat.startAction(member, actionFor(combat, member, "resonance"));
+  const categories = ["通常攻撃", "星響スキル", "星極スキル"] as const;
+  const locks = () =>
+    categories.map((category) => combat.inputReadyAt({ category }));
+  const before = locks();
+  assert.ok(before.some((at) => at > combat.time));
+  assert.ok(combat.canStartKiboSpecial(member));
+  combat.startKiboSpecial(member);
+  assert.deepEqual(locks(), before);
 });
 
 test("同じサポートキャラクターを2枠に編成できない", () => {
   assert.throws(
     () =>
-      simulate(
-        scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "lan-xiangzi"]),
-      ),
+      simulate(scenarioWithParty([tushanXiaoyuId, lanXiangziId, lanXiangziId])),
     /同じキャラクターを編成できません/,
   );
 });
 
 test("2体のフログレーミが個別にスキルを使い、同名のチームバフを更新する", () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "lan-xiangzi"],
+    [tushanXiaoyuId, metsaId, lanXiangziId],
     [{}, { kibo: "froglemi" }, { kibo: "froglemi" }],
   );
   const [main, metsa, lanXiangzi] = scenario.members;
@@ -1421,7 +616,7 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
     const skills = timeline.filter((entry) => entry.action === name);
     assert.deepEqual(
       skills.map((entry) => entry.memberId),
-      ["metsa", "lan-xiangzi"],
+      [metsaId, lanXiangziId],
     );
   }
   const damage = timeline.find((entry) => entry.action === "攻撃")?.damage;
@@ -1432,17 +627,24 @@ test("2体のフログレーミが個別にスキルを使い、同名のチー�
   );
 });
 
-test("星極チャージが不足している蘭香子は通常攻撃4段と星閃で木棺を強化する", () => {
-  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "maple"]);
+test(`星極チャージが不足している${lanXiangziName}は通常攻撃4段と星閃で木棺を強化する`, () => {
+  const scenario = scenarioWithParty([tushanXiaoyuId, lanXiangziId, mapleId]);
   const [main, lanXiangzi] = scenario.members;
   const combat = new Combat(scenario);
   combat.switchTo(lanXiangzi);
-  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
-    combat.perform(lanXiangzi, lanXiangzi.character.actor, action);
+  performActions(
+    combat,
+    lanXiangzi,
+    "resonance",
+    "normal-1",
+    "normal-2",
+    "normal-3",
+    "normal-4",
+  );
   combat.switchTo(main);
 
   const actions = combat.timeline.filter(
-    (entry) => entry.actor.name === "蘭香子",
+    (entry) => actorLabel(entry.actor) === lanXiangziName,
   );
   assert.deepEqual(
     actions.map((entry) => entry.action),
@@ -1482,17 +684,16 @@ test("星極チャージが不足している蘭香子は通常攻撃4段と星�
   assert.equal(coffin.damage, damageAfterExpiry);
 });
 
-test("4凸の蘭香子は氷の刻印を2つ得てから退場星閃で木棺を第三形態にする", () => {
+test(`4凸の${lanXiangziName}は氷の刻印を2つ得てから退場星閃で木棺を第三形態にする`, () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "lan-xiangzi", "maple"],
+    [tushanXiaoyuId, lanXiangziId, mapleId],
     [{}, { characterStage: 4 }],
   );
   const [main, lan] = scenario.members;
-  const { actor, rotation } = lan.character;
+  const { actor } = lan.character;
   const combat = new Combat(scenario);
   combat.switchTo(lan);
-  for (const action of rotation(combat, lan))
-    combat.perform(lan, actor, action);
+  performActions(combat, lan, "resonance");
   assert.equal(combat.countMarks("ice"), 2);
   combat.switchTo(main);
   assert.deepEqual(
@@ -1509,15 +710,14 @@ test("4凸の蘭香子は氷の刻印を2つ得てから退場星閃で木棺を
   assert.equal(combat.countMarks("ice"), 4);
 });
 
-test("星響の命中で星極チャージが満タンになった蘭香子は続けて星極を使う", () => {
-  const scenario = scenarioWithParty(["tushan-xiaoyu", "lan-xiangzi", "maple"]);
+test(`星響の命中で星極チャージが満タンになった${lanXiangziName}は続けて星極を使う`, () => {
+  const scenario = scenarioWithParty([tushanXiaoyuId, lanXiangziId, mapleId]);
   const [, lanXiangzi] = scenario.members;
   const { actor } = lanXiangzi.character;
   const combat = new Combat(scenario);
   combat.switchTo(lanXiangzi);
   combat.gainFixedCharge(actor, 99);
-  for (const action of lanXiangzi.character.rotation(combat, lanXiangzi))
-    combat.perform(lanXiangzi, actor, action);
+  performActions(combat, lanXiangzi, "resonance", "ultimate");
 
   const actions = combat.timeline.filter(
     (entry) => entry.actor === actor && entry.category,
@@ -1573,7 +773,7 @@ test("光の刻印の追撃は5秒経過後の命中で1回発動する", () => 
   assert.equal(idle.time, scenario.duration);
 });
 
-test("メーツァの種は回収時に星極チャージと慈悲の光を付与する", () => {
+test(`${metsaName}の種は回収時に星極チャージと慈悲の光を付与する`, () => {
   const [main, template] = preset.members;
   const recipient = {
     ...main.character.actor,
@@ -1605,7 +805,9 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
 
   combat.switchTo(metsa);
   combat.gainFixedCharge(actor, 100);
-  const [ultimate, resonance, charge] = metsa.character.rotation(combat, metsa);
+  const ultimate = actionFor(combat, metsa, "ultimate");
+  const resonance = actionFor(combat, metsa, "resonance");
+  const charge = actionFor(combat, metsa, "charged");
   combat.perform(metsa, actor, ultimate);
   combat.perform(metsa, actor, resonance);
   assert.equal(canSpend(1), false);
@@ -1616,12 +818,12 @@ test("メーツァの種は回収時に星極チャージと慈悲の光を付�
 
   const wait: Action = { id: "wait", name: "待機", effectDuration: 29.999 };
   combat.perform(metsa, actor, wait);
-  assert.ok(combat.hasBuff("jihi-no-hikari", recipient.id));
+  assert.ok(combat.hasBuff("jihi-no-hikari", actorKey(recipient)));
   combat.perform(metsa, actor, { ...wait, effectDuration: 0.001 });
-  assert.equal(combat.hasBuff("jihi-no-hikari", recipient.id), false);
+  assert.equal(combat.hasBuff("jihi-no-hikari", actorKey(recipient)), false);
 });
 
-test("小玉の星極は終盤の判定を残して強化特殊チャージへ派生する", () => {
+test(`${tushanXiaoyuShortName}の星極は最終撃が命中してから強化特殊チャージへ派生する`, () => {
   const [main] = preset.members;
   const member: Member = {
     ...main,
@@ -1638,10 +840,20 @@ test("小玉の星極は終盤の判定を残して強化特殊チャージへ�
       },
     },
   };
-  const timelineAt = (duration: number) =>
-    simulate({ ...preset, members: [member], duration }).timeline;
-
-  const timeline = timelineAt(preset.duration);
+  const combat = new Combat({ ...preset, members: [member] });
+  combat.switchTo(member, { waitForEffects: false });
+  const first = actionFor(combat, member, "ultimate");
+  combat.startAction(member, first);
+  const follow = actionFor(
+    combat,
+    member,
+    "enhanced-special-charged",
+    "ultimate",
+  );
+  combat.advanceUntil(combat.inputReadyAt(follow));
+  combat.startAction(member, follow);
+  combat.advanceUntil(combat.actionDeadline);
+  const { timeline } = combat.result();
   const ultimate = timeline.find((entry) => entry.action === "俗世の縁");
   const followUp = timeline.find(
     (entry) => entry.action === "強化特殊チャージ攻撃",
@@ -1650,16 +862,11 @@ test("小玉の星極は終盤の判定を残して強化特殊チャージへ�
   assert.ok(main.character.ultimate);
   const clockPause = main.character.ultimate.battleClockPause * second;
   const lastHitAt = ultimate.at + Math.round((284 * second) / 60) - clockPause;
-  assert.equal(followUp.at - ultimate.at, 3_623 - clockPause);
-  assert.ok(followUp.at < lastHitAt);
+  assert.equal(followUp.at, lastHitAt);
   assert.equal(ultimate.marks.wind, -3);
   assert.equal(followUp.marks.wind, -1);
 
-  const damageAt = (duration: number) =>
-    timelineAt(duration).find((entry) => entry.action === ultimate.action)
-      ?.damage ?? 0;
-  assert.ok(damageAt(lastHitAt) > damageAt(lastHitAt - 1));
-  assert.equal(damageAt(lastHitAt), ultimate.damage);
+  assert.equal(ultimate.damageEvents.at(-1)?.at, lastHitAt);
 });
 
 const actor: Actor = {
@@ -1669,59 +876,6 @@ const actor: Actor = {
   baseAttack: 1_000,
 };
 
-test("先に出した技でブレイクが間に合うときは派生の命中をブレイクに重ねる", () => {
-  const attacker = { ...actor, breakValue: 100 };
-  const opener: Action = {
-    id: "opener",
-    name: "始動技",
-    cooldown: 10,
-    hits: [
-      { at: 0.1, element: "wind", multiplier: 1, breakMultiplier: 0.9 },
-      { at: 0.8, element: "wind", multiplier: 1, breakMultiplier: 0.1 },
-    ],
-  };
-  const followUp: Action = {
-    id: "charged-follow-up",
-    name: "特殊チャージ攻撃",
-    category: "チャージ攻撃",
-    holdForBreak: true,
-    hits: [{ at: 0.05, element: "wind", multiplier: 1 }],
-  };
-  const base = preset.members[0];
-  const scenario: Scenario = {
-    ...preset,
-    duration: 2 * second,
-    enemy: {
-      ...preset.enemy,
-      stance: { ...preset.enemy.stance, max: 100, jointAttackPoints: [] },
-    },
-    members: [
-      {
-        ...base,
-        character: {
-          actor: attacker,
-          elements: ["wind"],
-          normalAttack: opener,
-          rotation: (combat) =>
-            combat.ready(attacker, opener) ? [opener, followUp] : [],
-        },
-        kibo: {
-          ...base.kibo,
-          special: { ...base.kibo.special, chargeCost: 100 },
-          skills: [],
-        },
-      },
-    ],
-  };
-  const result = simulate(scenario);
-  const [{ start }] = result.breakWindows;
-  const chargedHit = result.damageEvents.find(
-    ({ category }) => category === followUp.name,
-  );
-  assert.equal(start, 800);
-  assert.equal(chargedHit?.duringBreak, true);
-});
-
 test("次の入力によって行動開始を早め、先に出した技の命中と終了効果を保つ", () => {
   const attack: Action = {
     id: "charged",
@@ -1730,7 +884,11 @@ test("次の入力によって行動開始を早め、先に出した技の命�
     cooldown: 10,
     hits: [1.8, 0.3].map((at) => ({ at, element: "wind", multiplier: 1 })),
     onStart: (combat, actor) =>
-      combat.buff({ id: "試算効果", target: actor.id, duration: 0.3504 }),
+      combat.buff({
+        id: "試算効果",
+        target: actorKey(actor),
+        duration: 0.3504,
+      }),
     onEnd: (combat, actor) => combat.fixedDamage(actor, 1, "終了効果"),
   };
   for (const [timing, at, lastHitAt] of [
@@ -1750,7 +908,6 @@ test("次の入力によって行動開始を早め、先に出した技の命�
         actor,
         elements: ["wind"],
         normalAttack: attack,
-        rotation: () => [attack, followUp],
       },
       kibo: {
         ...preset.members[0].kibo,
@@ -1758,7 +915,13 @@ test("次の入力によって行動開始を早め、先に出した技の命�
         skills: [],
       },
     };
-    const result = simulate({ ...preset, members: [member], duration: 2_000 });
+    const combat = new Combat({ ...preset, members: [member], duration: 2000 });
+    combat.switchTo(member);
+    combat.startAction(member, attack);
+    combat.advanceUntil(combat.inputReadyAt(followUp));
+    combat.startAction(member, followUp);
+    combat.advanceUntil(combat.actionDeadline);
+    const result = combat.result();
     assert.equal(
       result.timeline.find((entry) => entry.action === "次の技")?.at,
       at,
@@ -1778,98 +941,13 @@ test("次の入力によって行動開始を早め、先に出した技の命�
   }
 });
 
-test("再入力を待つ間に支援が可能になると先に交代し、直前の技は命中する", () => {
-  const attack: Action = {
-    id: "charged",
-    name: "攻撃",
-    category: "チャージ攻撃",
-    cooldown: 10,
-    hits: [
-      { at: 0.3, element: "wind", multiplier: 1 },
-      {
-        at: 0.6,
-        element: "wind",
-        multiplier: 1,
-        onHit: (combat) => combat.setResource("支援要求", 1),
-      },
-      { at: 1.8, element: "wind", multiplier: 1 },
-    ],
-  };
-  const followUp: Action = {
-    id: "normal",
-    name: "次の通常攻撃",
-    category: "通常攻撃",
-    cooldown: 10,
-  };
-  const supportAction: Action = {
-    id: "support",
-    name: "支援",
-    effectDuration: 2,
-    cooldown: 10,
-  };
-  const [base, support] = preset.members;
-  const main: Member = {
-    ...base,
-    kibo: {
-      ...base.kibo,
-      special: { ...base.kibo.special, chargeCost: 100 },
-      skills: [],
-    },
-    character: {
-      actor,
-      elements: ["wind"],
-      normalAttack: followUp,
-      rotation: () => [attack, followUp],
-    },
-  };
-  const supporter: Member = {
-    ...support,
-    ...loadoutWithoutTriggerEffects,
-    kibo: {
-      ...support.kibo,
-      special: { ...support.kibo.special, chargeCost: 100 },
-      skills: [],
-      planSupport: undefined,
-    },
-    character: {
-      ...support.character,
-      onEntry: undefined,
-      onExit: undefined,
-      wantsFieldTime: (combat) => combat.resource("支援要求") > 0,
-      rotation: (combat, member) =>
-        combat.ready(member.character.actor, supportAction)
-          ? [supportAction]
-          : [],
-    },
-  };
-  const result = simulate({
-    ...preset,
-    members: [main, supporter],
-    duration: 2_000,
-  });
-  assert.equal(
-    result.timeline.find((entry) => entry.action === "交代")?.at,
-    600,
-  );
-  assert.equal(
-    result.timeline.find((entry) => entry.action === "支援")?.at,
-    600,
-  );
-  assert.ok(!result.timeline.some((entry) => entry.action === followUp.name));
-  assert.deepEqual(
-    result.damageEvents.map((event) => event.at),
-    [300, 600, 1_800],
-  );
-  assert.ok(result.damageEvents.every((event) => event.actor === actor));
-});
-
-test("メイプルの法陣は出場と同時に適用され、退場後10秒で切れる", () => {
+test(`${mapleName}の法陣は出場と同時に適用され、退場後10秒で切れる`, () => {
   const combat = new Combat(preset);
   const [, metsa, maple] = preset.members;
   const carry = maple.character.actor;
   combat.switchTo(maple);
   combat.gainCharge(carry, 100);
-  const [ultimate] = maple.character.rotation(combat, maple);
+  const ultimate = actionFor(combat, maple, "ultimate");
   assert.ok(ultimate && typeof ultimate !== "function");
   assert.equal(ultimate.name, "肉球インパクト");
   const startedAt = combat.time;
@@ -1884,21 +962,21 @@ test("メイプルの法陣は出場と同時に適用され、退場後10秒で
   const switchedAt = combat.time;
   combat.switchTo(metsa);
   assert.ok(attack.damage > damageBeforeField);
-  assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
-  assert.ok(combat.hasBuff(ultimate.name, carry.id));
+  assert.ok(combat.hasBuff(ultimate.name, actorKey(metsa.character.actor)));
+  assert.ok(combat.hasBuff(ultimate.name, actorKey(carry)));
   combat.perform(metsa, metsa.character.actor, {
     id: "hold-field",
     name: "待機",
     effectDuration: (switchedAt + 10 * second - combat.time) / second,
   });
-  assert.equal(combat.hasBuff(ultimate.name, carry.id), false);
-  assert.ok(combat.hasBuff(ultimate.name, metsa.character.actor.id));
+  assert.equal(combat.hasBuff(ultimate.name, actorKey(carry)), false);
+  assert.ok(combat.hasBuff(ultimate.name, actorKey(metsa.character.actor)));
 });
 
-test("メイプルの調律1は交代先の命中に24秒間ニャンニャンラッシュを追加する", () => {
+test(`${mapleName}の調律1は交代先の命中に24秒間ニャンニャンラッシュを追加する`, () => {
   const damageAfterSwitch = (characterStage: number) => {
     const scenario = scenarioWithParty(
-      ["tushan-xiaoyu", "metsa", "maple"],
+      [tushanXiaoyuId, metsaId, mapleId],
       [{}, {}, { characterStage, kibo: "mofline" }],
     );
     const [configured, , maple] = scenario.members;
@@ -1909,11 +987,11 @@ test("メイプルの調律1は交代先の命中に24秒間ニャンニャン�
     };
     const combat = new Combat({ ...scenario, members: [main, maple] });
     combat.switchTo(maple);
-    const [charge] = maple.character.rotation(combat, maple);
+    const charge = actionFor(combat, maple, "charged");
     combat.perform(maple, maple.character.actor, charge);
     combat.switchTo(main);
     assert.equal(
-      combat.hasBuff("ニャンニャンラッシュ", maple.character.actor.id),
+      combat.hasBuff("ニャンニャンラッシュ", actorKey(maple.character.actor)),
       characterStage === 0,
     );
     const damage = [combat.time, 12 * second, 24 * second].map((at) => {
@@ -1954,7 +1032,6 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
       actor,
       elements: ["wind"],
       normalAttack: lateAttack,
-      rotation: () => [lateAttack],
     },
     kibo: {
       ...preset.members[0].kibo,
@@ -1963,7 +1040,12 @@ test("60秒をまたぐ技は終了時刻までの命中を加算する", () => 
     },
   };
   const scenario: Scenario = { ...preset, members: [member] };
-  const { totalDamage, timeline, damageEvents } = simulate(scenario);
+  const combat = new Combat(scenario);
+  combat.switchTo(member);
+  combat.advanceUntil(second);
+  combat.startAction(member, lateAttack);
+  combat.advanceUntil(combat.actionDeadline);
+  const { totalDamage, timeline, damageEvents } = combat.result();
 
   assert.equal(totalDamage, 1_000);
   assert.equal(timeline.filter((entry) => entry.action === "攻撃").length, 1);
@@ -1997,7 +1079,6 @@ test("体勢を削り切った次の命中から起き上がりが終わるま�
       actor: attacker,
       elements: ["wind"],
       normalAttack: attack,
-      rotation: () => [attack],
     },
   };
   const fight = (withStance: boolean) => {
@@ -2050,7 +1131,7 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
   const attacker = { ...actor, breakValue: 100 };
   let clearMindOnLastHit = false;
   const [configured] = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{ kibo: "froglemi" }],
   ).members;
   const attack: Action = {
@@ -2076,7 +1157,7 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
       actor: attacker,
       elements: ["wind"],
       normalAttack: attack,
-      rotation: () => [attack],
+
       jointAttack: { element: "wind", multiplier: 0.84, breakMultiplier: 0.1 },
     },
     kibo: {
@@ -2085,19 +1166,28 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
       skills: [],
     },
   };
-  const result = simulate({
+  const combat = new Combat({
     ...preset,
     members: [main],
     duration: 10_100,
     enemy: { ...preset.enemy, stance: { ...preset.enemy.stance, max: 100 } },
   });
 
+  combat.switchTo(main);
+  combat.startAction(main, attack);
+  for (const at of [1000, 6000]) {
+    combat.advanceUntil(at);
+    const joint = combat.availableJointAttack();
+    assert.ok(joint);
+    combat.startJointAttack(joint);
+  }
+  combat.advanceUntil(combat.actionDeadline);
   const {
     damageEvents,
     timeline,
     stanceDamageByActor,
     jointAttackStanceDamageByKibo,
-  } = result;
+  } = combat.result();
   assert.deepEqual(stanceDamageByActor, new Map([[attacker, 47]]));
   assert.deepEqual(
     jointAttackStanceDamageByKibo,
@@ -2107,12 +1197,12 @@ test("スターリンク攻撃は協力攻撃ポイントで両者が命中し�
   assert.deepEqual(
     damageEvents
       .filter(({ category }) => category === "スターリンク攻撃")
-      .map(({ at, actor }) => [at, actor.name]),
+      .map(({ at, actor }) => [at, actorLabel(actor)]),
     [
-      [1_000, attacker.name],
-      [1_000, main.kibo.actor.name],
-      [6_000, attacker.name],
-      [6_000, main.kibo.actor.name],
+      [1_000, actorLabel(attacker)],
+      [1_000, actorLabel(main.kibo.actor)],
+      [6_000, actorLabel(attacker)],
+      [6_000, actorLabel(main.kibo.actor)],
     ],
   );
   assert.deepEqual(
@@ -2165,9 +1255,9 @@ test("属性の被ダメージ増加は属性枠、汎用の被ダメージ増�
   );
 });
 
-test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす", () => {
+test(`鋒砕きは${tushanXiaoyuShortName}の通常攻撃の各段で与ダメージを増やす`, () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{ equipment: "hokosudaki", anima: "momohana-no-ofuda" }],
   );
   const [configured] = scenario.members;
@@ -2214,7 +1304,7 @@ test("鋒砕きは小玉の通常攻撃の各段で与ダメージを増やす",
 
 test("別ロールのアニマ指定にはキャラクターの初期アニマを使う", () => {
   const scenario = scenarioWithParty(
-    ["tushan-xiaoyu", "metsa", "maple"],
+    [tushanXiaoyuId, metsaId, mapleId],
     [{ anima: "dream" }, { anima: "momohana-no-ofuda" }, { anima: "dream" }],
   );
   assert.deepEqual(
@@ -2225,31 +1315,40 @@ test("別ロールのアニマ指定にはキャラクターの初期アニマ�
 
 test("装着できるすべてのアニマでランクを上げると効果が増える", () => {
   const selections = [
-    [0, "hana-no-mai", "maple"],
-    [0, "momohana-no-ofuda", "maple"],
-    [1, "rebirth", "maple"],
-    [1, "itakunai", "maple"],
-    [2, "future-star", "maple"],
-    [2, "dream", "lan-xiangzi"],
+    [0, "hana-no-mai", mapleId],
+    [0, "momohana-no-ofuda", mapleId],
+    [1, "rebirth", mapleId],
+    [1, "itakunai", mapleId],
+    [2, "future-star", mapleId],
+    [2, "dream", lanXiangziId],
   ] as const;
 
   for (const [slot, anima, support] of selections) {
     const damage = [0, 1, 2, 3, 4].map((animaStage) => {
       const scenario = scenarioWithParty(
-        ["tushan-xiaoyu", "metsa", support],
+        [tushanXiaoyuId, metsaId, support],
         Array.from({ length: 3 }, (_, index) =>
           index === slot ? { anima, animaStage } : {},
         ),
       );
-      if (anima !== "itakunai") return simulate(scenario).totalDamage;
-
       const combat = new Combat(scenario);
       const member = scenario.members[slot];
-      const { character } = member;
       combat.switchTo(member);
-      combat.gainFixedCharge(character.actor, 100);
-      for (const action of character.rotation(combat, member))
-        combat.perform(member, character.actor, action);
+      combat.gainFixedCharge(member.character.actor, 100);
+      combat.gainMarks("wind", 5);
+      if (slot === 0) {
+        performActions(combat, member, "ultimate", "enhanced-special-charged");
+      } else if (slot === 1) {
+        performActions(combat, member, "ultimate", "resonance", "charged");
+      } else {
+        performActions(combat, member, "resonance", "ultimate");
+      }
+      combat.switchTo(scenario.members[0]);
+      combat.perform(
+        scenario.members[0],
+        scenario.members[0].character.actor,
+        scenario.members[0].character.normalAttack,
+      );
       return combat.result().totalDamage;
     });
     assert.ok(

@@ -1,5 +1,6 @@
 ---
 import { ArrowUpRight, ChevronDown, Play } from "@lucide/astro";
+import { actorKey } from "../simulation/characters/identity.ts";
 import "@fontsource-variable/noto-sans-jp";
 import CalculationLoading from "../components/CalculationLoading.astro";
 import CharacterPicker from "../components/CharacterPicker.astro";
@@ -56,7 +57,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         </div>
         <ul class="party-list">
           {preset.members.map((member) => (
-            <li class="member" data-member={member.character.actor.id} data-main-slot={member.isMain ? "" : undefined}>
+            <li class="member" data-member={actorKey(member.character.actor)} data-main-slot={member.isMain ? "" : undefined}>
               <MemberDetails member={member} />
             </li>
           ))}
@@ -64,7 +65,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         <CharacterPicker />
         <LoadoutPicker />
         {availableMembers.map((member) => (
-          <template data-character={member.character.actor.id}><MemberDetails member={member} /></template>
+          <template data-character={actorKey(member.character.actor)}><MemberDetails member={member} /></template>
         ))}
       </section>
 
@@ -98,7 +99,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       </section>
 
       <footer>
-        <a href="https://github.com/karin0624/AzurPro-DPS-Simulator/blob/main/docs/simulation.md">計算条件・出典</a>
+        <a href="https://github.com/karin0624/AzurPro-DPS-Simulator/blob/main/docs/README.md">計算条件・出典</a>
         <a href="https://peak.nexon.com/project/azurpromilia/resource?resourceId=1">SD絵文字の配布元</a>
         <a class="kibodex-link" href="https://karin0624.github.io/AzurPro-Kibodex/">
           キボ図鑑はこちら <ArrowUpRight size={14} aria-hidden="true" />
@@ -112,6 +113,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       import { partyImage } from "../components/party.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import type { SimulationResponse } from "../components/simulation-worker.ts";
+      import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
       import { second } from "../simulation/combat.ts";
       import { type KiboId, kiboOptions, resolveKiboShiny } from "../simulation/kibo.ts";
       import { fourMinutes, type Loadout, partyPresets } from "../simulation/preset.ts";
@@ -172,7 +174,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         const name = trigger.querySelector("[data-loadout-name]");
         const factor = trigger.querySelector("[data-loadout-factor]");
         const portrait = trigger.querySelector("img");
-        if (name) name.textContent = kiboOptions[id].kibo.actor.name;
+        if (name) name.textContent = actorLabel(kiboOptions[id].kibo.actor);
         if (factor) factor.textContent = shiny.name;
         if (portrait) portrait.src = partyImage(id);
         trigger.value = id;
@@ -392,7 +394,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         row.insertCell().textContent = formatTime(entry.at);
         const source = row.insertCell();
         source.dataset.member = entry.memberId;
-        source.textContent = entry.actor.name;
+        source.textContent = actorLabel(entry.actor);
         const action = row.insertCell();
         const category = entry.category ?? entry.action;
         action.textContent = category;
@@ -417,7 +419,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         const toggle = document.createElement("button");
         toggle.type = "button";
         toggle.className = "timeline-toggle";
-        toggle.setAttribute("aria-label", `${formatTime(entry.at)} ${entry.actor.name} ${entry.action} ${number.format(entry.damage)}のダメージ計算式`);
+        toggle.setAttribute("aria-label", `${formatTime(entry.at)} ${actorLabel(entry.actor)} ${entry.action} ${number.format(entry.damage)}のダメージ計算式`);
         toggle.setAttribute("aria-expanded", "false");
         if (timelineChevron) toggle.append(timelineChevron.content.cloneNode(true));
         damage.append(number.format(entry.damage), toggle);
@@ -449,7 +451,7 @@ const stance = formatNumber.format(preset.enemy.stance.max);
         if (resultHeading) resultHeading.textContent = `${scenario.duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
-        const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [character.actor.id, kibo.actor.name]));
+        const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [actorKey(character.actor), actorLabel(kibo.actor)]));
         actions?.replaceChildren(...timeline.map((entry, index) => timelineRow(entry, index, kiboNames.get(entry.memberId))));
         if (timelinePanel) timelinePanel.hidden = false;
         damageCharts?.render(scenario, result);

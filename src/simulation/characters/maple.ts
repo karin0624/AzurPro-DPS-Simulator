@@ -68,6 +68,7 @@ const resonance: Action = {
   id: "resonance",
   name: "キラキラ旋風 1段目",
   category: "星響スキル",
+  /** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
   effectDuration: 1,
   transitionReference: 0,
   cooldown: 24,
@@ -92,16 +93,20 @@ const secondResonance: Action = {
   },
 };
 
+const mapleFollowupUntil = secondResonance.name;
+
 const ultimate: Action = {
   id: "ultimate",
   name: ultimateBuff.id,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.84,
   chargeCost: 100,
   hits: [
     ...frameHits("light", [120, 123, 126, 129, 132, 135], 0.63, 0, 0.2261),
     ...frameHits("light", [138], 2.1, 0, 0.2261),
   ],
+  /** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
   hitsAfterEnd: intervalHits("light", 0.3, 1, 10, 0.2, 0, 0.1583),
   grantsMarks: { light: 2, wood: 1 },
   onEnd: (combat, actor) => {
@@ -136,6 +141,12 @@ const actor: Actor = {
   breakValue: 375,
   bonuses: { criticalRate: 0.05 },
   onCast: (combat, actor, action) => {
+    if (action === resonance)
+      combat.setResource(
+        mapleFollowupUntil,
+        combat.hasBuff(rush, actor.id) ? combat.battleTime + 10000 : 0,
+      );
+    if (action === secondResonance) combat.setResource(mapleFollowupUntil, 0);
     if (
       action.category === "星響スキル" &&
       combat.characterStageFor(actor) >= 6
@@ -151,6 +162,30 @@ const actor: Actor = {
 };
 
 export const maple: Character = {
+  combos: {
+    inputBounds: {
+      charge: {},
+      readsBattleTime: true,
+      resources: { [mapleFollowupUntil]: [0, 1] },
+    },
+    normalStages: 4,
+    actions: [secondResonance],
+    addChoices({ combat, add }) {
+      if (combat.resource(mapleFollowupUntil) > combat.battleTime)
+        add(secondResonance);
+    },
+    beforeDeparture(combat) {
+      combat.setResource(mapleFollowupUntil, 0);
+    },
+    optimalCombos: [
+      ["charged"],
+      ["resonance", "resonance-follow-up"],
+      ["charged", "resonance", "resonance-follow-up"],
+      ["ultimate"],
+      ["ultimate", "resonance", "resonance-follow-up"],
+      ["charged", "resonance", "resonance-follow-up", "ultimate"],
+    ],
+  },
   resonance,
   chargedAttack: charge,
   jointAttack: { element: "light", multiplier: 0.84, breakMultiplier: 0.3333 },
@@ -171,12 +206,4 @@ export const maple: Character = {
     ],
   },
   onExit: exit,
-  rotation: (combat) => {
-    if (!combat.ready(actor, resonance)) return [];
-    return [
-      combat.ready(actor, ultimate) ? ultimate : charge,
-      resonance,
-      secondResonance,
-    ];
-  },
 };

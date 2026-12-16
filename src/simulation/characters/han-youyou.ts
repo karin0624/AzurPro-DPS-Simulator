@@ -1,11 +1,9 @@
 import { type Combat, second } from "../combat.ts";
 import { frameHits, lastHitTime } from "../hits.ts";
-import { observeActionHits } from "../lookahead.ts";
 import {
   type Action,
   type Actor,
   type Character,
-  type Member,
   partyTarget,
 } from "../types.ts";
 
@@ -154,6 +152,7 @@ const ultimate: Action = {
   id: "ultimate",
   name: starRain,
   category: "星極スキル",
+  /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.73,
   chargeCost: ultimateCharge,
   hits: (combat, actor) => {
@@ -212,28 +211,47 @@ const normalAttacks = [
   }),
 );
 
-function canHitFireworks(combat: Combat, member: Member): boolean {
-  let fireworkActive = false;
-  observeActionHits(combat, member, [ultimate], (branch) => {
-    fireworkActive = branch.hasBuff(fireworks, member.character.actor.id);
-    return true;
-  });
-  return fireworkActive;
-}
-
-function chargeUltimate(combat: Combat, member: Member): Action[] {
-  const { actor } = member.character;
-  if (combat.characterStageFor(actor) < 4 || combat.ready(actor, ultimate))
-    return [];
-  let ready = false;
-  observeActionHits(combat, member, normalAttacks, (branch) => {
-    ready = branch.ready(actor, ultimate);
-    return ready;
-  });
-  return ready ? normalAttacks : [];
-}
+const hanMarkToken = resonance.name;
+const unmarkedCharge = [
+  chargedAttacks[0],
+  { ...chargedAttacks[1], grantsMarks: undefined },
+];
 
 export const hanYouyou: Character = {
+  ultimate,
+  combos: {
+    inputBounds: {
+      charge: {
+        fixed: {
+          [normalAttacks[4].id]: fifthAttackHits.length * fifthAttackCharge,
+        },
+        pending: { onHit: fifthAttackCharge },
+      },
+      resources: { [hanMarkToken]: [0, 1] },
+    },
+    normalSequence: normalAttacks,
+    extraSequence: chargedAttacks,
+    actions: [resonance],
+    addChoices({ combat, previous, seq }) {
+      seq(
+        previous === "charged-1" && !combat.resource(hanMarkToken)
+          ? unmarkedCharge
+          : chargedAttacks,
+      );
+    },
+    optimalCombos: [
+      ["charged-1", "charged-2"],
+      ["resonance", "charged-1", "charged-2"],
+      ["ultimate"],
+      ["charged-1", "charged-2", "ultimate"],
+      ["resonance", "charged-1", "charged-2", "ultimate"],
+      { ids: ["resonance", "ultimate"], minStage: 6 },
+      {
+        ids: ["normal-1", "normal-2", "normal-3", "normal-4", "normal-5"],
+        minStage: 4,
+      },
+    ],
+  },
   resonance: (combat) =>
     combat.characterStageFor(
       combat.active?.character.actor ?? combat.main.character.actor,
@@ -243,6 +261,11 @@ export const hanYouyou: Character = {
   jointAttack: { element: "fire", multiplier: 0.84, breakMultiplier: 0.3333 },
   actor: {
     id: "han-youyou",
+    onCast(combat, _actor, action) {
+      if (action.id === resonance.id) combat.setResource(hanMarkToken, 1);
+      if (action.id === chargedAttacks[1].id)
+        combat.setResource(hanMarkToken, 0);
+    },
     name: "寒悠悠",
     level: 100,
     baseAttack: 635,
@@ -268,64 +291,5 @@ export const hanYouyou: Character = {
       ...frameHits("wood", [33, 37, 41], 0.525, 0.93, 0.2333),
       ...frameHits("wood", [57], 0.63, 0.93, 0.2333),
     ],
-  },
-  wantsFieldTime: (combat, member) => {
-    const stage = combat.characterStageFor(member.character.actor);
-    return (
-      !combat.hasBuff(scorchingFlames) ||
-      !combat.hasBuff(starRain) ||
-      (stage >= 1 && !combat.hasBuff(fireworkDamageTaken)) ||
-      (stage >= 6 && !combat.hasBuff(treasureDebut))
-    );
-  },
-  supportRotations: (combat, member) => {
-    const { actor } = member.character;
-    if (combat.characterStageFor(actor) < 6 || !combat.ready(actor, ultimate))
-      return [];
-    if (
-      !combat.ready(actor, tunedResonance) ||
-      !combat.hasBuff(scorchingFlames) ||
-      !combat.hasBuff(fireworkDamageTaken) ||
-      canHitFireworks(combat, member)
-    )
-      return [{ rotation: [ultimate] }];
-    return [
-      {
-        effect: treasureDebut,
-        rotation: [
-          tunedResonance,
-          ...chargedAttacks,
-          (combat) => (canHitFireworks(combat, member) ? ultimate : []),
-        ],
-      },
-      { rotation: [ultimate] },
-    ];
-  },
-  rotation: (combat, member, missingMarks) => {
-    const { actor } = member.character;
-    const stage = combat.characterStageFor(actor);
-    const useUltimate = (combat: Combat) =>
-      combat.ready(actor, ultimate) &&
-      (stage < 6 || canHitFireworks(combat, member) || missingMarks?.fire)
-        ? ultimate
-        : undefined;
-
-    const selectedResonance = stage >= 2 ? tunedResonance : resonance;
-    const canUseResonance = combat.ready(actor, selectedResonance);
-    const resonanceNeeded =
-      stage < 2 ||
-      !combat.hasBuff(scorchingFlames) ||
-      !combat.hasBuff(fireworkDamageTaken) ||
-      missingMarks?.fire;
-    if (canUseResonance && resonanceNeeded) {
-      return [
-        selectedResonance,
-        ...chargedAttacks,
-        (combat) => chargeUltimate(combat, member),
-        (combat) => useUltimate(combat) ?? [],
-      ];
-    }
-    const availableUltimate = useUltimate(combat);
-    return availableUltimate ? [availableUltimate] : [];
   },
 };

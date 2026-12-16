@@ -1,4 +1,5 @@
 ---
+import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { characterRoles, roleNames } from "../simulation/roles.ts";
 import { type Character, elementNames } from "../simulation/types.ts";
 import { elementGlyphStyle, partyImage } from "./party.ts";
@@ -12,7 +13,8 @@ interface Props {
 }
 
 const { character, showRole, metaId, stage, mainSlot } = Astro.props;
-const { id, name } = character.actor;
+const id = actorKey(character.actor);
+const name = actorLabel(character.actor);
 const role = characterRoles[id];
 ---
 
