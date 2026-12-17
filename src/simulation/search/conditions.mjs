@@ -36,6 +36,7 @@ export function prepareInputs(c, group) {
   const entry = facts[id];
   const info = entry?.variants[entry.stages[stage]];
   if (!info) return;
+  group.canReorderMarks = info.canReorderMarks;
   const reduction = member.character.combos.inputBounds.cooldownReduction;
   if (
     (party && !validInterval(party.interval)) ||

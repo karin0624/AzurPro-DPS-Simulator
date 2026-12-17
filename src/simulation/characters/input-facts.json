@@ -214,7 +214,8 @@
             "special-charged",
             "ultimate"
           ]
-        }
+        },
+        "canReorderMarks": true
       }
     ]
   },
@@ -938,7 +939,8 @@
             "resonance",
             "ultimate"
           ]
-        }
+        },
+        "canReorderMarks": true
       }
     ]
   },
@@ -1401,7 +1403,8 @@
           "normal-6": ["charged-spear", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged-spear", "normal-1", "resonance", "ultimate"],
           "ultimate": ["charged-spear", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       },
       {
         "actions": {
@@ -1539,7 +1542,8 @@
           "normal-6": ["charged-spear", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged-spear", "normal-1", "resonance", "ultimate"],
           "ultimate": ["charged-spear", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       }
     ]
   },
@@ -1668,7 +1672,8 @@
             "ultimate"
           ],
           "ultimate": ["enhanced-charged-1", "normal", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       }
     ]
   },
@@ -3150,7 +3155,8 @@
           "normal-5": ["charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged", "normal-1", "resonance", "ultimate"],
           "ultimate": ["charged", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       },
       {
         "actions": {
@@ -3263,7 +3269,8 @@
           "normal-5": ["charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged", "normal-3", "resonance", "ultimate"],
           "ultimate": ["charged", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       },
       {
         "actions": {
@@ -3376,7 +3383,8 @@
           "normal-5": ["charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged", "normal-3", "resonance", "ultimate"],
           "ultimate": ["charged", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       },
       {
         "actions": {
@@ -3489,7 +3497,8 @@
           "normal-5": ["charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged", "normal-3", "resonance", "ultimate"],
           "ultimate": ["charged", "normal-3", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": false
       }
     ]
   },
@@ -3639,7 +3648,8 @@
             "ultimate"
           ],
           "ultimate": ["charged", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": true
       }
     ]
   },
@@ -3756,7 +3766,8 @@
           "normal-3": ["charged", "normal-1", "resonance", "ultimate"],
           "resonance": ["charged", "normal-1", "resonance", "ultimate"],
           "ultimate": ["charged", "normal-1", "resonance", "ultimate"]
-        }
+        },
+        "canReorderMarks": true
       }
     ]
   },
@@ -3953,7 +3964,8 @@
             "resonance",
             "ultimate"
           ]
-        }
+        },
+        "canReorderMarks": true
       }
     ]
   }

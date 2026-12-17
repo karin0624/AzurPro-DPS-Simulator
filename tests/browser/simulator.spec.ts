@@ -251,22 +251,22 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   ).toBeVisible();
   await singleEx.click();
 
-  await chargedAttack.nth(7).click();
+  await chargedAttack.nth(10).click();
   await expect(
     normal.getByRole("heading", { name: "通常ダメージ（12ヒット）" }),
   ).toBeVisible();
   await expect(
     ex.getByRole("heading", { name: "EXダメージ（2ヒット）" }),
   ).toBeVisible();
-  await expect(normal.locator("details")).toHaveCount(4);
+  await expect(normal.locator("details")).toHaveCount(3);
   await expect(ex.locator("details")).toHaveCount(2);
   await expect(
-    ex.getByText("9,738.51846764451 × 1 光属性EXダメージ", { exact: true }),
+    ex.getByText("12,997.2231934166 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
 
-  await normal.getByText("6,043.76593434493 × 7", { exact: true }).click();
+  await normal.getByText("7,007.72005211192 × 9", { exact: true }).click();
   await ex
-    .getByText("264,634.416847197 × 1 風属性EXダメージ", { exact: true })
+    .getByText("258,473.113238669 × 1 風属性EXダメージ", { exact: true })
     .click();
   await expect(
     normal.getByText(/÷ 4,000$/).filter({ visible: true }),

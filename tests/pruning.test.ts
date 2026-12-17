@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { availableCombos } from "../src/simulation/characters/combos.mjs";
 import { actorKey } from "../src/simulation/characters/identity.ts";
 import {
   availableMembers,
@@ -22,8 +23,40 @@ import {
   cathbelleId,
   hanYouyouId,
   hanYouyouName,
+  minamotoChiyoId,
+  morwynId,
+  peipeiId,
   rubinaId,
+  shalleId,
+  symphoriaId,
+  tushanXiaoyuId,
 } from "./characters/identities.ts";
+
+test("刻印の所持だけで強化される主力は消費順の再検討を省き、同じ属性を消費し得る主力は残す", () => {
+  const held = [shalleId, peipeiId, minamotoChiyoId];
+  const consumed = [tushanXiaoyuId, morwynId, symphoriaId];
+  for (const id of [...held, ...consumed]) {
+    for (const characterStage of characterStages) {
+      const c = createFastCombat(
+        scenarioWithParty([id, hanYouyouId, cathbelleId], [{ characterStage }]),
+      );
+      const member = c.main;
+      const group = {
+        member,
+        id,
+        actor: member.character.actor,
+        rows: availableCombos(member),
+        canReorderMarks: undefined,
+      };
+      prepareInputs(c, group);
+      assert.equal(
+        group.canReorderMarks,
+        consumed.includes(id),
+        `${id} 調律${characterStage}`,
+      );
+    }
+  }
+});
 
 function trial(
   c: ReturnType<typeof createFastCombat>,

@@ -14,6 +14,7 @@ import type { Action, Actor, Character, Hit } from "../types.ts";
 const bond = "縁結び";
 const bondValue = "縁結び値";
 const wind = "wind";
+const bondWindMarks = 2;
 /** @see [Timing assumptions](../../../docs/specs/mechanics.md#入力と着弾) */
 const firstNormalHitFrame = 12;
 const overlimitBuff = {
@@ -67,7 +68,7 @@ function gainBondValue(combat: Combat, actor: Actor, amount: number): void {
   combat.setResource(bondValue, value);
   if (value >= 100) {
     grantBond(combat, actor);
-    combat.gainMarks(wind, 2);
+    combat.gainMarks(wind, bondWindMarks);
   }
 }
 
@@ -254,6 +255,13 @@ const ultimateHits: Hit[] = [
 for (const index of [0, 5, 9])
   ultimateHits[index].consumes = { wind: 1, light: 1 };
 
+/** @see [Timing of new bond marks](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
+const newBondUltimateHits = ultimateHits.map((hit, index) =>
+  index === ultimateHits.length - 1
+    ? { ...hit, grantsMarks: { wind: bondWindMarks } }
+    : hit,
+);
+
 const ultimate: Action = {
   id: "ultimate",
   name: "俗世の縁",
@@ -265,7 +273,10 @@ const ultimate: Action = {
     light: combat.characterStageFor(actor) >= 4 ? 1 : 0,
   }),
   onStart: grantBond,
-  hits: ultimateHits,
+  hits: (combat, actor, inputAt) =>
+    combat.hasBuff(bond, actor.id, inputAt)
+      ? ultimateHits
+      : newBondUltimateHits,
 };
 
 const entry: Action = {

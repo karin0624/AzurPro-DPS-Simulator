@@ -1,6 +1,14 @@
 const stageIndices = new WeakMap();
 const catalogues = new WeakMap();
 
+export function availableCombos({ character, characterStage: stage = 0 }) {
+  return character.combos.optimalCombos
+    .filter(
+      (row) => (row.minStage ?? 0) <= stage && stage <= (row.maxStage ?? 6),
+    )
+    .map((row) => ({ ids: row.ids ?? row, after: row.after }));
+}
+
 function stagesFor(character) {
   const cached = stageIndices.get(character);
   if (cached) return cached;

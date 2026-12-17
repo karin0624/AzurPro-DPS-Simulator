@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  availableCombos,
   gameActions,
   primitiveChoices,
 } from "../src/simulation/characters/combos.mjs";
@@ -13,8 +14,10 @@ import {
   actionInputTimes,
   usesSkillInput,
 } from "../src/simulation/combat.ts";
+import { elements } from "../src/simulation/types.ts";
 
 const unknown = Symbol();
+const allElements = new Set(elements);
 
 function enumerate(member, select) {
   const result = [];
@@ -64,7 +67,7 @@ function enumerate(member, select) {
       },
     );
     try {
-      result.push(select(combat));
+      result.push(select(combat, choose));
     } catch (error) {
       if (!Array.isArray(error)) throw error;
       // Limit exponential expansion. Unknown inputs must fall back to runtime checks.
@@ -81,7 +84,55 @@ function enumerate(member, select) {
   }
 }
 
-function actionFacts(member, actions) {
+// Effects may trigger extra hits. Unknown operations, including combat.hit,
+// keep all elements possible rather than relying on the listed hits alone.
+function boundedEffect(member, action, effect) {
+  return (
+    enumerate(member, (combat, choose) => {
+      const state = Object.create(combat);
+      state.countMarks = () => {
+        throw unknown;
+      };
+      state.setResource =
+        state.gainFixedCharge =
+        state.reduceActionCooldown =
+          () => {};
+      state.tryEffectCooldown = combat.ready;
+      state.buff = ({ onDamage, maxStacks = 1 }, count = 1) => {
+        if (onDamage || !Number.isSafeInteger(maxStacks) || maxStacks < 1)
+          throw unknown;
+        if (count >= maxStacks) return maxStacks;
+        return choose(Array.from({ length: maxStacks + 1 }, (_, i) => i));
+      };
+      effect(state, member.character.actor, action);
+    }) !== null
+  );
+}
+
+function collectElements(member, action, forms, consumed) {
+  const { actor } = member.character;
+  const effects = new Set([actor.onCast, action.onStart, action.onEnd]);
+  for (const hits of [...forms, action.hitsAfterEnd ?? []]) {
+    for (const hit of hits) {
+      if (
+        typeof hit.consumes === "function" ||
+        hit.onConsumeMarks ||
+        hit.selfBuff?.onDamage ||
+        hit.partyBuff?.onDamage
+      )
+        return false;
+      for (const element of elements)
+        if (hit.consumes?.[element] > 0) consumed.add(element);
+      if (hit.onHit) effects.add(hit.onHit);
+    }
+  }
+  for (const effect of effects)
+    if (effect && !boundedEffect(member, action, effect)) return false;
+  return true;
+}
+
+function actionFacts(member, actions, consumers) {
+  let consumed = consumers && new Set();
   let skill = 0;
   let attack = 0;
   let hitCharge = 0;
@@ -117,8 +168,11 @@ function actionFacts(member, actions) {
         : [action.hits ?? []];
     if (!forms) {
       skill = attack = hitCharge = null;
+      consumed = null;
       break;
     }
+    if (consumed && !collectElements(member, action, forms, consumed))
+      consumed = null;
     for (const hits of forms) {
       const duration = actionDuration(action, hits);
       const motion = actionInputTimes(action, hits, duration, 0);
@@ -133,6 +187,7 @@ function actionFacts(member, actions) {
       );
     }
   }
+  if (consumers) consumers.set(first.id, consumed ?? allElements);
   return {
     skill,
     attack,
@@ -142,6 +197,39 @@ function actionFacts(member, actions) {
     cooldown,
     minCost: Math.min(...costs),
   };
+}
+
+function canReorderMarks(member, consumers) {
+  const { actor } = member.character;
+  if (
+    actor.onDamage ||
+    actor.onConsumeMarks ||
+    actor.onOverlimitDamage ||
+    actor.onBreak
+  )
+    return true;
+  const rows = availableCombos(member);
+  const { comboExhausted } = member.character.combos;
+  for (const { ids } of rows) {
+    for (const [index, later] of ids.entries()) {
+      for (const earlier of ids.slice(0, index)) {
+        if (earlier === later) continue;
+        const a = consumers.get(earlier) ?? allElements;
+        const b = consumers.get(later) ?? allElements;
+        if (a.isDisjointFrom(b)) continue;
+        if (
+          rows.some(
+            ({ ids }) =>
+              ids.includes(later) &&
+              (!ids.includes(earlier) ||
+                (comboExhausted && ids.indexOf(later) < ids.indexOf(earlier))),
+          )
+        )
+          return true;
+      }
+    }
+  }
+  return false;
 }
 
 function stageFacts(member, preceding) {
@@ -162,18 +250,23 @@ function stageFacts(member, preceding) {
     }
     edges[previous] = [...choices].sort();
   }
+  const consumers = member.isMain ? new Map() : undefined;
   const actions = Object.fromEntries(
     [...forms.keys()]
       .sort()
-      .map((id) => [id, actionFacts(member, [...forms.get(id)])]),
+      .map((id) => [id, actionFacts(member, [...forms.get(id)], consumers)]),
   );
-  return { actions, edges };
+  return {
+    actions,
+    edges,
+    canReorderMarks: consumers && canReorderMarks(member, consumers),
+  };
 }
 
 const facts = {};
-for (const { character } of memberPresets) {
+for (const { character, isMain } of memberPresets) {
   const id = actorKey(character.actor);
-  const member = { character, characterStage: 0 };
+  const member = { character, isMain, characterStage: 0 };
   const definitions = gameActions(member);
   for (const combo of character.combos.optimalCombos) {
     const ids = combo.ids ?? combo;

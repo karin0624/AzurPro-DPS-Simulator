@@ -351,6 +351,13 @@ export function actionInputTimes(
 }
 
 export class Combat {
+  onMarkUse?: (
+    cast: number,
+    element: Element,
+    limit: number,
+    count: number,
+    at: number,
+  ) => void;
   readonly timeline: TimelineEntry[] = [];
   readonly members: readonly Member[];
   readonly main: Member;
@@ -1688,11 +1695,20 @@ export class Combat {
       const buildsPursuit = buildsBreakPursuit(hit);
       let consumed = false;
       for (const element of elements) {
+        const limit = consumes[element] ?? 0;
         const count = consumedMarks(
           this.marks[element],
-          consumes[element] ?? 0,
+          limit,
           hit.minimumMarks,
         );
+        if (limit > 0 && this.entryIndex !== undefined)
+          this.onMarkUse?.(
+            this.entryIndex,
+            element,
+            limit,
+            count ?? 0,
+            this.time,
+          );
         if (count === undefined) continue;
         consumed = true;
         if (buildsPursuit) {

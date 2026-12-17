@@ -47,23 +47,32 @@ function append(node, kind, member, id, action) {
   node.path = { input, parent: node.path };
 }
 
-function replayInputs(node, path) {
+function replayInputs(node, path, uses) {
+  const casts = uses && new Map();
+  if (casts) {
+    node.c.onMarkUse = (cast, element, limit, count, at) => {
+      const input = casts.get(cast);
+      if (input) uses.push({ input, element, limit, count, at });
+    };
+  }
   const inputs = [];
   for (let p = path; p !== node.path; p = p.parent) inputs.push(p.input);
   for (const input of inputs.reverse()) {
     node.c.advanceUntil(input.at);
+    if (casts && input.kind === "action" && input.member === node.c.main)
+      casts.set(node.c.timeline.length, input);
     execute(node, input);
   }
   node.path = path;
   return node;
 }
 
-export function replaySelection(root, path) {
-  return replayInputs(fork(root), path);
+export function replaySelection(root, path, uses) {
+  return replayInputs(fork(root), path, uses);
 }
 
-export function replay(c, path) {
-  replayInputs({ c }, path);
+export function replay(c, path, uses) {
+  replayInputs({ c }, path, uses);
   c.advanceUntil(c.actionDeadline);
   return c.result();
 }

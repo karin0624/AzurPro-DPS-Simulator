@@ -68,6 +68,8 @@
 | [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz)   | 星響スキルは30・35・40・45フレーム目に当たる。木棺は召喚の3秒後から18秒後まで3秒おきに攻撃する。各回で同じ属性の攻撃が複数回当たる場合は1回にまとめる。 |
 | [ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)   | 「勇気のアウラ」は召喚時の一撃に続いて、3秒おきに最大13回攻撃する。                                                                                     |
 
+塗山小玉が星極スキルで新たに縁結び状態に入った場合、[実戦映像](https://appmedia.jp/wp-content/uploads/2026/11/152950_5tzdx.mp4)をもとに、縁結びによる風の刻印2つの獲得を星極の最終撃と同時と仮定する。効果時間の更新では獲得しない。
+
 次の5人は[スキルのレベル別倍率](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_level.json)と各キャラクターの攻撃データを参照した。命中の時刻や効果の順序を特定できない部分は次のように仮定する。
 
 - [源千代](https://promilia.wiki/content/v2/details/hero/104001.json.gz)は日本版のゲーム画面（Lv.1・2・9・11）の倍率と効果を優先し、[調律の効果](https://game8.jp/azurpromilia/851705)も参照した。通常攻撃は3段目を最大まで連打し、各段の命中数を1・3・13・8・6とする。「鬼手」は各段の開始時に闇の刻印を判定し、3段目の最初の3回は各1発、以降は1回分の倍率を3発に分ける。

@@ -11,7 +11,7 @@ import type {
   Member,
   Scenario,
 } from "../src/simulation/types.ts";
-import { actionFor, performActions } from "./characters/actions.ts";
+import { actionFor, performActions, soloBattle } from "./characters/actions.ts";
 import {
   abbyId,
   anaisId,
@@ -229,7 +229,7 @@ test("初期編成の行動を60秒間再現する", () => {
     ),
   );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
-  assert.ok(Math.abs(result.totalDamage - 10_128_003.791016283) < 1e-6);
+  assert.ok(Math.abs(result.totalDamage - 10_331_479.58309047) < 1e-6);
   assert.deepEqual(
     timeline
       .filter(({ category }) => category === "特殊スキル")
@@ -249,8 +249,8 @@ test("初期編成の行動を60秒間再現する", () => {
     [
       [14914, "スターリンク攻撃"],
       [14914, "霊蝶の舞"],
-      [36936, "スターリンク攻撃"],
-      [36936, "フログレーミの跳躍"],
+      [36390, "スターリンク攻撃"],
+      [36390, "フログレーミの跳躍"],
     ],
   );
   assert.deepEqual(
@@ -850,7 +850,10 @@ test(`${tushanXiaoyuShortName}の星極は最終撃が命中してから強化�
     "enhanced-special-charged",
     "ultimate",
   );
+  combat.advanceUntil(combat.inputReadyAt(follow) - 1);
+  assert.equal(combat.countMarks("wind"), 1);
   combat.advanceUntil(combat.inputReadyAt(follow));
+  assert.equal(combat.countMarks("wind"), 3);
   combat.startAction(member, follow);
   combat.advanceUntil(combat.actionDeadline);
   const { timeline } = combat.result();
@@ -863,10 +866,22 @@ test(`${tushanXiaoyuShortName}の星極は最終撃が命中してから強化�
   const clockPause = main.character.ultimate.battleClockPause * second;
   const lastHitAt = ultimate.at + Math.round((284 * second) / 60) - clockPause;
   assert.equal(followUp.at, lastHitAt);
-  assert.equal(ultimate.marks.wind, -3);
+  assert.equal(ultimate.marks.wind, -1);
   assert.equal(followUp.marks.wind, -1);
 
   assert.equal(ultimate.damageEvents.at(-1)?.at, lastHitAt);
+});
+
+test(`${tushanXiaoyuShortName}の星極で縁結びを更新しても風の刻印を得ない`, () => {
+  const combat = soloBattle(tushanXiaoyuId, 6);
+  const [main] = combat.members;
+  const { actor } = main.character;
+  combat.switchTo(main);
+  combat.gainCharge(actor, 100);
+  combat.buff({ id: "縁結び", target: actorKey(actor), duration: 1 });
+  performActions(combat, main, "ultimate");
+  assert.ok(combat.hasBuff("縁結び", actorKey(actor)));
+  assert.equal(combat.countMarks("wind"), 0);
 });
 
 const actor: Actor = {
