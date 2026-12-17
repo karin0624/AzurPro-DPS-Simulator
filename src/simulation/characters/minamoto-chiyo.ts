@@ -1,6 +1,6 @@
 import type { Combat } from "../combat.ts";
 import { frameHits, withFirstHit } from "../hits.ts";
-import { framesPerSecond } from "../timing.ts";
+import { framesPerSecond, frameTimes } from "../timing.ts";
 import type { Action, Actor, Character } from "../types.ts";
 import { normalSequence } from "./normal-sequence.ts";
 
@@ -57,23 +57,32 @@ const normalHits = [
   ],
   [
     ...frameHits("dark", [8], 0.315, 0.25, 0.0625),
-    ...frameHits("dark", [13, 18], 0.42, 0.25, 0.0625),
+    ...frameHits("dark", [22, 37], 0.42, 0.25, 0.0625),
     ...frameHits(
       "dark",
-      [23, 28, 33, 38, 43, 48, 53, 58, 63, 68],
+      [43, 57, 71, 89, 110, 120, 123, 128, 134, 142],
       0.525,
       0.25,
       0.0625,
     ),
   ],
   frameHits("dark", [8, 13, 18, 23, 28, 33, 38, 43], 0.252, 0.25, 0.0625),
-  frameHits("dark", [8, 13, 18, 23, 28, 33], 0.42, 0.25, 0.0625),
+  frameHits("dark", [8, 23, 57, 66, 74, 81], 0.42, 0.25, 0.0625),
 ];
-const normals = normalSequence("乱刀・断界", normalHits);
+/** @see [Input timing](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
+const normalDelays = frameTimes([21, 36, 148, 66, 105]);
+const normals = normalSequence("乱刀・断界", normalHits).map(
+  (action, index) => ({
+    ...action,
+    attackInputDelay: normalDelays[index],
+  }),
+);
+
+/** @see [Hit estimates](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
 const demonHandFrames = [
-  [3, [[18], [33], [48], [58, 63, 68]]],
-  [4, [[18, 28, 38]]],
-  [5, [[18, 23, 28]]],
+  [3, [[31], [70], [91], [126, 132, 138]]],
+  [4, [[34, 40, 46]]],
+  [5, [[86, 93, 100]]],
 ] as const;
 
 for (const [step, frames] of demonHandFrames) {
@@ -104,10 +113,11 @@ for (const [step, frames] of demonHandFrames) {
   };
 }
 
+/** @see [Hit estimates](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
 const chargedHits = [
   ...frameHits("dark", [0], 0.945, 0.2, 0.05),
-  ...frameHits("dark", [5, 10, 15, 20, 25], 0.42, 0.2, 0.05),
-  ...frameHits("dark", [30, 35, 40, 45], 0.63, 0.2, 0.05),
+  ...frameHits("dark", [22, 30], 0.42, 0.2, 0.05),
+  ...frameHits("dark", [80, 86, 92, 98, 104, 110], 0.63, 0.2, 0.05),
 ];
 
 const charged: Action = {
@@ -135,6 +145,8 @@ const resonance: Action = {
   name: "刹那百連斬",
   category: "星響スキル",
   cooldown: 10,
+  /** @see [Input timing](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
+  attackInputDelay: 1.4,
   hits: withFirstHit(
     [
       ...frameHits("dark", [16], 1.47, 0.4, 0.1),
@@ -156,6 +168,8 @@ const ultimate: Action = {
   category: "星極スキル",
   /** @see [Clock pauses](../../../docs/specs/mechanics.md#星極スキルの停止時間) */
   battleClockPause: 1.95,
+  /** @see [Input timing](../../../docs/specs/mechanics.md#攻撃の時刻と命中数) */
+  effectDuration: 4.95,
   chargeCost: 100,
   hits: withFirstHit(
     [

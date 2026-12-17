@@ -145,6 +145,7 @@ export type Action = ActionTiming & {
   name: string;
   effectDuration?: number;
   transitionReference?: number;
+  attackInputDelay?: number;
   cooldown?: number;
   maxCharges?: number;
   sharedCooldown?: Cooldown;

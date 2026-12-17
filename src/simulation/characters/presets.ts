@@ -68,7 +68,7 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       ],
     },
     "minamoto-chiyo": {
-      mainKibo: "kibo-500220",
+      mainKibo: "kibo-500056",
       supports: [
         { id: "cathbelle", kibo: "black-white-wuan" },
         { id: "luruka", kibo: "cloneck" },
@@ -129,7 +129,7 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "kibo-500220",
       supports: [
         { id: "cathbelle", kibo: "dying-light-starmie" },
-        { id: "luruka", kibo: "cloneck" },
+        { id: "luruka", kibo: "kibo-500814" },
       ],
     },
     morwyn: {

@@ -301,7 +301,7 @@ export function actionDuration(
 ): number {
   return (
     override?.effectDuration ??
-    (hits.length ? lastHitTime(hits) : (action.effectDuration ?? 0))
+    Math.max(lastHitTime(hits), action.effectDuration ?? 0)
   );
 }
 
@@ -332,8 +332,9 @@ export function actionInputTimes(
       second,
   );
   const attackDelay = Math.round(
-    (override?.attackInputDelay ?? attackInputDelay(reference, duration)) *
-      second,
+    (override?.attackInputDelay ??
+      action.attackInputDelay ??
+      attackInputDelay(reference, duration)) * second,
   );
   const ultimateLockUntil =
     action.category === "星極スキル"

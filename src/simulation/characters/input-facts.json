@@ -3043,8 +3043,8 @@
         "actions": {
           "charged": {
             "skill": 1400,
-            "attack": 1713,
-            "hitCharge": 1.9999999999999998,
+            "attack": 2308,
+            "hitCharge": 1.7999999999999998,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
@@ -3055,7 +3055,7 @@
           },
           "normal-1": {
             "skill": 150,
-            "attack": 150,
+            "attack": 350,
             "hitCharge": 0.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3067,7 +3067,7 @@
           },
           "normal-2": {
             "skill": 233,
-            "attack": 317,
+            "attack": 600,
             "hitCharge": 0.99,
             "usesSkill": false,
             "maxCost": 0,
@@ -3079,7 +3079,7 @@
           },
           "normal-3": {
             "skill": 233,
-            "attack": 683,
+            "attack": 2467,
             "hitCharge": 3.25,
             "usesSkill": false,
             "maxCost": 0,
@@ -3091,7 +3091,7 @@
           },
           "normal-4": {
             "skill": 233,
-            "attack": 454,
+            "attack": 1100,
             "hitCharge": 2,
             "usesSkill": false,
             "maxCost": 0,
@@ -3103,7 +3103,7 @@
           },
           "normal-5": {
             "skill": 233,
-            "attack": 363,
+            "attack": 1750,
             "hitCharge": 1.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3115,7 +3115,7 @@
           },
           "resonance": {
             "skill": 367,
-            "attack": 597,
+            "attack": 1400,
             "hitCharge": 2.8,
             "usesSkill": true,
             "maxCost": 0,
@@ -3127,8 +3127,8 @@
             "minCost": 0
           },
           "ultimate": {
-            "skill": 2550,
-            "attack": 2550,
+            "skill": 4950,
+            "attack": 4950,
             "hitCharge": 0,
             "usesSkill": true,
             "maxCost": 100,
@@ -3156,8 +3156,8 @@
         "actions": {
           "charged": {
             "skill": 1400,
-            "attack": 1713,
-            "hitCharge": 1.9999999999999998,
+            "attack": 2308,
+            "hitCharge": 1.7999999999999998,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
@@ -3168,7 +3168,7 @@
           },
           "normal-1": {
             "skill": 150,
-            "attack": 150,
+            "attack": 350,
             "hitCharge": 0.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3180,7 +3180,7 @@
           },
           "normal-2": {
             "skill": 233,
-            "attack": 317,
+            "attack": 600,
             "hitCharge": 0.99,
             "usesSkill": false,
             "maxCost": 0,
@@ -3192,7 +3192,7 @@
           },
           "normal-3": {
             "skill": 233,
-            "attack": 683,
+            "attack": 2467,
             "hitCharge": 3.25,
             "usesSkill": false,
             "maxCost": 0,
@@ -3204,7 +3204,7 @@
           },
           "normal-4": {
             "skill": 233,
-            "attack": 454,
+            "attack": 1100,
             "hitCharge": 2,
             "usesSkill": false,
             "maxCost": 0,
@@ -3216,7 +3216,7 @@
           },
           "normal-5": {
             "skill": 233,
-            "attack": 363,
+            "attack": 1750,
             "hitCharge": 1.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3228,7 +3228,7 @@
           },
           "resonance": {
             "skill": 367,
-            "attack": 597,
+            "attack": 1400,
             "hitCharge": 2.8,
             "usesSkill": true,
             "maxCost": 0,
@@ -3240,8 +3240,8 @@
             "minCost": 0
           },
           "ultimate": {
-            "skill": 2550,
-            "attack": 2550,
+            "skill": 4950,
+            "attack": 4950,
             "hitCharge": 0,
             "usesSkill": true,
             "maxCost": 100,
@@ -3269,8 +3269,8 @@
         "actions": {
           "charged": {
             "skill": 1400,
-            "attack": 1713,
-            "hitCharge": 1.9999999999999998,
+            "attack": 2308,
+            "hitCharge": 1.7999999999999998,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
@@ -3281,7 +3281,7 @@
           },
           "normal-1": {
             "skill": 150,
-            "attack": 150,
+            "attack": 350,
             "hitCharge": 0.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3293,7 +3293,7 @@
           },
           "normal-2": {
             "skill": 233,
-            "attack": 317,
+            "attack": 600,
             "hitCharge": 0.99,
             "usesSkill": false,
             "maxCost": 0,
@@ -3305,7 +3305,7 @@
           },
           "normal-3": {
             "skill": 233,
-            "attack": 683,
+            "attack": 2467,
             "hitCharge": 3.25,
             "usesSkill": false,
             "maxCost": 0,
@@ -3317,7 +3317,7 @@
           },
           "normal-4": {
             "skill": 233,
-            "attack": 454,
+            "attack": 1100,
             "hitCharge": 2,
             "usesSkill": false,
             "maxCost": 0,
@@ -3329,7 +3329,7 @@
           },
           "normal-5": {
             "skill": 233,
-            "attack": 363,
+            "attack": 1750,
             "hitCharge": 1.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3341,7 +3341,7 @@
           },
           "resonance": {
             "skill": 367,
-            "attack": 597,
+            "attack": 1400,
             "hitCharge": 2.8,
             "usesSkill": true,
             "maxCost": 0,
@@ -3353,8 +3353,8 @@
             "minCost": 0
           },
           "ultimate": {
-            "skill": 2550,
-            "attack": 2550,
+            "skill": 4950,
+            "attack": 4950,
             "hitCharge": 0,
             "usesSkill": true,
             "maxCost": 100,
@@ -3382,8 +3382,8 @@
         "actions": {
           "charged": {
             "skill": 1400,
-            "attack": 1713,
-            "hitCharge": 1.9999999999999998,
+            "attack": 2308,
+            "hitCharge": 1.7999999999999998,
             "usesSkill": false,
             "maxCost": 0,
             "cooldown": {
@@ -3394,7 +3394,7 @@
           },
           "normal-1": {
             "skill": 150,
-            "attack": 150,
+            "attack": 350,
             "hitCharge": 0.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3406,7 +3406,7 @@
           },
           "normal-2": {
             "skill": 233,
-            "attack": 317,
+            "attack": 600,
             "hitCharge": 0.99,
             "usesSkill": false,
             "maxCost": 0,
@@ -3418,7 +3418,7 @@
           },
           "normal-3": {
             "skill": 233,
-            "attack": 683,
+            "attack": 2467,
             "hitCharge": 3.25,
             "usesSkill": false,
             "maxCost": 0,
@@ -3430,7 +3430,7 @@
           },
           "normal-4": {
             "skill": 233,
-            "attack": 454,
+            "attack": 1100,
             "hitCharge": 2,
             "usesSkill": false,
             "maxCost": 0,
@@ -3442,7 +3442,7 @@
           },
           "normal-5": {
             "skill": 233,
-            "attack": 363,
+            "attack": 1750,
             "hitCharge": 1.5,
             "usesSkill": false,
             "maxCost": 0,
@@ -3454,7 +3454,7 @@
           },
           "resonance": {
             "skill": 367,
-            "attack": 597,
+            "attack": 1400,
             "hitCharge": 2.8,
             "usesSkill": true,
             "maxCost": 0,
@@ -3466,8 +3466,8 @@
             "minCost": 0
           },
           "ultimate": {
-            "skill": 2550,
-            "attack": 2550,
+            "skill": 4950,
+            "attack": 4950,
             "hitCharge": 0,
             "usesSkill": true,
             "maxCost": 100,

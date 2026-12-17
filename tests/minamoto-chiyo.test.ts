@@ -105,3 +105,52 @@ test("調律6の星極は業火を使い切って6つ補い、通常攻撃3〜5�
   assert.deepEqual(multipliers(combat), [2.1, 25.2, 24.15, 6.867, 7.875]);
   assert.equal(combat.buffStacks("第四歩：騒がしい出会い", minamotoChiyoId), 6);
 });
+
+test("通常攻撃を連打すると初撃から約6秒で鬼手が終わり、約8.6秒で2段階チャージの9発目が当たる", () => {
+  const combat = soloBattle(minamotoChiyoId, 0, { 業火: 6 });
+  const { main } = combat;
+  combat.switchTo(main);
+  combat.gainMarks("dark", 4);
+  for (const [index, id] of [...normals, "charged"].entries()) {
+    const action = actionFor(combat, main, id, normals[index - 1]);
+    combat.advanceUntil(Math.max(combat.time, combat.inputReadyAt(action)));
+    combat.startAction(main, action);
+  }
+  combat.advanceUntil(combat.time + 3 * second);
+  const hits = combat.timeline
+    .filter(
+      (entry) =>
+        entry.category === "通常攻撃" || entry.category === "チャージ攻撃",
+    )
+    .map((entry) => entry.damageEvents);
+  const first = hits[0][0].at;
+  const times = hits.map((group) =>
+    group.map((hit) => Math.round((hit.at - first) / 100) / 10),
+  );
+  assert.deepEqual(
+    times.map((group) => group[0]),
+    [0, 0.3, 0.9, 3.4, 4.5, 6.8],
+  );
+  assert.equal(times[4].at(-1), 6);
+  assert.deepEqual(
+    hits[5].map((hit) => hit.calculation.multiplier),
+    [0.945, 0.42, 0.42, ...Array(6).fill(0.63)],
+  );
+  assert.deepEqual(times[5], [6.8, 7.1, 7.3, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6]);
+});
+
+test("星響から1.4秒後、星極から演出込みで4.95秒後に通常攻撃を開始できる", () => {
+  for (const [id, delay] of [
+    ["resonance", 1400],
+    ["ultimate", 4950],
+  ] as const) {
+    const combat = soloBattle(minamotoChiyoId);
+    const { main } = combat;
+    combat.switchTo(main);
+    combat.gainFixedCharge(main.character.actor, 100);
+    const start = combat.time;
+    combat.startAction(main, actionFor(combat, main, id));
+    assert.equal(combat.inputReadyAt({ category: "通常攻撃" }) - start, delay);
+    if (id === "ultimate") assert.equal(combat.inputReadyAt() - start, delay);
+  }
+});
