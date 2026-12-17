@@ -1043,7 +1043,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
     cards.nth(1).getByRole("button", { name: faridahName, exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "クローネック", exact: true }),
+    cards.nth(1).getByRole("button", { name: "フレイムラーガ", exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(2).getByRole("button", { name: lurukaName, exact: true }),
@@ -1060,7 +1060,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
 
   await page.goto("./");
   await selectShalle(true);
-  await expect(mainKibo).toHaveAccessibleName("モルフォーレ");
+  await expect(mainKibo).toHaveAccessibleName("ウィングリフ");
   await expect(
     cards.nth(1).getByRole("button", { name: lurukaName, exact: true }),
   ).toBeVisible();
@@ -1085,6 +1085,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
 
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   await mainKibo.click();
+  await kiboPicker.getByRole("searchbox").fill("ギガンシャウラ");
   await kiboPicker
     .getByRole("button", { name: "ギガンシャウラ", exact: true })
     .click();

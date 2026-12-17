@@ -63,6 +63,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   );
 
   await main.getByTitle("キボを変更").click();
+  await kibo.getByRole("searchbox").fill("ギガンシャウラ");
   await kibo
     .getByRole("button", { name: "ギガンシャウラ", exact: true })
     .click();

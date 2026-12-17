@@ -27,7 +27,7 @@ import { terara } from "./terara.ts";
 import { tushanXiaoyu } from "./tushan-xiaoyu.ts";
 
 type SupportPreset = { id: string; kibo: KiboId };
-type PartyPreset = {
+export type PartyPreset = {
   mainKibo: KiboId;
   supports: readonly [SupportPreset, SupportPreset];
 };
@@ -40,7 +40,7 @@ export const battleDurations = [oneMinute, fourMinutes] as const;
 export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
   [oneMinute]: {
     "tushan-xiaoyu": {
-      mainKibo: "morphore",
+      mainKibo: "kibo-500056",
       supports: [
         { id: "starborn", kibo: "radiva" },
         { id: "faridah", kibo: "cloneck" },
@@ -49,26 +49,26 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
     rubina: {
       mainKibo: "dragblaze",
       supports: [
-        { id: "nono", kibo: "cloneck" },
+        { id: "nono", kibo: "kibo-500056" },
         { id: "faridah", kibo: "dream-nine-tail" },
       ],
     },
     shalle: {
       mainKibo: "kibo-500933",
       supports: [
-        { id: "faridah", kibo: "cloneck" },
+        { id: "faridah", kibo: "kibo-500814" },
         { id: "luruka", kibo: "radiva" },
       ],
     },
     peipei: {
-      mainKibo: "giganshaura",
+      mainKibo: "kibo-500056",
       supports: [
         { id: "luruka", kibo: "kibo-500220" },
         { id: "nono", kibo: "black-white-wuan" },
       ],
     },
     "minamoto-chiyo": {
-      mainKibo: "kibo-500056",
+      mainKibo: "kibo-500220",
       supports: [
         { id: "cathbelle", kibo: "black-white-wuan" },
         { id: "luruka", kibo: "cloneck" },
@@ -85,7 +85,7 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "kibo-500056",
       supports: [
         { id: "faridah", kibo: "kibo-500220" },
-        { id: "luruka", kibo: "dream-nine-tail" },
+        { id: "luruka", kibo: "kibo-500814" },
       ],
     },
     terara: {
@@ -101,18 +101,18 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "morphore",
       supports: [
         { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "cloneck" },
+        { id: "faridah", kibo: "kibo-500056" },
       ],
     },
     rubina: {
       mainKibo: "dragblaze",
       supports: [
         { id: "luruka", kibo: "cloneck" },
-        { id: "faridah", kibo: "dream-nine-tail" },
+        { id: "faridah", kibo: "kibo-500814" },
       ],
     },
     shalle: {
-      mainKibo: "morphore",
+      mainKibo: "kibo-500056",
       supports: [
         { id: "luruka", kibo: "radiva" },
         { id: "faridah", kibo: "black-white-wuan" },
@@ -122,14 +122,14 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "morphore",
       supports: [
         { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "cloneck" },
+        { id: "faridah", kibo: "kibo-500056" },
       ],
     },
     "minamoto-chiyo": {
       mainKibo: "kibo-500220",
       supports: [
         { id: "cathbelle", kibo: "dying-light-starmie" },
-        { id: "luruka", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "kibo-500056" },
       ],
     },
     morwyn: {
@@ -143,13 +143,13 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "kibo-500814",
       supports: [
         { id: "faridah", kibo: "kibo-500056" },
-        { id: "luruka", kibo: "dream-nine-tail" },
+        { id: "luruka", kibo: "radiva" },
       ],
     },
     terara: {
       mainKibo: "radiva",
       supports: [
-        { id: "abby", kibo: "dream-nine-tail" },
+        { id: "faridah", kibo: "dream-nine-tail" },
         { id: "luruka", kibo: "kibo-500056" },
       ],
     },

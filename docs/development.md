@@ -14,6 +14,10 @@ Node.js 24 以上で `npm ci` を実行します。形式検証には [Dafny 4.1
 | `npx --yes aislop@0.24.2 scan . --changes` | Git の変更分を検査する。`--changes` を外すと対象全体を検査する                                       |
 | `node scripts/dps.ts`                      | [編成を指定して計算する](../README.md#コマンドラインで計算する)                                      |
 
+## 推奨編成を選び直す
+
+`node scripts/optimize-party.ts` を実行すると、主力と戦闘時間ごとに、候補の中で編成全体の平均DPSが最も高かった編成を出力します。[推奨編成](../src/simulation/characters/presets.ts)の更新に使います。通常のDPS計算には影響しません。
+
 ## 複数の編成をまとめて計算する
 
 Web版のURLかクエリを1行に1件ずつ `cases.txt` に書きます。たとえば、同じ編成で主力の調律だけを変える場合は次のように指定します。
