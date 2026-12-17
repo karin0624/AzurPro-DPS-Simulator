@@ -14,6 +14,7 @@ import "../styles/simulator.css";
 const formatNumber = new Intl.NumberFormat("ja");
 const defense = formatNumber.format(preset.enemy.defense);
 const stance = formatNumber.format(preset.enemy.stance.max);
+const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
 ---
 
 <!doctype html>
@@ -99,8 +100,10 @@ const stance = formatNumber.format(preset.enemy.stance.max);
       </section>
 
       <footer>
-        <a href="https://github.com/karin0624/AzurPro-DPS-Simulator/blob/main/docs/README.md">計算条件・出典</a>
-        <a href="https://peak.nexon.com/project/azurpromilia/resource?resourceId=1">SD絵文字の配布元</a>
+        <a href={repository}><img src={`${import.meta.env.BASE_URL}images/github.svg`} width="20" height="20" alt="GitHub" /></a>
+        <a href={`${repository}/blob/main/TERMS.md`}>利用規約</a>
+        <a href={`${repository}/blob/main/THIRD-PARTY-NOTICES.md`}>権利表記</a>
+        <a href={`${repository}/blob/main/docs/specs/mechanics.md`}>参考資料</a>
         <a class="kibodex-link" href="https://karin0624.github.io/AzurPro-Kibodex/">
           キボ図鑑はこちら <ArrowUpRight size={14} aria-hidden="true" />
         </a>

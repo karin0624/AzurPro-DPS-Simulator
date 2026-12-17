@@ -37,3 +37,11 @@ node scripts/dps.ts --baseline /tmp/azurpro-before.json
 `--roster` は主力ごとに推奨編成のサポート1人目を固定し、2人目を順に入れ替えます。特定の編成だけを比べるには、保存時に `--roster` の代わりにWeb版のURLを指定します。この場合は編成ごとのDPSの増減を表示します。
 
 [複数の編成の一括計算と連携の更新手順](docs/development.md)
+
+## ライセンス
+
+本プロジェクトの自作コードには [PolyForm Shield License 1.0.0](LICENSE) が適用されます。
+個人利用や改変、競合しない目的での商用利用が可能です。このコードを使って本シミュレーターと競合する製品やサービスを提供する場合は、別途許可が必要です。
+
+- [シミュレーターの利用規約](TERMS.md)
+- [第三者の権利表記](THIRD-PARTY-NOTICES.md)
