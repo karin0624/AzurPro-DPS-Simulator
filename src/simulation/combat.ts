@@ -79,6 +79,7 @@ import type {
   InitialState,
   SimulationOptions,
 } from "./validation.ts";
+import { EventQueue } from "./verified/EventQueue.js";
 
 type MarkHit = Pick<
   Hit,
@@ -99,8 +100,8 @@ export type MarkStockRequest = {
 };
 
 type ScheduledEvent = {
-  at: number;
-  order: number;
+  readonly at: number;
+  readonly order: number;
   run: (combat: Combat) => void;
   cast?: number;
   pendingHit?: { actor: Actor; hit: Hit };
@@ -1390,23 +1391,10 @@ export class Combat {
   }
 
   private queueEvent(event: ScheduledEvent) {
-    const { at, order } = event;
-    const events = this.events;
-    const tail = events.at(-1);
-    if (!tail || tail.at < at || (tail.at === at && tail.order <= order)) {
-      events.push(event);
-      return;
-    }
-    let lo = 0;
-    let hi = events.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      const pending = events[mid];
-      if (pending.at > at || (pending.at === at && pending.order > order))
-        hi = mid;
-      else lo = mid + 1;
-    }
-    events.splice(lo, 0, event);
+    if (!Number.isSafeInteger(event.at) || !Number.isSafeInteger(event.order))
+      throw new RangeError("イベントの時刻または登録順が不正です");
+    this.events.push(event);
+    EventQueue.InsertLast(this.events);
   }
 
   advanceUntil(time: number): void {
@@ -1414,7 +1402,9 @@ export class Combat {
       Math.max(Math.round(time), this.time),
       this.actionDeadline,
     );
-    while (this.events[0] && this.events[0].at <= end) {
+    if (!Number.isSafeInteger(end))
+      throw new RangeError("イベントの処理終了時刻が不正です");
+    while (EventQueue.Due(this.events, end)) {
       const event = this.events.shift();
       if (!event) break;
       this.time = event.at;
