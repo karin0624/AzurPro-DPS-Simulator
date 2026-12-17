@@ -4,17 +4,17 @@
 
 [Web版を開く](https://karin0624.github.io/AzurPro-DPS-Simulator/)
 
-シミュレーターは、動かない敵1体を攻撃し続けると仮定します。アルゴリズムの詳細は[行動の選び方とDPSの計算方法](docs/specs/simulation.md)、[計算に使う数値と出典](docs/specs/mechanics.md)を参照してください。
+アルゴリズムの詳細は[行動の選び方とDPSの計算方法](docs/specs/simulation.md)、[計算に使う数値と出典](docs/specs/mechanics.md)を参照してください。
 
 ## コマンドラインで計算する
 
-Node.js 24以上があれば、依存パッケージのインストールは不要です。リポジトリのルートで次のコマンドを実行すると、初期編成のDPSを表示します。
+リポジトリのルートで次のコマンドを実行すると、初期編成のDPSを表示します。
 
 ```sh
 node scripts/dps.ts
 ```
 
-編成を指定するには、Web版のURLを引用符で囲んで渡します。URLの `?` より後の部分だけでも指定できます。次の例では、ルビーナ、寒悠悠、ミィティの編成で240秒間戦います。
+編成を指定するには、Web版のURLを渡します。query parameterだけでも指定できます。次の例では、ルビーナ、寒悠悠、ミィティの編成で240秒間シミュレーションします。
 
 ```sh
 node scripts/dps.ts 'main=rubina&support1=han-youyou&support2=mitty&duration=240'
