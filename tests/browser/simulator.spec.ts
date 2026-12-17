@@ -1061,7 +1061,7 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
 
   await page.goto("./");
   await selectShalle(true);
-  await expect(mainKibo).toHaveAccessibleName("ウィングリフ");
+  await expect(mainKibo).toHaveAccessibleName("フレイムラーガ");
   await expect(
     cards.nth(1).getByRole("button", { name: lurukaName, exact: true }),
   ).toBeVisible();
