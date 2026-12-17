@@ -101,8 +101,7 @@ test(`完凸の${tushanXiaoyuShortName}が風を2つ消費できる強化特殊�
     entry.category === "星極スキル" ? [index] : [],
   );
   assert.equal(stars.length, 2);
-  assert.notEqual(attacks[stars[0] - 1]?.action, "強化特殊チャージ攻撃");
-  for (const i of [stars[0] + 1, stars[1] - 1, stars[1] + 1]) {
+  for (const i of stars.flatMap((index) => [index - 1, index + 1])) {
     const charge = attacks[i];
     assert.equal(charge.action, "強化特殊チャージ攻撃");
     assert.ok(

@@ -51,8 +51,8 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     "チャージ攻撃",
     "星響スキル キラキラ旋風 2段目 · 刻印 光+1",
     "特殊スキル 幻惑の風 · 刻印 風+1",
-    "スターリンク攻撃 モルフォーレ",
-    "スターリンク攻撃 霊蝶の舞",
+    "スターリンク攻撃 フログレーミ",
+    "スターリンク攻撃 フログレーミの跳躍",
   ]) {
     await expect(
       table.getByRole("cell", { name, exact: true }).first(),
@@ -105,12 +105,13 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await expect(
     characterDamage.getByText("星響スキル", { exact: true }),
   ).toBeVisible();
+  const character = characterDamage.getByRole("combobox");
+  await character.selectOption({ label: metsaName });
   await expect(
-    characterDamage.getByText("スターリンク攻撃（モルフォーレ）", {
+    characterDamage.getByText("スターリンク攻撃（フログレーミ）", {
       exact: true,
     }),
   ).toBeVisible();
-  const character = characterDamage.getByRole("combobox");
   await character.selectOption({ label: mapleName });
   await expect(
     characterDamage.getByText("ニャンニャンラッシュ", { exact: true }),
@@ -131,7 +132,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
     stance.getByRole("button", { name: /^モルフォーレ.*%/ }),
   ).toBeVisible();
   await expect(
-    stance.getByRole("button", { name: /スターリンク攻撃（モルフォーレ）.*%/ }),
+    stance.getByRole("button", { name: /スターリンク攻撃（フログレーミ）.*%/ }),
   ).toBeVisible();
   await expect(
     stance.getByText(/消えた残りの体勢ゲージも含みます/),

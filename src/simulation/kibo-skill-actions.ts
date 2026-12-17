@@ -7,6 +7,7 @@ import {
   type Actor,
   type DamageElement,
   type Effect,
+  type Hit,
   type Kibo,
   partyTarget,
 } from "./types.ts";
@@ -72,6 +73,13 @@ function contactHits(
   return intervalHits(element, 0.5, 0, count, multiplier, 0, breakMultiplier);
 }
 
+/** @see [Single-target hit estimates](../../docs/specs/mechanics.md#キボの散らばる攻撃) */
+export function spreadHits(hits: Hit[]) {
+  return hits.filter((_, index) => index % 3 === 1);
+}
+
+export const holyFeatherHits = spreadHits(contactHits("wind", 9, 7.556, 0.323));
+
 function windowHits(
   element: DamageElement,
   firstFrame: number,
@@ -108,12 +116,15 @@ export const normalSkills: readonly Action[] = [
     ...frameHits("fire", [54, 58], 0.315, 0, 0.01),
   ]),
   skill("メテオバースト", 26, [
-    ...contactHits("fire", 5, 0.489, 0.014),
-    ...contactHits("fire", 5, 0.612, 0.017),
-    ...contactHits("fire", 5, 0.734, 0.021),
+    ...spreadHits(contactHits("fire", 5, 0.489, 0.014)),
+    ...spreadHits(contactHits("fire", 5, 0.612, 0.017)),
+    ...spreadHits(contactHits("fire", 5, 0.734, 0.021)),
   ]),
   skill("火柱噴射", 4, contactHits("fire", 1, 0.437, 0.017)),
-  skill("火柱崩壊", 17, contactHits("fire", 5, 0.341, 0.01)),
+  skill("火柱崩壊", 17, [
+    ...contactHits("fire", 1, 0.341, 0.01),
+    ...spreadHits(contactHits("fire", 4, 0.341, 0.01)),
+  ]),
   skill("火炎掃射", 4, frameHits("fire", [40, 43], 0.036, 0, 0.001)),
   skill("集束レーザー", 17, windowHits("fire", 56, 141, 3, 0.568, 0.017)),
   skill("火球崩壊", 1, [
@@ -161,7 +172,7 @@ export const normalSkills: readonly Action[] = [
     ...windowHits("ice", 60, 140, 5, 0.367, 0.01),
     ...contactHits("ice", 6, 0.218, 0.006),
   ]),
-  skill("氷柱トラップ", 8, contactHits("ice", 3, 0.524, 0.017)),
+  skill("氷柱トラップ", 8, spreadHits(contactHits("ice", 3, 0.524, 0.017))),
   skill("氷柱の雨", 16, [
     ...contactHits("ice", 4, 0.341, 0.01),
     ...contactHits("ice", 4, 0.227, 0.007),
@@ -180,7 +191,7 @@ export const normalSkills: readonly Action[] = [
   skill("風柱連発", 17, contactHits("wind", 6, 0.095, 0.003)),
   skill("ダブル螺旋風弾", 1, contactHits("wind", 8, 0.105, 0.003)),
   skill("トリプル螺旋風弾", 1, contactHits("wind", 9, 0.151, 0.005)),
-  skill("風弾の散弾", 6, contactHits("wind", 3, 0.109, 0.004)),
+  skill("風弾の散弾", 6, spreadHits(contactHits("wind", 3, 0.109, 0.004))),
   skill("移動風刃", 4, contactHits("wind", 1, 0.437, 0.017)),
   skill("多重風刃", 17, [
     ...contactHits("wind", 1, 0.17, 0.005),
@@ -190,7 +201,11 @@ export const normalSkills: readonly Action[] = [
     ...contactHits("wind", 2, 0.511, 0.016),
   ]),
   skill("ウィンドドリル", 4, contactHits("wind", 1, 0.437, 0.017)),
-  skill("種の弾雨", 17, windowHits("wood", 58, 165, 16, 0.107, 0.003)),
+  skill(
+    "種の弾雨",
+    17,
+    spreadHits(windowHits("wood", 58, 165, 16, 0.107, 0.003)),
+  ),
   skill("種ブラスト", 10, [
     ...contactHits("wood", 1, 0.315, 0.01),
     ...contactHits("wood", 1, 0.122, 0.004),
@@ -408,8 +423,8 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   ),
   "500056": battleSkills(
     special("疾風の聖羽", 24, [
-      ...contactHits("wind", 9, 7.556, 0.323),
-      ...contactHits("wind", 27, 1.679, 0.072),
+      ...holyFeatherHits,
+      ...contactHits("wind", holyFeatherHits.length * 3, 1.679, 0.072),
     ]),
     ["旋風陣列", "移動風刃"],
     "風翼の猛撃",
@@ -434,13 +449,10 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   ),
   "500068": battleSkills(
     special("バーストフロー", 24, [
-      ...frameHits(
-        "water",
-        [20, 20, 28, 28, 36, 36, 44, 44, 60, 66, 71, 77],
-        2.715,
-        0,
-        0.135,
+      ...spreadHits(
+        frameHits("water", [20, 20, 28, 28, 36, 36, 44, 44], 2.715, 0, 0.135),
       ),
+      ...frameHits("water", [60, 66, 71, 77], 2.715, 0, 0.135),
       ...frameHits("water", [101], 6.515, 0, 0.323),
       ...frameHits("water", [109, 118, 127], 3.258, 0, 0.162),
     ]),
@@ -620,7 +632,9 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500140": battleSkills(
-    special("焔晶爆撃", 24, contactHits("fire", 12, 3.132, 0.269), { fire: 1 }),
+    special("焔晶爆撃", 24, spreadHits(contactHits("fire", 12, 3.132, 0.269)), {
+      fire: 1,
+    }),
     ["集束レーザー", "落石の雨"],
     "クリムゾルの突襲",
     "fire",

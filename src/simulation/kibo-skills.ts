@@ -4,6 +4,7 @@ import { intervalHits } from "./hits.ts";
 import {
   battleSkillsByGameId,
   damageOverTime,
+  holyFeatherHits,
   normalSkills,
 } from "./kibo-skill-actions.ts";
 import { intervalTimes } from "./timing.ts";
@@ -86,7 +87,7 @@ const skillBuffs: Record<string, SkillBuff> = {
     target: "pair",
     name: "会心率上昇・大",
     bonus: { criticalRate: 0.05 },
-    hitNumber: 9,
+    hitNumber: holyFeatherHits.length,
   },
   烈風の翼刃: minorBreakBonus,
   雷嵐の旋風: {

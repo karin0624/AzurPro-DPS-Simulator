@@ -135,6 +135,46 @@ test("夢華の九尾は同じ特殊スキルで縁が9段階に達すると繋�
   }
 });
 
+function specialHits(kibo: KiboId, until: number) {
+  const { support, scenario } = setup(kibo);
+  const combat = new Combat(scenario);
+  combat.switchTo(support, { waitForEffects: false });
+  combat.startKiboSpecial(support);
+  combat.advanceUntil(until);
+  return combat
+    .result()
+    .damageEvents.filter(
+      (hit) =>
+        hit.actor === support.kibo.actor && hit.category === "特殊スキル",
+    );
+}
+
+test("疾風の聖羽は羽3枚が当たり、会心率が上がってから各3回の爆発ダメージを与える", () => {
+  const hits = specialHits("kibo-500056", 500);
+  const base = hits[0].calculation.bonuses.criticalRate ?? 0;
+  assert.deepEqual(
+    hits.map(({ calculation }) => [
+      calculation.multiplier,
+      calculation.bonuses.criticalRate ?? 0,
+    ]),
+    [...Array(3).fill([7.556, base]), ...Array(9).fill([1.679, base + 0.05])],
+  );
+});
+
+test("バーストフローは扇状の水柱だけが一部命中し、正面への追撃は全段当たる", () => {
+  const hits = specialHits("kibo-500068", 2500);
+  assert.deepEqual(
+    hits.filter((hit) => hit.at < 1000).map((hit) => hit.at),
+    [333, 600, 733],
+  );
+  assert.deepEqual(
+    hits
+      .filter((hit) => hit.at >= 1000)
+      .map((hit) => hit.calculation.multiplier),
+    [...Array(4).fill(2.715), 6.515, ...Array(3).fill(3.258)],
+  );
+});
+
 test("ネビュラバーストは11〜19発目の命中後に暗黒星雲を1回ずつ重ねる", () => {
   const { support, scenario } = setup("kibo-500220");
   const combat = new Combat(scenario);

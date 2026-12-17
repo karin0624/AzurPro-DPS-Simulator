@@ -229,7 +229,7 @@ test("初期編成の行動を60秒間再現する", () => {
     ),
   );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
-  assert.ok(Math.abs(result.totalDamage - 10_331_479.58309047) < 1e-6);
+  assert.ok(Math.abs(result.totalDamage - 10_290_706.944646241) < 1e-6);
   assert.deepEqual(
     timeline
       .filter(({ category }) => category === "特殊スキル")
@@ -247,8 +247,8 @@ test("初期編成の行動を60秒間再現する", () => {
       .slice(0, 4)
       .map(({ at, action }) => [at, action]),
     [
-      [14914, "スターリンク攻撃"],
-      [14914, "霊蝶の舞"],
+      [15459, "スターリンク攻撃"],
+      [15459, "フログレーミの跳躍"],
       [36390, "スターリンク攻撃"],
       [36390, "フログレーミの跳躍"],
     ],

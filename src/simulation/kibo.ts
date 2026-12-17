@@ -9,6 +9,7 @@ import {
   kiboFactors,
 } from "./kibo-catalog.ts";
 import { applyKiboFactors } from "./kibo-factors.ts";
+import { spreadHits } from "./kibo-skill-actions.ts";
 import { buildCatalogKiboSkills, kiboSkillCooldown } from "./kibo-skills.ts";
 import { applyCatalogKiboTraits } from "./kibo-traits.ts";
 import { equipActor, type StatSource } from "./stats.ts";
@@ -166,7 +167,7 @@ const morphoreKibo: Kibo = {
       cooldown: 26,
       sharedCooldown: kiboSkillCooldown,
       hits: [
-        ...evenHits("wind", 0.25, 1, 4, 0.245, 0, 0.007),
+        ...spreadHits(evenHits("wind", 0.25, 1, 4, 0.245, 0, 0.007)),
         ...evenHits("wind", 1.4, 4.2, 8, 0.184, 0, 0.005),
       ],
     },
@@ -244,7 +245,7 @@ const moflineKibo: Kibo = {
     category: "特殊スキル",
     cooldown: 24,
     hits: [
-      ...evenHits("light", 0.45, 0.85, 4, 0.667, 0, 0.054),
+      ...spreadHits(evenHits("light", 0.45, 0.85, 4, 0.667, 0, 0.054)),
       ...evenHits("light", 1, 1.6, 4, 1, 0, 0.081),
     ].map((hit) => ({
       ...hit,
@@ -327,7 +328,7 @@ const dragblazeKibo: Kibo = {
       category: "スキル",
       cooldown: 17,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("fire", 0.5, 2, 6, 0.426, 0, 0.013),
+      hits: spreadHits(evenHits("fire", 0.5, 2, 6, 0.426, 0, 0.013)),
     },
     {
       id: "spreading-fire-pillars",
@@ -337,7 +338,7 @@ const dragblazeKibo: Kibo = {
       sharedCooldown: kiboSkillCooldown,
       hits: [
         { at: 0.25, element: "fire", multiplier: 0.315, breakMultiplier: 0.01 },
-        ...evenHits("fire", 0.5, 0.75, 2, 0.577, 0, 0.005 + 0.014),
+        ...spreadHits(evenHits("fire", 0.5, 0.75, 2, 0.577, 0, 0.005 + 0.014)),
       ],
     },
   ],
@@ -524,7 +525,7 @@ const amaltheiaKibo: Kibo = {
       category: "スキル",
       cooldown: 26,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("water", 1, 3, 3, 0.816, 0, 0.023),
+      hits: spreadHits(evenHits("water", 1, 3, 3, 0.816, 0, 0.023)),
     },
     {
       id: "water-jet",
