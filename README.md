@@ -6,37 +6,54 @@
 
 アルゴリズムの詳細は[行動の選び方とDPSの計算方法](docs/specs/simulation.md)、[計算に使う数値と出典](docs/specs/mechanics.md)を参照してください。
 
-## コマンドラインで計算する
+## コマンド一覧
 
-リポジトリのルートで次のコマンドを実行すると、初期編成のDPSを表示します。
+各コマンドの詳細やオプションは `node scripts/dps.ts -h` で確認できます。
+
+### 初期編成のDPSを計算する
 
 ```sh
 node scripts/dps.ts
 ```
 
-編成を指定するには、Web版のURLを渡します。query parameterだけでも指定できます。次の例では、ルビーナ、寒悠悠、ミィティの編成で240秒間シミュレーションします。
+### 編成を指定してDPSを計算する
+
+Web版のURLまたはクエリパラメータを指定します。
 
 ```sh
 node scripts/dps.ts 'main=rubina&support1=han-youyou&support2=mitty&duration=240'
 ```
 
-## 行動変更前後の比較
+### 複数の編成をまとめて計算する
 
-キャラクターの行動を変更する前に、比較する編成と計算結果を保存します。
+`cases.txt` にWeb版のURLまたはクエリパラメータを1行に1件ずつ書きます。同じ編成で主力の調律だけを変えて比較することもできます。
 
-```sh
-node scripts/dps.ts --roster --json > /tmp/azurpro-before.json
+```text
+main=rubina&support1=han-youyou&support2=mitty&duration=60&main.characterStage=0
+main=rubina&support1=han-youyou&support2=mitty&duration=60&main.characterStage=1
 ```
 
-変更後に次のコマンドを実行すると、保存した条件で再計算します。比較するのは、各キャラクターが参加した編成での「本人＋キボDPS」と「編成DPS」の平均です。
-
 ```sh
-node scripts/dps.ts --baseline /tmp/azurpro-before.json
+node scripts/dps.ts --cases cases.txt
 ```
 
-`--roster` は主力ごとに推奨編成のサポート1人目を固定し、2人目を順に入れ替えます。特定の編成だけを比べるには、保存時に `--roster` の代わりにWeb版のURLを指定します。この場合は編成ごとのDPSの増減を表示します。
+### 計算条件と結果を保存する
 
-[複数の編成の一括計算と連携の更新手順](docs/development.md)
+計算コマンドに `--json` を追加します。
+
+```sh
+node scripts/dps.ts --json > before.json
+```
+
+### 保存した結果と比較する
+
+保存した条件で再計算し、編成ごとのDPSの増減を表示します。
+
+```sh
+node scripts/dps.ts --baseline before.json
+```
+
+シミュレーターの変更を検証する手順は[開発ガイド](docs/development.md)を参照してください。
 
 ## ライセンス
 
