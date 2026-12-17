@@ -1217,7 +1217,9 @@ export class Combat {
     if (scope === "action") this.applyInitialCooldownCharges(cooldown);
     const { id, maxCharges } = cooldown;
     const interval = rechargeInterval(cooldown);
-    const previous = maxCharges ? (this.fullRechargeAt.get(id) ?? 0) : 0;
+    const previous = maxCharges
+      ? (this.fullRechargeAt.get(id) ?? 0)
+      : this.time;
     const full = Cooldowns.Use(this.time, previous, interval, add, less);
     if (maxCharges) this.fullRechargeAt.set(id, full);
     this.cooldowns[scope].set(

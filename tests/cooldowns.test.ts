@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Combat } from "../src/simulation/combat.ts";
+import { Combat, lightOverlimitCooldown } from "../src/simulation/combat.ts";
 import { scenarioWithParty } from "../src/simulation/preset.ts";
 import type { Action } from "../src/simulation/types.ts";
 import { actionFor } from "./characters/actions.ts";
@@ -63,4 +63,12 @@ test("共通のクールタイムを短縮しても別の効果の再発動時�
   assert.ok(combat.ready(actor, other, 751));
   assert.equal(combat.effectReady(effect, 1000), false);
   assert.ok(combat.effectReady(effect, 1001));
+});
+
+test("開始前に得た光刻印は獲得時刻から再発動までの時間を数える", () => {
+  const combat = new Combat(scenario);
+  combat.schedule(-0.05, (current) => current.gainMarks("light", 1));
+  combat.advanceUntil(0);
+  assert.equal(combat.effectReady(lightOverlimitCooldown, 4949), false);
+  assert.ok(combat.effectReady(lightOverlimitCooldown, 4950));
 });
