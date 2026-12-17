@@ -12,7 +12,17 @@ import { join } from "node:path";
 const directory = "src/simulation/verified";
 const temp = mkdtempSync(join(directory, ".dafny-"));
 try {
-  for (const name of ["BattleClock", "EventQueue"]) {
+  for (const name of [
+    "BattleClock",
+    "EventQueue",
+    "Marks",
+    "Cooldowns",
+    "Charge",
+    "Branches",
+    "Pruning",
+    "Selection",
+    "DamageTotals",
+  ]) {
     const source = join(directory, `${name}.dfy`);
     const target = join(directory, `${name}.js`);
     const output = join(temp, `${name}.js`);

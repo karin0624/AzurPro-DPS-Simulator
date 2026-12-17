@@ -1,5 +1,6 @@
 import { Combat } from "../combat.ts";
 import { calculateDamage } from "../damage.ts";
+import { Branches } from "../verified/Branches.js";
 import { BonusCache } from "./buffs.mjs";
 
 // Only a pending callback or the current cast can read a flag again.
@@ -155,7 +156,7 @@ export function queuedDamage(combat, exclusive) {
   }
   if (!orders) return 0;
   const prior = combat.totalDamage;
-  const branch = exclusive ? combat : combat.fork();
+  const branch = Branches.NeedsCopy(exclusive, true) ? combat.fork() : combat;
   branch.reservedOrders = orders;
   branch.lastReservedOrder = last.order;
   branch.advanceUntil(last.at);

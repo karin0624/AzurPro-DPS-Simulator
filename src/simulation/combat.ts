@@ -14,6 +14,7 @@ import {
   shieldAnima,
   trackAnimaMarks,
 } from "./anima.ts";
+import { add, divide, less, multiply, subtract } from "./arithmetic.ts";
 import { actorKey } from "./characters/identity.ts";
 import {
   attackPower,
@@ -79,7 +80,11 @@ import type {
   InitialState,
   SimulationOptions,
 } from "./validation.ts";
+import { Charge } from "./verified/Charge.js";
+import { Cooldowns } from "./verified/Cooldowns.js";
+import { DamageTotals } from "./verified/DamageTotals.js";
 import { EventQueue } from "./verified/EventQueue.js";
+import { Marks as VerifiedMarks } from "./verified/Marks.js";
 
 type MarkHit = Pick<
   Hit,
@@ -128,8 +133,7 @@ export { second } from "./timing.ts";
 /** @see [Mark effects](../../docs/specs/mechanics.md#刻印の効果) */
 export const lightMarkCharge = 0.3799;
 
-/** @see [Mark cap](../../docs/specs/mechanics.md#刻印の効果) */
-export const markLimit = 5;
+export const markLimit = VerifiedMarks.Limit;
 /** @see [Pursuit cap](../../docs/specs/mechanics.md#体勢と星極チャージ) */
 export const breakPursuitLimit = 6;
 
@@ -144,24 +148,23 @@ export function buildsBreakPursuit(
 
 function resolveMarkGrant(
   grant: MarkGrant | undefined,
-  stock: Readonly<Marks>,
+  stock: Readonly<Required<Marks>>,
   lastMark: Element | undefined,
   time: number,
 ): Marks | undefined {
   if (grant !== "repeatLast") return grant;
   if (!lastMark) return;
-  if ((stock[lastMark] ?? 0) < markLimit) return { [lastMark]: 1 };
-  const candidates = elements.filter(
-    (element) => (stock[element] ?? 0) < markLimit,
-  );
-  if (!candidates.length) return;
+  if (VerifiedMarks.CanRepeat(stock[lastMark])) return { [lastMark]: 1 };
   // A 32-bit golden-ratio hash keeps overflow choices identical in search and replay.
   const roll = Math.imul(time, 2654435761) >>> 0;
-  return { [candidates[Math.floor((roll / 2 ** 32) * candidates.length)]]: 1 };
+  const counts: number[] = [];
+  for (const element of elements) counts.push(stock[element]);
+  const index = VerifiedMarks.Overflow(counts, roll);
+  if (index !== -1) return { [elements[index]]: 1 };
 }
 
 export function grantedMarks(current: number, amount: number): number {
-  return Math.min(amount, markLimit - current);
+  return VerifiedMarks.Grant(current, amount);
 }
 
 export function consumedMarks(
@@ -169,8 +172,8 @@ export function consumedMarks(
   wanted: number,
   minimum = 1,
 ): number | undefined {
-  const count = Math.min(current, wanted);
-  return count < minimum ? undefined : count;
+  const count = VerifiedMarks.Consume(current, wanted, minimum);
+  return count === -1 ? undefined : count;
 }
 
 export function wantedMarks(
@@ -188,7 +191,12 @@ function refundedMarks(
   wanted: Marks,
   count: number,
 ): number | undefined {
-  return count === wanted[element] ? hit.refundsMarks?.[element] : undefined;
+  if (!hit.refundsMarks) return;
+  return VerifiedMarks.Refund(
+    count,
+    wanted[element] ?? -1,
+    hit.refundsMarks[element] ?? 0,
+  );
 }
 
 const chargeBonuses = ["chargeRecovery"] as const;
@@ -277,11 +285,13 @@ export function actionCooldowns(actor: Actor, action: Action): Cooldown[] {
   return cooldowns;
 }
 
-function usedCooldown(cooldown: Cooldown, at: number, previousFull = 0) {
-  const recharge = Math.round(cooldown.duration * second);
-  if (!cooldown.maxCharges) return { ready: at + recharge, full: undefined };
-  const full = Math.max(at, previousFull) + recharge;
-  return { ready: full - (cooldown.maxCharges - 1) * recharge, full };
+export function rechargeInterval(cooldown: Cooldown) {
+  return Math.round(cooldown.duration * second);
+}
+
+function shortenCooldown(at: number, due: number, duration: number) {
+  if (duration === Infinity && Number.isFinite(due)) return at;
+  return Cooldowns.Shorten(at, due, duration * second, subtract, less);
 }
 
 export function actionDuration(
@@ -869,7 +879,10 @@ export class Combat {
 
   gainFixedCharge(actor: Actor, amount: number): void {
     const charge = this.charges.get(actorKey(actor)) ?? 0;
-    this.charges.set(actorKey(actor), Math.min(fullCharge, charge + amount));
+    this.charges.set(
+      actorKey(actor),
+      Charge.Gain(charge, amount, fullCharge, add, less),
+    );
   }
 
   protected actionCooldowns(
@@ -891,10 +904,18 @@ export class Combat {
   }
 
   ready(actor: Actor, action: Action, at = this.time): boolean {
+    if (
+      this.actionCooldowns(actor, action).some(
+        (cooldown) => !this.cooldownReady("action", cooldown, at),
+      )
+    )
+      return false;
+    const charge = this.charges.get(actorKey(actor)) ?? 0;
+    const cost = action.chargeCost ?? 0;
     return (
-      this.actionCooldowns(actor, action).every((cooldown) =>
-        this.cooldownReady("action", cooldown, at),
-      ) && (this.charges.get(actorKey(actor)) ?? 0) >= (action.chargeCost ?? 0)
+      !Number.isNaN(charge) &&
+      !Number.isNaN(cost) &&
+      Charge.Ready(charge, cost, less)
     );
   }
 
@@ -911,7 +932,7 @@ export class Combat {
     if (cooldown)
       return `Cooldown until ${this.cooldownAvailableAt("action", cooldown)} ms`;
     const charge = this.charges.get(actorKey(actor)) ?? 0;
-    if (charge < (action.chargeCost ?? 0))
+    if (!Charge.Ready(charge, action.chargeCost ?? 0, less))
       return `Charge ${charge} is below the required ${action.chargeCost}`;
     return action.inputRequirement?.(this, actor);
   }
@@ -930,15 +951,12 @@ export class Combat {
   private reduceCooldown(id: string, duration: number): void {
     const full = this.fullRechargeAt.get(id);
     if (full !== undefined)
-      this.fullRechargeAt.set(
-        id,
-        Math.max(this.time, full - duration * second),
-      );
+      this.fullRechargeAt.set(id, shortenCooldown(this.time, full, duration));
     const readyAt = this.cooldowns.action.get(id);
     if (readyAt !== undefined && readyAt > this.time)
       this.cooldowns.action.set(
         id,
-        Math.max(this.time, readyAt - duration * second),
+        shortenCooldown(this.time, readyAt, duration),
       );
   }
 
@@ -1102,7 +1120,7 @@ export class Combat {
   }
 
   get totalDamage(): number {
-    return this.timeline.reduce((total, entry) => total + entry.damage, 0);
+    return DamageTotals.Total(this.timeline, 0, add);
   }
 
   result(): Result {
@@ -1113,7 +1131,12 @@ export class Combat {
     });
     return {
       totalDamage,
-      damagePerSecond: totalDamage / (this.scenario.duration / second),
+      damagePerSecond: DamageTotals.PerSecond(
+        totalDamage,
+        this.scenario.duration,
+        second,
+        divide,
+      ),
       timeline: this.timeline.map((entry) => ({
         ...entry,
         at: this.battleClock.elapsedAt(entry.at),
@@ -1150,7 +1173,13 @@ export class Combat {
         `Starting charges exceed the maximum for ${cooldown.id}`,
       );
     if (available === cooldown.maxCharges) return 0;
-    return readyAt - available * Math.round(cooldown.duration * second);
+    return Cooldowns.First(
+      readyAt,
+      available,
+      rechargeInterval(cooldown),
+      multiply,
+      subtract,
+    );
   }
 
   private applyInitialCooldownCharges(cooldown: Cooldown): void {
@@ -1170,25 +1199,33 @@ export class Combat {
   }
 
   private startedCooldownFullAt(cooldown: Cooldown): number | undefined {
-    const { id, maxCharges, duration } = cooldown;
+    const { id, maxCharges } = cooldown;
     const charges = this.initialCooldownCharges?.get(id);
-    if (maxCharges && charges !== undefined && charges < maxCharges)
-      return (
-        (this.cooldowns.action.get(id) ?? 0) +
-        (maxCharges - charges - 1) * Math.round(duration * second)
-      );
-    return this.fullRechargeAt.get(id);
+    if (!maxCharges || charges === undefined || charges >= maxCharges)
+      return this.fullRechargeAt.get(id);
+    return Cooldowns.Initial(
+      this.cooldowns.action.get(id) ?? 0,
+      charges,
+      maxCharges,
+      rechargeInterval(cooldown),
+      multiply,
+      add,
+    );
   }
 
   private startCooldown(scope: CooldownScope, cooldown: Cooldown): void {
     if (scope === "action") this.applyInitialCooldownCharges(cooldown);
-    const { ready, full } = usedCooldown(
-      cooldown,
-      this.time,
-      this.fullRechargeAt.get(cooldown.id),
+    const { id, maxCharges } = cooldown;
+    const interval = rechargeInterval(cooldown);
+    const previous = maxCharges ? (this.fullRechargeAt.get(id) ?? 0) : 0;
+    const full = Cooldowns.Use(this.time, previous, interval, add, less);
+    if (maxCharges) this.fullRechargeAt.set(id, full);
+    this.cooldowns[scope].set(
+      id,
+      maxCharges
+        ? Cooldowns.First(full, maxCharges - 1, interval, multiply, subtract)
+        : full,
     );
-    if (full !== undefined) this.fullRechargeAt.set(cooldown.id, full);
-    this.cooldowns[scope].set(cooldown.id, ready);
   }
 
   actionMarkEvents(
@@ -1453,7 +1490,11 @@ export class Combat {
     if (action.chargeCost) {
       this.charges.set(
         actorKey(actor),
-        (this.charges.get(actorKey(actor)) ?? 0) - action.chargeCost,
+        Charge.Spend(
+          this.charges.get(actorKey(actor)) ?? 0,
+          action.chargeCost,
+          subtract,
+        ),
       );
     }
     const hits = actionHits(this, actor, action);

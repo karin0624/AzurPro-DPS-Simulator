@@ -1,11 +1,17 @@
 import { actorKey } from "../characters/identity.ts";
 import facts from "../characters/input-facts.json" with { type: "json" };
-import { actionCooldowns } from "../combat.ts";
-import { chargeBlocked, prepareCharge } from "./charge.mjs";
+import { actionCooldowns, rechargeInterval } from "../combat.ts";
+import { Pruning } from "../verified/Pruning.js";
+import { beforeDeadline, chargeBlocked, prepareCharge } from "./charge.mjs";
+
+function validInterval(seconds) {
+  const interval = seconds * 1000;
+  return Number.isSafeInteger(interval) && interval > 0;
+}
 
 function reductions(rule, stage, ids, i, elapsed, party) {
   const allowance = ({ seconds, interval }) =>
-    seconds * 1000 * (1 + Math.floor(elapsed / (interval * 1000)));
+    seconds * 1000 * Pruning.MaxTriggers(elapsed, interval * 1000);
   const partyAllowance = party ? allowance(party) : 0;
   if (!rule || stage < (rule.minimumStage ?? 0)) return partyAllowance;
   if (rule.interval) return partyAllowance + allowance(rule);
@@ -31,6 +37,11 @@ export function prepareInputs(c, group) {
   const info = entry?.variants[entry.stages[stage]];
   if (!info) return;
   const reduction = member.character.combos.inputBounds.cooldownReduction;
+  if (
+    (party && !validInterval(party.interval)) ||
+    (reduction?.interval !== undefined && !validInterval(reduction.interval))
+  )
+    return;
   for (const row of group.rows) {
     const { ids } = row;
     const actions = ids.map((id) => info.actions[id]);
@@ -58,9 +69,11 @@ export function prepareInputs(c, group) {
         const earlier = used.get(cooldown.id) ?? 0;
         if (i && Number.isFinite(latest)) {
           const cut = reductions(reduction, stage, ids, i, latest, party);
+          if (!Number.isSafeInteger(cut) || cut < 0) return;
           rules.push({
             latest,
             cooldown,
+            span: rechargeInterval(cooldown),
             earlier,
             cut,
             pending: !!reduction?.pending,
@@ -75,21 +88,14 @@ export function prepareInputs(c, group) {
   }
 }
 
-/** @see [Combo inputs](../../../docs/specs/simulation.md#連携の試行) */
-function beforeDeadline(c, at) {
-  return at < c.actionDeadline && c.battleTimeAt(at) < c.scenario.duration;
-}
-
 export function blocked(c, group, row) {
   const check = row.inputCheck;
   if (!check || beforeDeadline(c, c.time + check.impossible)) return false;
   for (const rule of check.rules) {
     const { cooldown, latest, earlier, cut, pending, cost } = rule;
     if (!cooldown) {
-      if (
-        (c.charges.get(group.id) ?? 0) < cost &&
-        chargeBlocked(c, group, row)
-      ) {
+      const charge = c.charges.get(group.id) ?? 0;
+      if (charge < cost && chargeBlocked(c, group, row, charge)) {
         if (group.member.disabledKibo) return true;
         const kibo = group.member.kibo;
         return actionCooldowns(kibo.actor, kibo.special).some(
@@ -102,20 +108,34 @@ export function blocked(c, group, row) {
     }
     const ready = c.cooldownAvailableAt("action", cooldown);
     if (!earlier && ready <= c.time) continue;
-    const span = Math.round(cooldown.duration * 1000);
-    const charges = cooldown.maxCharges ?? 1;
-    const extra = Math.max(0, earlier + 1 - charges);
-    let earliest = Math.max(ready, c.time + extra * span);
-    if (cooldown.maxCharges && earlier) {
-      const full = c.startedCooldownFullAt(cooldown);
-      if (full != null)
-        earliest = Math.max(
-          earliest,
-          Math.max(c.time, full) + (earlier + 1 - charges) * span,
-        );
-    }
+    const full =
+      cooldown.maxCharges && earlier
+        ? c.startedCooldownFullAt(cooldown)
+        : undefined;
     const at = c.time + latest;
-    if (earliest <= at + cut || !beforeDeadline(c, at)) continue;
+    const first = Math.ceil(ready);
+    const last = Math.ceil(full ?? c.time);
+    if (
+      !Number.isSafeInteger(first) ||
+      !Number.isSafeInteger(at + cut) ||
+      !Number.isSafeInteger(Math.max(c.time, last) + earlier * rule.span)
+    )
+      continue;
+    // The comparison limit and recharge intervals are whole milliseconds.
+    if (
+      !Pruning.CooldownBlocked(
+        c.time,
+        first,
+        last,
+        rule.span,
+        cooldown.maxCharges ?? 1,
+        earlier,
+        at,
+        cut,
+      ) ||
+      !beforeDeadline(c, at)
+    )
+      continue;
     if (
       pending &&
       c.events.some(

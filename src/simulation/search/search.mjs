@@ -1,5 +1,8 @@
+import { add, divide, less, subtract } from "../arithmetic.ts";
 import { actorKey } from "../characters/identity.ts";
 import { Combat } from "../combat.ts";
+import { Branches } from "../verified/Branches.js";
+import { Selection } from "../verified/Selection.js";
 import { blocked, prepareInputs } from "./conditions.mjs";
 import { createFastCombat, queuedDamage } from "./fast-combat.mjs";
 import {
@@ -20,15 +23,7 @@ function combos(c, member) {
     )
     .map((row) => ({ ids: row.ids ?? row, after: row.after }));
   // After the last shared input, no other row can read the intermediate state.
-  for (const row of rows) {
-    row.shared = 0;
-    for (const other of rows) {
-      if (row === other) continue;
-      let i = 0;
-      while (i < row.ids.length && row.ids[i] === other.ids[i]) i++;
-      row.shared = Math.max(row.shared, i);
-    }
-  }
+  for (const row of rows) row.shared = Branches.Shared(row, rows, Object.is);
   const actor = member.character.actor;
   const group = { member, id: actorKey(actor), actor, rows };
   prepareInputs(c, group);
@@ -56,7 +51,7 @@ function tryCombo(start, group, row, cache) {
     }
     if (!i && blocked(token.ready.c, group, row)) return;
     node = play(token, member, id, exclusive);
-    exclusive = i >= row.shared;
+    exclusive = Branches.Exclusive(i, row.shared);
     if (!exclusive) cache = token.next ??= new Map();
   }
   const end = advance(node, node.c.time, [], false, exclusive);
@@ -91,40 +86,43 @@ function earliestInput(c) {
 function choose(root, groups) {
   root.c.firstCast = root.c.timeline.length;
   const start = root.c.battleTimeAt(earliestInput(root.c));
-  let winner;
-  let best = -Infinity;
-  let longest = 0;
+  const selection = new Selection();
+  selection.Init(undefined, -Infinity);
   const shorter = [];
-  function score(end) {
+  function score(end, depth) {
     const { c } = end;
     const until = c.battleTimeAt(Math.min(c.actionDeadline, earliestInput(c)));
-    const prior = c.totalDamage;
-    const damage = prior + queuedDamage(c, end.exclusive) - root.c.totalDamage;
-    const rate = damage / Math.max(1, until - start);
-    if (rate > best) {
-      winner = end;
-      best = rate;
-    }
+    selection.Score(
+      end,
+      depth,
+      c.totalDamage,
+      queuedDamage(c, end.exclusive),
+      root.c.totalDamage,
+      start,
+      until,
+      add,
+      subtract,
+      divide,
+      less,
+    );
   }
   function visit(node, depth) {
     if (node.c.time >= node.c.actionDeadline) return;
     for (const group of groups) {
-      if (depth > 1 && group.member === node.c.active) continue;
+      if (!Selection.Allowed(depth, group.member === node.c.active)) continue;
       for (const end of visits(node, group)) {
-        if (depth > longest) {
-          shorter.length = 0;
-          longest = depth;
-        }
-        if (depth === 3) score(end);
+        if (selection.Observe(depth)) shorter.length = 0;
+        if (depth === Selection.MaxDepth()) score(end, depth);
         else {
           visit(decision(end), depth + 1);
-          if (depth === longest) shorter.push(end);
+          if (depth === selection.longest) shorter.push({ end, depth });
         }
       }
     }
   }
   visit(root, 1);
-  for (const end of shorter) score(end);
+  for (const { end, depth } of shorter) score(end, depth);
+  const winner = selection.winner;
   // In-place scoring ran past the final input. Only commit inputs, never future hits.
   return winner?.c.reservedOrders ? replaySelection(root, winner.path) : winner;
 }

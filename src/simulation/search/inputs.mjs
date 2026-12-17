@@ -1,4 +1,5 @@
 import { gameActions, primitiveChoices } from "../characters/combos.mjs";
+import { Branches } from "../verified/Branches.js";
 import { specialDelay } from "./mark-delay.mjs";
 
 function manualAction(node, id) {
@@ -107,7 +108,7 @@ export function advance(
       special <= c.time &&
       !(specialDelay(c, remaining, node.previous) > c.time);
     if (cast || link <= c.time) {
-      if (!exclusive && node === origin) node = fork(origin);
+      if (Branches.NeedsCopy(exclusive, node === origin)) node = fork(origin);
       append(node, cast ? "special" : "joint", c.active);
       continue;
     }
@@ -122,7 +123,7 @@ export function advance(
         ? c.ultimateInputLockUntil
         : Infinity,
     );
-    if (!exclusive && node === origin) node = fork(origin);
+    if (Branches.NeedsCopy(exclusive, node === origin)) node = fork(origin);
     node.c.advanceUntil(next);
   }
   return node;
@@ -159,7 +160,9 @@ export function prepare(node, member, ids, exclusive) {
 
 export function play(token, member, id, exclusive) {
   if (!token.end) {
-    token.end = exclusive ? token.ready : fork(token.ready);
+    token.end = Branches.NeedsCopy(exclusive, true)
+      ? fork(token.ready)
+      : token.ready;
     append(token.end, "action", member, id, token.action);
   }
   return token.end;

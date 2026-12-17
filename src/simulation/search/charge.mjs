@@ -1,6 +1,8 @@
+import { add, less } from "../arithmetic.ts";
 import { lightMarkCharge, markLimit } from "../combat.ts";
 import { hanpukuChargeRecovery } from "../equipment.ts";
 import { energyBodyChargeRecovery } from "../kibo-traits.ts";
+import { Pruning } from "../verified/Pruning.js";
 
 function groupSettings(c, group) {
   const { actor, member } = group;
@@ -48,7 +50,7 @@ export function prepareCharge(c, group, row, actions, delay) {
   const { rate, wind, effects } = settings;
   let gain =
     Math.max(0, group.actor.chargePerSecond?.active ?? 0) *
-    (1 + Math.floor(delay / 1000)) *
+    Pruning.MaxTriggers(delay, 1000) *
     rate;
   for (let i = 0; i < ultimate; i++) {
     const { hitCharge } = actions[i];
@@ -83,17 +85,41 @@ function queuedCharge(c, group, until) {
   return gain;
 }
 
+const elapsedAt = (combat, at) => combat.battleTimeAt(at);
+
 /** @see [Combo inputs](../../../docs/specs/simulation.md#連携の試行) */
-export function chargeBlocked(c, group, row) {
+export function beforeDeadline(c, at) {
+  return (
+    Number.isSafeInteger(at) &&
+    Pruning.BeforeDeadline(
+      c,
+      at,
+      c.actionDeadline,
+      c.scenario.duration,
+      elapsedAt,
+    )
+  );
+}
+
+// Keep borderline inputs when rounding could underestimate recovery.
+function insufficient(charge, bound, pending) {
+  return Pruning.ChargeBlocked(
+    charge,
+    bound.gain,
+    pending,
+    1e-7,
+    bound.cost,
+    add,
+    less,
+  );
+}
+
+export function chargeBlocked(c, group, row, charge) {
   const bound = row.chargeLimit;
   if (!bound || c.active !== group.member) return false;
-  const charge = c.charges.get(group.id) ?? 0;
-  // Keep borderline inputs when rounding could underestimate recovery.
-  if (charge + bound.gain + 1e-7 >= bound.cost) return false;
+  if (!insufficient(charge, bound, 0)) return false;
   const until = c.time + bound.delay;
-  if (until >= c.actionDeadline || c.battleTimeAt(until) >= c.scenario.duration)
-    return false;
-  return (
-    charge + bound.gain + queuedCharge(c, group, until) + 1e-7 < bound.cost
-  );
+  if (!beforeDeadline(c, until)) return false;
+  const pending = queuedCharge(c, group, until);
+  return Number.isFinite(pending) && insufficient(charge, bound, pending);
 }
