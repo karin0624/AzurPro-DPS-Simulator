@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { waitForResult } from "./calculation.ts";
 
 const workerScript = "**/simulation-worker-*.js";
 
@@ -35,7 +36,7 @@ test("計算中の表示から結果に切り替わり、入力変更で前の�
     resume.resolve();
   }
 
-  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+  await waitForResult(page, 60);
   await expect(loading).toBeHidden();
   await expect(calculate).toHaveAccessibleName("計算する");
   await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
@@ -54,6 +55,6 @@ test("計算に失敗した場合にエラーを表示し、同じ条件で再�
   await expect(page.locator("#total")).toHaveText("—");
   await expect(page).not.toHaveURL(/result=1/);
   await calculate.click();
-  await expect(page.getByRole("heading", { name: "60秒の結果" })).toBeVisible();
+  await waitForResult(page, 60);
   await expect(page.getByText(/計算に失敗しました/)).toBeHidden();
 });

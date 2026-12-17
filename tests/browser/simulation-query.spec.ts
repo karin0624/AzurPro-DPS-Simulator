@@ -8,6 +8,7 @@ import {
   shalleName,
   tushanXiaoyuName,
 } from "../characters/identities.ts";
+import { calculate, waitForResult } from "./calculation.ts";
 
 test("戦闘時間・編成・結果をURLから復元できる", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -20,7 +21,6 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const anima = page.getByRole("dialog", { name: "アニマを選択" });
   const kibo = page.getByRole("dialog", { name: "キボを選択" });
   const equipment = page.getByRole("dialog", { name: "装備セットを選択" });
-  const calculate = page.getByRole("button", { name: "計算する" });
   const total = page.locator("#total");
 
   const beforeCharacter = page.url();
@@ -77,7 +77,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   const beforeEquipment = page.url();
   await main.getByRole("button", { name: "秘刃の破勢" }).click();
   await equipment.getByRole("button", { name: "星月の和音" }).click();
-  await calculate.click();
+  await calculate(page);
   await expect(total).toHaveText(/^[1-9][\d,]+$/);
   const calculatedTotal = (await total.textContent()) ?? "";
   const calculatedUrl = page.url();
@@ -94,6 +94,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await expect(total).toHaveText("—");
   await page.goForward();
   await expect(page).toHaveURL(calculatedUrl);
+  await waitForResult(page, 240);
   await expect(total).toHaveText(calculatedTotal);
 
   await page.getByText("1分", { exact: true }).click();
@@ -101,6 +102,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await expect(total).toHaveText("—");
   await page.goBack();
   await expect(page).toHaveURL(calculatedUrl);
+  await waitForResult(page, 240);
   await expect(page.getByRole("radio", { name: "4分" })).toBeChecked();
   await expect(total).toHaveText(calculatedTotal);
   await page.goForward();
@@ -130,9 +132,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
 
   const shared = await context.newPage();
   await shared.goto(calculatedUrl);
-  await expect(
-    shared.getByRole("heading", { name: "240秒の結果" }),
-  ).toBeVisible();
+  await waitForResult(shared, 240);
   await expect(shared.locator("#total")).toHaveText(calculatedTotal);
   await expect(
     shared.getByRole("table", { name: "行動タイムライン" }),
@@ -167,6 +167,7 @@ test("日本語名を使う旧URLを固定IDに更新して編成と結果を復
   await expect(
     cards.nth(2).getByRole("button", { name: "旅路の錬磨" }),
   ).toBeVisible();
+  await waitForResult(page);
   await expect(page.locator("#total")).toHaveText(/^[1-9][\d,]+$/);
 
   query.set("main.anima", "in-training");
@@ -216,7 +217,5 @@ test("無効なURL条件には選択可能な既定値を使う", async ({ page 
   await expect(
     cards.nth(2).getByRole("button", { name: metsaName }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "240秒の結果" })).toBeVisible({
-    timeout: 10_000,
-  });
+  await waitForResult(page, 240);
 });
