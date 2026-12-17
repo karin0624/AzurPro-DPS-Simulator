@@ -14,12 +14,13 @@ import {
   type Scenario,
 } from "../src/simulation/types.ts";
 import type { SimulationOptions } from "../src/simulation/validation.ts";
-import { actionFor } from "./characters/actions.ts";
+import { actionFor, soloBattle } from "./characters/actions.ts";
 import {
   hanYouyouId,
   hanYouyouName,
   mittyId,
   rubinaId,
+  symphoriaId,
 } from "./characters/identities.ts";
 
 function fastCombat(scenario: Scenario, options?: SimulationOptions): Combat {
@@ -217,4 +218,20 @@ test(`${hanYouyouName}の星極の初撃前後で分岐しても宝物発見！�
   after.advanceUntil(end);
   assert.equal(expiry(before), initial);
   assert.equal(expiry(after), initial);
+});
+
+test("未着弾のチャージ攻撃は開花の追加攻撃と刻印消費によるEXダメージまで含めて比較する", () => {
+  const resources = { 開花: 4 };
+  const reference = soloBattle(symphoriaId, 0, resources);
+  const fast = fastCombat(
+    { ...preset, members: reference.members },
+    { initialState: { resources } },
+  );
+  for (const combat of [reference, fast]) {
+    combat.gainMarks("wind", 1);
+    combat.startAction(combat.main, actionFor(combat, combat.main, "charged"));
+  }
+  reference.advanceUntil(3000);
+  assert.equal(reference.countMarks("wind"), 0);
+  assert.equal(queuedDamage(fast, false), reference.totalDamage);
 });

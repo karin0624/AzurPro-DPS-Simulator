@@ -112,6 +112,7 @@ const actor: Actor = {
   name: "ノノ",
   level: 100,
   baseAttack: 655,
+  baseDefense: 162,
   baseHp: 3655,
   baseExStrength: 194,
   breakValue: 770,
@@ -169,5 +170,5 @@ export const nono: Character = {
   normalAttack,
   onEntry: entry,
   jointAttack: { element: "earth", multiplier: 12.6, breakMultiplier: 0.5416 },
-  starBlessings: { baseAttack: 484, baseHp: 1860 },
+  starBlessings: { baseAttack: 484, baseDefense: 87, baseHp: 1860 },
 };

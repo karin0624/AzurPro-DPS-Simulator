@@ -136,6 +136,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 726,
+  baseDefense: 162,
   baseHp: 3655,
   baseExStrength: 280,
   breakValue: 375,
@@ -193,6 +194,7 @@ export const maple: Character = {
   ultimate,
   starBlessings: {
     baseAttack: 224,
+    baseDefense: 89,
     baseHp: 1820,
     baseExStrength: 416,
   },

@@ -948,7 +948,7 @@ test("同じロールのアニマだけを選べ、装備セットも変更で�
     ).toBeVisible();
     await expect(anima.getByRole("button", { name: "花ノ舞" })).toHaveCount(0);
     await expect(anima.getByRole("button")).toHaveCount(
-      member === mapleName ? 7 : 6,
+      member === mapleName ? 8 : 6,
     );
     await page.keyboard.press("Escape");
   }

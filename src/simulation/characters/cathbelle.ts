@@ -151,6 +151,7 @@ const actor: Actor = {
   name: "キャスベル",
   level: 100,
   baseAttack: 655,
+  baseDefense: 160,
   baseHp: 3600,
   baseExStrength: 202,
   breakValue: 770,
@@ -237,5 +238,5 @@ export const cathbelle: Character = {
     multiplier: 18.9,
     breakMultiplier: 0.3333,
   },
-  starBlessings: { baseAttack: 480, baseHp: 1880 },
+  starBlessings: { baseAttack: 480, baseDefense: 87, baseHp: 1880 },
 };

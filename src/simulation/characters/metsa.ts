@@ -185,6 +185,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 747,
+  baseDefense: 165,
   baseHp: 3975,
   baseExStrength: 230,
   breakValue: 375,
@@ -216,7 +217,7 @@ export const metsa: Character = {
   jointAttack: { element: "wood", multiplier: 0.84, breakMultiplier: 0.7083 },
   actor,
   ultimate,
-  starBlessings: { baseAttack: 420, baseHp: 2100 },
+  starBlessings: { baseAttack: 420, baseDefense: 91, baseHp: 2100 },
   elements,
   normalAttack: {
     id: "normal",

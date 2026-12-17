@@ -129,6 +129,7 @@ const actor: Actor = {
   name: "アビィ",
   level: 100,
   baseAttack: 786,
+  baseDefense: 168,
   baseHp: 3794,
   baseExStrength: 190,
   breakValue: 770,
@@ -217,7 +218,7 @@ export const abby: Character = {
   normalAttack: normals[0],
   onEntry: entry,
   jointAttack: { element: "water", multiplier: 18.9, breakMultiplier: 0.4416 },
-  starBlessings: { baseAttack: 484, baseHp: 1860 },
+  starBlessings: { baseAttack: 484, baseDefense: 87, baseHp: 1860 },
   onBattleStart: (combat, actor) => {
     if (combat.characterStageFor(actor) < 1) return;
     combat.buff({

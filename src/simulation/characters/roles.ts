@@ -19,4 +19,9 @@ export const characterRoles: Record<string, Role> = {
   pengpeng: "amplification",
   katalua: "support",
   anais: "support",
+  lily: "amplification",
+  "minamoto-chiyo": "burst",
+  morwyn: "onslaught",
+  symphoria: "onslaught",
+  terara: "onslaught",
 };

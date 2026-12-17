@@ -137,6 +137,7 @@ const actor: Actor = {
   name: "ファランタ",
   level: 100,
   baseAttack: 789,
+  baseDefense: 168,
   baseHp: 3780,
   baseExStrength: 194,
   breakValue: 770,
@@ -212,5 +213,5 @@ export const faridah: Character = {
   normalAttack,
   onEntry: entry,
   jointAttack: { element: "wind", multiplier: 18.9, breakMultiplier: 0.5 },
-  starBlessings: { baseAttack: 484, baseHp: 1860 },
+  starBlessings: { baseAttack: 484, baseDefense: 87, baseHp: 1860 },
 };

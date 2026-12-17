@@ -6,6 +6,7 @@ type EquipmentPiece = {
   affixes: Partial<Record<number, number>>;
 };
 
+/** @see [Equipment stats](../../docs/specs/mechanics.md#比較に使う条件) */
 const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
   1468611: {
     main: { bonuses: { attackRate: 0.3 }, elementBonuses: { wind: 0.36 } },
@@ -285,8 +286,74 @@ const legendaryEquipmentAtLevel15: Record<number, EquipmentPiece> = {
     main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { earth: 0.36 } },
     affixes: { 1002: 4, 1003: 3, 1022: 3 },
   },
+  1468511: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { lightning: 0.36 } },
+    affixes: { 1001: 3, 1007: 3, 1015: 4 },
+  },
+  1460911: {
+    main: { flatHp: 3150 },
+    affixes: { 1001: 3, 1004: 4, 1007: 3 },
+  },
+  1461011: {
+    main: { flatDefense: 148 },
+    affixes: { 1008: 4, 1012: 2, 1018: 3 },
+  },
+  1461111: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { lightning: 0.36 } },
+    affixes: { 1008: 4, 1018: 4, 1023: 2 },
+  },
+  1461411: {
+    main: {
+      bonuses: { cooldownReduction: 0.1 },
+      elementBonuses: { lightning: 0.36 },
+    },
+    affixes: { 1007: 4, 1008: 2, 1015: 2, 1023: 2 },
+  },
+  1461311: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1008: 4, 1014: 4, 1015: 2 },
+  },
+  1461611: {
+    main: {
+      bonuses: { cooldownReduction: 0.1 },
+      elementBonuses: { wind: 0.36 },
+    },
+    affixes: { 1007: 4, 1008: 2, 1014: 2, 1015: 2 },
+  },
+  1460411: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1001: 6, 1008: 4, 1015: 2 },
+  },
+  1460711: {
+    main: { bonuses: { exStrength: 320 }, elementBonuses: { fire: 0.36 } },
+    affixes: { 1004: 2, 1005: 3, 1007: 2, 1020: 4 },
+  },
+  1465411: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1002: 4, 1003: 1, 1004: 3, 1006: 4 },
+  },
+  1465811: {
+    main: { bonuses: { chargeRecovery: 0.3 }, elementBonuses: { wind: 0.36 } },
+    affixes: { 1001: 3, 1004: 3, 1013: 4 },
+  },
+  1468011: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { dark: 0.36 } },
+    affixes: { 1002: 3, 1009: 2, 1017: 3, 1025: 1 },
+  },
+  1462011: {
+    main: { bonuses: { attackRate: 0.3 }, elementBonuses: { dark: 0.36 } },
+    affixes: { 1006: 2, 1010: 6, 1017: 1, 1025: 1 },
+  },
+  1462311: {
+    main: {
+      bonuses: { criticalDamageBonus: 0.29 },
+      elementBonuses: { dark: 0.36 },
+    },
+    affixes: { 1002: 1, 1004: 2, 1009: 6, 1025: 1 },
+  },
 };
 
+/** @see [Equipment affixes](../../docs/specs/mechanics.md#比較に使う条件) */
 const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   1001: {
     3: { flatAttack: 70 },
@@ -314,6 +381,7 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   1004: {
     4: { defenseRate: 0.17 },
     6: { defenseRate: 0.33 },
+    10: { defenseRate: 0.68 },
     12: { defenseRate: 0.75 },
   },
   1005: {
@@ -328,16 +396,20 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
     8: { hpRate: 0.265 },
     9: { hpRate: 0.305 },
     10: { hpRate: 0.34 },
+    11: { hpRate: 0.365 },
   },
   1007: {
     3: { bonuses: { exStrength: 50 } },
     4: { bonuses: { exStrength: 70 } },
+    9: { bonuses: { exStrength: 245 } },
     10: { bonuses: { exStrength: 270 } },
   },
   1008: {
     2: { bonuses: { exCriticalRate: 0.0225 } },
     3: { bonuses: { exCriticalRate: 0.03 } },
     6: { bonuses: { exCriticalRate: 0.0825 } },
+    7: { bonuses: { exCriticalRate: 0.105 } },
+    10: { bonuses: { exCriticalRate: 0.17 } },
   },
   1009: {
     2: { bonuses: { criticalRate: 0.025 } },
@@ -350,11 +422,13 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   },
   1012: {
     1: { bonuses: { resonanceCooldownReduction: 0.015 } },
+    2: { bonuses: { resonanceCooldownReduction: 0.02 } },
     3: { bonuses: { resonanceCooldownReduction: 0.025 } },
     6: { bonuses: { resonanceCooldownReduction: 0.06 } },
   },
   1013: {
     3: { bonuses: { chargeRecovery: 0.05 } },
+    4: { bonuses: { chargeRecovery: 0.07 } },
     6: { bonuses: { chargeRecovery: 0.12 } },
   },
   1014: {
@@ -367,6 +441,7 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
     1: { actionBonuses: { 星響スキル: 0.035, 星極スキル: 0.035 } },
     2: { actionBonuses: { 星響スキル: 0.045, 星極スキル: 0.045 } },
     6: { actionBonuses: { 星響スキル: 0.13, 星極スキル: 0.13 } },
+    7: { actionBonuses: { 星響スキル: 0.16, 星極スキル: 0.16 } },
   },
   1016: {
     6: { hpRate: 0.09, bonuses: { attackRate: 0.175 } },
@@ -376,6 +451,10 @@ const affixStats: Partial<Record<number, Record<number, StatSource>>> = {
   1017: {
     6: { flatDefense: 24, bonuses: { criticalDamageBonus: 0.22 } },
     10: { flatDefense: 40, bonuses: { criticalDamageBonus: 0.35 } },
+  },
+  1018: {
+    3: { hpRate: -0.02, bonuses: { defensePenetration: 0.06 } },
+    7: { hpRate: -0.04, bonuses: { defensePenetration: 0.16 } },
   },
   1019: {
     3: { defenseRate: -0.02, bonuses: { criticalRate: 0.04 } },

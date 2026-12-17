@@ -287,6 +287,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 795,
+  baseDefense: 165,
   baseHp: 3752,
   baseExStrength: 466,
   breakValue: 375,
@@ -379,6 +380,7 @@ export const tushanXiaoyu: Character = {
   ultimate,
   starBlessings: {
     baseAttack: 232,
+    baseDefense: 82,
     baseHp: 1780,
     baseExStrength: 462,
   },

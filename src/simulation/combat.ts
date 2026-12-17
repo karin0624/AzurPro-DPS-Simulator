@@ -1710,42 +1710,12 @@ export class Combat {
           );
           breakMultiplierOnConsume = 0;
         }
-        this.changeMarks(element, -count);
-        if (hit.overlimitHitsPerMark) {
-          for (let mark = 0; mark < count; mark++)
-            this.dealOverlimit(entry, element, 0.4);
-        } else {
-          this.dealOverlimit(entry, element, 0.4 * count);
-        }
-        if (element === "fire") {
-          this.applyDamageOverTime(6);
-          const snapshot = this.bonuses(actor, { element, periodic: true });
-          this.schedule(intervalTimes(1, 1, 6), (combat) => {
-            if (combat.entry)
-              combat.recordOverlimitDamage(
-                combat.entry,
-                element,
-                0.1 * count,
-                snapshot,
-              );
-          });
-        }
-        const effect = markConsumptionBuff(this, actor, element, count);
-        if (element === "water" || element === "dark") {
-          const resource = element === "water" ? "浸没" : "崩壊";
-          this.setResource(resource, (this.resource(resource) + 1) % 5);
-        }
-        if (element === "wind") {
-          this.gainCharge(actor, count * this.scenario.windCharge.consumed);
-        }
-        if (element === "light") {
-          this.fixedDamage(actor, 0.3 * count, "真ダメージ");
-          this.gainCharge(actor, lightMarkCharge);
-        }
-        if (effect) this.buff(effect);
-        actor.onConsumeMarks?.(this, actor);
-        consumeAnimaMark(this, actor, element, entry.category);
-        consumeMarkWithEquipment(this, actor);
+        this.applyMarkConsumption(
+          entry,
+          element,
+          count,
+          hit.overlimitHitsPerMark,
+        );
         hit.onConsumeMarks?.(this, actor);
         const refund = refundedMarks(hit, element, consumes, count);
         if (refund) this.gainMarks(element, refund);
@@ -1760,7 +1730,7 @@ export class Combat {
     if (hit.selfBuff) this.buff({ ...hit.selfBuff, target: actorKey(actor) });
     if (hit.partyBuff) this.buff({ ...hit.partyBuff, target: partyTarget });
     actor.onDamage?.(this, actor);
-    this.criticalHit(actor, bonuses.criticalRate ?? 0);
+    this.criticalHit(actor, bonuses.criticalRate ?? 0, entry.category);
     hitWithEquipment(this, actor, entry.category);
     if (this.hasDamageCallback) {
       const elapsed = this.battleTime;
@@ -1771,6 +1741,56 @@ export class Combat {
     }
     hitAnima(this, actor, hit.element, entry.category);
     return breakDamage;
+  }
+
+  consumeMark(element: Element): void {
+    if (this.entry && this.marks[element] > 0)
+      this.applyMarkConsumption(this.entry, element, 1);
+  }
+
+  private applyMarkConsumption(
+    entry: TimelineEntry,
+    element: Element,
+    count: number,
+    perMark = false,
+  ): void {
+    const { actor } = entry;
+    this.changeMarks(element, -count);
+    if (perMark) {
+      for (let mark = 0; mark < count; mark++)
+        this.dealOverlimit(entry, element, 0.4);
+    } else {
+      this.dealOverlimit(entry, element, 0.4 * count);
+    }
+    if (element === "fire") {
+      this.applyDamageOverTime(6);
+      const snapshot = this.bonuses(actor, { element, periodic: true });
+      this.schedule(intervalTimes(1, 1, 6), (combat) => {
+        if (combat.entry)
+          combat.recordOverlimitDamage(
+            combat.entry,
+            element,
+            0.1 * count,
+            snapshot,
+          );
+      });
+    }
+    const effect = markConsumptionBuff(this, actor, element, count);
+    if (element === "water" || element === "dark") {
+      const resource = element === "water" ? "浸没" : "崩壊";
+      this.setResource(resource, (this.resource(resource) + 1) % 5);
+    }
+    if (element === "wind") {
+      this.gainCharge(actor, count * this.scenario.windCharge.consumed);
+    }
+    if (element === "light") {
+      this.fixedDamage(actor, 0.3 * count, "真ダメージ");
+      this.gainCharge(actor, lightMarkCharge);
+    }
+    if (effect) this.buff(effect);
+    actor.onConsumeMarks?.(this, actor);
+    consumeAnimaMark(this, actor, element, entry.category);
+    consumeMarkWithEquipment(this, actor);
   }
 
   private breakDamage(
@@ -2030,8 +2050,12 @@ export class Combat {
     actor.onOverlimitDamage?.(this, actor, element);
   }
 
-  private criticalHit(actor: Actor, criticalRate: number): void {
-    criticalHitWithEquipment(this, actor, criticalRate);
+  private criticalHit(
+    actor: Actor,
+    criticalRate: number,
+    category?: Action["category"],
+  ): void {
+    criticalHitWithEquipment(this, actor, criticalRate, category);
     criticalHitAnima(this, actor, criticalRate);
   }
 

@@ -1,6 +1,6 @@
 import type { KiboId } from "../kibo-catalog.ts";
 import type { ConfiguredMember, Loadout } from "../preset.ts";
-import { fourStarTuningStats, type TuningStats } from "../stats.ts";
+import type { TuningStats } from "../stats.ts";
 import { second } from "../timing.ts";
 import { abby } from "./abby.ts";
 import { anais } from "./anais.ts";
@@ -9,16 +9,21 @@ import { faridah } from "./faridah.ts";
 import { hanYouyou } from "./han-youyou.ts";
 import { katalua } from "./katalua.ts";
 import { lanXiangzi } from "./lan-xiangzi.ts";
+import { lily } from "./lily.ts";
 import { luruka } from "./luruka.ts";
 import { maple } from "./maple.ts";
 import { metsa } from "./metsa.ts";
+import { minamotoChiyo } from "./minamoto-chiyo.ts";
 import { mitty } from "./mitty.ts";
+import { morwyn } from "./morwyn.ts";
 import { nono } from "./nono.ts";
 import { peipei } from "./peipei.ts";
 import { pengpeng } from "./pengpeng.ts";
 import { rubina } from "./rubina.ts";
 import { shalle } from "./shalle.ts";
 import { starborn } from "./starborn.ts";
+import { symphoria } from "./symphoria.ts";
+import { terara } from "./terara.ts";
 import { tushanXiaoyu } from "./tushan-xiaoyu.ts";
 
 type SupportPreset = { id: string; kibo: KiboId };
@@ -62,6 +67,34 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
         { id: "nono", kibo: "black-white-wuan" },
       ],
     },
+    "minamoto-chiyo": {
+      mainKibo: "kibo-500220",
+      supports: [
+        { id: "cathbelle", kibo: "black-white-wuan" },
+        { id: "luruka", kibo: "cloneck" },
+      ],
+    },
+    morwyn: {
+      mainKibo: "kibo-500056",
+      supports: [
+        { id: "faridah", kibo: "radiva" },
+        { id: "luruka", kibo: "kibo-500814" },
+      ],
+    },
+    symphoria: {
+      mainKibo: "kibo-500056",
+      supports: [
+        { id: "faridah", kibo: "kibo-500220" },
+        { id: "luruka", kibo: "dream-nine-tail" },
+      ],
+    },
+    terara: {
+      mainKibo: "dragblaze",
+      supports: [
+        { id: "abby", kibo: "cloneck" },
+        { id: "luruka", kibo: "dream-nine-tail" },
+      ],
+    },
   },
   [fourMinutes]: {
     "tushan-xiaoyu": {
@@ -92,6 +125,34 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
         { id: "faridah", kibo: "cloneck" },
       ],
     },
+    "minamoto-chiyo": {
+      mainKibo: "kibo-500220",
+      supports: [
+        { id: "cathbelle", kibo: "dying-light-starmie" },
+        { id: "luruka", kibo: "cloneck" },
+      ],
+    },
+    morwyn: {
+      mainKibo: "kibo-500056",
+      supports: [
+        { id: "faridah", kibo: "radiva" },
+        { id: "luruka", kibo: "kibo-500814" },
+      ],
+    },
+    symphoria: {
+      mainKibo: "kibo-500814",
+      supports: [
+        { id: "faridah", kibo: "kibo-500056" },
+        { id: "luruka", kibo: "dream-nine-tail" },
+      ],
+    },
+    terara: {
+      mainKibo: "radiva",
+      supports: [
+        { id: "abby", kibo: "dream-nine-tail" },
+        { id: "luruka", kibo: "kibo-500056" },
+      ],
+    },
   },
 };
 
@@ -106,6 +167,9 @@ export type PresetMember = Pick<
     | { rarity: 4; tuningStats?: TuningStats }
     | { rarity: 5; tuningStats: TuningStats }
   );
+
+const windTuning = { baseExStrength: 40, elementBonuses: { wind: 0.06 } };
+const fireTuning = { baseExStrength: 40, elementBonuses: { fire: 0.06 } };
 
 export const memberPresets: readonly PresetMember[] = [
   {
@@ -138,7 +202,7 @@ export const memberPresets: readonly PresetMember[] = [
     rarity: 5,
     tuningStats: {
       3: { baseHp: 800, bonuses: { chargeRecovery: 0.05 } },
-      5: { baseHp: 800 },
+      5: { baseDefense: 60, baseHp: 800 },
     },
     isMain: false,
     actionGuide: {
@@ -172,7 +236,7 @@ export const memberPresets: readonly PresetMember[] = [
         bonuses: { chargeRecovery: 0.05 },
         elementBonuses: { ice: 0.08 },
       },
-      5: { baseHp: 800, elementBonuses: { ice: 0.08 } },
+      5: { baseDefense: 60, baseHp: 800, elementBonuses: { ice: 0.08 } },
     },
     isMain: false,
     actionGuide: {
@@ -464,10 +528,6 @@ export const memberPresets: readonly PresetMember[] = [
   {
     character: pengpeng,
     rarity: 4,
-    tuningStats: {
-      3: fourStarTuningStats[3],
-      5: { ...fourStarTuningStats[5], baseDefense: 50 },
-    },
     isMain: false,
     actionGuide: {
       label: "バフ維持",
@@ -481,6 +541,92 @@ export const memberPresets: readonly PresetMember[] = [
     },
     anima: "secrets-of-kung-fu",
     equipment: "hajin-no-yushi",
+  },
+  {
+    character: lily,
+    rarity: 4,
+    isMain: false,
+    actionGuide: {
+      label: "刻印供給",
+      summary:
+        "星響スキルで味方の風属性ダメージを上げ、風の刻印を1つ獲得する。星極スキルでは風の刻印を3つ獲得する。",
+    },
+    kibo: "froglemi",
+    anima: "sweet-time",
+    equipment: "hajin-no-yushi",
+  },
+  {
+    character: minamotoChiyo,
+    rarity: 5,
+    tuningStats: {
+      3: {
+        baseAttack: 50,
+        bonuses: { criticalDamageBonus: 0.08 },
+        elementBonuses: { dark: 0.08 },
+      },
+      5: {
+        baseAttack: 50,
+        bonuses: { criticalDamageBonus: 0.08, defensePenetration: 0.04 },
+      },
+    },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "星響・星極スキルや2段階チャージで「業火」をため、通常攻撃の3〜5段目で「鬼手」の連携攻撃を出す。闇の刻印が2つ以上あると「鬼手」のダメージが50%増える。",
+    },
+    kibo: "kibo-500360",
+    anima: "spiritshadow-slash",
+    equipment: "hijin-no-hasei",
+  },
+  {
+    character: morwyn,
+    rarity: 5,
+    tuningStats: {
+      3: {
+        baseExStrength: 50,
+        bonuses: { exCriticalRate: 0.05 },
+        elementBonuses: { lightning: 0.08 },
+      },
+      5: { baseExStrength: 50, elementBonuses: { wind: 0.08 } },
+    },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "星閃スキルか星響スキルから追撃を出し、通常攻撃の4・5段目につなぐ。星極スキルで雷と風の刻印を消費し、星響スキルと星閃スキルを再使用できるようにする。",
+    },
+    kibo: "kibo-500070",
+    anima: "kitchen-secrets",
+    equipment: "seigetsu-no-waon",
+  },
+  {
+    character: symphoria,
+    rarity: 4,
+    tuningStats: { 3: windTuning, 5: windTuning },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "通常攻撃で「風語」を10スタックため、「風の息吹」を発動する。チャージ攻撃で「開花」を重ねて風か木の刻印を消費する。",
+    },
+    kibo: "morphore",
+    anima: "the-wind-speaks-of-wishes",
+    equipment: "seigetsu-no-waon",
+  },
+  {
+    character: terara,
+    rarity: 4,
+    tuningStats: { 3: fireTuning, 5: fireTuning },
+    isMain: true,
+    actionGuide: {
+      label: "主力",
+      summary:
+        "星閃・星響・星極スキルや通常攻撃5段目で「燃焼」を獲得し、派生チャージ攻撃につなぐ。星極スキルでは火と風の刻印を消費する。",
+    },
+    kibo: "dragblaze",
+    anima: "hunter-s-code",
+    equipment: "ozora-no-shirabe",
   },
 ];
 

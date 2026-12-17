@@ -29,6 +29,8 @@
 | ルビーナ     |   1.90秒 | 26.633〜29.533   | 09:48               | [26秒台](https://www.bilibili.com/video/BV1GLkUz1Ej1/?t=26)                                                                                                                               |
 | ルルカ       |   2.63秒 | 7.900〜11.533    | 09:03、09:02        | [8秒台](https://www.bilibili.com/video/BV15rk9zAEbx/?t=8)・[復帰後](https://www.bilibili.com/video/BV15rk9zAEbx/?t=11)                                                                    |
 
+[攻撃の時刻と命中数](#攻撃の時刻と命中数)に記載した5人の停止時間は実測前の推定値。モーレン、シンフォーリア、リリィは初撃までの時間（順に135、133、150フレーム）を使う。源千代とテララは上表の中央値の1.95秒とする。
+
 ### 映像の読み方
 
 - カタル、星臨者、ファランタ、ミィティは、演出で時計が隠れる前後の表示を比べた。ミィティは別の映像でも演出の長さを確認した。
@@ -65,6 +67,14 @@
 | [メーツァ](https://promilia.wiki/content/v2/details/hero/107002.json.gz) | 星響スキルの18発は初撃から最終撃まで等間隔で当たる。初撃は0.25秒後と仮定し、最終撃には正式版の114フレーム目を使う。種はチャージ終了時にまとめて拾う。   |
 | [蘭香子](https://promilia.wiki/content/v2/details/hero/101014.json.gz)   | 星響スキルは30・35・40・45フレーム目に当たる。木棺は召喚の3秒後から18秒後まで3秒おきに攻撃する。各回で同じ属性の攻撃が複数回当たる場合は1回にまとめる。 |
 | [ルルカ](https://promilia.wiki/content/v2/details/hero/108002.json.gz)   | 「勇気のアウラ」は召喚時の一撃に続いて、3秒おきに最大13回攻撃する。                                                                                     |
+
+次の5人は[スキルのレベル別倍率](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_level.json)と各キャラクターの攻撃データを参照した。命中の時刻や効果の順序を特定できない部分は次のように仮定する。
+
+- [源千代](https://promilia.wiki/content/v2/details/hero/104001.json.gz)は日本版のゲーム画面（Lv.1・9・11）の倍率と効果を優先した。通常攻撃は3段目を最大まで連打し、各段の命中数を1・3・13・8・6とする。「鬼手」は各段の開始時に闇の刻印を判定し、3段目の最初の3回は各1発、以降は1回分の倍率を3発に分ける。チャージ攻撃は2段階までため、ミィティと同じく通常78フレーム、短縮時39フレームとする。チャージ攻撃は10発、星響・星極スキルは各7発、星閃スキルは6発。命中間隔、体勢へのダメージ、星極チャージの回復量は他の爆発キャラクターを参考にした推定値。[調律の効果](https://game8.jp/azurpromilia/851705)も参照した。
+- [モーレン](https://promilia.wiki/content/v2/details/hero/109001.json.gz)は星閃スキルが0.25秒後から1秒後までに4回当たるとし、1発の星極チャージ回復量を0.9、体勢への倍率を0.225とした。「煌めき」中は通常攻撃4段目の初撃で雷の刻印を消費し、5段目の初撃で獲得する。[追撃](https://game8.jp/azurpromilia/846244)は[攻撃の分類](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skillsub_logic.json)で10900143のタグが2のため、装備などの判定ではチャージ攻撃として扱う。通常のチャージ攻撃固有の星極チャージ回復は付けない。天賦の最終EXダメージ増加は他のEXダメージ増加と加算する。
+- [シンフォーリア](https://promilia.wiki/content/v2/details/hero/107001.json.gz)の通常攻撃と移動射撃は12フレーム目から、チャージ攻撃は27・33フレーム目に当たる。通常攻撃1段目とチャージ攻撃に続く攻撃は6フレーム間隔とする。星響スキルの風属性の5発は57フレーム目から6フレームおき、別の5発は80フレーム目にまとめて当てる。[開花](https://game8.jp/azurpromilia/846256)は4スタックに達した次の矢で発動し、風、木の順に刻印を1つ消費する。調律4の星極スキルでは風の刻印を消費したときに木の刻印を1つ獲得し、直ちに消費する。
+- [テララ](https://promilia.wiki/content/v2/details/hero/108001.json.gz)は通常攻撃5段目の最終撃を46フレーム目とする。[派生チャージ攻撃](https://game8.jp/azurpromilia/846255)は最大まで持続させ、連続突き12発の後に4発が当たる。118フレーム目の突きから次の入力までの時間を数え、153フレーム目で火の刻印を消費し、167フレーム目を最終撃とする。各命中で本人だけが回復する。星極スキルは128フレーム目に火、138〜208フレーム目に10フレーム間隔で風が当たる。
+- [リリィ](https://promilia.wiki/content/v2/details/hero/102001.json.gz)は星極スキルの初撃で風の刻印を3つ獲得する。敵から攻撃を受けないため、[「意志」によるガード](https://game8.jp/azurpromilia/846258)やガード成功を条件とする効果は発動しない。テララの調律1は常にHP条件を満たす。
 
 キボの弾は、着弾時刻が分からない場合は原則として発射の0.5秒後に当たるものとする。攻撃回数と継続時間だけが分かる場合は、各回の間隔を等しくする。
 
@@ -138,3 +148,9 @@
 | 装備         | 推奨Lv.45装備、伝説品質、強化+15、重ね+6                                 | [推奨装備](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_recommend.json)・[主ステータス](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_main.json)・[追加効果](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skill_entry.json)・[セット効果](https://game8.jp/azurpromilia/847912)                                                                                                                                                                                             |
 | アニマ       | Lv.100                                                                   | [アニマ](https://promilia.ennead.cc/ja/anima)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | キボ         | Lv.100、スキルLv.5、絆Lv.10、潜在能力SSS、源脈変異と自身の図鑑報酬は最大 | [絆](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_favorability.json)・[能力継承](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/CN/tables/pet_attributeinheritance.json)・[潜在能力](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/apc/kibo_potentials.json)・[源脈変異](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/pet_starsoul.json)                                                                                                                  |
+
+防御力は[キャラクターのLv.100の能力値](https://promilia.wiki/content/v2/details/hero/101010.json.gz)に臨階・星祝・調律の上昇分と[アニマのLv.100の能力値](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/soulessence_value.json)を加えた値を基準とする。防御力の割合補正を適用してから固定値を足し、装着したキボへの継承量を計算する。
+
+[推奨装備](https://promilia.wiki/content/v2/hero-loadout.json.gz)の[追加効果のランク](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/accessory_skillEntry.json)を合算し、堅守ランク10は防御力を68%増やす。[源千代の装備](https://promilia.wiki/equipment/1468011)の通常攻撃会心時の強化は、各命中時の会心率をスタック数に加える。[モーレンの装備](https://promilia.wiki/equipment/1461111)のEX強度とEX会心率の強化は登場から15秒間とする。
+
+[アニマの効果量](https://github.com/X-Zero-L/AzurPromiliaData/blob/9af959edb37ddbd432402ade149afcbf05c15963/JP/tables/skillsub_ele_value.json)は[妖影斬り](https://promilia.ennead.cc/ja/anima/spiritshadow-slash)・[キッチンの秘密](https://promilia.ennead.cc/ja/anima/kitchen-secrets)・[風が語る願い](https://promilia.ennead.cc/ja/anima/the-wind-speaks-of-wishes)・[狩りの心得](https://promilia.ennead.cc/ja/anima/hunter-s-code)・[スイーツタイム](https://promilia.ennead.cc/ja/anima/sweet-time)の説明と照合した。「妖影斬り」は日本版のLv.100・効果Lv.5の画面を優先し、命中時の刻印獲得後に闇の刻印が2つ以上あれば、次の命中から「鋭刃」を反映する。チャージ攻撃・星響・星極スキルの発動間隔はそれぞれ独立して3秒。「風が語る願い」の「EXダメージ強度」は英語表記のEX Powerを参考に、EX強度への割合補正と仮定する。

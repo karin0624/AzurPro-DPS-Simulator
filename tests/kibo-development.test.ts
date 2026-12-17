@@ -27,12 +27,14 @@ test("選択したキボに最大の育成と編成キャラクターからの�
 
   assert.equal(Math.round(amaltheia.baseAttack * 100), 57_118);
   assert.equal(amaltheia.flatAttack, 924);
-  assert.equal(Math.round(amaltheia.defense ?? 0), 1_221);
+  assert.equal(Math.round(amaltheia.defense ?? 0), 1_296);
   assert.equal(Math.round(amaltheia.maxHp ?? 0), 39_724);
   assert.equal(amaltheia.breakValue, 305.25);
   assert.equal(amaltheia.bonuses?.exStrength, 554.4);
   assert.equal(amaltheia.bonuses?.exCriticalRate, 0.36);
 
+  assert.equal(members[2].character.actor.defense, 439 * 1.68 + 318);
+  assert.equal(Math.round(blackWhiteWuan.defense ?? 0), 1_120);
   assert.equal(blackWhiteWuan.bonuses?.criticalRate, 0.6863);
   assert.equal(blackWhiteWuan.bonuses?.exCriticalRate, undefined);
 });

@@ -96,6 +96,17 @@ function equipmentEntryEffects(
       },
     });
   }
+  /** @see [Equipment affixes](../../docs/specs/mechanics.md#比較に使う条件) */
+  if (combat.equipmentAffixRank(actor, 1023) === 4) {
+    effects.push({
+      target: "self",
+      buff: {
+        id: "1023",
+        duration: 15,
+        bonuses: { exStrength: 150, exCriticalRate: 0.07 },
+      },
+    });
+  }
   if (equipment === "seigetsu-no-waon") {
     effects.push({
       target: "self",
@@ -188,11 +199,16 @@ function equipmentCastEffects(
   return effects;
 }
 
-function equipmentCriticalEffect(
-  equipment: EquipmentId | undefined,
-): EquipmentEffect | undefined {
-  if (equipment === "hijin-no-hasei")
-    return {
+/** @see [Equipment affixes](../../docs/specs/mechanics.md#比較に使う条件) */
+function equipmentCriticalEffects(
+  combat: Combat,
+  actor: Actor,
+  category: Action["category"],
+): EquipmentEffect[] {
+  const effects: EquipmentEffect[] = [];
+  const equipment = combat.equipmentFor(actor);
+  if (equipment === "hijin-no-hasei") {
+    effects.push({
       target: "self",
       buff: {
         id: equipment,
@@ -200,7 +216,20 @@ function equipmentCriticalEffect(
         maxStacks: 10,
         bonuses: { criticalDamageBonus: 0.035 },
       },
-    };
+    });
+  }
+  if (category === "通常攻撃" && combat.equipmentAffixRank(actor, 1025) === 3) {
+    effects.push({
+      target: "self",
+      buff: {
+        id: "1025",
+        duration: 15,
+        maxStacks: 5,
+        bonuses: { attackRate: 0.03, criticalDamageBonus: 0.05 },
+      },
+    });
+  }
+  return effects;
 }
 
 function equipmentHitEffects(
@@ -318,9 +347,10 @@ export function criticalHitWithEquipment(
   combat: Combat,
   actor: Actor,
   criticalRate: number,
+  category: Action["category"],
 ): void {
-  const effect = equipmentCriticalEffect(combat.equipmentFor(actor));
-  if (effect && criticalRate > 0)
+  if (criticalRate <= 0) return;
+  for (const effect of equipmentCriticalEffects(combat, actor, category))
     applyEquipmentEffect(combat, actor, effect, Math.min(1, criticalRate));
 }
 
@@ -347,14 +377,20 @@ export function consumeMarkWithEquipment(combat: Combat, actor: Actor): void {
   if (effect) applyEquipmentEffect(combat, actor, effect);
 }
 
-export function healWithEquipment(combat: Combat, actor: Actor): void {
+export function healWithEquipment(
+  combat: Combat,
+  actor: Actor,
+  recipient?: Actor,
+): void {
   const equipment = combat.equipmentFor(actor);
   if (equipment !== "jihi-no-hikari") return;
-  for (const { character } of combat.members)
+  for (const { character } of combat.members) {
+    if (recipient && character.actor !== recipient) continue;
     combat.buff({
       id: equipment,
       target: actorKey(character.actor),
       duration: 30,
       bonuses: { attackRate: 0.15 },
     });
+  }
 }

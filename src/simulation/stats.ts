@@ -27,7 +27,7 @@ export type TuningStats = Record<3 | 5, StatSource>;
 
 export const fourStarTuningStats: TuningStats = {
   3: { baseAttack: 40, bonuses: { chargeRecovery: 0.04 } },
-  5: { baseHp: 600 },
+  5: { baseDefense: 50, baseHp: 600 },
 };
 
 export function addBonuses<Key extends string>(

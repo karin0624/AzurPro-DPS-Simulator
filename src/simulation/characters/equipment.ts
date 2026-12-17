@@ -1,3 +1,4 @@
+/** @see [Recommended equipment](../../../docs/specs/mechanics.md#比較に使う条件) */
 export const recommendedEquipment: Record<string, readonly number[]> = {
   "tushan-xiaoyu": [1468611, 1460111, 1460211, 1460511, 1460811],
   metsa: [1469011, 1465911, 1466011, 1466211, 1466511],
@@ -17,4 +18,9 @@ export const recommendedEquipment: Record<string, readonly number[]> = {
   anais: [1469111, 1465911, 1466011, 1466311, 1466611],
   starborn: [1469311, 1464911, 1465011, 1469411, 1469511],
   nono: [1468211, 1464111, 1464211, 1464411, 1464711],
+  morwyn: [1468511, 1460911, 1461011, 1461111, 1461411],
+  symphoria: [1468611, 1460911, 1461011, 1461311, 1461611],
+  terara: [1468711, 1460111, 1460211, 1460411, 1460711],
+  lily: [1468611, 1464911, 1465011, 1465411, 1465811],
+  "minamoto-chiyo": [1468011, 1461711, 1461811, 1462011, 1462311],
 };

@@ -20,7 +20,7 @@ type Anima = {
   rarity: 4 | 5;
   attack: number;
   hp: number;
-  defense?: number;
+  defense: number;
   hpRate?: number;
   defenseRate?: number;
   breakValue?: number;
@@ -28,6 +28,7 @@ type Anima = {
   summary: string;
 };
 
+/** @see [Anima stats](../../docs/specs/mechanics.md#比較に使う条件) */
 const definitions = {
   "hana-no-mai": {
     name: "花ノ舞",
@@ -35,6 +36,7 @@ const definitions = {
     rarity: 5,
     attack: 650,
     hp: 3600,
+    defense: 148,
     bonus: { exStrength: 270 },
     summary: "EX会心率・EX強度",
   },
@@ -44,6 +46,7 @@ const definitions = {
     rarity: 4,
     attack: 445,
     hp: 2520,
+    defense: 112,
     bonus: { attackRate: 0.168 },
     summary: "風属性ダメージ",
   },
@@ -53,6 +56,7 @@ const definitions = {
     rarity: 5,
     attack: 650,
     hp: 3600,
+    defense: 148,
     bonus: { criticalDamageBonus: 0.5 },
     summary: "通常攻撃の会心率・会心ダメージ",
   },
@@ -62,6 +66,7 @@ const definitions = {
     rarity: 5,
     attack: 635,
     hp: 3492,
+    defense: 173,
     bonus: { exStrength: 270 },
     summary: "闇属性の命中で味方の攻撃力アップ",
   },
@@ -71,6 +76,7 @@ const definitions = {
     rarity: 4,
     attack: 477,
     hp: 2808,
+    defense: 108,
     hpRate: 0.225,
     summary: "星響スキルで味方の攻撃力アップ",
   },
@@ -80,6 +86,7 @@ const definitions = {
     rarity: 4,
     attack: 492,
     hp: 2592,
+    defense: 120,
     bonus: { exStrength: 205 },
     summary: "火の刻印獲得で味方のEX強度アップ",
   },
@@ -89,6 +96,7 @@ const definitions = {
     rarity: 4,
     attack: 492,
     hp: 2592,
+    defense: 120,
     bonus: { exStrength: 205 },
     summary: "チャージ攻撃で味方の雷属性ダメージアップ",
   },
@@ -98,6 +106,7 @@ const definitions = {
     rarity: 5,
     attack: 620,
     hp: 3708,
+    defense: 160,
     hpRate: 0.3,
     summary: "風・木の刻印とチャージ攻撃で味方の攻撃力アップ",
   },
@@ -107,6 +116,7 @@ const definitions = {
     rarity: 4,
     attack: 477,
     hp: 2700,
+    defense: 120,
     hpRate: 0.225,
     summary: "星極スキルの回復で味方の攻撃力アップ",
   },
@@ -251,6 +261,58 @@ const definitions = {
     defenseRate: 0.18,
     summary: "出場中のシールド獲得で味方の攻撃力アップ",
   },
+  "spiritshadow-slash": {
+    name: "妖影斬り",
+    role: "burst",
+    rarity: 5,
+    attack: 650,
+    hp: 3600,
+    defense: 148,
+    bonus: { criticalDamageBonus: 0.5 },
+    summary:
+      "闇の刻印とチャージ攻撃・星響スキル・星極スキルで会心率・会心ダメージアップ",
+  },
+  "kitchen-secrets": {
+    name: "キッチンの秘密",
+    role: "onslaught",
+    rarity: 5,
+    attack: 650,
+    hp: 3600,
+    defense: 148,
+    bonus: { exStrength: 270 },
+    summary: "星響スキルでEX強度アップ",
+  },
+  "the-wind-speaks-of-wishes": {
+    name: "風が語る願い",
+    role: "onslaught",
+    rarity: 4,
+    attack: 492,
+    hp: 2592,
+    defense: 120,
+    bonus: { exStrength: 205 },
+    summary: "チャージ攻撃でEXダメージ強度アップ",
+  },
+  "hunter-s-code": {
+    name: "狩りの心得",
+    role: "onslaught",
+    rarity: 4,
+    attack: 492,
+    hp: 2700,
+    defense: 108,
+    bonus: { exStrength: 205 },
+    summary: "火・風属性のEXダメージで火属性ダメージアップ",
+  },
+  "sweet-time": {
+    name: "スイーツタイム",
+    role: "amplification",
+    rarity: 4,
+    attack: 492,
+    hp: 2592,
+    defense: 120,
+    bonus: { attackRate: 0.18 },
+    summary:
+      "ガード成功後の風の刻印獲得で味方の攻撃力アップ（計算では発動しない）",
+  },
 } satisfies Record<string, Anima>;
 
 export type AnimaId = keyof typeof definitions;
@@ -271,6 +333,14 @@ export function animaMatchesRole(id: AnimaId, actor: Actor): boolean {
 
 const markForRebirth = "風または木の刻印獲得";
 const imposingPresence = "威勢";
+/** @see [Spiritshadow Slash](../../docs/specs/mechanics.md#比較に使う条件) */
+const sharpBladeStacks: Partial<
+  Record<NonNullable<Action["category"]>, number>
+> = {
+  チャージ攻撃: 1,
+  星響スキル: 2,
+  星極スキル: 3,
+};
 
 function animaRankBonus(base: number, stage: AnimaStage): number {
   return base * (1 + stage / 4);
@@ -328,12 +398,41 @@ function markGainEffect(anima: EquippedAnima): AnimaEffect | undefined {
   }
 }
 
+/** @see [Anima skills](../../docs/specs/mechanics.md#比較に使う条件) */
 function animaCastEffect(
   { id, stage }: EquippedAnima,
   category: Action["category"],
   starflash?: "entry" | "exit",
 ): AnimaEffect | undefined {
   switch (id) {
+    case "kitchen-secrets":
+      if (category === "星響スキル") {
+        return {
+          target: "self",
+          buff: {
+            id,
+            duration: 20,
+            maxStacks: 3,
+            bonuses: {
+              exStrengthRate: [0.075, 0.0938, 0.1125, 0.1313, 0.15][stage],
+            },
+          },
+        };
+      }
+      break;
+    case "the-wind-speaks-of-wishes":
+      if (category === "チャージ攻撃") {
+        return {
+          target: "self",
+          buff: {
+            id,
+            duration: 6,
+            maxStacks: 4,
+            bonuses: { exStrengthRate: animaRankBonus(0.03, stage) },
+          },
+        };
+      }
+      break;
     case "hana-no-mai":
       if (category === "星響スキル" || category === "星極スキル")
         return flowerDance(stage, 3);
@@ -455,12 +554,32 @@ function animaCastEffect(
   }
 }
 
+/** @see [Anima skills](../../docs/specs/mechanics.md#比較に使う条件) */
 function animaHitEffect(
   actor: Actor,
   { id, stage }: EquippedAnima,
   element: DamageElement,
   category: Action["category"],
 ): AnimaEffect | undefined {
+  if (id === "spiritshadow-slash" && category) {
+    const stacks = sharpBladeStacks[category];
+    if (!stacks) return;
+    return {
+      target: "self",
+      markAlternatives: { dark: 2 },
+      cooldown: { id: `${actorKey(actor)}/${id}/${category}`, duration: 3 },
+      stacks,
+      buff: {
+        id: "鋭刃",
+        duration: 12,
+        maxStacks: 4,
+        bonuses: {
+          criticalRate: animaRankBonus(0.05, stage),
+          criticalDamageBonus: animaRankBonus(0.14, stage),
+        },
+      },
+    };
+  }
   if (id === "in-training" && element === "earth") {
     return {
       target: "self",
@@ -510,11 +629,25 @@ function animaHitEffect(
   }
 }
 
+/** @see [Anima skills](../../docs/specs/mechanics.md#比較に使う条件) */
 function animaOverlimitEffect(
   { id, stage }: EquippedAnima,
   element: DamageElement,
 ): AnimaEffect | undefined {
   switch (id) {
+    case "hunter-s-code":
+      if (element === "fire" || element === "wind") {
+        return {
+          target: "self",
+          buff: {
+            id,
+            duration: 16,
+            elements: ["fire"],
+            bonuses: { elementDamageBonus: animaRankBonus(0.15, stage) },
+          },
+        };
+      }
+      break;
     case "hana-no-mai":
       return {
         target: "self",

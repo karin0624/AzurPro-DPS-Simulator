@@ -49,13 +49,16 @@ class FastCombat extends Combat {
     return this.damageTotal ?? 0;
   }
 
-  recordDamage(entry, _category, input) {
+  recordDamage(entry, _category, input, actionCategory) {
     // Earlier casts still apply their effects, but were scored when selected.
     if (entry.index < this.firstCast) return;
     if (this.reservedOrders) {
       const order = this.currentEventOrder;
       if (!this.reservedOrders.has(order)) return;
-      if (input.kind === "normal" && this.directOrder !== order)
+      if (
+        input.kind === "normal" &&
+        (actionCategory !== undefined || this.directOrder !== order)
+      )
         this.directOrder = order;
       else if (input.kind !== "ex") return;
     }

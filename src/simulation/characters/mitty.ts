@@ -176,6 +176,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 635,
+  baseDefense: 157,
   baseHp: 3572,
   baseExStrength: 268,
   breakValue: 375,
@@ -225,7 +226,12 @@ export const mitty: Character = {
     breakMultiplier: 0.4166,
   },
   actor,
-  starBlessings: { baseAttack: 220, baseHp: 1820, baseExStrength: 423 },
+  starBlessings: {
+    baseAttack: 220,
+    baseDefense: 89,
+    baseHp: 1820,
+    baseExStrength: 423,
+  },
   elements,
   normalAttack,
   onExit: {

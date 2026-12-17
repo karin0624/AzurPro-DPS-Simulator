@@ -204,6 +204,7 @@ const actor: Actor = {
   level: 100,
   chargePerSecond: { active: 0.417, reserve: 0.2084 },
   baseAttack: 820,
+  baseDefense: 165,
   baseHp: 3752,
   baseExStrength: 288,
   breakValue: 375,
@@ -241,6 +242,7 @@ export const lanXiangzi: Character = {
   ultimate,
   starBlessings: {
     baseAttack: 224,
+    baseDefense: 89,
     baseHp: 1820,
     baseExStrength: 416,
   },
