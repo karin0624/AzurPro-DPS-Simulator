@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { medianPartyDps, partyCandidates } from "../scripts/optimize-party.ts";
+import {
+  bestParty,
+  medianPartyDps,
+  partyDps,
+} from "../scripts/optimize-party.ts";
 import { animaMatchesRole } from "../src/simulation/anima.ts";
 import { actorKey } from "../src/simulation/characters/identity.ts";
+import type { PartyPreset } from "../src/simulation/characters/presets.ts";
 import {
   availableMembers,
   battleDurations,
@@ -14,8 +19,12 @@ import { characterRoles } from "../src/simulation/roles.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import {
   cathbelleId,
+  faridahId,
   lurukaId,
+  mapleId,
+  metsaId,
   minamotoChiyoId,
+  rubinaId,
 } from "./characters/identities.ts";
 
 test("爆発と猛攻を主力とし、戦闘時間ごとにサポート2人と異なるキボ3体を編成できる", () => {
@@ -29,18 +38,14 @@ test("爆発と猛攻を主力とし、戦闘時間ごとにサポート2人と�
     for (const duration of battleDurations) {
       const party = partyPresets[duration]?.[id];
       assert.ok(party);
-      const options = [...partyCandidates(id, duration)];
-      assert.deepEqual(options[0], party);
-      for (const candidate of options) {
-        const [first, second] = candidate.supports;
-        assert.notEqual(first.id, second.id);
-        const kibos = [candidate.mainKibo, first.kibo, second.kibo];
-        assert.equal(new Set(kibos).size, 3);
-        scenarioWithParty(
-          [id, first.id, second.id],
-          kibos.map((kibo) => ({ kibo })),
-        );
-      }
+      const [first, last] = party.supports;
+      assert.notEqual(first.id, last.id);
+      const kibos = [party.mainKibo, first.kibo, last.kibo];
+      assert.equal(new Set(kibos).size, 3);
+      scenarioWithParty(
+        [id, first.id, last.id],
+        kibos.map((kibo) => ({ kibo })),
+      );
     }
   }
 });
@@ -67,8 +72,71 @@ test("推奨編成の比較には体勢を5通りに変えたときの編成全�
       }).damagePerSecond,
   );
   assert.equal(
-    medianPartyDps(minamotoChiyoId, scenario.duration, party),
+    medianPartyDps(partyDps(minamotoChiyoId, scenario.duration, party)),
     scores.toSorted((a, b) => a - b)[2],
   );
   assert.equal(preset.enemy.stance.max, 20_000);
+});
+
+test("両サポートとキボ3体を同時に替えた編成を選び、再探索でも維持する", () => {
+  const current: PartyPreset = {
+    mainKibo: "dragblaze",
+    supports: [
+      { id: mapleId, kibo: "mofline" },
+      { id: metsaId, kibo: "froglemi" },
+    ],
+  };
+  const task = { main: rubinaId, duration: preset.duration, current };
+  const seen = new Set<string>();
+  const pairs = new Set<string>();
+  const evaluate =
+    (_main: string, _duration: number, party: PartyPreset) => (max: number) => {
+      const { mainKibo, supports } = party;
+      const equipped = new Map(supports.map((s) => [s.id, s.kibo]));
+      assert.equal(equipped.size, 2);
+      assert.equal(new Set([mainKibo, ...equipped.values()]).size, 3);
+      pairs.add([...equipped.keys()].sort().join(","));
+      const key = JSON.stringify([max, mainKibo, [...equipped].sort()]);
+      assert.ok(!seen.has(key));
+      seen.add(key);
+      if (!equipped.has(faridahId) || !equipped.has(lurukaId)) return 0;
+      const a = equipped.get(faridahId);
+      const b = equipped.get(lurukaId);
+      if (
+        mainKibo === "kibo-500056" &&
+        a === "cloneck" &&
+        b === "black-white-wuan"
+      )
+        return 100;
+      if (mainKibo === "radiva") return 14;
+      if (mainKibo === "kibo-500056")
+        return 12 + Number(a === "cloneck") + Number(b === "black-white-wuan");
+      return 10;
+    };
+  assert.deepEqual(bestParty(task, () => () => 1).party, current);
+  const result = bestParty(task, evaluate);
+  assert.equal(result.dps, 100);
+  const n = availableMembers.filter((m) => !m.isMain).length;
+  assert.equal(pairs.size, (n * (n - 1)) / 2);
+  assert.ok(result.simulations < result.candidates * 5);
+  seen.clear();
+  assert.deepEqual(
+    bestParty({ ...task, current: result.party }, evaluate).party,
+    result.party,
+  );
+});
+
+test("中央値が通過ラインを超え得る候補は最後まで計算する", () => {
+  const scores = [1, 2, 8, 9, 10];
+  let index = 0;
+  assert.equal(
+    medianPartyDps(() => scores[index++], 7),
+    8,
+  );
+  let calls = 0;
+  medianPartyDps(() => {
+    calls++;
+    return 7;
+  }, 7);
+  assert.equal(calls, 3);
 });

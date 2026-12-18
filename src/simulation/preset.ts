@@ -171,7 +171,7 @@ function supportKiboChoices(
   }));
 }
 
-function resolvePartyLoadouts(
+export function resolvePartyLoadouts(
   members: readonly [PresetMember, PresetMember, PresetMember],
   overrides: readonly Partial<PartyLoadout>[],
 ): PartyLoadout[] {
