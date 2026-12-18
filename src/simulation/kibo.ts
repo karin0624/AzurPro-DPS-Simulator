@@ -168,6 +168,7 @@ const morphoreKibo: Kibo = {
       sharedCooldown: kiboSkillCooldown,
       hits: [
         ...spreadHits(evenHits("wind", 0.25, 1, 4, 0.245, 0, 0.007)),
+        // TODO: Verify the merged tornado’s damage per second independently of the small ones.
         ...evenHits("wind", 1.4, 4.2, 8, 0.184, 0, 0.005),
       ],
     },
@@ -220,7 +221,7 @@ const froglemiKibo: Kibo = {
       category: "スキル",
       cooldown: 17,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("wind", 0.3, 4.8, 16, 0.107, 0, 0.003),
+      hits: spreadHits(evenHits("wind", 0.3, 4.8, 16, 0.107, 0, 0.003)),
     },
     { id: "lightning-skill", ...callLightning },
   ],
@@ -698,7 +699,7 @@ const giganshauraKibo: Kibo = {
       category: "スキル",
       cooldown: 17,
       sharedCooldown: kiboSkillCooldown,
-      hits: evenHits("earth", 0.6, 2.1, 11, 0.155, 0, 0.005),
+      hits: spreadHits(evenHits("earth", 0.6, 2.1, 11, 0.155, 0, 0.005)),
     },
     {
       id: "rock-shot",

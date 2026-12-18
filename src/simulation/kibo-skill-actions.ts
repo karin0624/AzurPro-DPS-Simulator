@@ -75,7 +75,14 @@ function contactHits(
 
 /** @see [Single-target hit estimates](../../docs/specs/mechanics.md#キボの散らばる攻撃) */
 export function spreadHits(hits: Hit[]) {
+  // TODO: Measure single-target overlap for each unverified spread pattern.
   return hits.filter((_, index) => index % 3 === 1);
+}
+
+/** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
+function passingHits(hits: Hit[]) {
+  // TODO: Verify contact counts per pass for each moving attack.
+  return hits.slice(0, 2);
 }
 
 export const holyFeatherHits = spreadHits(contactHits("wind", 9, 7.556, 0.323));
@@ -164,7 +171,7 @@ export const normalSkills: readonly Action[] = [
   ]),
   skill("大雪玉", 8, contactHits("ice", 1, 0.839, 0.028)),
   skill("氷棘の一撃", 16, [
-    ...windowHits("ice", 50, 88, 3, 0.227, 0.007),
+    ...spreadHits(windowHits("ice", 50, 88, 3, 0.227, 0.007)),
     ...frameHits("ice", [91], 1.023, 0, 0.031),
   ]),
   skill("凍結レーザー", 16, windowHits("ice", 50, 145, 6, 0.426, 0.013)),
@@ -173,6 +180,7 @@ export const normalSkills: readonly Action[] = [
     ...contactHits("ice", 6, 0.218, 0.006),
   ]),
   skill("氷柱トラップ", 8, spreadHits(contactHits("ice", 3, 0.524, 0.017))),
+  // TODO: Check how the twelve icicles map to the eight damage instances.
   skill("氷柱の雨", 16, [
     ...contactHits("ice", 4, 0.341, 0.01),
     ...contactHits("ice", 4, 0.227, 0.007),
@@ -186,7 +194,9 @@ export const normalSkills: readonly Action[] = [
   skill("烈風斬り", 3, frameHits("wind", [45, 49, 53], 0.262, 0, 0.017)),
   skill("烈風の突撃", 8, windowHits("wind", 80, 106, 3, 1.165, 0.046)),
   skill("そよ風弾", 1, contactHits("wind", 3, 0.058, 0.006)),
-  skill("旋風", 10, intervalHits("wind", 1, 1, 3, 0.35, 0, 0.012)),
+  /** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
+  // TODO: Verify whether the moving tornado stays in range for a second tick.
+  skill("旋風", 10, intervalHits("wind", 1, 1, 1, 0.35, 0, 0.012)),
   skill("気旋", 4, contactHits("wind", 1, 0.146, 0.006)),
   skill("風柱連発", 17, contactHits("wind", 6, 0.095, 0.003)),
   skill("ダブル螺旋風弾", 1, contactHits("wind", 8, 0.105, 0.003)),
@@ -230,13 +240,18 @@ export const normalSkills: readonly Action[] = [
     ...contactHits("earth", 1, 0.682, 0.021),
   ]),
   skill("怒雷の閃撃", 3, frameHits("lightning", [50], 0.787, 0, 0.052)),
+  // TODO: Measure contact ticks and explosion overlap separately for both sizes.
   skill("増殖雷弾", 26, [
     ...contactHits("lightning", 2, 0.14, 0.004),
     ...contactHits("lightning", 2, 0.184, 0.005),
   ]),
   skill("電撃", 4, contactHits("lightning", 5, 0.087, 0.003)),
   skill("三重雷光", 10, contactHits("lightning", 2, 0.524, 0.017)),
-  skill("雷光なぎ払い", 17, windowHits("lightning", 50, 139, 4, 0.426, 0.013)),
+  skill(
+    "雷光なぎ払い",
+    17,
+    passingHits(windowHits("lightning", 50, 139, 4, 0.426, 0.013)),
+  ),
   skill("3連落雷", 10, contactHits("lightning", 2, 0.524, 0.017)),
   skill("雷槍", 4, [
     ...contactHits("lightning", 2, 0.131, 0.005),
@@ -246,6 +261,7 @@ export const normalSkills: readonly Action[] = [
     ...contactHits("lightning", 2, 0.105, 0.003),
     ...intervalHits("lightning", 1, 1, 6, 0.141),
   ]),
+  // TODO: Check the small orbs in each wave and large orb ticks on cast six.
   skill("雷球輪射", 1, contactHits("lightning", 8, 0.117, 0.004)),
   skill(
     "稲妻の群れ",
@@ -286,7 +302,7 @@ function special(
 function mailSharkSpecial() {
   const firstHits = windowHits("water", 110, 119, 2, 5.429, 0.215);
   const followUpHits = (element: "water" | "fire") =>
-    windowHits(element, 157, 186, 6, 2.715, 0.108);
+    passingHits(windowHits(element, 157, 186, 6, 2.715, 0.108));
   const waterHits = [...firstHits, ...followUpHits("water")];
   const fireHits = [...firstHits, ...followUpHits("fire")];
   return special(
@@ -566,7 +582,11 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500120": battleSkills(
-    special("ハーチャの突撃", 24, windowHits("wind", 18, 76, 7, 4.654, 0.231)),
+    special(
+      "ハーチャの突撃",
+      24,
+      passingHits(windowHits("wind", 18, 76, 7, 4.654, 0.231)),
+    ),
     ["烈風斬り", "烈風の突撃"],
     "ハーチャの尻尾攻撃",
     "wind",
@@ -609,7 +629,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     special(
       "ドゥルの毛まみれ",
       24,
-      windowHits("earth", 18, 62, 3, 8.144, 0.539),
+      passingHits(windowHits("earth", 18, 62, 3, 8.144, 0.539)),
     ),
     ["ロックロール"],
     "ドゥルの怒り",
@@ -617,6 +637,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500137": battleSkills(
+    // TODO: Identify the damage instances belonging to each of the two charges.
     special("装甲の突撃", 24, [
       ...withFirstHit(frameHits("earth", [62], 1.547, 0, 0.162), {
         grantsMarks: { earth: 1 },
@@ -652,7 +673,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
       "紅蓮の竜巻",
       24,
       [
-        ...contactHits("fire", 9, 1.81, 0.808),
+        ...passingHits(contactHits("fire", 9, 1.81, 0.808)),
         ...frameHits("fire", [105], 16.288, 0, 0.09),
       ],
       { fire: 1 },
@@ -752,12 +773,13 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500220": battleSkills(
+    /** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
     special("ネビュラバースト", 18, [
       ...contactHits("dark", 10, 1.546, 0.048),
-      ...contactHits("dark", 9, 1.717, 0.054).map((hit) => ({
-        ...hit,
+      // TODO: Measure vortex ticks and explosion range at different distances.
+      ...withFirstHit(contactHits("dark", 1, 1.717, 0.054), {
         onHit: applyDarkNebula,
-      })),
+      }),
       ...contactHits("dark", 1, 7.729, 0.242),
     ]),
     ["暗黒レーザー", "暗星の崩壊"],
@@ -766,11 +788,10 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     false,
   ),
   "500231": battleSkills(
-    special(
-      "猪王の猛進撃",
-      18,
-      windowHits("lightning", 23, 143, 6, 4.639, 0.202),
-    ),
+    special("猪王の猛進撃", 18, [
+      ...frameHits("lightning", [23], 4.639, 0, 0.202),
+      ...passingHits(windowHits("lightning", 47, 143, 5, 4.639, 0.202)),
+    ]),
     ["雷光なぎ払い", "3連落雷"],
     "ラーガの牙",
     "lightning",
@@ -791,28 +812,15 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     special("オーバーロード放電", 24, [
       ...contactHits("lightning", 8, 1.222, 0.061),
       ...frameHits("lightning", [175], 3.258, 0, 0.162),
-      ...frameHits("lightning", [415, 415, 415, 415, 415], 1.222, 0, 0.061),
-      ...frameHits(
-        "lightning",
-        [
-          415, 415, 415, 415, 415, 415, 415, 415, 415, 415, 415, 415, 415, 415,
-          415,
-        ],
-        2.443,
-        0,
-        0.121,
-      ),
-      ...frameHits("lightning", [655, 655, 655, 655, 655], 1.222, 0, 0.061),
-      ...frameHits(
-        "lightning",
-        [
-          655, 655, 655, 655, 655, 655, 655, 655, 655, 655, 655, 655, 655, 655,
-          655,
-        ],
-        2.443,
-        0,
-        0.121,
-      ),
+      // TODO: Verify how many moving orbs share the listed damage per discharge.
+      /** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
+      ...[415, 655].flatMap((frame) => {
+        const at = frame / framesPerSecond;
+        return [
+          ...intervalHits("lightning", at, 0, 2, 1.222, 0, 0.061),
+          ...intervalHits("lightning", at, 0, 6, 2.443, 0, 0.121),
+        ];
+      }),
     ]),
     ["稲妻の群れ", "雷球輪射"],
     "フルーフォウスのなぎ払い",
@@ -975,6 +983,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500518": battleSkills(
+    // TODO: Check whether seeds aimed at one point and the resulting thorns overlap equally.
     special("荊棘の領域", 24, [
       ...contactHits("wood", 15, 0.438, 0.043),
       ...contactHits("wood", 15, 0.986, 0.097),
@@ -1031,8 +1040,9 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     true,
   ),
   "500715": battleSkills(
+    // TODO: Check when a stationary target can touch a lingering icicle.
     special("コボルターグの回旋", 24, [
-      ...windowHits("ice", 32, 83, 4, 2.123, 0.141),
+      ...passingHits(windowHits("ice", 32, 83, 4, 2.123, 0.141)),
       ...frameHits("ice", [89], 2.427, 0, 0.162),
       ...contactHits("ice", 1, 2.669, 0.178),
     ]),
@@ -1066,7 +1076,9 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
     special(
       "もふもふ光線",
       24,
-      frameHits("light", [16, 16, 16, 16], 8.795, 0, 0.404),
+      /** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
+      // TODO: Measure how often each side of the rotating beam crosses one target.
+      frameHits("light", [16, 16], 8.795, 0, 0.404),
     ),
     ["チャージ耀星", "光耀旋風"],
     "ベルベットボム",
@@ -1075,13 +1087,8 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
   ),
   "500814": battleSkills(
     special("烈焔滾々", 18, [
-      ...frameHits(
-        "fire",
-        [31, 43, 55, 67, 79, 91, 103, 115, 127, 139, 151, 163, 175, 187],
-        5.491,
-        0,
-        0.202,
-      ),
+      /** @see [Moving attacks](../../docs/specs/mechanics.md#キボの移動する攻撃) */
+      ...frameHits("fire", [31, 43, 127, 139], 5.491, 0, 0.202),
       ...frameHits("fire", [239, 239, 239, 239], 4.118, 0, 0.151),
     ]),
     ["メテオバースト", "火柱噴射"],
@@ -1120,7 +1127,7 @@ export const battleSkillsByGameId: Record<string, BattleSkills> = {
       24,
       [
         ...contactHits("ice", 1, 5.701, 0.162),
-        ...contactHits("ice", 13, 2.631, 0.075),
+        ...spreadHits(contactHits("ice", 13, 2.631, 0.075)),
         ...contactHits("ice", 1, 17.102, 0.485),
       ],
       { ice: 1 },

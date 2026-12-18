@@ -135,22 +135,23 @@ test("夢華の九尾は同じ特殊スキルで縁が9段階に達すると繋�
   }
 });
 
-function specialHits(kibo: KiboId, until: number) {
+function useSpecial(kibo: KiboId, until: number) {
   const { support, scenario } = setup(kibo);
   const combat = new Combat(scenario);
   combat.switchTo(support, { waitForEffects: false });
   combat.startKiboSpecial(support);
   combat.advanceUntil(until);
-  return combat
+  const hits = combat
     .result()
     .damageEvents.filter(
       (hit) =>
         hit.actor === support.kibo.actor && hit.category === "特殊スキル",
     );
+  return { combat, hits };
 }
 
 test("疾風の聖羽は羽3枚が当たり、会心率が上がってから各3回の爆発ダメージを与える", () => {
-  const hits = specialHits("kibo-500056", 500);
+  const { hits } = useSpecial("kibo-500056", 500);
   const base = hits[0].calculation.bonuses.criticalRate ?? 0;
   assert.deepEqual(
     hits.map(({ calculation }) => [
@@ -162,7 +163,7 @@ test("疾風の聖羽は羽3枚が当たり、会心率が上がってから各3
 });
 
 test("バーストフローは扇状の水柱だけが一部命中し、正面への追撃は全段当たる", () => {
-  const hits = specialHits("kibo-500068", 2500);
+  const { hits } = useSpecial("kibo-500068", 2500);
   assert.deepEqual(
     hits.filter((hit) => hit.at < 1000).map((hit) => hit.at),
     [333, 600, 733],
@@ -175,25 +176,35 @@ test("バーストフローは扇状の水柱だけが一部命中し、正面�
   );
 });
 
-test("ネビュラバーストは11〜19発目の命中後に暗黒星雲を1回ずつ重ねる", () => {
-  const { support, scenario } = setup("kibo-500220");
-  const combat = new Combat(scenario);
-  combat.switchTo(support, { waitForEffects: false });
-  combat.startKiboSpecial(support);
-  combat.advanceUntil(500);
-  const bonuses = combat
-    .result()
-    .damageEvents.filter(
-      (hit) =>
-        hit.actor === support.kibo.actor && hit.category === "特殊スキル",
-    )
-    .map((hit) => hit.calculation.bonuses.elementDamageTaken ?? 0);
+test("烈焔滾々は往復で各2回命中し、叩きつけは4段とも当たる", () => {
+  const { hits } = useSpecial("kibo-500814", 4000);
+  assert.deepEqual(
+    hits.map(({ at, calculation }) => [at, calculation.multiplier]),
+    [
+      [517, 5.491],
+      [717, 5.491],
+      [2117, 5.491],
+      [2317, 5.491],
+      ...Array(4).fill([3983, 4.118]),
+    ],
+  );
+});
+
+test("ネビュラバーストはミサイル10発の後に渦で暗黒星雲を1回付与し、爆発にも適用する", () => {
+  const { combat, hits } = useSpecial("kibo-500220", 500);
+  assert.equal(combat.buffStacks("暗黒星雲", partyTarget), 1);
+  assert.deepEqual(
+    hits.map(({ calculation }) => calculation.multiplier),
+    [...Array(10).fill(1.546), 1.717, 7.729],
+  );
+  const bonuses = hits.map(
+    (hit) => hit.calculation.bonuses.elementDamageTaken ?? 0,
+  );
   const baseline = bonuses[1];
   assert.deepEqual(bonuses.slice(1), [
     ...Array(10).fill(baseline),
-    ...Array.from({ length: 9 }, (_, index) => baseline + 0.016 * (index + 1)),
+    baseline + 0.016,
   ]);
-  assert.equal(combat.buffStacks("暗黒星雲", partyTarget), 9);
 });
 
 test("仄暗い霧は追撃の前後で継続攻撃の命中数に応じて毒を重ねる", () => {
@@ -211,7 +222,7 @@ test("仄暗い霧は追撃の前後で継続攻撃の命中数に応じて毒�
   );
 });
 
-test("メイルジャークの潜行は発動が40秒以降なら後半の6発だけ火属性になる", () => {
+test("メイルジャークの潜行は発動が40秒以降なら後半の体当たりだけ火属性になる", () => {
   const { support, scenario } = setup("kibo-500295");
   for (const at of [39_999, 40_000]) {
     const combat = new Combat({ ...scenario, duration: 60_000 });
@@ -232,7 +243,7 @@ test("メイルジャークの潜行は発動が40秒以降なら後半の6発�
     assert.deepEqual(elements, [
       "water",
       "water",
-      ...Array(6).fill(at === 40_000 ? "fire" : "water"),
+      ...Array(2).fill(at === 40_000 ? "fire" : "water"),
     ]);
   }
 });

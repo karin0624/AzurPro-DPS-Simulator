@@ -6,6 +6,7 @@ import {
   damageOverTime,
   holyFeatherHits,
   normalSkills,
+  spreadHits,
 } from "./kibo-skill-actions.ts";
 import { intervalTimes } from "./timing.ts";
 import type {
@@ -444,7 +445,7 @@ const skillCycles: Record<string, SkillCycle> = {
     casts: 3,
     hits: [
       ...intervalHits("ice", 0.5, 0, 1, 0.315, 0, 0.01),
-      ...intervalHits("ice", 0.5, 0, 4, 0.105, 0, 0.003),
+      ...spreadHits(intervalHits("ice", 0.5, 0, 4, 0.105, 0, 0.003)),
     ],
   },
   ダブル螺旋風弾: {
@@ -473,7 +474,8 @@ const skillCycles: Record<string, SkillCycle> = {
     ],
     sixthCast: [
       ...intervalHits("dark", 0.5, 0, 1, 1.874),
-      ...intervalHits("dark", 0.5, 0, 5, 0.17, 0, 0.005),
+      // TODO: Verify how many fragments return to the original target.
+      ...spreadHits(intervalHits("dark", 0.5, 0, 5, 0.17, 0, 0.005)),
     ],
   },
 };

@@ -229,7 +229,7 @@ test("初期編成の行動を60秒間再現する", () => {
     ),
   );
   assert.equal(result.damagePerSecond, result.totalDamage / 60);
-  assert.ok(Math.abs(result.totalDamage - 10_290_706.944646241) < 1e-6);
+  assert.ok(Math.abs(result.totalDamage - 10_276_505.016228868) < 1e-6);
   assert.deepEqual(
     timeline
       .filter(({ category }) => category === "特殊スキル")
