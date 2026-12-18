@@ -13,8 +13,12 @@ test("計算した編成の案内文と分析用JSONを取得でき、変更後�
   await calculate(page, 60);
   await open.click();
   const dialog = page.getByRole("dialog", { name: "AIで分析" });
-  await dialog.getByText("AIへの案内文をコピー").click();
-  await expect(dialog.getByText("コピーしました")).toBeVisible();
+  const copy = dialog.getByRole("button", { name: "AIへの案内文をコピー" });
+  await copy.click();
+  await expect(
+    dialog.getByRole("button", { name: "コピーしました" }),
+  ).toBeVisible();
+  await expect(copy).toBeVisible();
   const guide = await page.evaluate(() => navigator.clipboard.readText());
   expect(guide).toContain(page.url());
   expect(guide).toContain("DOM");

@@ -1,5 +1,5 @@
 ---
-import { ChevronRight, Clipboard, Download, X } from "@lucide/astro";
+import { Check, ChevronRight, Clipboard, Download, X } from "@lucide/astro";
 ---
 
 <button type="button" id="analyze" class="analysis-action" aria-haspopup="dialog" hidden>
@@ -30,9 +30,9 @@ import { ChevronRight, Clipboard, Download, X } from "@lucide/astro";
         <p>ほかの編成と比較する場合は、その編成のURLも一緒に送ってください。</p>
       </section>
       <div>
-        <button type="button" id="ai-copy">
-          <Clipboard size={18} aria-hidden="true" />
-          AIへの案内文をコピー
+        <button type="button" id="ai-copy" aria-live="polite" aria-atomic="true">
+          <span><Clipboard size={18} aria-hidden="true" />AIへの案内文をコピー</span>
+          <span><Check size={18} aria-hidden="true" />コピーしました</span>
         </button>
         <p id="copy-status" role="status"></p>
         <button type="button" class="expand" id="ai-preview" aria-expanded="false">
@@ -160,8 +160,9 @@ Google Chromeが導入されていない場合は、Chromeの導入と利用に�
   const dialog = document.querySelector<HTMLDialogElement>("#ai-dialog");
   const preview = dialog?.querySelector<HTMLButtonElement>("#ai-preview");
   const fallback = dialog?.querySelector<HTMLButtonElement>("#ai-fallback");
+  const copy = dialog?.querySelector<HTMLButtonElement>("#ai-copy");
   const status = dialog?.querySelector("#copy-status");
-  if (!open || !dialog || !preview || !fallback || !status) throw new Error("AIで分析の画面が見つかりません。");
+  if (!open || !dialog || !preview || !fallback || !copy || !status) throw new Error("AIで分析の画面が見つかりません。");
 
   document.addEventListener("analysis-ready", (event) => {
     result = (event as CustomEvent<Analysis | null>).detail;
@@ -172,7 +173,14 @@ Google Chromeが導入されていない場合は、Chromeの導入と利用に�
     dialog.showModal();
     dialog.querySelector(".picker-content")?.scrollTo(0, 0);
   });
+  let copyTimer: number | undefined;
+  const resetCopy = () => {
+    window.clearTimeout(copyTimer);
+    copy.classList.remove("copied");
+  };
+
   dialog.addEventListener("close", () => {
+    resetCopy();
     status.textContent = "";
     setPreview(false);
     setFallback(false);
@@ -186,14 +194,19 @@ Google Chromeが導入されていない場合は、Chromeの導入と利用に�
     return text;
   });
 
-  dialog.querySelector("#ai-copy")?.addEventListener("click", async () => {
+  copy.addEventListener("click", async () => {
     const current = result;
     if (!current) return;
     try {
       await navigator.clipboard.writeText(guide(current.url));
-      if (current === result && dialog.open) status.textContent = "コピーしました";
+      if (current !== result || !dialog.open) return;
+      status.textContent = "";
+      window.clearTimeout(copyTimer);
+      copy.classList.add("copied");
+      copyTimer = window.setTimeout(resetCopy, 2000);
     } catch {
       if (current !== result || !dialog.open) return;
+      resetCopy();
       status.textContent = "コピーできませんでした。案内文を選択してコピーしてください。";
       setPreview(true);
       dialog.querySelector("textarea")?.select();
@@ -281,6 +294,30 @@ Google Chromeが導入されていない場合は、Chromeの導入と利用に�
 
   #ai-copy:hover {
     background: #423186;
+  }
+
+  #ai-copy span {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+  }
+
+  #ai-copy.copied span:first-child,
+  #ai-copy:not(.copied) span:last-child {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #ai-copy.copied span:last-child :global(svg) {
+      animation: copy-check 180ms ease-out;
+    }
+  }
+
+  @keyframes copy-check {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
   }
 
   .expand {
