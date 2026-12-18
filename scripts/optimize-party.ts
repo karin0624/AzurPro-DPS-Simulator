@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { fileURLToPath } from "node:url";
+import { parentPort, Worker, workerData } from "node:worker_threads";
 import {
   readSimulationQuery,
   scenarioFromSelection,
@@ -16,12 +21,11 @@ import {
 } from "../src/simulation/preset.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 
-// A single break can swing the ranking when its timing happens to line up
-// with a burst. Keep the benefit of faster breaks, but favor parties that
-// deal high damage across small changes in the enemy's stance.
+// Even with the same break count, a burst can land just outside a break.
+// Use the median so one unusually good or bad alignment cannot dominate.
 const stanceValues = [19_000, 19_500, 20_000, 20_500, 21_000];
 
-export function averagePartyDps(
+export function medianPartyDps(
   main: string,
   duration: number,
   party: PartyPreset,
@@ -39,21 +43,24 @@ export function averagePartyDps(
     duration,
   );
   const scenario = scenarioFromSelection(selection);
-  let total = 0;
-  for (const max of stanceValues) {
+  const scores = stanceValues.map((max) => {
     const enemy = { ...preset.enemy, stance: { ...preset.enemy.stance, max } };
-    total += simulate({ ...scenario, enemy }).damagePerSecond;
-  }
-  return total / stanceValues.length;
+    return simulate({ ...scenario, enemy }).damagePerSecond;
+  });
+  if (!scores.every(Number.isFinite))
+    throw new Error(`${main}のDPSを計算できませんでした。`);
+  return scores.sort((a, b) => a - b)[Math.floor(scores.length / 2)];
 }
 
 // Keep former recommendations in contention even if a later run replaces them.
 const sharedKibos: KiboId[] = ["kibo-500056", "kibo-500220", "kibo-500814"];
 const mainKibos = new Set<KiboId>(["radiva", "kibo-500933", ...sharedKibos]);
 const supportKibos = new Set(sharedKibos);
+const mainIds: string[] = [];
 const supportIds: string[] = [];
 for (const member of memberPresets) {
   if (member.isMain) {
+    mainIds.push(actorKey(member.character.actor));
     mainKibos.add(member.kibo);
     continue;
   }
@@ -106,17 +113,81 @@ export function partyCandidates(main: string, duration: number) {
   return choices.values();
 }
 
-if (import.meta.main) {
+type Task = { main: string; duration: number };
+
+function bestParty({ main, duration }: Task) {
+  const candidates = Array.from(partyCandidates(main, duration), (party) => ({
+    party,
+    dps: medianPartyDps(main, duration, party),
+  }));
+  const best = candidates.reduce((winner, candidate) =>
+    candidate.dps > winner.dps ? candidate : winner,
+  );
+  return { ...best, candidates: candidates.length };
+}
+
+function calculate(task: Task) {
+  return new Promise<ReturnType<typeof bestParty>>((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: task });
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.once("exit", (code) =>
+      reject(
+        new Error(`計算結果を取得できませんでした（終了コード ${code}）。`),
+      ),
+    );
+  });
+}
+
+async function updateParties() {
+  const file = fileURLToPath(
+    new URL(
+      "../src/simulation/characters/recommended-parties.ts",
+      import.meta.url,
+    ),
+  );
+  const original = readFileSync(file, "utf8");
+  const updated: Record<number, Partial<Record<string, PartyPreset>>> = {};
+  const tasks: Task[] = [];
   for (const duration of battleDurations) {
-    for (const main of Object.keys(partyPresets[duration] ?? {})) {
-      let best: { dps: number; party: PartyPreset } | undefined;
-      for (const party of partyCandidates(main, duration)) {
-        const dps = averagePartyDps(main, duration, party);
-        if (!best || dps > best.dps) best = { dps, party };
-      }
+    updated[duration] = { ...partyPresets[duration] };
+    for (const main of mainIds) tasks.push({ main, duration });
+  }
+  const queue = tasks.reverse().values();
+  async function run() {
+    for (const task of queue) {
+      const result = await calculate(task);
+      updated[task.duration][task.main] = result.party;
       console.log(
-        JSON.stringify({ main, seconds: duration / second, ...best }),
+        JSON.stringify({
+          main: task.main,
+          seconds: task.duration / second,
+          ...result,
+        }),
       );
     }
   }
+  await Promise.all(
+    Array.from({ length: Math.min(availableParallelism(), 4) }, run),
+  );
+  const biome = fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome"));
+  const data = execFileSync(
+    process.execPath,
+    [biome, "format", "--stdin-file-path", file],
+    {
+      input: `export default ${JSON.stringify(updated)} as const;\n`,
+      encoding: "utf8",
+    },
+  );
+  if (readFileSync(file, "utf8") !== original)
+    throw new Error("計算中に推奨編成が変更されたため、更新を中止しました。");
+  if (data === original) return;
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, data);
+  renameSync(temporary, file);
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+  if (parentPort) parentPort.postMessage(bestParty(workerData));
+  else await updateParties();
 }

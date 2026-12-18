@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { averagePartyDps, partyCandidates } from "../scripts/optimize-party.ts";
+import { medianPartyDps, partyCandidates } from "../scripts/optimize-party.ts";
 import { animaMatchesRole } from "../src/simulation/anima.ts";
 import { actorKey } from "../src/simulation/characters/identity.ts";
 import {
@@ -45,7 +45,7 @@ test("爆発と猛攻を主力とし、戦闘時間ごとにサポート2人と�
   }
 });
 
-test("推奨編成の比較には体勢を5通りに変えたときの編成全体の平均DPSを使う", () => {
+test("推奨編成の比較には体勢を5通りに変えたときの編成全体のDPSの中央値を使う", () => {
   const party = {
     mainKibo: "kibo-500056",
     supports: [
@@ -67,8 +67,8 @@ test("推奨編成の比較には体勢を5通りに変えたときの編成全�
       }).damagePerSecond,
   );
   assert.equal(
-    averagePartyDps(minamotoChiyoId, scenario.duration, party),
-    scores.reduce((a, b) => a + b) / scores.length,
+    medianPartyDps(minamotoChiyoId, scenario.duration, party),
+    scores.toSorted((a, b) => a - b)[2],
   );
   assert.equal(preset.enemy.stance.max, 20_000);
 });
