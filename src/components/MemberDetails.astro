@@ -7,15 +7,13 @@ import { resolveKiboShiny } from "../simulation/kibo.ts";
 import type { ConfiguredMember } from "../simulation/preset.ts";
 import CharacterIdentity from "./CharacterIdentity.astro";
 import { partyImage } from "./party.ts";
-import TextTooltip from "./TextTooltip.astro";
 
 interface Props {
   member: ConfiguredMember;
 }
 
-const { character, characterStage, actionGuide, kibo, kiboId, kiboShiny, anima, animaStage, equipment, isMain } = Astro.props.member;
+const { character, characterStage, kibo, kiboId, kiboShiny, anima, animaStage, equipment, isMain } = Astro.props.member;
 const characterId = actorKey(character.actor);
-const descriptionId = `action-guide-${characterId}`;
 const metaId = `member-${characterId}-metadata`;
 const loadout = [
   { kind: "kibo", label: "キボを変更", name: actorLabel(kibo.actor), id: kiboId, shiny: resolveKiboShiny(kiboId, kiboShiny) },
@@ -30,11 +28,6 @@ const loadout = [
     <ArrowLeftRight class="character-swap" size={20} aria-hidden="true" />
   </button>
 </h3>
-<div class="action-guide">
-  <TextTooltip id={descriptionId} label={actionGuide.label} description={actionGuide.summary}>
-    <span slot="prefix" class="action-guide-label">行動指針</span>
-  </TextTooltip>
-</div>
 <div class="card-actions">
   {loadout.map(({ kind, label, name, id, shiny, stage }) => {
     const nameId = stage !== undefined || shiny ? `${characterId}-${kind}-name` : undefined;

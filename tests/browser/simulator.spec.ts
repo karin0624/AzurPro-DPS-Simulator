@@ -583,15 +583,6 @@ test(`主力を${rubinaName}に変更し、${hanYouyouName}と${mittyName}の刻
   await page.getByRole("button", { name: mapleName, exact: true }).click();
   await expect(choose(hanYouyouName)).toBeDisabled();
   await choose(mittyName).click();
-  for (const [label, summary] of [
-    ["主力", "チャージ攻撃で1発補給できる"],
-    ["バフ維持", "星響スキルからチャージ攻撃を2段"],
-    ["刻印供給", "雷の刻印を補う"],
-  ]) {
-    await page.getByRole("button", { name: `${label}の説明` }).click();
-    await expect(page.getByRole("tooltip")).toContainText(summary);
-    await page.keyboard.press("Escape");
-  }
   const kiboPicker = page.getByRole("dialog", { name: "キボを選択" });
   const animaPicker = page.getByRole("dialog", { name: "アニマを選択" });
   const members = [
@@ -720,31 +711,10 @@ test(`主力を${rubinaName}に変更し、${hanYouyouName}と${mittyName}の刻
   ).toBeVisible();
 });
 
-test("行動指針の説明と画像付きカードを使える", async ({ page }) => {
+test("画像付きカードを使える", async ({ page }) => {
   await page.goto("./");
 
-  await expect(page.getByText("行動指針", { exact: true })).toHaveCount(3);
   await expect(page.getByText("破竹の勢い", { exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "主力の説明" }).focus();
-  const tooltip = page.getByRole("tooltip");
-  await expect(tooltip).toContainText("風の刻印を補うなら通常攻撃を5段目まで");
-  await expect(tooltip).toContainText(
-    "縁結び中は通常攻撃から強化特殊チャージ攻撃",
-  );
-  await page.keyboard.press("Escape");
-  const info = page.getByRole("button", { name: "バフ維持の説明" });
-  await info.hover();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "星響スキルと星極スキル",
-  );
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toBeHidden();
-  await info.focus();
-  await expect(page.getByRole("tooltip")).toBeVisible();
-  await page.getByRole("button", { name: "刻印供給の説明" }).click();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "星響スキルの2段目まで",
-  );
 
   const kibo = page.getByRole("button", { name: "モルフォーレ", exact: true });
   const anima = page.getByRole("button", { name: "花ノ舞", exact: true });
@@ -767,53 +737,6 @@ test("行動指針の説明と画像付きカードを使える", async ({ page 
   expect((await anima.boundingBox())?.y ?? 0).toBeGreaterThan(
     (await kibo.boundingBox())?.y ?? Infinity,
   );
-});
-
-test("行動指針の文字と説明アイコンの中心が揃う", async ({ page }) => {
-  await page.goto("./");
-  await page.evaluate(() => document.fonts.ready);
-  const triggers = page.getByRole("button", {
-    name: /^(主力|バフ維持|刻印供給)の説明$/,
-  });
-  await expect(triggers).toHaveCount(3);
-
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    const offsets = await triggers.evaluateAll((buttons) => {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) throw new Error("文字の計測に失敗しました。");
-
-      return buttons.map((button) => {
-        const text = [...button.childNodes].find(
-          (node): node is Text =>
-            node instanceof Text && node.data.trim() !== "",
-        );
-        const icon = button.querySelector("svg");
-        if (!text || !icon) throw new Error("指針名とアイコンが必要です。");
-
-        const range = document.createRange();
-        range.setStart(text, text.data.search(/\S/));
-        range.setEnd(text, text.data.trimEnd().length);
-        context.font = getComputedStyle(button).font;
-        const metrics = context.measureText(text.data.trim());
-        const baseline =
-          range.getBoundingClientRect().top + metrics.fontBoundingBoxAscent;
-        const textCenter =
-          baseline +
-          (metrics.actualBoundingBoxDescent - metrics.actualBoundingBoxAscent) /
-            2;
-        const { top, height } = icon.getBoundingClientRect();
-        return {
-          label: text.data.trim(),
-          distance: Math.abs(top + height / 2 - textCenter),
-        };
-      });
-    });
-
-    for (const { label, distance } of offsets) {
-      expect(distance, `${width}pxの${label}`).toBeLessThan(1);
-    }
-  }
 });
 
 test("最終進化のキボを探し、同じキボの因子だけを変更して計算できる", async ({
@@ -1035,18 +958,13 @@ test(`主力を${shalleName}に変更しても横並びの編成カードの罫�
   await page.evaluate(() => document.fonts.ready);
 
   const cards = party.getByRole("listitem");
-  for (const row of [
-    cards.locator(".action-guide"),
-    cards.getByTitle("キボを変更"),
-  ]) {
-    const edges = await row.evaluateAll((elements) =>
-      elements.map((element) => {
-        const { top, bottom } = element.getBoundingClientRect();
-        return { top, bottom };
-      }),
-    );
-    expect(edges).toEqual([edges[0], edges[0], edges[0]]);
-  }
+  const edges = await cards.getByTitle("キボを変更").evaluateAll((elements) =>
+    elements.map((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return { top, bottom };
+    }),
+  );
+  expect(edges).toEqual([edges[0], edges[0], edges[0]]);
 });
 
 test("主力変更と編成ボタンから選択中の戦闘時間に合う編成を適用する", async ({

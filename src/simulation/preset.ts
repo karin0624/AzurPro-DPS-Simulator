@@ -60,7 +60,6 @@ export type ConfiguredMember = Member & {
   characterStage: (typeof characterStages)[number];
   kiboId: KiboId;
   kiboShiny: KiboFactorId;
-  actionGuide: { label: string; summary: string };
 };
 
 export function animaStatsFor(id: AnimaId): StatSource {
@@ -118,7 +117,6 @@ function equip(
     character: { ...character, actor },
     characterStage,
     isMain,
-    actionGuide: member.actionGuide,
     kibo: equipKibo(kiboId, actor, kiboShiny),
     kiboId,
     kiboShiny,

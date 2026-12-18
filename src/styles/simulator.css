@@ -226,7 +226,7 @@ input:focus-visible + .segment-option {
 .member {
   min-width: 0;
   display: grid;
-  grid-row: span 3;
+  grid-row: span 2;
   grid-template-rows: subgrid;
   row-gap: 0;
 }
@@ -341,17 +341,6 @@ button {
   border-radius: 50%;
   background: #f0edf9;
   color: var(--primary);
-}
-
-.action-guide {
-  margin: 0 1rem 0.5rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.8rem;
-}
-
-.action-guide-label {
-  color: var(--muted);
 }
 
 .stage-label {
