@@ -41,6 +41,8 @@ try {
         source,
         "--verify-included-files",
         "--enforce-determinism",
+        "--boogie",
+        "/normalizeDeclarationOrder:0",
         "-o",
         output,
       ],
