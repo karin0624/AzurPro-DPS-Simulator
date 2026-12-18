@@ -10,8 +10,8 @@ export default {
     rubina: {
       mainKibo: "dragblaze",
       supports: [
-        { id: "luruka", kibo: "radiva" },
         { id: "faridah", kibo: "dream-nine-tail" },
+        { id: "luruka", kibo: "dying-light-starmie" },
       ],
     },
     shalle: {
@@ -61,8 +61,8 @@ export default {
     "tushan-xiaoyu": {
       mainKibo: "radiva",
       supports: [
-        { id: "luruka", kibo: "black-white-wuan" },
         { id: "faridah", kibo: "kibo-500056" },
+        { id: "luruka", kibo: "cloneck" },
       ],
     },
     rubina: {
@@ -89,22 +89,22 @@ export default {
     "minamoto-chiyo": {
       mainKibo: "kibo-500220",
       supports: [
-        { id: "cathbelle", kibo: "dying-light-starmie" },
-        { id: "luruka", kibo: "radiva" },
+        { id: "cathbelle", kibo: "black-white-wuan" },
+        { id: "luruka", kibo: "cloneck" },
       ],
     },
     morwyn: {
-      mainKibo: "kibo-500070",
+      mainKibo: "radiva",
       supports: [
-        { id: "faridah", kibo: "radiva" },
+        { id: "abby", kibo: "dream-nine-tail" },
         { id: "luruka", kibo: "cloneck" },
       ],
     },
     symphoria: {
-      mainKibo: "kibo-500070",
+      mainKibo: "radiva",
       supports: [
         { id: "faridah", kibo: "kibo-500056" },
-        { id: "luruka", kibo: "radiva" },
+        { id: "luruka", kibo: "cloneck" },
       ],
     },
     terara: {

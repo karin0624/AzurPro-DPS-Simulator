@@ -9,18 +9,21 @@ import {
 } from "../src/components/simulation-query.ts";
 import { actorKey } from "../src/simulation/characters/identity.ts";
 import {
+  partyCandidates,
+  referenceSupport,
+} from "../src/simulation/characters/party-candidates.ts";
+import {
   memberPresets,
   type PartyPreset,
-  type PresetMember,
 } from "../src/simulation/characters/presets.ts";
 import { second } from "../src/simulation/combat.ts";
-import type { KiboId } from "../src/simulation/kibo-catalog.ts";
 import {
   battleDurations,
   partyPresets,
   preset,
   resolvePartyLoadouts,
 } from "../src/simulation/preset.ts";
+import { characterRoles } from "../src/simulation/roles.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 
 // Even with the same break count, a burst can land just outside a break.
@@ -65,151 +68,116 @@ export function medianPartyDps(
   return scores.sort((a, b) => a - b)[middle];
 }
 
-// Keep former recommendations in contention even if a later run replaces them.
-const sharedKibos: KiboId[] = ["kibo-500056", "kibo-500220", "kibo-500814"];
-const mainKibos = new Set<KiboId>(["radiva", "kibo-500933", ...sharedKibos]);
-const supportKibos = new Set(sharedKibos);
-const mainIds: string[] = [];
-const supports: PresetMember[] = [];
-for (const member of memberPresets) {
-  if (member.isMain) {
-    mainIds.push(actorKey(member.character.actor));
-    mainKibos.add(member.kibo);
-    continue;
-  }
-  supports.push(member);
-  supportKibos.add(member.kibo);
-  for (const choices of Object.values(member.kibosByMain ?? {})) {
-    for (const kibo of choices ?? []) supportKibos.add(kibo);
-  }
-}
+const members = new Map(
+  memberPresets.map((m) => [actorKey(m.character.actor), m]),
+);
+const mainIds = [...members.keys()].filter((id) => members.get(id)?.isMain);
 
 type Task = { main: string; duration: number; current: PartyPreset };
-type ScoredParty = { party: PartyPreset; dps: number };
-type Team = readonly [PresetMember, PresetMember, PresetMember];
 
-function assignment(
-  team: Team,
-  mainKibo?: KiboId,
-  first?: KiboId,
-  secondSupport?: KiboId,
-): PartyPreset {
-  const [main, a, b] = resolvePartyLoadouts(team, [
-    { kibo: mainKibo },
-    { kibo: first },
-    { kibo: secondSupport },
-  ]);
+function defaultParty(main: string, a: string, b: string): PartyPreset {
+  const lead = members.get(main);
+  const first = members.get(a);
+  const last = members.get(b);
+  if (!lead?.isMain || !first || !last || first.isMain || last.isMain)
+    throw new Error(`編成が不正です（${main}、${a}、${b}）。`);
+  const [x, y, z] = resolvePartyLoadouts([lead, first, last], []);
   return {
-    mainKibo: main.kibo,
+    mainKibo: x.kibo,
     supports: [
-      { id: actorKey(team[1].character.actor), kibo: a.kibo },
-      { id: actorKey(team[2].character.actor), kibo: b.kibo },
+      { id: a, kibo: y.kibo },
+      { id: b, kibo: z.kibo },
     ],
   };
 }
-
-function supportKey(party: PartyPreset) {
-  return party.supports
-    .map((s) => s.id)
-    .sort()
-    .join(",");
-}
-
-function* assignments(
-  team: Team,
-  mainKibo: KiboId,
-  shortlist: (parties: PartyPreset[]) => PartyPreset[],
-) {
-  const options = [...supportKibos].filter((kibo) => kibo !== mainKibo);
-  const first = shortlist(
-    options.map((kibo) => assignment(team, mainKibo, kibo)),
-  );
-  const last = shortlist(
-    options.map((kibo) => assignment(team, mainKibo, undefined, kibo)),
-  );
-  const pool = new Set([
-    ...first.map((p) => p.supports[0].kibo),
-    ...last.map((p) => p.supports[1].kibo),
-  ]);
-  for (const a of pool) {
-    for (const b of pool) {
-      if (a !== b) yield assignment(team, mainKibo, a, b);
-    }
-  }
-}
-
-// Keep two alternatives at each step so the final comparison can capture
-// interactions between all three slots without expanding every support pair.
-const shortlistSize = 2;
 
 export function bestParty(
   { main, duration, current }: Task,
   measure = partyDps,
 ) {
-  const lead = memberPresets.find(
-    (m) => m.isMain && actorKey(m.character.actor) === main,
-  );
-  if (!lead) throw new Error(`主力が見つかりません（${main}）。`);
-  const cache = new Map<string, Map<number, number>>();
+  const choices = partyCandidates[main];
+  if (!choices) throw new Error(`候補がありません（${main}）。`);
+  const evaluated = new Map<string, number>();
   let simulations = 0;
-  let best: ScoredParty = { party: current, dps: -Infinity };
-  function score(party: PartyPreset, cutoff: number) {
-    const [a, b] = party.supports;
-    if (a.id === current.supports[1].id && b.id === current.supports[0].id)
-      party = { ...party, supports: [b, a] };
-    const key = JSON.stringify(party);
-    const scores = cache.get(key) ?? new Map<number, number>();
-    cache.set(key, scores);
-    let run: ReturnType<typeof partyDps> | undefined;
+  let best = { party: current, dps: -Infinity };
+  function score(party: PartyPreset, cutoff = -Infinity) {
+    const key = JSON.stringify([
+      party.mainKibo,
+      party.supports.map((s) => [s.id, s.kibo]).sort(),
+    ]);
+    const known = evaluated.get(key);
+    if (known !== undefined) return known;
+    const run = measure(main, duration, party);
     const dps = medianPartyDps((max) => {
-      const known = scores.get(max);
-      if (known !== undefined) return known;
-      run ??= measure(main, duration, party);
-      const value = run(max);
       simulations++;
-      scores.set(max, value);
-      return value;
+      return run(max);
     }, cutoff);
+    evaluated.set(key, dps);
     if (dps > best.dps) best = { party, dps };
     return dps;
   }
+  score(current);
 
-  score(current, -Infinity);
-  function shortlist(parties: PartyPreset[]) {
-    const top: ScoredParty[] = [];
-    for (const party of parties) {
-      const dps = score(party, top[shortlistSize - 1]?.dps ?? -Infinity);
-      if (dps === -Infinity) continue;
-      top.push({ party, dps });
-      top.sort((a, b) => b.dps - a.dps);
-      if (top.length > shortlistSize) top.pop();
-    }
-    return top.map((entry) => entry.party);
+  // Compare each support with the same partner for its role. Also try both
+  // strongest replacements together, so neither slot has to stay fixed.
+  const a = choices.destruction;
+  const b = referenceSupport;
+  const reference = defaultParty(main, a, b);
+  score(reference);
+  type Candidate = { party: PartyPreset; dps: number };
+  let first: Candidate | undefined;
+  let last: Candidate | undefined;
+  let challenger: Candidate | undefined;
+  for (const [id, member] of members) {
+    if (member.isMain || id === a || id === b) continue;
+    const destruction = characterRoles[id] === "destruction";
+    const party = destruction
+      ? defaultParty(main, id, b)
+      : defaultParty(main, a, id);
+    const cutoff = (destruction ? first : last)?.dps ?? -Infinity;
+    const dps = score(party, cutoff);
+    if (dps <= cutoff) continue;
+    const candidate = { party, dps };
+    if (destruction) first = candidate;
+    else last = candidate;
+    if (!challenger || dps > challenger.dps) challenger = candidate;
+  }
+  if (!challenger) throw new Error("交代できるサポートがいません。");
+  if (first && last) {
+    const party = defaultParty(
+      main,
+      first.party.supports[0].id,
+      last.party.supports[1].id,
+    );
+    const dps = score(party, challenger.dps);
+    if (dps > challenger.dps) challenger = { party, dps };
   }
 
-  const teams = new Map<string, Team>();
-  const defaults = [];
-  for (const [i, a] of supports.entries()) {
-    for (const b of supports.slice(i + 1)) {
-      const team: Team = [lead, a, b];
-      const party = assignment(team);
-      teams.set(supportKey(party), team);
-      defaults.push(party);
+  // Keep the reference even when its default kibos are weak. Two pairs
+  // leave room for 48 assignments after screening up to 16 parties.
+  for (const {
+    supports: [first, last],
+  } of [reference, challenger.party]) {
+    for (const mainKibo of choices.main) {
+      for (const x of choices.support) {
+        if (x === mainKibo) continue;
+        for (const y of choices.support) {
+          if (y === mainKibo || x === y) continue;
+          score(
+            {
+              mainKibo,
+              supports: [
+                { id: first.id, kibo: x },
+                { id: last.id, kibo: y },
+              ],
+            },
+            best.dps,
+          );
+        }
+      }
     }
   }
-  // Keep the incumbent pair in contention even when its default kibos rank poorly.
-  const finalists = new Set(shortlist(defaults).map(supportKey));
-  finalists.add(supportKey(current));
-  for (const pair of finalists) {
-    const team = teams.get(pair);
-    if (!team) throw new Error(`サポートの組み合わせが不正です（${pair}）。`);
-    const mains = shortlist(Array.from(mainKibos, (k) => assignment(team, k)));
-    for (const { mainKibo } of mains) {
-      for (const party of assignments(team, mainKibo, shortlist))
-        score(party, best.dps);
-    }
-  }
-  return { ...best, candidates: cache.size, simulations };
+  return { ...best, candidates: evaluated.size, simulations };
 }
 
 function calculate(task: Task) {

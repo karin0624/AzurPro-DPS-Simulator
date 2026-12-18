@@ -18,8 +18,8 @@ import {
 import { characterRoles } from "../src/simulation/roles.ts";
 import { simulate } from "../src/simulation/simulate.ts";
 import {
+  abbyId,
   cathbelleId,
-  faridahId,
   lurukaId,
   mapleId,
   metsaId,
@@ -83,47 +83,61 @@ test("両サポートとキボ3体を同時に替えた編成を選び、再探�
     mainKibo: "dragblaze",
     supports: [
       { id: mapleId, kibo: "mofline" },
-      { id: metsaId, kibo: "froglemi" },
+      { id: lurukaId, kibo: "froglemi" },
     ],
   };
   const task = { main: rubinaId, duration: preset.duration, current };
   const seen = new Set<string>();
-  const pairs = new Set<string>();
+  const supportsSeen = new Set<string>();
   const evaluate =
     (_main: string, _duration: number, party: PartyPreset) => (max: number) => {
       const { mainKibo, supports } = party;
       const equipped = new Map(supports.map((s) => [s.id, s.kibo]));
       assert.equal(equipped.size, 2);
       assert.equal(new Set([mainKibo, ...equipped.values()]).size, 3);
-      pairs.add([...equipped.keys()].sort().join(","));
+      for (const id of equipped.keys()) supportsSeen.add(id);
       const key = JSON.stringify([max, mainKibo, [...equipped].sort()]);
       assert.ok(!seen.has(key));
       seen.add(key);
-      if (!equipped.has(faridahId) || !equipped.has(lurukaId)) return 0;
-      const a = equipped.get(faridahId);
-      const b = equipped.get(lurukaId);
       if (
-        mainKibo === "kibo-500056" &&
-        a === "cloneck" &&
-        b === "black-white-wuan"
+        mainKibo === "radiva" &&
+        equipped.get(abbyId) === "lulunefi" &&
+        equipped.get(metsaId) === "dying-light-starmie"
       )
         return 100;
-      if (mainKibo === "radiva") return 14;
-      if (mainKibo === "kibo-500056")
-        return 12 + Number(a === "cloneck") + Number(b === "black-white-wuan");
-      return 10;
+      return Number(equipped.has(abbyId)) + Number(equipped.has(metsaId));
     };
   assert.deepEqual(bestParty(task, () => () => 1).party, current);
   const result = bestParty(task, evaluate);
   assert.equal(result.dps, 100);
-  const n = availableMembers.filter((m) => !m.isMain).length;
-  assert.equal(pairs.size, (n * (n - 1)) / 2);
+  assert.equal(
+    supportsSeen.size,
+    availableMembers.filter((m) => !m.isMain).length,
+  );
   assert.ok(result.simulations < result.candidates * 5);
   seen.clear();
   assert.deepEqual(
     bestParty({ ...task, current: result.party }, evaluate).party,
     result.party,
   );
+});
+
+test("全主力の1分・4分を早期終了なしで探索しても従来の計算回数を超えない", () => {
+  let calls = 0;
+  for (const duration of battleDurations) {
+    for (const [main, current] of Object.entries(
+      partyPresets[duration] ?? {},
+    )) {
+      assert.ok(current);
+      const result = bestParty(
+        { main, duration, current },
+        () => () => ++calls,
+      );
+      assert.equal(result.simulations, result.candidates * 5);
+    }
+  }
+  // fc04ea9 evaluated 1,055 parties under five stance values each.
+  assert.ok(calls <= 5275, String(calls));
 });
 
 test("中央値が通過ラインを超え得る候補は最後まで計算する", () => {
