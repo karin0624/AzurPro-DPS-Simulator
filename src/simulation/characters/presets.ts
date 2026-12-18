@@ -42,15 +42,15 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
     "tushan-xiaoyu": {
       mainKibo: "kibo-500056",
       supports: [
-        { id: "starborn", kibo: "radiva" },
-        { id: "faridah", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "radiva" },
+        { id: "faridah", kibo: "cloneck" },
       ],
     },
     rubina: {
       mainKibo: "dragblaze",
       supports: [
-        { id: "luruka", kibo: "cloneck" },
-        { id: "faridah", kibo: "kibo-500814" },
+        { id: "nono", kibo: "radiva" },
+        { id: "faridah", kibo: "dream-nine-tail" },
       ],
     },
     shalle: {
@@ -71,21 +71,21 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
       mainKibo: "kibo-500220",
       supports: [
         { id: "cathbelle", kibo: "black-white-wuan" },
-        { id: "luruka", kibo: "cloneck" },
+        { id: "luruka", kibo: "kibo-500814" },
       ],
     },
     morwyn: {
       mainKibo: "kibo-500070",
       supports: [
         { id: "faridah", kibo: "radiva" },
-        { id: "luruka", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "cloneck" },
       ],
     },
     symphoria: {
       mainKibo: "radiva",
       supports: [
         { id: "faridah", kibo: "kibo-500220" },
-        { id: "luruka", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "cloneck" },
       ],
     },
     terara: {
@@ -100,57 +100,57 @@ export const partyPresets: Readonly<Partial<Record<number, PartyPresets>>> = {
     "tushan-xiaoyu": {
       mainKibo: "morphore",
       supports: [
-        { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "kibo-500056" },
       ],
     },
     rubina: {
       mainKibo: "dragblaze",
       supports: [
         { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "kibo-500814" },
+        { id: "faridah", kibo: "dream-nine-tail" },
       ],
     },
     shalle: {
       mainKibo: "kibo-500814",
       supports: [
-        { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "black-white-wuan" },
+        { id: "luruka", kibo: "black-white-wuan" },
+        { id: "faridah", kibo: "radiva" },
       ],
     },
     peipei: {
       mainKibo: "morphore",
       supports: [
         { id: "luruka", kibo: "radiva" },
-        { id: "faridah", kibo: "kibo-500814" },
+        { id: "faridah", kibo: "cloneck" },
       ],
     },
     "minamoto-chiyo": {
       mainKibo: "kibo-500220",
       supports: [
-        { id: "cathbelle", kibo: "black-white-wuan" },
-        { id: "luruka", kibo: "cloneck" },
+        { id: "cathbelle", kibo: "dying-light-starmie" },
+        { id: "luruka", kibo: "radiva" },
       ],
     },
     morwyn: {
       mainKibo: "kibo-500070",
       supports: [
         { id: "faridah", kibo: "radiva" },
-        { id: "luruka", kibo: "kibo-500814" },
+        { id: "luruka", kibo: "dream-nine-tail" },
       ],
     },
     symphoria: {
-      mainKibo: "kibo-500814",
+      mainKibo: "kibo-500070",
       supports: [
         { id: "faridah", kibo: "kibo-500056" },
         { id: "luruka", kibo: "radiva" },
       ],
     },
     terara: {
-      mainKibo: "radiva",
+      mainKibo: "dragblaze",
       supports: [
-        { id: "faridah", kibo: "dream-nine-tail" },
-        { id: "luruka", kibo: "kibo-500814" },
+        { id: "abby", kibo: "cloneck" },
+        { id: "luruka", kibo: "dream-nine-tail" },
       ],
     },
   },

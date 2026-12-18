@@ -1066,13 +1066,13 @@ test("主力変更と編成ボタンから選択中の戦闘時間に合う編�
     cards.nth(1).getByRole("button", { name: lurukaName, exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(1).getByRole("button", { name: "ラディーバ", exact: true }),
+    cards.nth(1).getByRole("button", { name: "黒白無安", exact: true }),
   ).toBeVisible();
   await expect(
     cards.nth(2).getByRole("button", { name: faridahName, exact: true }),
   ).toBeVisible();
   await expect(
-    cards.nth(2).getByRole("button", { name: "黒白無安", exact: true }),
+    cards.nth(2).getByRole("button", { name: "ラディーバ", exact: true }),
   ).toBeVisible();
   const fourMinuteParty = await currentCards();
 
