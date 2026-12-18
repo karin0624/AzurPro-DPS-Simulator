@@ -73,6 +73,7 @@ export function prepareInputs(c, group) {
           if (!Number.isSafeInteger(cut) || cut < 0) return;
           rules.push({
             latest,
+            step: i + 1,
             cooldown,
             span: rechargeInterval(cooldown),
             earlier,
@@ -89,7 +90,7 @@ export function prepareInputs(c, group) {
   }
 }
 
-export function blocked(c, group, row) {
+export function blocked(c, group, row, detail) {
   const check = row.inputCheck;
   if (!check || beforeDeadline(c, c.time + check.impossible)) return false;
   for (const rule of check.rules) {
@@ -97,13 +98,17 @@ export function blocked(c, group, row) {
     if (!cooldown) {
       const charge = c.charges.get(group.id) ?? 0;
       if (charge < cost && chargeBlocked(c, group, row, charge)) {
-        if (group.member.disabledKibo) return true;
         const kibo = group.member.kibo;
-        return actionCooldowns(kibo.actor, kibo.special).some(
-          (cd) =>
-            c.cooldownAvailableAt("action", cd) >
-            c.time + row.chargeLimit.delay,
-        );
+        const unavailable =
+          group.member.disabledKibo ||
+          actionCooldowns(kibo.actor, kibo.special).some(
+            (cd) =>
+              c.cooldownAvailableAt("action", cd) >
+              c.time + row.chargeLimit.delay,
+          );
+        if (unavailable && detail)
+          detail.reason = `星極スキルまでにチャージが不足（現在 ${charge}、必要量 ${row.chargeLimit.cost}）`;
+        return unavailable;
       }
       continue;
     }
@@ -147,6 +152,8 @@ export function blocked(c, group, row) {
       )
     )
       continue;
+    if (detail)
+      detail.reason = `${rule.step}番目の技が${latest / 1000}秒以内に使用できない（クールタイム残り${Math.max(0, first - c.time) / 1000}秒、同じクールタイムを使う先行入力${earlier}回、最大短縮${cut / 1000}秒）`;
     return true;
   }
   return false;

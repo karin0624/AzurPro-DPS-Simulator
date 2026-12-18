@@ -2,6 +2,8 @@ import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
 import { calculateDamage, type DamageFactor } from "../simulation/damage.ts";
 import type { DamageEvent, TimelineEntry } from "../simulation/types.ts";
 
+import { bindDisclosure } from "./disclosure.ts";
+
 const { format } = new Intl.NumberFormat("ja", {
   maximumSignificantDigits: 15,
 });
@@ -90,6 +92,7 @@ function damageSource(event: DamageEvent, entry: TimelineEntry): string {
 export function renderDamageBreakdown(
   entry: TimelineEntry,
   cell: HTMLTableCellElement,
+  index: number,
 ): void {
   const groups = groupHits(entry.damageEvents);
   const total = document.createElement("p");
@@ -122,10 +125,8 @@ export function renderDamageBreakdown(
 
     for (const group of kindGroups.values()) {
       const { event, count } = group;
-      const details = document.createElement("details");
-      details.className = "damage-hit-group";
-      details.open = groups.size === 1 && kindGroups.size === 1;
-      const summary = document.createElement("summary");
+      const summary = document.createElement("button");
+      summary.type = "button";
       summary.className = "damage-hit-summary";
       summary.textContent = `${format(event.damage)} × ${count}`;
       const source = damageSource(event, entry);
@@ -135,8 +136,13 @@ export function renderDamageBreakdown(
         sourceLabel.textContent = source;
         summary.append(" ", sourceLabel);
       }
-      details.append(summary, groupFormula(group));
-      card.append(details);
+      card.append(summary);
+      bindDisclosure(
+        summary,
+        `formula-${index}-${kind}-${card.childElementCount}`,
+        () => groupFormula(group),
+        { initiallyOpen: groups.size === 1 && kindGroups.size === 1 },
+      );
     }
     cards.append(card);
   }

@@ -1,5 +1,6 @@
 ---
 import { ArrowUpRight, ChevronDown, Play } from "@lucide/astro";
+import AiAnalysis from "../components/AiAnalysis.astro";
 import CalculationLoading from "../components/CalculationLoading.astro";
 import CharacterPicker from "../components/CharacterPicker.astro";
 import DamageCharts from "../components/DamageCharts.astro";
@@ -73,8 +74,10 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
       <section class="result" aria-labelledby="result-heading">
         <div class="result-heading">
           <h2 id="result-heading">結果</h2>
+          <AiAnalysis />
           <p>ボス Lv.{preset.enemy.level} <span>·</span> 防御力 {defense} <span>·</span> 属性相性 等倍 <span>·</span> 体勢ゲージ {stance}</p>
         </div>
+        <p id="status" class="visually-hidden" role="status"></p>
         <div id="result-content" aria-busy="false">
           <CalculationLoading />
           <div id="result-data">
@@ -85,17 +88,19 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
             <DamageCharts />
             <div id="timeline" hidden>
               <h3>タイムライン</h3>
-              <table aria-label="行動タイムライン">
-                <thead>
-                  <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
-                </thead>
-                <tbody id="actions"></tbody>
-              </table>
+              <template id="timeline-table-template">
+                <table aria-label="行動タイムライン">
+                  <thead>
+                    <tr><th scope="col">時刻</th><th scope="col">行動者</th><th scope="col">行動</th><th scope="col">ダメージ</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </template>
+              <div id="actions"></div>
               <template id="timeline-chevron-template"><ChevronDown size={16} aria-hidden="true" /></template>
             </div>
           </div>
         </div>
-        <p id="status" class="visually-hidden" role="status"></p>
         <noscript><p>計算するには JavaScript を有効にしてください。</p></noscript>
       </section>
 
@@ -110,22 +115,21 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
       </footer>
     </main>
     <script>
-      import { renderDamageBreakdown } from "../components/damage-breakdown.ts";
+      import { analysisFor } from "../components/analysis.ts";
       import { createDamageCharts } from "../components/damage-charts.ts";
       import { registerKiboPicker } from "../components/kibo-picker.ts";
       import { partyImage } from "../components/party.ts";
       import { migrateSimulationQuery, readSimulationQuery, type SimulationSelection, writeSimulationQuery } from "../components/simulation-query.ts";
       import type { SimulationResponse } from "../components/simulation-worker.ts";
-      import { actorKey, actorLabel } from "../simulation/characters/identity.ts";
+      import { renderTimeline } from "../components/timeline.ts";
+      import { registerTools } from "../components/webmcp.ts";
+      import { actorLabel } from "../simulation/characters/identity.ts";
       import { second } from "../simulation/combat.ts";
       import { type KiboId, kiboOptions, resolveKiboShiny } from "../simulation/kibo.ts";
       import { fourMinutes, type Loadout, partyPresets } from "../simulation/preset.ts";
       import { characterRoles } from "../simulation/roles.ts";
-      import { type Element, elementNames, jointAttackCategory, type TimelineEntry } from "../simulation/types.ts";
 
       const number = new Intl.NumberFormat("ja", { maximumFractionDigits: 0 });
-      const time = new Intl.NumberFormat("ja", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const formatTime = (at: number) => `${time.format(at / second)}秒`;
 
       const party = document.querySelector<HTMLElement>(".party");
       const members = [...document.querySelectorAll<HTMLElement>(".member")];
@@ -151,7 +155,6 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
       const damageCharts = createDamageCharts();
       const timelinePanel = document.querySelector<HTMLElement>("#timeline");
       const actions = document.querySelector("#actions");
-      const timelineChevron = document.querySelector<HTMLTemplateElement>("#timeline-chevron-template");
       const status = document.querySelector("#status");
       let activeCalculation: Worker | undefined;
 
@@ -263,6 +266,8 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
         damageCharts?.clear();
         if (timelinePanel) timelinePanel.hidden = true;
         actions?.replaceChildren();
+        calculationState = failed ? "failed" : "idle";
+        document.dispatchEvent(new CustomEvent("analysis-ready", { detail: null }));
         setStatus(message, failed);
       }
 
@@ -382,83 +387,21 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
         if (trigger) openPicker.get(trigger.getAttribute("aria-controls") ?? "")?.(trigger);
       });
 
-      function timelineDamageRow(entry: TimelineEntry, id: string): HTMLTableRowElement {
-        const row = document.createElement("tr");
-        row.id = id;
-        const cell = row.insertCell();
-        cell.colSpan = 4;
-        cell.className = "timeline-damage-details";
-        renderDamageBreakdown(entry, cell);
-        return row;
-      }
-
-      function timelineRow(entry: TimelineEntry, index: number, kibo?: string): HTMLTableRowElement {
-        const row = document.createElement("tr");
-        row.insertCell().textContent = formatTime(entry.at);
-        const source = row.insertCell();
-        source.dataset.member = entry.memberId;
-        source.textContent = actorLabel(entry.actor);
-        const action = row.insertCell();
-        const category = entry.category ?? entry.action;
-        action.textContent = category;
-        const details = [];
-        if (entry.action !== category) details.push(entry.action);
-        else if (category === jointAttackCategory && kibo) details.push(kibo);
-        const marks = Object.entries(entry.marks)
-          .filter(([, value]) => value !== 0)
-          .map(([element, value]) => `${elementNames[element as Element]}${value > 0 ? "+" : "−"}${Math.abs(value)}`);
-        if (marks.length) details.push(`刻印 ${marks.join("・")}`);
-        if (details.length) {
-          const detail = document.createElement("small");
-          detail.textContent = details.join(" · ");
-          action.append(detail);
-        }
-        const damage = row.insertCell();
-        if (entry.damageEvents.length === 0) {
-          damage.textContent = "—";
-          return row;
-        }
-
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "timeline-toggle";
-        toggle.setAttribute("aria-label", `${formatTime(entry.at)} ${actorLabel(entry.actor)} ${entry.action} ${number.format(entry.damage)}のダメージ計算式`);
-        toggle.setAttribute("aria-expanded", "false");
-        if (timelineChevron) toggle.append(timelineChevron.content.cloneNode(true));
-        damage.append(number.format(entry.damage), toggle);
-        row.className = "timeline-action-row";
-
-        const damageRowId = `timeline-damage-${index}`;
-        let damageRow: HTMLTableRowElement | undefined;
-        row.addEventListener("click", () => {
-          const expanded = toggle.getAttribute("aria-expanded") === "true";
-          toggle.setAttribute("aria-expanded", String(!expanded));
-          row.toggleAttribute("data-expanded", !expanded);
-          if (expanded) {
-            damageRow?.remove();
-            toggle.removeAttribute("aria-controls");
-          } else {
-            damageRow ??= timelineDamageRow(entry, damageRowId);
-            row.after(damageRow);
-            toggle.setAttribute("aria-controls", damageRowId);
-          }
-        });
-        return row;
-      }
-
-      function renderResult({ scenario, result }: SimulationResponse): void {
-        const { totalDamage, damagePerSecond, timeline, breakWindows } = result;
+      function renderResult(data: SimulationResponse, selection: SimulationSelection): void {
+        const { scenario, result } = data;
+        const { totalDamage, damagePerSecond, breakWindows } = result;
         const total = number.format(totalDamage);
         const dps = number.format(damagePerSecond);
 
         if (resultHeading) resultHeading.textContent = `${scenario.duration / second}秒の結果`;
         if (totalOutput) totalOutput.value = total;
         if (dpsOutput) dpsOutput.value = dps;
-        const kiboNames = new Map(scenario.members.map(({ character, kibo }) => [actorKey(character.actor), actorLabel(kibo.actor)]));
-        actions?.replaceChildren(...timeline.map((entry, index) => timelineRow(entry, index, kiboNames.get(entry.memberId))));
-        if (timelinePanel) timelinePanel.hidden = false;
+        const analysis = analysisFor(selection, data);
+        renderTimeline(data, analysis.details);
         damageCharts?.render(scenario, result);
-        setStatus(`総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。タイムライン ${timeline.length}件。`);
+        setStatus(`総ダメージ ${total}。平均DPS ${dps}。ブレイク ${breakWindows.length}回。`);
+        calculationState = "complete";
+        document.dispatchEvent(new CustomEvent("analysis-ready", { detail: analysis }));
       }
 
       function setCalculating(pending: boolean): void {
@@ -490,7 +433,7 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
             if (activeCalculation !== worker) return;
             stopCalculation();
             try {
-              renderResult(data);
+              renderResult(data, selection);
               if (saveResult) updateUrl(selection, true);
             } catch {
               calculationFailed();
@@ -543,7 +486,9 @@ const repository = "https://github.com/karin0624/AzurPro-DPS-Simulator";
         for (const dialog of document.querySelectorAll<HTMLDialogElement>(".picker-dialog[open]")) dialog.close();
         restoreFromUrl();
       });
+      let calculationState = "idle";
       restoreFromUrl();
+      registerTools(currentSelection, () => activeCalculation ? "calculating" : calculationState);
     </script>
   </body>
 </html>

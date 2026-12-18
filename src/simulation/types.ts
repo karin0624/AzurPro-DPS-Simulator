@@ -4,6 +4,7 @@ import type { Combat } from "./combat.ts";
 import type { DamageCalculation } from "./damage.ts";
 import type { EquipmentId } from "./equipment.ts";
 import type { StatSource } from "./stats.ts";
+import type { CombatTrace } from "./trace.ts";
 
 const markElementNames = {
   fire: "火",
@@ -257,6 +258,7 @@ export type DamageEvent = {
 export type BreakWindow = { start: number; end: number };
 
 export type Result = {
+  trace?: CombatTrace;
   totalDamage: number;
   damagePerSecond: number;
   timeline: readonly TimelineEntry[];

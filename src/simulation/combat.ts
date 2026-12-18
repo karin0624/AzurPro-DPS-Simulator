@@ -15,7 +15,7 @@ import {
   trackAnimaMarks,
 } from "./anima.ts";
 import { add, divide, less, multiply, subtract } from "./arithmetic.ts";
-import { actorKey } from "./characters/identity.ts";
+import { actorKey, actorLabel } from "./characters/identity.ts";
 import {
   attackPower,
   calculateDamage,
@@ -50,6 +50,7 @@ import {
   second,
   skillInputDelay,
 } from "./timing.ts";
+import { CombatRecorder } from "./trace.ts";
 import {
   type Action,
   type Actor,
@@ -377,6 +378,7 @@ export class Combat {
   lastObtainedMark?: Element;
   time = 0;
 
+  private readonly recorder?: CombatRecorder;
   private readonly scenario: Scenario;
   private readonly battleClock: BattleClock;
   private readonly events: ScheduledEvent[] = [];
@@ -423,6 +425,7 @@ export class Combat {
 
   constructor(scenario: Scenario, options?: SimulationOptions) {
     this.scenario = scenario;
+    if (options?.trace) this.recorder = new CombatRecorder(scenario);
     if (options?.timingOverrides?.length) {
       this.overrides = new Map(
         options.timingOverrides.map((override) => [
@@ -453,13 +456,34 @@ export class Combat {
       initialState?.opening !== "already-active"
     ) {
       for (const { character, kibo, disabledKibo } of this.members) {
+        if (this.recorder)
+          this.recorder.source = `${actorLabel(character.actor)} 戦闘開始時`;
         character.onBattleStart?.(this, character.actor);
+        if (this.recorder)
+          this.recorder.source = `${actorLabel(kibo.actor)} 戦闘開始時`;
         if (!disabledKibo) kibo.onBattleStart?.(this, kibo.actor);
       }
     }
+    if (this.recorder) this.recorder.source = undefined;
     if (initialState?.cooldowns?.length)
       this.initialCooldownCharges = new Map();
     if (initialState) this.applyInitialState(initialState);
+    if (this.recorder) {
+      const { initialState: state, effects } = this.recorder.trace;
+      state.activeMemberId = actorKey(this.active?.character.actor);
+      state.marks = { ...this.marks };
+      state.stance = this.stanceRemaining;
+      for (const { character } of this.members) {
+        const id = actorKey(character.actor);
+        state.charges[id] = this.charges.get(id) ?? 0;
+      }
+      state.resources = Object.fromEntries(this.resources);
+      for (const [id, time] of this.cooldowns.action)
+        state.cooldownsSeconds[id] = time / second;
+      state.effectIds = effects
+        .filter((effect) => effect.endSeconds > 0)
+        .map((effect) => effect.id);
+    }
     if (this.members.some(({ character }) => character.actor.chargePerSecond)) {
       this.scheduleEvery(1, (combat) => {
         for (const member of combat.members) {
@@ -673,12 +697,21 @@ export class Combat {
     return this.battleClock.elapsedAt(at);
   }
 
-  buff(effect: Buff, count = 1): number {
+  buff(effect: Buff, count = 1, field?: PartyBuff): number {
     const key = `${effect.target}:${effect.id}`;
     const stacks = this.buffStacks(effect.id, effect.target);
     if (count === 0) return stacks;
     const activeStacks = Math.min(stacks + count, effect.maxStacks ?? 1);
     if (effect.onDamage) this.hasDamageCallback = true;
+    this.recorder?.start(
+      key,
+      effect,
+      activeStacks,
+      this.battleTime,
+      this.entry,
+      field,
+      this.entryIndex,
+    );
     this.buffs.set(key, {
       ...effect,
       stacks: activeStacks,
@@ -706,6 +739,7 @@ export class Combat {
   }
 
   removeBuff(id: string, target: string): void {
+    this.recorder?.stop(`${target}:${id}`, this.battleTime);
     this.buffs.delete(`${target}:${id}`);
   }
 
@@ -743,6 +777,7 @@ export class Combat {
     if (count === 0) return current;
     const stacks = Math.min(current + count, effect.maxStacks ?? 1);
     const expiresAt = elapsed + effect.duration * second;
+    this.recorder?.field(effect, this.entry);
     this.fieldBuffs.set(effect.id, {
       effect,
       expiresAt,
@@ -767,7 +802,8 @@ export class Combat {
   ): void {
     const target = actorKey(member.character.actor);
     this.removeBuff(effect.id, target);
-    if (duration > 0) this.buff({ ...effect, target, duration }, stacks);
+    if (duration > 0)
+      this.buff({ ...effect, target, duration }, stacks, effect);
   }
 
   countMarks(element: Element): number {
@@ -862,6 +898,13 @@ export class Combat {
   }
 
   setResource(id: string, amount: number): void {
+    this.recorder?.change(
+      this.entryIndex,
+      this.battleTime,
+      id,
+      this.resource(id),
+      amount,
+    );
     this.resources.set(id, amount);
   }
 
@@ -887,10 +930,15 @@ export class Combat {
 
   gainFixedCharge(actor: Actor, amount: number): void {
     const charge = this.charges.get(actorKey(actor)) ?? 0;
-    this.charges.set(
-      actorKey(actor),
-      Charge.Gain(charge, amount, fullCharge, add, less),
+    const after = Charge.Gain(charge, amount, fullCharge, add, less);
+    this.recorder?.change(
+      this.entryIndex,
+      this.battleTime,
+      `${actorLabel(actor)} 星極チャージ`,
+      charge,
+      after,
     );
+    this.charges.set(actorKey(actor), after);
   }
 
   protected actionCooldowns(
@@ -958,14 +1006,30 @@ export class Combat {
 
   private reduceCooldown(id: string, duration: number): void {
     const full = this.fullRechargeAt.get(id);
-    if (full !== undefined)
-      this.fullRechargeAt.set(id, shortenCooldown(this.time, full, duration));
-    const readyAt = this.cooldowns.action.get(id);
-    if (readyAt !== undefined && readyAt > this.time)
-      this.cooldowns.action.set(
+    if (full !== undefined) {
+      const next = shortenCooldown(this.time, full, duration);
+      this.recorder?.cooldown(
+        this.entryIndex,
+        this.battleTime,
         id,
-        shortenCooldown(this.time, readyAt, duration),
+        full - this.time,
+        next - this.time,
+        true,
       );
+      this.fullRechargeAt.set(id, next);
+    }
+    const readyAt = this.cooldowns.action.get(id);
+    if (readyAt !== undefined && readyAt > this.time) {
+      const next = shortenCooldown(this.time, readyAt, duration);
+      this.recorder?.cooldown(
+        this.entryIndex,
+        this.battleTime,
+        id,
+        readyAt - this.time,
+        next - this.time,
+      );
+      this.cooldowns.action.set(id, next);
+    }
   }
 
   get isEnemyBroken(): boolean {
@@ -1038,8 +1102,23 @@ export class Combat {
       actorKey(member.character.actor),
       previous ? "交代" : "出場",
     );
+    if (this.recorder) {
+      this.recorder.source = `${actorLabel(member.character.actor)} 登場時`;
+      this.recorder.entryIndex = this.timeline.length - 1;
+      this.recorder.change(
+        this.timeline.length - 1,
+        elapsed,
+        "出場",
+        previous ? actorLabel(previous.character.actor) : "—",
+        actorLabel(member.character.actor),
+      );
+    }
     if (!member.disabledKibo) member.kibo.onEntry?.(this, member.kibo.actor);
     enterWithEquipment(this, member.character.actor);
+    if (this.recorder) {
+      this.recorder.source = undefined;
+      this.recorder.entryIndex = undefined;
+    }
 
     const exit = previous?.character.onExit;
     const entry = member.character.onEntry;
@@ -1138,6 +1217,7 @@ export class Combat {
       at: this.battleClock.elapsedAt(event.at),
     });
     return {
+      ...(this.recorder && { trace: this.recorder.trace }),
       totalDamage,
       damagePerSecond: DamageTotals.PerSecond(
         totalDamage,
@@ -1493,19 +1573,48 @@ export class Combat {
         `${actorKey(actor)}/${action.id} does not pause the battle clock`,
       );
     for (const cooldown of this.actionCooldowns(actor, action)) {
+      const previous =
+        this.recorder && this.cooldownAvailableAt("action", cooldown);
+      const full = this.recorder && this.startedCooldownFullAt(cooldown);
       this.startCooldown("action", cooldown);
+      if (this.recorder && previous !== undefined) {
+        const id = cooldown.id;
+        this.recorder.cooldownNames.set(
+          id,
+          `${actorLabel(actor)} ${action.name}${id.startsWith('["group"') ? "（共通）" : ""}`,
+        );
+        this.recorder.cooldown(
+          entryIndex,
+          this.battleTime,
+          id,
+          previous - this.time,
+          this.cooldownAvailableAt("action", cooldown) - this.time,
+        );
+        const nextFull = this.fullRechargeAt.get(id);
+        if (nextFull !== undefined)
+          this.recorder.cooldown(
+            entryIndex,
+            this.battleTime,
+            id,
+            (full ?? 0) - this.time,
+            nextFull - this.time,
+            true,
+          );
+      }
       if (actor === member.character.actor && action.category === "星響スキル")
         this.resonanceCooldowns.add(cooldown.id);
     }
     if (action.chargeCost) {
-      this.charges.set(
-        actorKey(actor),
-        Charge.Spend(
-          this.charges.get(actorKey(actor)) ?? 0,
-          action.chargeCost,
-          subtract,
-        ),
+      const charge = this.charges.get(actorKey(actor)) ?? 0;
+      const after = Charge.Spend(charge, action.chargeCost, subtract);
+      this.recorder?.change(
+        entryIndex,
+        this.battleTime,
+        `${actorLabel(actor)} 星極チャージ`,
+        charge,
+        after,
       );
+      this.charges.set(actorKey(actor), after);
     }
     const hits = actionHits(this, actor, action);
     const { onEnd, grantsMarksOnEnd, partyBuffOnEnd } = action;
@@ -1518,6 +1627,20 @@ export class Combat {
         : action === member.character.onExit
           ? "exit"
           : undefined;
+    if (this.recorder) {
+      if (starflash)
+        this.recorder.trigger(
+          `${actorLabel(actor)}の${starflash === "entry" ? "登場" : "退場"}時に使用可能`,
+        );
+      else if (action === member.kibo.special)
+        this.recorder.trigger(
+          `${actorLabel(member.character.actor)}の出場中にキボの特殊スキルが使用可能`,
+        );
+      else if (actor === member.kibo.actor && this.entry)
+        this.recorder.trigger(
+          `${actorLabel(this.entry.actor)}の${this.entry.action}が最初に命中した時点でキボのスキルが使用可能`,
+        );
+    }
     if (actor === this.active?.character.actor) {
       const input = this.inputTimesAfterAction(
         actor,
@@ -1612,6 +1735,7 @@ export class Combat {
       damageEvents: [],
       marks: {},
     };
+    this.recorder?.startAction(actor, this.battleTime);
     this.timeline.push(entry);
     return entry;
   }
@@ -1861,6 +1985,15 @@ export class Combat {
   ): void {
     const removed = Math.min(this.stanceRemaining, damage);
     if (removed <= 0) return;
+    this.recorder?.change(
+      totals === this.jointAttackStanceDamageByKibo
+        ? this.timeline.length - 1
+        : this.entryIndex,
+      this.battleTime,
+      "体勢ゲージ",
+      this.stanceRemaining,
+      this.stanceRemaining - removed,
+    );
     this.stanceRemaining -= removed;
     if (!this.searching) totals.set(actor, (totals.get(actor) ?? 0) + removed);
   }
@@ -1902,6 +2035,9 @@ export class Combat {
         end: this.brokenUntil,
       });
       this.log(entry.actor, entry.memberId, "ブレイク");
+      this.recorder?.trigger(
+        `${actorLabel(entry.actor)}の「${entry.action}」で敵の体勢ゲージが0になった`,
+      );
       breakAnima(this, entry.actor);
       for (const {
         character: { actor },
@@ -2027,6 +2163,16 @@ export class Combat {
       name,
       jointAttackCategory,
     );
+    if (this.recorder) {
+      const point =
+        this.scenario.enemy.stance?.jointAttackPoints?.[
+          this.nextJointAttackPoint
+        ];
+      if (point !== undefined)
+        this.recorder.trigger(
+          `敵の体勢ゲージが${point * 100}%以下になり、出場中の${actorLabel(member.kibo.actor)}がスターリンク攻撃を使用可能`,
+        );
+    }
     const breakDamage = this.attribute(entryIndex, () =>
       this.applyHit(entry, hit),
     );
@@ -2054,6 +2200,7 @@ export class Combat {
           defenseReduction: currentBonuses.defenseReduction,
         }
       : currentBonuses;
+    if (snapshot) this.recorder?.snapshot(bonuses, snapshot, currentBonuses);
     this.recordDamage(entry, `${elementNames[element]}属性EXダメージ`, {
       kind: "ex",
       actor,
@@ -2148,6 +2295,8 @@ export class Combat {
         duringBreak,
         calculation,
       };
+      if (this.entryIndex !== undefined)
+        this.recorder?.hit(this.entryIndex, input);
       entry.damageEvents.push(event);
       this.damageEvents.push(event);
     }
@@ -2170,6 +2319,13 @@ export class Combat {
 
   private changeMarks(element: Element, amount: number): void {
     const previous = this.marks[element];
+    this.recorder?.change(
+      this.entryIndex,
+      this.battleTime,
+      `刻印 ${elementNames[element]}`,
+      previous,
+      previous + amount,
+    );
     this.marks[element] += amount;
     if (element === "light" && previous === 0 && amount > 0)
       this.startCooldown("effect", lightOverlimitCooldown);
@@ -2235,8 +2391,10 @@ export class Combat {
     const elapsed = this.battleTime;
     const query = this.bonusQuery(actor, options);
     for (const buff of this.buffs.values()) {
-      if (buff.expiresAt > elapsed && buffApplies(buff, query))
+      if (buff.expiresAt > elapsed && buffApplies(buff, query)) {
+        if (!keys) this.recorder?.apply(bonuses, buff);
         addBattleBonuses(bonuses, buff.bonuses ?? {}, buff.stacks, keys);
+      }
     }
     return bonuses;
   }

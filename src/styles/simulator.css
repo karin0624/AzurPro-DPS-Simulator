@@ -190,7 +190,8 @@ input:focus-visible + .segment-option {
   gap: 0.5rem 1rem;
 }
 
-#optimize-party {
+#optimize-party,
+.analysis-action {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--primary);
@@ -201,7 +202,8 @@ input:focus-visible + .segment-option {
   font-weight: 720;
 }
 
-#optimize-party:hover {
+#optimize-party:hover,
+.analysis-action:hover {
   background: #f0edf9;
 }
 
@@ -711,11 +713,28 @@ td.timeline-damage-details {
 }
 
 .damage-hit-summary {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border: 0;
+  background: transparent;
   padding: 0.45rem 0.55rem;
   border-top: 1px solid var(--line);
   color: var(--primary);
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+
+.damage-hit-summary::before {
+  content: "";
+  display: inline-block;
+  margin-inline-end: 0.45rem;
+  border-block: 0.35em solid transparent;
+  border-inline-start: 0.55em solid;
+}
+
+.damage-hit-summary[aria-expanded="true"]::before {
+  rotate: 90deg;
 }
 
 .damage-hit-summary:focus-visible {
@@ -724,7 +743,7 @@ td.timeline-damage-details {
 }
 
 .damage-hit-summary:hover,
-.damage-hit-group[open] .damage-hit-summary {
+.damage-hit-summary[aria-expanded="true"] {
   background: #f0edf9;
 }
 
@@ -1479,12 +1498,14 @@ a:focus-visible {
   display: none;
 }
 
+.timeline-section svg,
 .timeline-toggle svg,
 .kibo-factors summary svg {
   flex: none;
   color: var(--primary);
 }
 
+.timeline-section[aria-expanded="true"] svg,
 .timeline-toggle[aria-expanded="true"] svg,
 .kibo-factors[open] summary svg {
   rotate: 180deg;
@@ -1614,4 +1635,39 @@ a:focus-visible {
   .factor-groups {
     grid-template-columns: 1fr;
   }
+}
+
+.timeline-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  background: transparent;
+  color: var(--primary);
+  border: none;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.86rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.timeline-section:hover,
+.timeline-section[aria-expanded="true"] {
+  background: #f0edf9;
+}
+
+.timeline-info {
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.timeline-info > p + p {
+  margin-top: 0.3rem;
 }

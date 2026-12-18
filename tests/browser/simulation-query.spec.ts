@@ -135,6 +135,7 @@ test("戦闘時間・編成・結果をURLから復元できる", async ({ page,
   await shared.goto(calculatedUrl);
   await waitForResult(shared, 240);
   await expect(shared.locator("#total")).toHaveText(calculatedTotal);
+  await shared.getByRole("button", { name: "0.00秒 ～ 30.00秒の行動" }).click();
   await expect(
     shared.getByRole("table", { name: "行動タイムライン" }),
   ).toBeVisible();

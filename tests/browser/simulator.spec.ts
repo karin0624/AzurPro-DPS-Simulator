@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   anaisName,
   cathbelleName,
@@ -19,6 +19,11 @@ import {
   tushanXiaoyuName,
 } from "../characters/identities.ts";
 import { calculate, waitForResult } from "./calculation.ts";
+
+async function expandTimeline(page: Page) {
+  const ranges = page.getByRole("button", { name: /秒 ～ .*秒の行動$/ });
+  for (const range of await ranges.all()) await range.click();
+}
 
 test("計算ボタンで総ダメージ・グラフ・タイムラインを表示する", async ({
   page,
@@ -41,7 +46,8 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await calculate(page);
 
   const table = page.getByRole("table", { name: "行動タイムライン" });
-  await expect(table).toBeVisible();
+  await expandTimeline(page);
+  await expect(table.first()).toBeVisible();
   await expect(jsonButtons).toHaveCount(0);
   await expect(table.locator("tbody tr").first()).toContainText(
     `0.00秒${metsaName}出場`,
@@ -141,6 +147,7 @@ test("計算ボタンで総ダメージ・グラフ・タイムラインを表�
   await calculate(page);
   await expect(stance.getByRole("radio", { name: "体勢削り" })).toBeChecked();
   await expect(page.locator("#total")).toHaveText(firstTotal ?? "");
+  await expandTimeline(page);
   await expect(table.locator("tbody tr")).toHaveCount(firstRowCount);
   await expect(character).toHaveValue(mapleId);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
@@ -156,6 +163,11 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await waitForResult(page, 60);
 
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
+  const range = page.getByRole("button", { name: "0.00秒 ～ 30.00秒の行動" });
+  await expect(page.locator("#timeline table")).toHaveCount(0);
+  await range.press("Enter");
+  await expect(range).toHaveAttribute("aria-expanded", "true");
+  await expect(timeline).toHaveCount(1);
   const toggle = timeline
     .getByRole("button", { name: new RegExp(`${metsaName} 疾る若葉`) })
     .first();
@@ -163,7 +175,9 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   const total = timeline.getByText("合計（丸め前） 50,095.22735125318", {
     exact: true,
   });
-  await expect(toggle).toHaveAccessibleName(/50,095のダメージ計算式$/);
+  await expect(toggle).toHaveAccessibleName(
+    /50,095のダメージ計算式と行動の詳細$/,
+  );
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
 
@@ -178,8 +192,8 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(
     trueDamage.getByRole("heading", { name: "真ダメージ（18ヒット）" }),
   ).toBeVisible();
-  await expect(normal.locator("details")).toHaveCount(2);
-  await expect(trueDamage.locator("details")).toHaveCount(2);
+  await expect(normal.getByRole("button")).toHaveCount(2);
+  await expect(trueDamage.getByRole("button")).toHaveCount(2);
   await expect(
     trueDamage.getByText(/149\.56025954706 × 10 .*ニャンニャンラッシュ/),
   ).toBeVisible();
@@ -201,7 +215,7 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await expect(firstSubstitution).toBeVisible();
 
   await firstFormula.press("Space");
-  await expect(firstSubstitution).toBeHidden();
+  await expect(firstSubstitution).toHaveCount(0);
   await normal.getByText("2,788.69740884264 × 8", { exact: true }).click();
   await expect(
     normal
@@ -222,9 +236,51 @@ test("タイムラインの1行を開き、その行動のダメージ計算を�
   await toggle.press("Space");
   await expect(total).toBeVisible();
 
+  await range.press("Space");
+  await expect(range).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#timeline table")).toHaveCount(0);
   await calculate(page);
+  await range.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(total).toBeHidden();
+});
+
+test("行動に適用された効果、状態変化、連携の選択理由を必要なときだけ開ける", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("?duration=60&result=1");
+  await waitForResult(page, 60);
+  await page.getByRole("button", { name: "0.00秒 ～ 30.00秒の行動" }).click();
+  const actions = page.getByRole("table", { name: "行動タイムライン" });
+  const toggle = actions.getByRole("button", {
+    name: new RegExp(`^0.00秒 ${metsaName} チャージ攻撃`),
+  });
+  await toggle.press("Enter");
+  for (const [name, detail] of [
+    ["適用された効果", /適用されたヒット番号と時刻/],
+    ["行動前後の状態", /体勢ゲージ.*→/],
+    ["連携の発動条件", /DPSの比較対象から外れた候補と理由/],
+    ["この行動が選ばれた理由", /選択時刻/],
+  ] as const) {
+    const button = actions.getByRole("button", { name, exact: true });
+    const text = actions.getByText(detail);
+    await expect(text).toHaveCount(0);
+    await button.press("Space");
+    await expect(text.first()).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+    await button.press("Enter");
+    await expect(text).toHaveCount(0);
+  }
+  await toggle.press("Enter");
+  await actions
+    .getByRole("button", { name: /^0.00秒 フログレーミ 暴風の音域/ })
+    .click();
+  await expect(
+    actions.getByText(/発動のきっかけ.*キボの特殊スキル/),
+  ).toBeVisible();
 });
 
 test("同じ行の通常ダメージとEXダメージの計算式を比較できる", async ({
@@ -236,6 +292,7 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   const normal = timeline.getByRole("region", { name: "通常ダメージ" });
   const ex = timeline.getByRole("region", { name: "EXダメージ" });
+  await expandTimeline(page);
   const chargedAttack = timeline.getByRole("button", {
     name: new RegExp(`${tushanXiaoyuName} 強化特殊チャージ攻撃`),
   });
@@ -259,8 +316,8 @@ test("同じ行の通常ダメージとEXダメージの計算式を比較でき
   await expect(
     ex.getByRole("heading", { name: "EXダメージ（2ヒット）" }),
   ).toBeVisible();
-  await expect(normal.locator("details")).toHaveCount(3);
-  await expect(ex.locator("details")).toHaveCount(2);
+  await expect(normal.getByRole("button")).toHaveCount(3);
+  await expect(ex.getByRole("button")).toHaveCount(2);
   await expect(
     ex.getByText("12,997.2231934166 × 1 光属性EXダメージ", { exact: true }),
   ).toBeVisible();
@@ -299,6 +356,7 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
   await fourMinutes.press("ArrowLeft");
   await expect(oneMinute).toBeChecked();
   await calculate(page, 60);
+  await expandTimeline(page);
   expect(
     Number.parseFloat((await lastActionTime.textContent()) ?? ""),
   ).toBeLessThanOrEqual(60);
@@ -314,6 +372,7 @@ test("戦闘時間を1分と4分で切り替えて計算する", async ({ page }
 
   await calculate(page, 240);
   await expect(chart).toBeVisible();
+  await expandTimeline(page);
   const breakRows = timeline.getByRole("cell", {
     name: "ブレイク",
     exact: true,
@@ -442,6 +501,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
   await expect(choice(metsaName)).toBeEnabled();
   await page.keyboard.press("Escape");
   await calculate(page);
+  await expandTimeline(page);
 
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
   await expect(maple).toBeVisible();
@@ -465,6 +525,7 @@ test("どちらのサポート枠も重複を避けて変更でき、変更後�
     page.getByRole("button", { name: "フログレーミ", exact: true }),
   ).toHaveCount(2);
   await calculate(page);
+  await expandTimeline(page);
 
   await expect(table.getByText("疾る若葉").first()).toBeVisible();
   await expect(table.getByText("幽寒柩").first()).toBeVisible();
@@ -591,6 +652,7 @@ test(`主力を${rubinaName}に変更し、${hanYouyouName}と${mittyName}の刻
   await picker.getByRole("button", { name: "閉じる" }).click();
   await page.getByText("4分", { exact: true }).click();
   await calculate(page);
+  await expandTimeline(page);
 
   await expect(
     table
@@ -862,6 +924,7 @@ test("最終進化のキボを探し、同じキボの因子だけを変更し�
     main.getByRole("button", { name: "メイルジャーク", exact: true }),
   ).toHaveAccessibleDescription("抜け目ない");
   await calculate(page);
+  await expandTimeline(page);
   await expect(
     page.getByRole("row", { name: /メイルジャークの潜行.*水\+1/ }).first(),
   ).toBeVisible();
@@ -1186,6 +1249,7 @@ test(`${shalleName}のブレイク編成を選び、${starbornName}の凸段階�
   await calculate(page);
   await expect(total).toHaveText(/\d/);
   await expect(total).not.toHaveText(maxTuningDamage ?? "");
+  await expandTimeline(page);
   const timeline = page.getByRole("table", { name: "行動タイムライン" });
   await expect(
     timeline.getByRole("cell", { name: "星響スキル 旋光" }).first(),

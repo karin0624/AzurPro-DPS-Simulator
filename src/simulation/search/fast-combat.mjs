@@ -22,7 +22,7 @@ const noDamageEvents = Object.freeze([]);
 
 class FastCombat extends Combat {
   constructor(scenario, options) {
-    super(scenario, options);
+    super(scenario, { ...options, trace: false });
     this.searching = true;
     this.bonusCache = new BonusCache();
     this.directDamage = new WeakMap();

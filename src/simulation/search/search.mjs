@@ -21,6 +21,7 @@ import {
   markConflict,
   resolvesConflict,
 } from "./mark-order.mjs";
+import { DecisionTrace } from "./trace.mjs";
 
 function combos(c, member) {
   const rows = availableCombos(member);
@@ -32,7 +33,7 @@ function combos(c, member) {
   return group;
 }
 
-function tryCombo(start, group, row, cache) {
+function tryCombo(start, group, row, cache, detail) {
   const { member } = group;
   let node = start;
   let exclusive = false;
@@ -40,18 +41,20 @@ function tryCombo(start, group, row, cache) {
     const id = row.ids[i];
     let token = cache.get(id);
     if (exclusive || !cache.has(id)) {
-      token = prepare(node, member, row.ids.slice(i), exclusive);
+      token =
+        prepare(node, member, row.ids.slice(i), exclusive, detail) ?? detail;
       if (!exclusive) cache.set(id, token);
     }
-    if (!token) {
+    if (!token || token.reason) {
       if (
         i &&
         member.character.combos.comboExhausted?.(member, node, row.ids.slice(i))
       )
         break;
+      if (detail) detail.reason = token.reason;
       return;
     }
-    if (!i && blocked(token.ready.c, group, row)) return;
+    if (!i && blocked(token.ready.c, group, row, detail)) return;
     node = play(token, member, id, exclusive);
     exclusive = Branches.Exclusive(i, row.shared);
     if (!exclusive) cache = token.next ??= new Map();
@@ -61,7 +64,7 @@ function tryCombo(start, group, row, cache) {
   return end;
 }
 
-function* visits(root, group, budget) {
+function* visits(root, group, budget, trace) {
   const { member } = group;
   // A pending mark copy can change special timing even for a shared prefix.
   const switching = root.c.active !== member;
@@ -73,7 +76,10 @@ function* visits(root, group, budget) {
   const cache = new Map();
   const start = separate ? undefined : advance(entered, entered.c.time);
   for (const row of group.rows) {
-    if (row.after && !row.after.includes(previous)) continue;
+    if (row.after && !row.after.includes(previous)) {
+      trace?.previous(root.path, member, row, previous);
+      continue;
+    }
     if (budget) {
       if (budget.tried >= budget.limit) {
         budget.exhausted = true;
@@ -82,8 +88,22 @@ function* visits(root, group, budget) {
       budget.tried++;
     }
     const origin = start ?? advance(entered, entered.c.time, row.ids);
-    const end = tryCombo(origin, group, row, separate ? new Map() : cache);
+    const detail = trace && {};
+    const end = tryCombo(
+      origin,
+      group,
+      row,
+      separate ? new Map() : cache,
+      detail,
+    );
     if (end && end.c.battleTime < end.c.scenario.duration) yield end;
+    else
+      trace?.reject(
+        root.path,
+        member,
+        row,
+        detail.reason ?? "戦闘時間内に連携が完了しない",
+      );
   }
 }
 
@@ -91,7 +111,7 @@ function earliestInput(c) {
   return Math.max(c.time, Math.min(c.attackInputAt, c.skillInputAt));
 }
 
-function ranking(root) {
+function ranking(root, trace) {
   root.c.firstCast = root.c.timeline.length;
   const start = root.c.battleTimeAt(earliestInput(root.c));
   const selection = new Selection();
@@ -99,6 +119,7 @@ function ranking(root) {
   function score(end, depth) {
     const { c } = end;
     const until = c.battleTimeAt(Math.min(c.actionDeadline, earliestInput(c)));
+    let scored;
     selection.Score(
       end,
       depth,
@@ -109,51 +130,81 @@ function ranking(root) {
       until,
       add,
       subtract,
-      divide,
+      trace
+        ? (value, duration) => {
+            const rate = divide(value, duration);
+            scored = trace.score(end, value, duration, rate);
+            return rate;
+          }
+        : divide,
       less,
     );
+    if (scored && selection.winner === end) {
+      trace.inputs = scored.inputs;
+      trace.winner = scored.candidate;
+    }
   }
   return { selection, score };
 }
 
 /** @see [Selection and commitment](../../../docs/specs/simulation.md#ダメージの比較と確定) */
-function choose(root, groups, budget) {
-  const { selection, score } = ranking(root);
+function choose(root, groups, budget, trace) {
+  const { selection, score } = ranking(root, trace);
   const shorter = [];
   function visit(node, depth) {
     if (node.c.time >= node.c.actionDeadline) return;
+    let extended = false;
     for (const group of groups) {
       if (!Selection.Allowed(depth, group.member === node.c.active)) continue;
-      for (const end of visits(node, group, budget)) {
-        if (selection.Observe(depth)) shorter.length = 0;
+      for (const end of visits(node, group, budget, trace)) {
+        extended = true;
+        if (selection.Observe(depth)) {
+          if (trace)
+            for (const pending of shorter)
+              trace.exclude(
+                pending.end.path,
+                "他の候補より成立した連携が少ないためDPSの比較対象外",
+              );
+          shorter.length = 0;
+        }
         if (depth === Selection.MaxDepth()) score(end, depth);
         else {
-          visit(decision(end), depth + 1);
+          const next = visit(decision(end), depth + 1);
           if (budget?.exhausted) return;
           if (depth === selection.longest) shorter.push({ end, depth });
+          else if (!next)
+            trace?.exclude(
+              end.path,
+              "他の候補より成立した連携が少ないためDPSの比較対象外",
+            );
         }
       }
     }
+    return extended;
   }
+  trace?.stageConditions(groups);
   visit(root, 1);
   if (budget?.exhausted) return;
   for (const { end, depth } of shorter) score(end, depth);
+  trace?.finish(selection.longest);
   const winner = selection.winner;
   // In-place scoring ran past the final input. Only commit inputs, never future hits.
   return winner?.c.reservedOrders ? replaySelection(root, winner.path) : winner;
 }
 
-function complete(start, groups, budget, history) {
+function complete(start, groups, budget, history, records) {
   let node = start;
   while (node.c.time < node.c.actionDeadline) {
     node = decision(node);
-    const winner = choose(node, groups, budget);
+    const trace = records && new DecisionTrace(node);
+    const winner = choose(node, groups, budget, trace);
     if (!winner) {
       if (!budget?.exhausted) node = advance(node, node.c.actionDeadline);
       break;
     }
     if (history && winner.c.active === node.c.main)
-      history.push({ root: node, path: winner.path });
+      history.push({ root: node, path: winner.path, index: records?.length });
+    records?.push(trace);
     node = winner;
   }
   return node.path;
@@ -165,20 +216,32 @@ function includesAction(start, path, id) {
   return false;
 }
 
-function replacement(root, conflict, group, budget) {
+function replacement(root, conflict, group, budget, trace) {
   const { before, later, earlier } = conflict;
   const prefix =
     before === root.path ? root : decision(replaySelection(root, before));
   const rows = group.rows.filter((row) => row.ids.includes(later.input.id));
-  const { selection, score } = ranking(root);
+  const { selection, score } = ranking(root, trace);
   selection.Observe(1);
-  for (const end of visits(prefix, { ...group, rows }, budget)) {
-    if (includesAction(prefix.path, end.path, earlier.input.id)) continue;
+  for (const end of visits(prefix, { ...group, rows }, budget, trace)) {
+    if (includesAction(prefix.path, end.path, earlier.input.id)) {
+      trace?.exclude(
+        end.path,
+        "先に刻印を消費する技が含まれるため差し替え対象外",
+      );
+      continue;
+    }
     const uses = [];
     // Include pending hits before the next input, without advancing the scored branch.
     decision(replaySelection(prefix, end.path, uses));
     if (findFullUse(uses, later)) score(end, 1);
+    else
+      trace?.exclude(
+        end.path,
+        "次の入力までに刻印を上限まで消費できないため差し替え対象外",
+      );
   }
+  trace?.finish(1);
   if (selection.winner && !budget.exhausted)
     return replaySelection(prefix, selection.winner.path);
 }
@@ -190,27 +253,66 @@ export function search(scenario, options) {
   const main = groups.find((group) => group.member === c.main);
   const history = main.canReorderMarks === false ? undefined : [];
   const budget = history && { tried: 0, limit: Infinity };
-  const path = complete({ c }, groups, budget, history);
-  if (!history?.length) return replay(new Combat(scenario, options), path);
-  const uses = [];
-  const original = replay(new Combat(scenario, options), path, uses);
-  const extra = { tried: 0, limit: Math.floor(budget.tried / 2) };
-  for (const { root, path } of history.reverse()) {
+  const records = options?.decisions && [];
+  const path = complete({ c }, groups, budget, history, records);
+  const uses = history?.length ? [] : undefined;
+  const original = replay(new Combat(scenario, options), path, uses, records);
+  const extra = { tried: 0, limit: Math.floor((budget?.tried ?? 0) / 2) };
+  let final = original;
+  for (const { root, path, index } of history?.reverse() ?? []) {
     const conflict = markConflict(root.path, path, uses);
     if (!conflict) continue;
-    const start = replacement(root, conflict, main, extra);
+    const entry = records?.[index];
+    const review = entry && new DecisionTrace(root);
+    const start = replacement(root, conflict, main, extra, review);
+    if (entry && !start) entry.markReview = review.markReason(conflict, extra);
     if (extra.exhausted) break;
     if (!start) continue;
-    const alternative = complete(start, groups, extra);
-    if (extra.exhausted) break;
+    const revisedRecords = records && [];
+    const alternative = complete(
+      start,
+      groups,
+      extra,
+      undefined,
+      revisedRecords,
+    );
+    if (extra.exhausted) {
+      if (entry) entry.markReview = review.markReason(conflict, extra);
+      break;
+    }
     const revised = [];
-    const result = replay(new Combat(scenario, options), alternative, revised);
-    if (
-      resolvesConflict(conflict, start.path, revised) &&
-      improvesDamage(c.main, original, result)
-    )
-      return result;
+    const result = replay(
+      new Combat(scenario, options),
+      alternative,
+      revised,
+      records,
+    );
+    const resolved = resolvesConflict(conflict, start.path, revised);
+    const accepted = resolved && improvesDamage(c.main, original, result);
+    if (entry) {
+      entry.markReview = review.markReason(conflict, extra, {
+        original,
+        result,
+        resolved,
+        accepted,
+        main: c.main,
+      });
+      if (accepted) {
+        review.markReview = `当初の選択は${entry.winner.combo}。${entry.markReview}`;
+        review.reason = "刻印の消費順を見直し、最後の連携を差し替えた";
+        records.splice(
+          index,
+          records.length - index,
+          review,
+          ...revisedRecords,
+        );
+      }
+    }
+    if (accepted) final = result;
     break;
   }
-  return original;
+  records?.forEach((record, index) => {
+    options.decisions.push(record.publish(index));
+  });
+  return final;
 }

@@ -1,3 +1,4 @@
+import type { Decision } from "./search/decisions.ts";
 import type { Element, Marks } from "./types.ts";
 
 export type InitialCooldown = {
@@ -35,6 +36,8 @@ export type ActionTimingOverride = {
 };
 
 export type SimulationOptions = {
+  decisions?: Decision[];
+  trace?: boolean;
   initialState?: InitialState;
   timingOverrides?: readonly ActionTimingOverride[];
 };

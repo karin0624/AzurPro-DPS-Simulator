@@ -54,7 +54,7 @@ export function resolvesConflict({ before, earlier, later }, end, uses) {
   );
 }
 
-function damage(result, main) {
+export function damage(result, main) {
   let personal = 0;
   let kibo = 0;
   for (const { actor, damage } of result.damageEvents) {

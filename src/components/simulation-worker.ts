@@ -1,4 +1,6 @@
+import type { Decision } from "../simulation/search/decisions.ts";
 import { simulate } from "../simulation/simulate.ts";
+import { actorStats } from "../simulation/trace.ts";
 import type { Actor, DamageEvent, Result } from "../simulation/types.ts";
 import {
   type SimulationSelection,
@@ -10,23 +12,27 @@ export type ResultScenario = {
   members: readonly { character: { actor: Actor }; kibo: { actor: Actor } }[];
 };
 
-export type SimulationResponse = { scenario: ResultScenario; result: Result };
+export type SimulationResponse = {
+  scenario: ResultScenario;
+  result: Result;
+  decisions?: Decision[];
+};
 
-function calculate(selection: SimulationSelection): SimulationResponse {
+function calculate(
+  selection: SimulationSelection & { trace?: boolean },
+): SimulationResponse {
   const scenario = scenarioFromSelection(selection);
-  const result = simulate(scenario);
+  const decisions: Decision[] | undefined = selection.trace ? [] : undefined;
+  const result = simulate(
+    scenario,
+    selection.trace ? { trace: true, decisions } : undefined,
+  );
   const actors = new Map<Actor, Actor>();
 
   function copyActor(actor: Actor): Actor {
     const existing = actors.get(actor);
     if (existing) return existing;
-    const copy = { ...actor };
-    delete copy.combatBonuses;
-    delete copy.onCast;
-    delete copy.onDamage;
-    delete copy.onOverlimitDamage;
-    delete copy.onConsumeMarks;
-    delete copy.onBreak;
+    const copy = actorStats(actor);
     actors.set(actor, copy);
     return copy;
   }
@@ -49,6 +55,7 @@ function calculate(selection: SimulationSelection): SimulationResponse {
   }
 
   return {
+    decisions,
     scenario: {
       duration: scenario.duration,
       members: scenario.members.map(({ character, kibo }) => ({

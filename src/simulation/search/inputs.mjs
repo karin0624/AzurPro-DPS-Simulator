@@ -1,14 +1,16 @@
 import { gameActions, primitiveChoices } from "../characters/combos.mjs";
 import { Branches } from "../verified/Branches.js";
 import { specialDelay } from "./mark-delay.mjs";
+import { rejectionMessage } from "./trace.mjs";
 
-function manualAction(node, id) {
+function manualAction(node, id, detail) {
   const { c, previous } = node;
   const member = c.active;
   const choice = primitiveChoices(c, member, previous).find((p) => p.id === id);
   const action = choice?.action;
-  if (action && !c.inputRejection(member.character.actor, action))
-    return action;
+  const rejection = action && c.inputRejection(member.character.actor, action);
+  if (action && !rejection) return action;
+  if (detail) detail.reason = rejectionMessage(node, id, rejection);
 }
 
 function entryAtSwitch(c, member) {
@@ -47,7 +49,7 @@ function append(node, kind, member, id, action) {
   node.path = { input, parent: node.path };
 }
 
-function replayInputs(node, path, uses) {
+function replayInputs(node, path, uses, record) {
   const casts = uses && new Map();
   if (casts) {
     node.c.onMarkUse = (cast, element, limit, count, at) => {
@@ -61,6 +63,8 @@ function replayInputs(node, path, uses) {
     node.c.advanceUntil(input.at);
     if (casts && input.kind === "action" && input.member === node.c.main)
       casts.set(node.c.timeline.length, input);
+    if (record && (input.kind === "action" || input.kind === "switch"))
+      input.timelineIndex = node.c.timeline.length;
     execute(node, input);
   }
   node.path = path;
@@ -71,8 +75,8 @@ export function replaySelection(root, path, uses) {
   return replayInputs(fork(root), path, uses);
 }
 
-export function replay(c, path, uses) {
-  replayInputs({ c }, path, uses);
+export function replay(c, path, uses, record) {
+  replayInputs({ c }, path, uses, record);
   c.advanceUntil(c.actionDeadline);
   return c.result();
 }
@@ -155,15 +159,19 @@ export function enter(ready, member) {
   return node;
 }
 
-export function prepare(node, member, ids, exclusive) {
+export function prepare(node, member, ids, exclusive, detail) {
   const id = ids[0];
   const actionDefinition = gameActions(member).get(id);
   const at = Math.max(node.c.time, node.c.inputReadyAt(actionDefinition));
-  if (at >= node.c.actionDeadline) return;
+  if (at >= node.c.actionDeadline) {
+    if (detail)
+      detail.reason = `${actionDefinition?.name ?? id}を入力できる時刻が戦闘終了以降`;
+    return;
+  }
   // An exhausted combo ends before the failed input's wait and its pending hits.
   const reuse = exclusive && !member.character.combos.comboExhausted;
   const ready = advance(node, at, ids, false, reuse);
-  const action = manualAction(ready, id);
+  const action = manualAction(ready, id, detail);
   if (action) return { ready, action };
 }
 

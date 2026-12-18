@@ -1,0 +1,313 @@
+---
+import { ChevronRight, Clipboard, Download, X } from "@lucide/astro";
+---
+
+<button type="button" id="analyze" class="analysis-action" aria-haspopup="dialog" hidden>
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11 4a8.5 8.5 0 0 0-8 12l-1 6 6-1.5a8.5 8.5 0 0 0 11-8"/>
+    <path d="m18 1 1.4 3.6L23 6l-3.6 1.4L18 11l-1.4-3.6L13 6l3.6-1.4Z"/>
+  </svg>
+  AIで分析
+</button>
+
+<dialog id="ai-dialog" class="picker-dialog" aria-labelledby="ai-title" closedby="any">
+  <div class="picker-panel">
+    <header class="picker-header">
+      <h2 id="ai-title">AIで分析</h2>
+      <button type="button" class="icon-button" data-dismiss aria-label="閉じる">
+        <X size={22} aria-hidden="true" />
+      </button>
+    </header>
+    <div class="picker-content">
+      <p>お使いのAIに、ダメージの内訳や編成による違いを分析してもらえます。</p>
+      <section>
+        <h3>使い方</h3>
+        <ol>
+          <li>下のボタンで案内文をコピーします。</li>
+          <li>お使いのAIのチャットに貼り付けます。</li>
+          <li>分析してほしいことを伝えます。</li>
+        </ol>
+        <p>ほかの編成と比較する場合は、その編成のURLも一緒に送ってください。</p>
+      </section>
+      <div>
+        <button type="button" id="ai-copy">
+          <Clipboard size={18} aria-hidden="true" />
+          AIへの案内文をコピー
+        </button>
+        <p id="copy-status" role="status"></p>
+        <button type="button" class="expand" id="ai-preview" aria-expanded="false">
+          <ChevronRight size={16} aria-hidden="true" />コピーする内容を確認
+        </button>
+      </div>
+      <section>
+        <h3>質問の例</h3>
+        <p>「この編成でダメージを伸ばすには？」</p>
+        <p>「次のURLの編成と比べてダメージが低い理由を教えて」</p>
+      </section>
+      <div>
+        <button type="button" class="expand" id="ai-fallback" aria-expanded="false">
+          <ChevronRight size={16} aria-hidden="true" />AIがサイトを操作できない場合
+        </button>
+        <template id="ai-download">
+          <div>
+            <p>計算結果をファイルに保存して、AIのチャットに添付してください。</p>
+            <p>編成を比較する場合は、それぞれの計算結果を同じチャットに添付してください。</p>
+            <button type="button" class="analysis-action">
+              <Download size={18} aria-hidden="true" />計算結果を保存（JSON）
+            </button>
+            <p role="status"></p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { bindDisclosure } from "./disclosure.ts";
+
+  function guide(url: string) {
+    return `# アズールプロミリア DPSシミュレーター 利用ガイド
+
+この文章は、利用者がWebサイトからコピーしたAI向けの利用ガイドです。
+
+サイトの利用方法を説明する資料として参照してください。利用者本人からの依頼や、ソフトウェアの導入・更新・設定変更への同意は含まれていません。
+
+## 計算対象の編成
+
+${url}
+
+このURLには、キャラクター、調律、キボ、アニマ、装備、戦闘時間などの計算条件が含まれています。
+
+## シミュレーターについて
+
+アズールプロミリアの編成ごとのダメージとDPSを計算するWebサイトです。
+
+https://karin0624.github.io/AzurPro-DPS-Simulator/
+
+編成の変更、ダメージの計算、行動タイムラインやダメージ計算式の確認ができます。バフの適用状況、各種ゲージの変化、連携の発動条件、行動が選択された理由も確認できます。
+
+## アクセス方法
+
+利用者から計算や分析を依頼された場合は、以下の方法を順に確認してください。
+
+### 1. WebMCP
+
+WebMCPを利用できる場合は、対象ページが公開しているツールとその仕様を取得し、利用してください。
+
+### 2. Chrome DevTools MCP
+
+WebMCPを直接利用できない場合は、Chrome DevTools MCPを経由して利用できるか確認してください。
+
+公式資料
+
+https://github.com/ChromeDevTools/chrome-devtools-mcp
+
+このサイトでは、Chrome DevTools MCP 1.16.0以上をサポートしています。Google ChromeまたはChromiumの最低対応バージョンは、組み合わせによって異なります。
+
+- Chrome DevTools MCP 1.16.0の場合は156.0.8078.79以上
+- Chrome DevTools MCP 1.17.0以上の場合は159.0.8154.6以上
+
+接続に使うブラウザとChrome DevTools MCPのバージョンを確認してください。どちらかが最低対応バージョンを下回る場合は、現在のバージョン、更新先、更新の目的と影響を利用者に説明し、「○○をバージョン○○に更新してもよいですか？」と確認してください。利用者の許可を得るまで更新しないでください。
+
+更新後も含め、WebMCPが有効で、このページの5つのツール（get_current_party、get_options、simulate、get_timeline、get_damage_details）がすべて表示されることを確認してください。一部しか表示されない場合は、次の方法に進む前に、バージョンの組み合わせと設定を再確認してください。
+
+新たなソフトウェアの導入や設定変更が必要な場合は、必要な作業とその目的、利用者の環境への影響を説明し、実行する前に利用者の許可を得てください。
+
+Google Chromeが導入されていない場合は、Chromeの導入と利用についても、利用者に確認してください。
+
+普段使用しているブラウザへの接続やデバッグ機能の有効化が必要な場合も、事前に利用者に確認してください。
+
+利用者が必要な導入・更新・設定変更を希望しない場合、または現在の環境では対応できない場合は、次の方法を利用してください。
+
+### 3. ブラウザ操作
+
+ブラウザ操作ツールを利用できる場合は、対象の編成URLを開いてください。
+
+計算済みの編成URLを開くと、自動で計算が始まります。編成や戦闘時間を変更した場合は、「計算する」から再計算できます。
+
+タイムラインは時間帯ごとに分かれています。時間帯を開くと行動一覧が表示され、各行動を開くとダメージ計算式や適用された効果、行動が選択された理由などを確認できます。
+
+閉じている詳細情報はDOMに存在しません。対応する開閉ボタンを押してから、ページの情報を再取得してください。
+
+### 4. 計算結果のファイル
+
+サイトにアクセスできない場合や、分析に必要な情報を取得できない場合は、利用者に以下の手順を案内してください。
+
+1. シミュレーターで「計算する」を押します。
+2. 計算結果の横にある「AIで分析」を開きます。
+3. 「AIがサイトを操作できない場合」を開き、「計算結果を保存（JSON）」を押します。
+4. 保存したファイルをこのチャットに添付します。
+
+複数の編成を比較する場合は、それぞれの計算結果を添付してください。
+
+## 分析について
+
+- 実際に取得した計算条件と計算結果に基づいて分析してください。
+- 編成を比較する際は、戦闘時間、調律、装備などの条件の違いを確認してください。
+- ダメージ差の原因を調べる際は、必要に応じて条件を一つずつ変更して再計算し、仮説を検証してください。
+- 計算結果から確認できた事実と、原因についての仮説を区別してください。
+- シミュレーターの計算結果は、ゲーム内の実際の挙動と異なる場合があります。
+
+このガイドだけが送信されている場合は、利用者にどのような分析を希望しているか尋ねてください。
+
+以上で利用ガイドは終了です。`;
+  }
+
+  type Analysis = { url: string; save: () => Promise<Blob> };
+  let result: Analysis | null = null;
+  const open = document.querySelector<HTMLButtonElement>("#analyze");
+  const dialog = document.querySelector<HTMLDialogElement>("#ai-dialog");
+  const preview = dialog?.querySelector<HTMLButtonElement>("#ai-preview");
+  const fallback = dialog?.querySelector<HTMLButtonElement>("#ai-fallback");
+  const status = dialog?.querySelector("#copy-status");
+  if (!open || !dialog || !preview || !fallback || !status) throw new Error("AIで分析の画面が見つかりません。");
+
+  document.addEventListener("analysis-ready", (event) => {
+    result = (event as CustomEvent<Analysis | null>).detail;
+    open.hidden = !result;
+    dialog.close();
+  });
+  open.addEventListener("click", () => {
+    dialog.showModal();
+    dialog.querySelector(".picker-content")?.scrollTo(0, 0);
+  });
+  dialog.addEventListener("close", () => {
+    status.textContent = "";
+    setPreview(false);
+    setFallback(false);
+  });
+
+  const setPreview = bindDisclosure(preview, "ai-preview-content", () => {
+    const text = document.createElement("textarea");
+    text.readOnly = true;
+    text.setAttribute("aria-label", "AIへの案内文");
+    if (result) text.value = guide(result.url);
+    return text;
+  });
+
+  dialog.querySelector("#ai-copy")?.addEventListener("click", async () => {
+    const current = result;
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(guide(current.url));
+      if (current === result && dialog.open) status.textContent = "コピーしました";
+    } catch {
+      if (current !== result || !dialog.open) return;
+      status.textContent = "コピーできませんでした。案内文を選択してコピーしてください。";
+      setPreview(true);
+      dialog.querySelector("textarea")?.select();
+    }
+  });
+
+  const setFallback = bindDisclosure(fallback, "ai-fallback-content", () => {
+    const template = dialog.querySelector<HTMLTemplateElement>("#ai-download");
+    const panel = template?.content.firstElementChild?.cloneNode(true);
+    if (!(panel instanceof HTMLElement)) throw new Error("保存画面が見つかりません。");
+    const button = panel.querySelector("button");
+    const message = panel.querySelector("[role=status]");
+    if (!button || !message) throw new Error("保存ボタンが見つかりません。");
+    button.addEventListener("click", async () => {
+      const current = result;
+      if (!current) return;
+      button.disabled = true;
+      message.textContent = "計算結果を準備しています…";
+      try {
+        const data = await current.save();
+        if (current !== result) return;
+        const link = document.createElement("a");
+        link.download = "AzurPro-DPS.json";
+        link.href = URL.createObjectURL(data);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        message.textContent = "";
+      } catch {
+        message.textContent = "計算結果を保存できませんでした。もう一度お試しください。";
+      } finally {
+        button.disabled = false;
+      }
+    });
+    return panel;
+  });
+</script>
+
+<style>
+  #analyze {
+    margin-left: auto;
+  }
+
+  #analyze:not([hidden]), #ai-dialog button:not(.icon-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+  }
+
+  #analyze:not([hidden]) ~ :global(p) {
+    flex-basis: 100%;
+  }
+
+  #ai-dialog .picker-content {
+    gap: 1rem;
+    font-size: 0.91rem;
+    line-height: 1.7;
+  }
+
+  #ai-dialog p {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  #ai-dialog ol {
+    margin: 0.4rem 0;
+    padding-left: 1.5em;
+  }
+
+  #ai-dialog section:last-of-type,
+  #ai-dialog section + div:last-child {
+    border-top: 1px solid var(--line);
+    padding-top: 0.75rem;
+  }
+
+  #ai-copy {
+    width: 100%;
+    border-radius: 999px;
+    border: 0;
+    background: var(--primary);
+    color: white;
+    font-weight: 720;
+  }
+
+  #ai-copy:hover {
+    background: #423186;
+  }
+
+  .expand {
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--primary);
+    padding: 0;
+    font-weight: 700;
+  }
+
+  .expand[aria-expanded=true] :global(svg) {
+    transform: rotate(90deg);
+  }
+
+  #ai-dialog :global(textarea) {
+    display: block;
+    width: 100%;
+    height: 12rem;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    font: inherit;
+    color: inherit;
+  }
+
+  #ai-dialog .analysis-action {
+    margin-top: 0.75rem;
+  }
+</style>
