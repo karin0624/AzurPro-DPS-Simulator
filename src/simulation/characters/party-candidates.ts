@@ -4,7 +4,9 @@ import type { KiboId } from "../kibo-catalog.ts";
 // at fc04ea9 paired this support with a destruction character.
 export const referenceSupport = "luruka";
 
-// Start with kibos recommended for either duration at fc04ea9. Fill open slots
+// Only include kibos that help characters or the party beyond direct damage,
+// damage over time and stance damage. Kibo-only buffs do not qualify.
+// Initial shortlist: recommendations at fc04ea9, with open slots filled
 // by the best team median relative to the leader for that main and duration
 // across 2,081 recorded trials. Two main and four support choices allow at
 // most 24 distinct assignments per pair.
@@ -39,8 +41,8 @@ export const partyCandidates: Readonly<
     destruction: "faridah",
   },
   shalle: {
-    main: ["kibo-500933", "kibo-500814"],
-    support: ["kibo-500814", "radiva", "black-white-wuan", "cloneck"],
+    main: ["kibo-500933", "radiva"],
+    support: ["trango", "radiva", "black-white-wuan", "cloneck"],
     destruction: "faridah",
   },
   symphoria: {

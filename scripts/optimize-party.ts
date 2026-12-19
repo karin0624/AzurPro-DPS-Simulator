@@ -19,7 +19,6 @@ import {
 import { second } from "../src/simulation/combat.ts";
 import {
   battleDurations,
-  partyPresets,
   preset,
   resolvePartyLoadouts,
 } from "../src/simulation/preset.ts";
@@ -73,7 +72,7 @@ const members = new Map(
 );
 const mainIds = [...members.keys()].filter((id) => members.get(id)?.isMain);
 
-type Task = { main: string; duration: number; current: PartyPreset };
+type Task = { main: string; duration: number };
 
 function defaultParty(main: string, a: string, b: string): PartyPreset {
   const lead = members.get(main);
@@ -91,15 +90,15 @@ function defaultParty(main: string, a: string, b: string): PartyPreset {
   };
 }
 
-export function bestParty(
-  { main, duration, current }: Task,
-  measure = partyDps,
-) {
+export function bestParty({ main, duration }: Task, measure = partyDps) {
   const choices = partyCandidates[main];
   if (!choices) throw new Error(`候補がありません（${main}）。`);
   const evaluated = new Map<string, number>();
   let simulations = 0;
-  let best = { party: current, dps: -Infinity };
+  const a = choices.destruction;
+  const b = referenceSupport;
+  const reference = defaultParty(main, a, b);
+  let best = { party: reference, dps: -Infinity };
   function score(party: PartyPreset, cutoff = -Infinity) {
     const key = JSON.stringify([
       party.mainKibo,
@@ -116,13 +115,9 @@ export function bestParty(
     if (dps > best.dps) best = { party, dps };
     return dps;
   }
-  score(current);
 
   // Compare each support with the same partner for its role. Also try both
   // strongest replacements together, so neither slot has to stay fixed.
-  const a = choices.destruction;
-  const b = referenceSupport;
-  const reference = defaultParty(main, a, b);
   score(reference);
   type Candidate = { party: PartyPreset; dps: number };
   let first: Candidate | undefined;
@@ -204,14 +199,10 @@ async function updateParties() {
   const updated: Record<number, Partial<Record<string, PartyPreset>>> = {};
   const tasks: Task[] = [];
   for (const duration of battleDurations) {
-    updated[duration] = { ...partyPresets[duration] };
+    updated[duration] = {};
     for (const main of mainIds) {
-      const current = partyPresets[duration]?.[main];
-      if (!current)
-        throw new Error(
-          `推奨編成がありません（${main}、${duration / second}秒）。`,
-        );
-      tasks.push({ main, duration, current });
+      updated[duration][main] = undefined;
+      tasks.push({ main, duration });
     }
   }
   const queue = tasks.reverse().values();
